@@ -11,10 +11,13 @@
  *   · work-boot 递来的 wait 标记 —— 按计划歇着（等下一项到点 / 已暂停）时改说「在等时间」
  */
 (() => {
+  if (window.__workMinBoot) return;   // hand-mode 与 work-boot 都会拉一次，只装一张
+  window.__workMinBoot = true;
   if (window.top !== window) return;
   const q = new URLSearchParams(location.search || '');
   if (q.get('host') !== '1') return;
-  if (!q.get('t')) return;
+  /* 这里不能再要求 ?t=：hand-mode 验完票会当场把 t 从地址栏抹掉，
+     而这个脚本是 work-boot 后加载的，常常票已经抹完了。放不放行由 __XHS_HAND__ 说了算。 */
 
   /* 票验过之前别把旧界面露出来；票不对就撤掉自己的遮挡，让 hand-mode 那张「这页是给机器用的」出来 */
   let hide = null;
@@ -29,7 +32,18 @@
     installed: false, el: null,
     state: 'running', step: '', count: '', result: '', label: '',
     startedAt: 0, wait: false, waitUntil: 0, waitWhy: '',
-    account: '', xhsId: '', server: '', log: [], logKey: '', t0: Date.now(),
+    account: '', xhsId: '', server: '', lines: [], logTexts: null, logKey: '', follow: true, t0: Date.now(),
+  };
+
+  const MAX_LINES = 300;
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+  const lineClass = (t) => {
+    if (/❌|失败|出错|错误|没跑成|打不开|熔断/.test(t)) return 'err';
+    if (/⚠|卡住|停|跳过|没评|超时|重试|跳过/.test(t)) return 'warn';
+    if (/✅|干完|完成|发出|已评|成功/.test(t)) return 'ok';
+    return '';
   };
 
   const fmtDur = (ms) => {
@@ -57,11 +71,11 @@
 
   const CSS = [
     '#__workMin{position:fixed;inset:0;z-index:2147483600;background:#0f1420;color:#e9edf7;',
-    'font:14px/1.7 system-ui,-apple-system,"Microsoft YaHei",sans-serif;display:flex;align-items:center;',
-    'justify-content:center;padding:24px;overflow:auto;-webkit-font-smoothing:antialiased}',
+    'font:14px/1.7 system-ui,-apple-system,"Microsoft YaHei",sans-serif;display:flex;align-items:flex-start;',
+    'padding:4vh 16px 24px;overflow:auto;-webkit-font-smoothing:antialiased}',
     '#__workMin *{box-sizing:border-box}',
-    '#__workMin .wm-card{width:min(720px,94vw);background:#151c2a;border:1px solid #263248;border-radius:18px;',
-    'box-shadow:0 18px 50px rgba(0,0,0,.38);padding:26px 30px 22px}',
+    '#__workMin .wm-card{width:min(880px,94vw);margin:0 auto;background:#151c2a;border:1px solid #263248;',
+    'border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.38);padding:26px 30px 22px}',
     '#__workMin .wm-top{display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap}',
     '#__workMin .wm-brand{font-size:15px;font-weight:700;letter-spacing:.5px;color:#e8413c}',
     '#__workMin .wm-acct{font-size:12.5px;color:#97a1b8}',
@@ -78,8 +92,20 @@
     '#__workMin .wm-meta{margin-top:4px;font-size:12.5px;color:#8e99b3}',
     '#__workMin .wm-result{margin-top:10px;font-size:14px;color:#9fe6bb;word-break:break-all}',
     '#__workMin .wm-result.bad{color:#fbbf24}',
-    '#__workMin .wm-log{display:none;margin-top:16px;padding:10px 0 2px 12px;border-left:2px solid #2b3852;',
-    'font-size:12.5px;line-height:1.85;color:#8e99b3;white-space:pre-line;word-break:break-all}',
+    '#__workMin .wm-logwrap{margin-top:18px;background:#0c111c;border:1px solid #22304a;border-radius:12px;overflow:hidden}',
+    '#__workMin .wm-loghead{display:flex;align-items:center;justify-content:space-between;gap:12px;',
+    'padding:8px 14px;border-bottom:1px solid #1b2740;font-size:12px;color:#8e99b3}',
+    '#__workMin .wm-loghead b{font-size:12px;font-weight:600;color:#b9c4d8;letter-spacing:.4px}',
+    '#__workMin .wm-copy{cursor:pointer;border:0;background:none;color:#8ea9d6;padding:2px 0;text-decoration:underline;',
+    'font:600 12px system-ui,-apple-system,"Microsoft YaHei",sans-serif}',
+    '#__workMin .wm-logbody{max-height:280px;overflow:auto;padding:8px 14px 10px;white-space:pre-wrap;',
+    'word-break:break-all;font:12.5px/1.85 ui-monospace,Consolas,"Courier New",monospace;color:#a8b3c8}',
+    '#__workMin .wm-logline{display:block}',
+    '#__workMin .wm-logline .t{color:#5a6782;margin-right:8px}',
+    '#__workMin .wm-logline.ok{color:#86efac}',
+    '#__workMin .wm-logline.warn{color:#fbbf24}',
+    '#__workMin .wm-logline.err{color:#fca5a5}',
+    '#__workMin .wm-logempty{font-size:12.5px;color:#6f7a92}',
     '#__workMin .wm-btns{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px}',
     '#__workMin button{cursor:pointer;border:0;border-radius:10px;padding:10px 18px;',
     'font:600 13.5px system-ui,-apple-system,"Microsoft YaHei",sans-serif;transition:filter .15s ease}',
@@ -103,7 +129,10 @@
       + '<div class="wm-step"></div>'
       + '<div class="wm-meta"></div>'
       + '<div class="wm-result"></div>'
-      + '<div class="wm-log"></div>'
+      + '<div class="wm-logwrap">'
+      + '<div class="wm-loghead"><b>运行日志</b><button type="button" class="wm-copy">复制日志</button></div>'
+      + '<div class="wm-logbody"></div>'
+      + '</div>'
       + '<div class="wm-btns">'
       + '<button type="button" class="wm-primary wm-web">🌐 去网页看结果</button>'
       + '<button type="button" class="wm-ghost wm-stop">⏹ 停这一趟</button>'
@@ -136,6 +165,29 @@
         });
       } catch (_) {}
     });
+    const body = el.querySelector('.wm-logbody');
+    if (body) {
+      body.addEventListener('scroll', () => {
+        S.follow = body.scrollHeight - body.scrollTop - body.clientHeight < 16;
+      });
+    }
+    el.querySelector('.wm-copy').addEventListener('click', async (ev) => {
+      const b = ev.currentTarget;
+      if (!S.lines.length) return;
+      const txt = S.lines.map((l) => l.t + ' ' + l.text).join('\n');
+      try { await navigator.clipboard.writeText(txt); } catch (_) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = txt;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        } catch (_) {}
+      }
+      b.textContent = '已复制';
+      setTimeout(() => { b.textContent = '复制日志'; }, 1500);
+    });
   }
 
   function paint() {
@@ -160,8 +212,8 @@
     task.textContent = S.label ? ('这一趟：' + S.label) : (ended ? '这一趟' : '机器人开工中');
 
     const step = el.querySelector('.wm-step');
-    const lastLog = S.log.length ? S.log[S.log.length - 1] : '';
-    if (ended) step.textContent = okDone ? '结果已交回网页，可以去网页看了。' : '没跑完，去网页上看是哪一步卡住、要不要重新点开始。';
+    const lastLog = S.lines.length ? S.lines[S.lines.length - 1].text : '';
+    if (ended) step.textContent = okDone ? '结果已交回网页，可以去网页看了。' : '没跑完，下面日志留着，去网页上看是哪一步卡住、要不要重新点开始。';
     else if (human) step.textContent = '平台页上要你本人扫一下 / 输一下验证码，弄完机器人自己接着干。';
     else if (waiting) step.textContent = String(S.waitWhy || '下一项还没到点');
     else step.textContent = '正在：' + String(S.step || lastLog || '准备中…');
@@ -170,10 +222,7 @@
     res.className = 'wm-result' + (ended && !okDone ? ' bad' : '');
     res.textContent = ended ? String(S.result || '') : '';
 
-    const logEl = el.querySelector('.wm-log');
-    const showLog = !ended && S.log.length > 1;
-    logEl.style.display = showLog ? 'block' : 'none';
-    logEl.textContent = showLog ? S.log.slice(-4).join('\n') : '';
+    paintLog();
 
     const acct = el.querySelector('.wm-acct');
     const who = [S.account, S.xhsId ? ('小红书 ' + S.xhsId) : ''].filter(Boolean).join(' · ');
@@ -207,20 +256,58 @@
     meta.textContent = '已 ' + fmtDur(Date.now() - (S.startedAt || S.t0)) + (S.count ? ' · ' + S.count : '');
   }
 
+  /* 机器人每打一行，这里就抄一行上来（原来只留最后 4 行，看着太素——老板 11-13 要整段日志） */
   function readLog() {
     try {
       const panel = document.getElementById('logPanel');
       if (!panel) return;
-      const lines = Array.from(panel.querySelectorAll('.log-entry')).slice(-6)
+      const now = Array.from(panel.querySelectorAll('.log-entry'))
         .map((e) => String(e.textContent || '').replace(/\s+/g, ' ').trim())
         .filter(Boolean);
-      if (!lines.length) return;
-      const key = lines.join('\n');
-      if (key === S.logKey) return;
-      S.logKey = key;
-      S.log = lines.slice(-4);
-      paint();
+      if (!now.length) return;
+      const prev = S.logTexts || [];
+      let addFrom = 0;
+      if (prev.length) {
+        if (now.length >= prev.length && now[0] === prev[0]) addFrom = prev.length;
+        else {
+          /* 面板被清过 / 换了一趟：找能接上的尾巴；接不上就当全新的一段，别把旧日志混进来 */
+          let keep = 0;
+          for (let k = Math.min(prev.length, now.length, 8); k >= 1; k--) {
+            if (prev.slice(-k).join('\n') === now.slice(0, k).join('\n')) { keep = k; break; }
+          }
+          addFrom = keep;
+          if (!keep) { S.lines = []; S.logKey = ''; }
+        }
+      }
+      S.logTexts = now;
+      if (addFrom >= now.length) return;
+      const d = new Date();
+      const stamp = [d.getHours(), d.getMinutes(), d.getSeconds()]
+        .map((n) => String(n).padStart(2, '0')).join(':');
+      for (let i = addFrom; i < now.length; i++) S.lines.push({ t: stamp, text: now[i] });
+      if (S.lines.length > MAX_LINES) S.lines = S.lines.slice(-MAX_LINES);
+      paintLog();
+      if (!S.step && S.lines.length) {
+        const stepEl = S.el && S.el.querySelector('.wm-step');
+        const ended = S.state === 'done' || S.state === 'failed';
+        if (stepEl && !ended && !S.wait) stepEl.textContent = '正在：' + S.lines[S.lines.length - 1].text;
+      }
     } catch (_) {}
+  }
+
+  function paintLog() {
+    if (!S.installed) return;
+    const body = S.el.querySelector('.wm-logbody');
+    if (!body) return;
+    const key = S.lines.map((l) => l.t + l.text).join('\n');
+    if (key === S.logKey) return;
+    S.logKey = key;
+    body.innerHTML = S.lines.length
+      ? S.lines.map((l) => '<span class="wm-logline ' + lineClass(l.text) + '"><span class="t">' + l.t + '</span>'
+        + esc(l.text) + '</span>').join('')
+      : '<div class="wm-logempty">机器人一开工，日志就一行行打在这里。</div>';
+    /* 人往上翻着看就别硬拽回底部；翻回底部继续跟着最新一行 */
+    if (S.follow !== false) body.scrollTop = body.scrollHeight;
   }
 
   async function loadBase() {
@@ -274,7 +361,7 @@
     } catch (_) {}
     paint();
     setInterval(tick, 1000);
-    setInterval(readLog, 1500);
+    setInterval(readLog, 700);
     readLog();
     try { apply(window.HandCover && window.HandCover.data && window.HandCover.data()); } catch (_) {}
   }
