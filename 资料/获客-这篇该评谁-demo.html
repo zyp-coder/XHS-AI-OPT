@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>获客 · 这篇该评谁（验收 demo）</title>
+<style>
+  :root{
+    --ink:#1b1f2a; --ink2:#4a5164; --muted:#7b8296; --line:#e6e9f2;
+    --bg:#f6f7fb; --card:#fff;
+    --primary:#3d5afe; --primary-soft:#eef1ff;
+    --ok:#0f9d58; --ok-soft:#e8f6ee;
+    --warn:#c2740b; --warn-soft:#fff4e5;
+    --danger:#d0362f; --danger-soft:#fdeceb;
+    --peer:#7c3aed; --peer-soft:#f3e8ff;
+    --self:#0e7490; --self-soft:#e0f2f6;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:28px 22px 60px; background:var(--bg); color:var(--ink);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  .lead{color:var(--ink2);margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0}
+
+  .glossary{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 22px}
+  .glossary span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--ink2)}
+  .glossary b{color:var(--ink)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+  .panel h2{font-size:15px;margin:0 0 4px}
+  .panel .cap{font-size:13px;color:var(--muted);margin:0 0 14px}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 13px;
+    cursor:pointer;font-size:13.5px;color:var(--ink2);transition:.15s;user-select:none;
+  }
+  .chip:hover{border-color:#c9d0e6}
+  .chip.on{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 4px 12px rgba(61,90,254,.22)}
+  .chip small{display:block;font-size:11px;opacity:.75;margin-top:1px}
+
+  .cols{display:grid;grid-template-columns:1.05fr 1.25fr 1fr;gap:16px}
+  @media(max-width:1000px){.cols{grid-template-columns:1fr}}
+  @media(max-width:820px){.cols-2{grid-template-columns:1fr !important}}
+
+  .note-card{background:#fffdf8;border:1px solid #f0e4cd;border-radius:12px;padding:14px}
+  .note-card .t{font-weight:600;margin-bottom:6px}
+  .note-card .b{font-size:13.5px;color:var(--ink2);white-space:pre-wrap}
+  .note-card .a{font-size:12.5px;color:var(--muted);margin-top:8px}
+
+  .cmt{border:1px solid var(--line);border-radius:11px;padding:11px 12px;margin-bottom:10px;background:#fff;transition:.15s}
+  .cmt.skipped{opacity:.52;background:#fafbfe}
+  .cmt .who{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .cmt .name{font-weight:600;font-size:13.5px}
+  .cmt .txt{font-size:13px;color:var(--ink2);margin-top:4px}
+  .tag{font-size:11.5px;border-radius:999px;padding:1px 9px;border:1px solid transparent;cursor:pointer;user-select:none}
+  .tag.author{background:var(--warn-soft);color:var(--warn);border-color:#f2d9b3}
+  .tag.peer{background:var(--peer-soft);color:var(--peer);border-color:#e0ccff}
+  .tag.customer{background:var(--ok-soft);color:var(--ok);border-color:#c9ebd7}
+  .tag.other{background:#eef0f5;color:var(--muted);border-color:#e2e6ef}
+  .tag.self{background:var(--self-soft);color:var(--self);border-color:#c8e6ec}
+  .tag .hint{font-weight:400;opacity:.8;margin-left:4px}
+  .sample-flag{font-size:11px;color:var(--muted);border:1px dashed #c9d0e6;border-radius:6px;padding:0 6px;margin-left:6px}
+
+  .action{border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:11px}
+  .action.note{background:var(--primary-soft);border-color:#d9e0ff}
+  .action.reply{background:var(--ok-soft);border-color:#cdebd9}
+  .action.collect{background:var(--warn-soft);border-color:#f3ddba}
+  .action.none{background:var(--danger-soft);border-color:#f6d2cf}
+  .action .h{font-size:13px;font-weight:600;margin-bottom:5px}
+  .action .v{font-size:13.5px;color:var(--ink2);white-space:pre-wrap}
+  .action .v em{font-style:normal;color:var(--muted);font-size:12px}
+
+  .decision{background:#f9fafd;border:1px dashed #cfd6e6;border-radius:11px;padding:11px 13px;font-size:13.5px;color:var(--ink2)}
+  .decision b{color:var(--ink)}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12.5px;color:var(--muted);font-weight:600;background:#fafbfe}
+  tr:last-child td{border-bottom:none}
+  .bad{color:var(--danger);font-weight:600}
+  .good{color:var(--ok);font-weight:600}
+
+  .switch-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}
+  .switch{flex:1 1 320px;display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px}
+  .switch .sw{flex:0 0 44px;height:24px;border-radius:999px;background:#d9ddea;position:relative;cursor:pointer;margin-top:2px;transition:.18s}
+  .switch .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.18s}
+  .switch.on .sw{background:var(--primary)}
+  .switch.on .sw::after{left:23px}
+  .switch .lab{font-size:13.5px}
+  .switch .lab b{display:block;margin-bottom:2px}
+  .switch .lab span{color:var(--muted);font-size:12.5px}
+  .pending{font-size:11px;color:var(--danger);border:1px solid #f3c6c2;background:#fff;border-radius:999px;padding:0 7px;margin-left:6px}
+
+  .foot{color:var(--muted);font-size:12.5px;margin-top:18px}
+  .foot code{background:#eef0f5;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>这篇该评谁 · 验收 demo</h1>
+  <p class="lead">同一套判断，换帖型、换玩法、换身份，看它把评论落在哪里。</p>
+  <p class="sub">本篇用的是真数据：笔记「求问，广佛有没有好一点的街舞少年团」＋那天真实的 3 条评论。</p>
+
+  <div class="glossary">
+    <span><b>笔记层评论</b>＝挂在笔记底下、所有人看得见的那条</span>
+    <span><b>回评论</b>＝在别人那条评论底下回</span>
+    <span><b>帖型</b>＝这篇是求助、揽客、还是日常分享</span>
+    <span><b>同行</b>＝跟你干同一行的店、老师、招生号</span>
+    <span><b>评论口径</b>＝用哪套说话方式（语气、提不提店、身份台阶）</span>
+    <span><b>获客清单</b>＝攒起来以后私信的人</span>
+  </div>
+
+  <!-- 选择区 -->
+  <div class="panel">
+    <h2>先定三件事：哪个玩法搜出来的、判成什么帖、用哪套口径</h2>
+    <p class="cap">左边是搜它的词定下的玩法；右边是这一次新加的判断 —— 以前只有左边，所以整趟照着玩法走。下面那行是 AI 顺手挑的口径。</p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px" class="cols-2">
+      <div>
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">从哪个玩法搜出来的（次数记这里）</div>
+        <div class="chips" id="pbChips"></div>
+      </div>
+      <div>
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">这篇判成什么帖（新加的判断）</div>
+        <div class="chips" id="typeChips"></div>
+      </div>
+    </div>
+    <div id="pickLine" style="margin-top:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.8;background:#fafbfc"></div>
+  </div>
+
+  <!-- 三栏 -->
+  <div class="panel">
+    <h2>这一趟会怎么做</h2>
+    <p class="cap">左边是这篇；中间是评论区里的人（点身份标签可以改，看动作跟着怎么变）；右边是最终落到哪。</p>
+    <div class="cols">
+
+      <div>
+        <div class="note-card">
+          <div class="t" id="noteTitle">求问，广佛有没有好一点的街舞少年团</div>
+          <div class="b" id="noteBody"></div>
+          <div class="a">作者 twenty_777 · 广东</div>
+        </div>
+        <div style="margin-top:12px;font-size:12.5px;color:var(--muted)" id="typeReason"></div>
+      </div>
+
+      <div id="cmtList"></div>
+
+      <div>
+        <div id="actions"></div>
+        <div class="decision" id="decision"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 改前改后 -->
+  <div class="panel">
+    <h2>那天实际发生的 vs 改完会变成什么</h2>
+    <p class="cap">左边是台账里查得到的真实动作，右边是这套判断跑完的结果。</p>
+    <table>
+      <thead>
+        <tr><th style="width:22%">动作</th><th style="width:39%">改前（2026-11-10 09:57 那一趟）</th><th style="width:39%">改后</th></tr>
+      </thead>
+      <tbody id="cmpBody"></tbody>
+    </table>
+  </div>
+
+  <!-- 待点头 -->
+  <div class="panel">
+    <h2>一条要你点头的；另一条已按推荐做了（都能改）</h2>
+    <p class="cap">左边这个我先按推荐落了，说一声就退回去；右边这个是动你的清单数据，你不点头我不动。</p>
+    <div class="switch-row">
+      <div class="switch" id="swGeneral" onclick="toggle('general')">
+        <div class="sw"></div>
+        <div class="lab">
+          <b>「同行不进回复名单」做成所有玩法通用<span class="pending" style="color:var(--ok);border-color:#bfe6cd;background:var(--ok-soft)">已按推荐·可退</span></b>
+          <span id="swGeneralTxt"></span>
+        </div>
+      </div>
+      <div class="switch" id="swClean" onclick="toggle('clean')">
+        <div class="sw"></div>
+        <div class="lab">
+          <b>清掉这一趟误收的两个同行<span class="pending">等你点头</span></b>
+          <span id="swCleanTxt"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">
+    演示说明：AI 调用的次数不变 —— 「判这篇」那一次多回一个<b>帖型</b>、顺手挑出<b>用哪套口径</b>，「找商机」那一次每人多回一个<b>身份</b>，都塞进原来那个 JSON 里。<br>
+    挑口径是从现有 6 套（本地泛搜 / TOP / 同城本业 / 咨询帖 / 同城异业 / 大V）里挑，不新造第 7 套；挑中的跟搜它的那套不一样，就整篇换过去，次数仍记在搜它的那套上。<br>
+    带虚线框的评论是<b>示例</b>：本篇真实评论里没有真家长，加它只为让你看见「回真家长」长什么样。<br>
+    确认口径见 <code>资料/获客-这篇该评谁-确认单-20261110.md</code>
+  </p>
+</div>
+
+<script>
+/* ── 真数据（台账里查到的） ── */
+const NOTE = {
+  title: '求问，广佛有没有好一点的街舞少年团',
+  body: '娃4岁开始学街舞，今年6岁，自己本身很喜欢跳舞，天赋多少也有那么一丢丢，参加些比赛也获得一些小成绩。因为从小跳舞开始，都是1对1的私教，很少接触大课、团舞这些。一直想给他找个好点的少年团试试，但难点在于同年龄段的团舞对他来说实在太简单……'
+};
+
+const COMMENTS = [
+  { name:'twenty_777', text:'我们现在在高能街舞上，燕岗的，感觉很不错 10-01 广东 回复', role:'author' },
+  { name:'全舞士', text:'跳breaking吗？ 09-26 广东', role:'peer' },
+  { name:'顺德大雄街舞', text:'你好 我们这边专攻少儿街舞，注重体能与基本功💪，强调孩子个人能力和自信培养，还有舞台演出机会 免费试课～ 10-10 广东 回复', role:'peer' },
+  { name:'佛山千灯湖寰宇城体适能冠冠', text:'（这是我们自己发的那条笔记层评论，显示在评论区里）', role:'self' },
+  { name:'荔湾小圆妈', text:'同问，我家也是6岁，找不到合适的团', role:'customer', sample:true }
+];
+
+const PLAYBOOKS = [
+  { id:'latest', name:'本地泛搜', note:'最近发的本地分享帖' },
+  { id:'top',    name:'TOP',     note:'搜出来排前面的热帖' },
+  { id:'local',  name:'同城本业', note:'城市＋本行词' },
+  { id:'pain',   name:'咨询帖',   note:'搜「哪家好/求推荐」' },
+  { id:'cross',  name:'同城异业', note:'城市＋异业词（本篇是这个）' },
+  { id:'highv',  name:'大V',     note:'盯的账号名单' }
+];
+
+const TYPES = [
+  { id:'ask',     name:'求助 / 咨询', why:'标题在问「有没有好一点的」，正文在讲孩子的水平和难点 —— 他要的是推荐和判断。' },
+  { id:'solicit', name:'同行揽客',   why:'正文里有招生、名额、免费试课、私信咨询这类话，口吻在推销自己。' },
+  { id:'opinion', name:'大V / 观点', why:'粉丝多、讲观点或科普、带话题，不是来问事的。' },
+  { id:'daily',   name:'日常分享',   why:'晒娃、记录、打卡，没有明确的问题。' },
+  { id:'ad',      name:'纯广告 / 带货', why:'通篇卖货、带链接，没有可聊的内容。' },
+  { id:'sad',     name:'悲伤 / 纠纷 / 招聘', why:'硬条件：病痛、事故、维权、吵架、招聘招人。' }
+];
+
+const state = { playbook:'cross', type:'ask', general:true, clean:false };
+
+/* ── AI 按帖型挑一套现有口径（不新造第 7 套） ── */
+const PICK = { ask:'pain', solicit:'local', opinion:'highv', daily:'latest', ad:'', sad:'' };
+function picked(){ return PICK[state.type] || ''; }
+function runPb(){ return picked() || state.playbook; }   // 这一趟真正照着走的那套
+
+function pbName(id){ return (PLAYBOOKS.find(p => p.id === id) || {}).name || id; }
+function peerFilterOn(){
+  if(state.general) return true;
+  return runPb() === 'local' || runPb() === 'cross';   // 只给这两档开
+}
+function decide(){
+  const t = state.type;
+  const peers = peerFilterOn();
+  const customers = COMMENTS.filter(c => c.role === 'customer');
+  if(t === 'ad' || t === 'sad'){
+    return { note:false, replies:[], collect:[], why:'硬条件命中：这篇不露面，也不收人。' };
+  }
+  if(t === 'solicit'){
+    return { note:false, replies:[], collect:customers, why:'揽客帖：一个字都不评，只把真家长收进清单。' };
+  }
+  let replyPool = COMMENTS.filter(c => c.role === 'customer' || (c.role === 'peer' && !peers));
+  if(t === 'ask'){
+    // 求助帖：只回真家长；up 主已在笔记层答过，只有他追问才补
+    replyPool = replyPool.filter(c => c.role !== 'author');
+    return { note:true, replies:replyPool, collect:customers,
+      why: peers
+        ? '求助帖：笔记层直接答 up 主问的事；评论区只回真家长，同行一个都不碰。说话用「' + pbName(runPb()) + '」那套口径。'
+        : '求助帖：笔记层直接答 up 主问的事；但这篇按「' + pbName(runPb()) + '」的口径走，这一档没开同行闸（第 6a 条没开），同行的评论还是会回。' };
+  }
+  if(t === 'opinion'){
+    replyPool = replyPool.filter(c => c.role !== 'author');
+    return { note:true, replies:replyPool, collect:replyPool, why:'大V帖：按玩法在笔记下接一句；回接话的人（同行跳过）。' };
+  }
+  replyPool = replyPool.filter(c => c.role !== 'author');
+  return { note:true, replies:replyPool, collect:replyPool, why:'日常分享帖：跟现在一样，按玩法评一句、回评论区里在问的人。' };
+}
+
+/* ── 渲染 ── */
+function render(){
+  const r = decide();
+
+  // 名单
+  document.getElementById('cmtList').innerHTML = COMMENTS.map((c, i) => {
+    const skipped = (c.role === 'peer' && peerFilterOn()) || c.role === 'self' || c.role === 'author';
+    const tagCls = c.role;
+    const roleText = { author:'发帖人本人', peer:'同行', customer:'真客户', self:'我们自己', other:'无关' }[c.role];
+    const hint = c.role === 'peer' ? '（点一下改成真客户）' : c.role === 'customer' ? '（点一下改成同行）' : '';
+    return '<div class="cmt ' + (skipped ? 'skipped' : '') + '">'
+      + '<div class="who"><span class="name">@' + esc(c.name) + '</span>'
+      + '<span class="tag ' + tagCls + '" onclick="cycleRole(' + i + ')">' + roleText
+      + (hint ? '<span class="hint">' + hint + '</span>' : '') + '</span>'
+      + (c.sample ? '<span class="sample-flag">示例</span>' : '')
+      + '</div><div class="txt">' + esc(c.text) + '</div></div>';
+  }).join('');
+
+  // 动作
+  let html = '';
+  if(r.note){
+    html += '<div class="action note"><div class="h">笔记层评论 · 发 1 条</div><div class="v">'
+      + (state.type === 'ask'
+          ? '6岁私教出身的孩子进大课确实容易觉得简单。找他这个水平的少年团，主要看两点：一是有没有按水平分组的团课，二是老师能不能单独给他加点难度。广佛这边多问几家试个课就知道了。'
+          : '（按玩法口径写一句，跟现在一样）')
+      + '<br><em>示意句 · 真跑由 AI 写</em></div></div>';
+  }else{
+    html += '<div class="action none"><div class="h">笔记层评论 · 不发</div><div class="v">这篇不在笔记下面露面。</div></div>';
+  }
+
+  if(r.replies.length){
+    html += '<div class="action reply"><div class="h">回评论 · 回 ' + r.replies.length + ' 人</div><div class="v">'
+      + r.replies.map(c => '· @' + esc(c.name)).join('<br>') + '</div></div>';
+  }else{
+    html += '<div class="action reply"><div class="h">回评论 · 回 0 人</div><div class="v">评论区里没有该回的人。</div></div>';
+  }
+
+  const peersSkipped = COMMENTS.filter(c => c.role === 'peer' && peerFilterOn()).length;
+  html += '<div class="action collect"><div class="h">收进获客清单 · ' + r.collect.length + ' 人</div><div class="v">'
+    + (r.collect.length ? r.collect.map(c => '· @' + esc(c.name)).join('<br>') : '没有该收的人。')
+    + (peersSkipped ? '<br><em>跳过同行 ' + peersSkipped + ' 人</em>' : '') + '</div></div>';
+
+  document.getElementById('actions').innerHTML = html;
+
+  const typeName = TYPES.find(t => t.id === state.type).name;
+  const pick = picked();
+  const pickName = pick ? pbName(pick) : '';
+  const srcName = pbName(state.playbook);
+  const switched = !!pick && pick !== state.playbook;
+
+  document.getElementById('pickLine').innerHTML = !pick
+    ? '这篇判成「<b>' + typeName + '</b>」→ <b>不露面、不收人</b>，没有评论口径可挑。'
+    : switched
+      ? 'AI 从现有 6 套里挑的评论口径：<b>' + pickName + '</b>　≠ 搜它的「' + srcName + '」<br>'
+        + '→ 整篇改按「' + pickName + '」那套说话：轻不轻松、提不提店、同城那列、身份台阶，全跟着它。<br>'
+        + '<span style="color:var(--muted)">次数还记在「' + srcName + '」这一档上 —— 搜它的是谁，就算谁的。</span>'
+      : 'AI 从现有 6 套里挑的评论口径：<b>' + pickName + '</b>　＝ 就是搜它的「' + srcName + '」那一套，照原样走。';
+
+  document.getElementById('decision').innerHTML =
+    '<b>日志会这么写：</b><br>🖊 本篇决定：' + typeName
+    + ' · 口径「' + (pickName || '不露面') + '」'
+    + ' · 笔记层' + (r.note ? '评了 1 条' : '没评')
+    + ' · 回了 ' + r.replies.length + ' 人'
+    + ' · 跳过同行 ' + peersSkipped + ' 人'
+    + ' · 收 ' + r.collect.length + ' 人<br><span style="color:var(--muted);font-size:12.5px">' + r.why + '</span>';
+
+  document.getElementById('typeReason').textContent = TYPES.find(t => t.id === state.type).why
+    + (pick ? '　说话按「' + pickName + '」那套口径。' : '');
+
+  // 改前改后
+  document.getElementById('cmpBody').innerHTML = [
+    row('用哪套评论口径', '没有这一步：从「同城异业」搜出来，整趟就照着「同城异业」走',
+      !pick ? '这篇不露面，没有口径可挑'
+        : switched ? 'AI 挑「' + pickName + '」，整篇换过去（次数仍记「' + srcName + '」）'
+          : 'AI 挑「' + pickName + '」，跟搜它的那套一样'),
+    row('笔记层评论', '发了 1 条：「孩子一多就偷鸡，这个太真实了……」（这句没问题）',
+      r.note ? '发 1 条，直接答他问的那件事' : '不发'),
+    row('回 @twenty_777（up主）', '回了：「能找到孩子上着舒服的地方挺难得的……」',
+      state.type === 'ask' ? '不重复回（笔记层已经答过；他追问才补一句）' : '按上面动作'),
+    row('回 @全舞士（同行）', '<span class="bad">回了：「6岁这个阶段其实不用急着定 breaking 还是 hiphop……」</span>',
+      peerFilterOn() ? '<span class="good">跳过</span>' : '<span class="bad">照旧会回</span>'),
+    row('回 @顺德大雄街舞（同行·揽客）', '<span class="bad">回了：「注重体能和基本功这个方向是对的……」</span>',
+      peerFilterOn() ? '<span class="good">跳过</span>' : '<span class="bad">照旧会回</span>'),
+    row('获客清单', '<span class="bad">+2 人：@顺德大雄街舞、@全舞士（都是同行）</span>',
+      state.clean
+        ? '<span class="good">+0 人；那天误收的两条已清掉</span>'
+        : '<span class="good">+0 人</span>；那天误收的两条还留着')
+  ].join('');
+
+  // 开关文案
+  document.getElementById('swGeneral').classList.toggle('on', state.general);
+  document.getElementById('swGeneralTxt').textContent = state.general
+    ? '现在：所有玩法都拦同行（这篇按「' + pbName(runPb()) + '」走，也拦）'
+    : '现在：只有「同城本业 / 同城异业」两档拦；这篇按「' + pbName(runPb()) + '」走，' + (peerFilterOn() ? '还在两档里，拦' : '不在这两档里，不拦');
+  document.getElementById('swClean').classList.toggle('on', state.clean);
+  document.getElementById('swCleanTxt').textContent = state.clean
+    ? '现在：清掉这两条（只按这两个人精确匹配，不动别的）'
+    : '现在：不清，留着；以后只是不再往里收同行';
+}
+function row(k, before, after){
+  return '<tr><td>' + k + '</td><td>' + before + '</td><td>' + after + '</td></tr>';
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+/* ── 交互 ── */
+function cycleRole(i){
+  const c = COMMENTS[i];
+  if(c.role === 'author' || c.role === 'self') return;
+  c.role = c.role === 'peer' ? 'customer' : 'peer';
+  render();
+}
+function toggle(k){
+  state[k] = !state[k];
+  render();
+}
+function buildChips(){
+  document.getElementById('pbChips').innerHTML = PLAYBOOKS.map(p =>
+    '<div class="chip ' + (state.playbook === p.id ? 'on' : '') + '" onclick="setPb(\'' + p.id + '\')">'
+    + p.name + '<small>' + p.note + '</small></div>').join('');
+  document.getElementById('typeChips').innerHTML = TYPES.map(t =>
+    '<div class="chip ' + (state.type === t.id ? 'on' : '') + '" onclick="setType(\'' + t.id + '\')">'
+    + t.name + '</div>').join('');
+}
+function setPb(id){ state.playbook = id; buildChips(); render(); }
+function setType(id){ state.type = id; buildChips(); render(); }
+
+document.getElementById('noteTitle').textContent = NOTE.title;
+document.getElementById('noteBody').textContent = NOTE.body;
+buildChips();
+render();
+</script>
+</body>
+</html>

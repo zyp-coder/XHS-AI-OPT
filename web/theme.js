@@ -4,8 +4,7 @@
  * 怎么工作：
  *   ① ui.css 里的 --c-brand 一组只是「theme.js 没来得及上色时的兜底」；这里按「当前主题」把同一批变量写到 <html> 的内联样式上。
  *      内联样式优先级最高 ⇒ 任何页面都不用改样式表就能换色，样式表里也不该再出现写死的品牌 hex。
- *   ② 主题值存在 chrome.storage.local 的 ui_theme（在 lib/tenant.js 的 TENANT_SCOPED_KEYS 里：
- *      跟着产品/租户切换，也进加密备份——将来抖音那条线切一套预设就是换个租户）。
+ *   ② 主题值存在 chrome.storage.local 的 ui_theme（本机保存，在设置页「界面主题」里改）。
  *   ③ 同一份值再往 localStorage 镜像一份：那边读是同步的，首帧就能上正确颜色，不然会先闪一下默认黑。
  *   ④ 监听 storage.onChanged：在设置页换了色，已经开着的弹窗 / 字效编辑器 / 内嵌 iframe 立刻跟着变，不用重开。
  *
@@ -17,7 +16,8 @@
 
   var KEY = 'ui_theme';          // chrome.storage.local 里的键
   var CACHE = 'ui_theme_cache';  // localStorage 镜像（只为首帧不闪）
-  var DEFAULT = 'teal';         // 默认走 demo 那套绿（松石青）
+  var CACHE_V = 2;               // 默认档一换就 +1：旧镜像别再拿来上首帧，免得先闪一下老颜色
+  var DEFAULT = 'rose';          // 默认＝小红书红（2026-11-13 起，跟商务文档一套暖红）
 
   // 预设：只写基色，其余档全由基色混出来（各主题的浅底 / 淡边 / hover 深一档观感一致，不用逐个调）
   var PRESETS = [
@@ -27,12 +27,12 @@
     { id: 'violet', name: '电光紫', brand: '#7c3aed', desc: '个性强，深浅都好认' },
     { id: 'magenta', name: '玫红', brand: '#e0218a', desc: '最艳的一档，压得住白底' },
     { id: 'pink', name: '桃粉', brand: '#f472b6', desc: '亮但轻，界面上偏柔' },
-    { id: 'rose', name: '小红书红', brand: '#ff2442', desc: '换主题前的老配色' },
+    { id: 'rose', name: '小红书红', brand: '#E8413C', desc: '默认；跟商务文档同一套暖红' },
     { id: 'orange', name: '活力橙', brand: '#ff6a00', desc: '最抓眼，按钮和数字都跳出来' },
     { id: 'amber', name: '琥珀', brand: '#f59e0b', desc: '暖、亮，主按钮上走黑字' },
     { id: 'lime', name: '青柠', brand: '#84cc16', desc: '最亮的一档，字必须压黑' },
     { id: 'emerald', name: '翡翠绿', brand: '#10b981', desc: '清爽，像效率工具' },
-    { id: 'teal', name: '松石青', brand: '#0d9488', desc: '默认；绿里偏蓝，比翡翠稳（跟 demo 一套）' },
+    { id: 'teal', name: '松石青', brand: '#0d9488', desc: '绿里偏蓝，比翡翠稳，配白底清爽' },
     { id: 'cyan', name: '抖音青', brand: '#0ea5e9', desc: '给抖音那条线留的调子' },
   ];
 
@@ -111,10 +111,15 @@
   }
 
   function readCache() {
-    try { return JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (_) { return null; }
+    try {
+      var o = JSON.parse(localStorage.getItem(CACHE) || 'null');
+      // 老格式 / 老默认档留下的镜像不用：只认当前版本的，否则首帧会闪一下换掉的旧色
+      if (!o || o.v !== CACHE_V || !o.theme) return null;
+      return o.theme;
+    } catch (_) { return null; }
   }
   function writeCache(v) {
-    try { localStorage.setItem(CACHE, JSON.stringify(v)); } catch (_) {}
+    try { localStorage.setItem(CACHE, JSON.stringify({ v: CACHE_V, theme: v })); } catch (_) {}
   }
 
   /** 当前主题值（storage 是唯一的真源；缓存只为首帧） */
@@ -124,7 +129,7 @@
       chrome.storage.local.get(KEY, function (d) {
         var v = d && d[KEY];
         // 没手动选过色就直接用默认档：别拿旧缓存顶——那份缓存只是上一次默认档的镜像，
-        // 默认档一改（石墨黑→松石青），拿它顶就会看着「换了没生效」
+        // 默认档一改（松石青→小红书红），拿它顶就会看着「换了没生效」
         resolve((v && typeof v === 'object') ? v : { preset: DEFAULT, custom: '' });
       });
     });

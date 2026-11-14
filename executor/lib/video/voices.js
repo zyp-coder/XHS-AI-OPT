@@ -1,14 +1,24 @@
 /* 音色清单：面板和扩展共用这一份。
-   n（中文短名）同时是样音文件名（样音/<n>.m4a）和成片配音文件名（配音-<稿子>-<n>.m4a）的一部分，
-   scripts/dev/render_style_film.py 里有一份同样的映射，改这里要同步改那边。
+   n（中文短名）同时是样音文件名（样音/<n>.m4a）和成片配音文件名（配音-<稿子>-<n>.m4a）的一部分。
    字效编辑器「③ 音色」按 d（听感）与 use（适合）铺成一张表：选哪条看这两列，rec 标默认那条。
 
    k 标这声音在哪儿合成：
      doubao ＝ 豆包 2.0（服务器合成，按字数扣额度，客户浏览器拿不到凭据）；
      edge   ＝ 微软免费那条（客户机自己念，不扣字数，要 Edge 浏览器）。
-   豆包念不成（没配凭据 / 额度用完 / 网络）时，出片会自动换回免费那条，不卡住。 */
+   豆包念不成（没配凭据 / 额度用完 / 网络）时，出片会自动换回免费那条，不卡住。
+
+   11-09 起最前面 7 条是抖音/剪映同款的热门口播声；后面 6 条豆包、5 条免费是原有那批，都保留。
+   京腔侃爷 / 广州德哥 / 妹坨洁儿 三条方言是豆包 1.0 音色，这个号还没开通 1.0（只开通了 2.0），
+   现在调会失败退回免费声，所以先不上表；控制台开通「语音合成 1.0」后再加回来。 */
 window.VOICES = {
   list: [
+    { v: 'zh_male_cixingjieshuonan_uranus_bigtts',    n: '磁性解说男声 2.0', k: 'doubao', d: '男声 · 解说腔，稳、有分量 · 抖音/剪映同款', use: '知识、经验、商家口播' },
+    { v: 'zh_male_guanggaojieshuo_uranus_bigtts',     n: '广告解说 2.0',     k: 'doubao', d: '男声 · 带货口播腔，利落 · 剪映同款',     use: '促销、带货、卖点讲解' },
+    { v: 'zh_male_xuanyijieshuo_uranus_bigtts',       n: '悬疑解说 2.0',     k: 'doubao', d: '男声 · 压着讲，有钩子 · 抖音/剪映同款', use: '开头留人、讲故事、案例' },
+    { v: 'zh_female_zhishuaiyingzi_uranus_bigtts',    n: '直率英子 2.0',     k: 'doubao', d: '女声 · 直爽、接地气 · 抖音/剪映同款', use: '老板娘自述、经验分享' },
+    { v: 'zh_female_gujie_uranus_bigtts',             n: '顾姐 2.0',         k: 'doubao', d: '女声 · 中年、可信 · 抖音/剪映同款',    use: '教培、装修、本地生活' },
+    { v: 'zh_female_wenroushunv_uranus_bigtts',       n: '温柔淑女 2.0',     k: 'doubao', d: '女声 · 柔和、清楚 · 剪映同款',         use: '知识、教程、种草' },
+    { v: 'zh_female_jitangmei_uranus_bigtts',         n: '鸡汤妹妹 2.0',     k: 'doubao', d: '女声 · 有情绪、偏治愈 · 抖音同款',     use: '感悟、故事、情感号' },
     { v: 'zh_male_liufei_uranus_bigtts',        n: '刘飞 2.0',     k: 'doubao', d: '男声 · 新闻播报，字正腔圆', use: '知识、干货、正式讲解', rec: true },
     { v: 'zh_male_jieshuoxiaoming_uranus_bigtts', n: '解说小明 2.0', k: 'doubao', d: '男声 · 专题片旁白', use: '教程、案例、知识解说' },
     { v: 'zh_male_ruyaqingnian_uranus_bigtts',  n: '儒雅青年 2.0', k: 'doubao', d: '男声 · 沉稳、有质感', use: '知识、干货、长文讲读' },

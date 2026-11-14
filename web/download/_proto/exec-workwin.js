@@ -126,15 +126,39 @@
     return workWinId;
   }
 
-  /* 往专用窗里开一个页：占位页还在就顶替它；同一地址已开着就切过去并换新票 */
+  /* 判"是不是同一张页"不能看整条网址：宿主页每单都换一次性通行证、还带分段参数，
+     照整条比永远认不中——于是每段新开一张、越攒越多。内部页只认文件名（popup.html 再带上 mode），
+     平台页照旧按地址（去掉 #）。 */
+  function sameTabKey(url) {
+    const s = String(url || '').split('#')[0];
+    let base = '';
+    try { base = chrome.runtime.getURL(''); } catch (_) {}
+    if (base && s.indexOf(base) === 0) {
+      const rest = s.slice(base.length);
+      const file = rest.split('?')[0];
+      if (file !== 'popup.html') return 'ext:' + file;
+      let mode = '';
+      try { mode = new URL(rest, base).searchParams.get('mode') || ''; } catch (_) {}
+      return 'ext:popup.html?mode=' + mode;
+    }
+    return s;
+  }
+
+  /* 往专用窗里开一个页：占位页还在就顶替它；同一张页已开着就切过去并换新票 */
   async function openTab(url, opts) {
     const focus = !(opts && opts.focus === false);
     const winId = await ensureWindow({ focus });
     let tabs = [];
     try { tabs = await chrome.tabs.query({ windowId: winId }); } catch (_) {}
-    const bare = String(url || '').split('#')[0];
-    const same = tabs.find((t) => String(t.url || '').split('#')[0] === bare);
+    const bare = sameTabKey(url);
+    const same = tabs.find((t) => sameTabKey(t.url) === bare);
     if (same) {
+      /* 以前攒下的同款旧页顺手收掉，只留这一张 */
+      for (const t of tabs) {
+        if (t.id !== same.id && sameTabKey(t.url) === bare) {
+          try { await chrome.tabs.remove(t.id); } catch (_) {}
+        }
+      }
       await chrome.tabs.update(same.id, { url, active: focus });
       return await chrome.tabs.get(same.id);
     }

@@ -2,9 +2,7 @@
  * ai-providers.js — AI 服务商/模型清单 + 知识库八分类（单一真源）
  *
  * 消费者：
- *   - settings.js（设置页 → AI 模型配置）      ← 经典 <script>（settings.html）
- *   - popup.js（弹窗内嵌首次设置）             ← 经典 <script>（popup.html）
- *   - wizard.js（首次设置向导）                ← 经典 <script>（wizard.html）
+ *   - popup.js（弹窗内嵌配置）                 ← 经典 <script>（popup.html）
  *   - background.js（知识库分类校验/提示）      ← importScripts
  *
  * 模型条目统一结构：{ value, label }。

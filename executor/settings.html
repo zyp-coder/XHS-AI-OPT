@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <title>智慧运维 — 设置</title>
+  <title>客满来 — 设置</title>
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="settings.css">
   <script src="hand-mode.js"></script>
@@ -15,19 +15,16 @@
     <nav class="sidebar">
       <div class="sidebar-header">
         <span class="logo"><svg class="ic ic-lg"><use href="#i-spark"></use></svg></span>
-        <span>智慧运维 · 设置</span>
+        <span>客满来 · 设置</span>
       </div>
       <ul class="tab-list">
-        <li class="tab-item active" data-tab="tenant"><svg class="ic ic-sm"><use href="#i-building"></use></svg>租户 / 产品</li>
-        <li class="tab-item" data-tab="ai"><svg class="ic ic-sm"><use href="#i-bot"></use></svg>AI 模型配置</li>
-        <li class="tab-item" data-tab="guard"><svg class="ic ic-sm"><use href="#i-shield"></use></svg>账号安全</li>
+        <!-- 账号安全 / 日志统计 2026-11-13 先从侧栏撤下（账本早就不拦事、统计没跑起来）：
+             面板与 lib/account-guard.js 原样留着，往后做「每日复盘」照这页改 -->
         <!-- 拟人化与频率：② 升级版起（随获客开通），归到 获客 → ⚙️ 设置（applyEditionToSettings 里删掉这条侧栏）；
              没开通获客的档（① 基础版 / 自定义包）留在这里兜底，否则那档没地方改节奏 -->
-        <li class="tab-item" data-tab="delays"><svg class="ic ic-sm"><use href="#i-clock"></use></svg>拟人化与频率</li>
+        <li class="tab-item active" data-tab="delays"><svg class="ic ic-sm"><use href="#i-clock"></use></svg>拟人化与频率</li>
         <li class="tab-item" data-tab="theme"><svg class="ic ic-sm"><use href="#i-palette"></use></svg>界面主题</li>
-        <li class="tab-item" data-tab="logs"><svg class="ic ic-sm"><use href="#i-pulse"></use></svg>日志统计</li>
-        <li class="tab-item" data-tab="backup"><svg class="ic ic-sm"><use href="#i-shield"></use></svg>整机备份 / 恢复</li>
-      </ul>
+        </ul>
     </nav>
 
     <!-- 主内容区 -->
@@ -38,163 +35,19 @@
         <summary><svg class="ic ic-sm"><use href="#i-info"></use></svg>免责声明与数据说明<span class="ln-hint">你的数据都存在本机 · 点开看细则</span></summary>
         <div class="ln-body">
           <p><b>免责声明：</b>因使用本工具、操作过于频繁或任何平台原因导致的账号异常、限流或封禁，责任由使用者自担，作者与工具方概不负责。任何自动化都有风险，请自行判断频率与节奏。</p>
-          <p><b>数据说明：</b>你的全部数据——租户配置、知识库、话术、评论/私信同步记录、灌水与回复历史——都保存在<b>本机浏览器本地存储</b>，不会上传到任何云端服务器，也不存在任何外部服务端可以读取；调用 AI 生成内容时，仅将生成所必需的文本发送给你在「AI 模型配置」中自行选择的 AI 服务商。</p>
-          <p><b>加密：</b>AI 密钥、昵称、邮箱、会话与评论正文等敏感字段在本机<b>加密落盘</b>；导出的备份/知识库/AI 客服配置文件由你设置的口令整体加密，换机器导入时输入同一口令即可还原。</p>
-          <p><b>保留期：</b><b>顾客数据</b>（获客清单 / 私信往来 / 评论）自最后一次互动起静默满 <b>90 天</b>自动清除，<b>运行数据</b>（灌水历史 / AI 日志 / 回复流水）满 <b>30 天</b>自动清除；到期即删、不可恢复，成交客户同样按此规则处理。需要长期留存的内容请及时在「整机备份 / 恢复」里加密导出。</p>
+          <p><b>数据说明：</b>你的全部数据——产品配置、知识库、话术、评论/私信同步记录、灌水与回复历史——都保存在<b>本机浏览器本地存储</b>；调用 AI 生成内容时，仅将生成所必需的文本发送给系统使用的 AI 服务。</p>
+          <p><b>加密：</b>昵称、邮箱、会话与评论正文等敏感字段在本机<b>加密落盘</b>；导出的知识库 / AI 客服配置文件由你设置的口令整体加密，换机器导入时输入同一口令即可还原。</p>
+          <p><b>保留期：</b><b>顾客数据</b>（获客清单 / 私信往来 / 评论）自最后一次互动起静默满 <b>90 天</b>自动清除，<b>运行数据</b>（灌水历史 / AI 日志 / 回复流水）满 <b>30 天</b>自动清除；到期即删、不可恢复，成交客户同样按此规则处理。需要长期留存的内容请及时在「账号规划 → 知识库 → 📦 备份」里导出。</p>
         </div>
       </details>
 
-      <!-- ── Tab: 租户/产品 ── -->
-      <section id="tab-tenant" class="tab-panel active">
-        <div class="panel-header">
-          <!-- 这一页的说明挂在问号上（内嵌进弹窗时 applyTenantIntro 改写 data-tip，指到顶栏下拉框） -->
-          <h2>租户 / 产品 <span class="qhelp" tabindex="0" id="tenantIntro" data-tip="一个租户 = 一个产品。切换租户后，产品信息、AI 配置、知识库、话术、提示词、已灌水/已回复记录都会整套切换，彼此彻底隔离。新建的租户是一张白纸（空知识库 / 默认提示词），建完去各 Tab 填这个产品的配置。">?</span></h2>
-        </div>
-        <div class="form-group">
-          <label>新建租户</label>
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="newTenantName" placeholder="产品名称，例：房贷小程序 / 装修工具" maxlength="30" style="flex:1;">
-            <button id="createTenantBtn" class="btn-primary" style="white-space:nowrap;">➕ 新建</button>
-          </div>
-        </div>
-        <div class="form-group">
-          <label>租户列表</label>
-          <div id="tenantList"></div>
-        </div>
-        <div id="tenantSaveMsg" class="save-msg"></div>
-      </section>
-
-      <!-- ── Tab: AI 配置 ── -->
-      <section id="tab-ai" class="tab-panel">
-        <div class="panel-header">
-          <h2>AI 模型配置 <span class="qhelp" tabindex="0" data-tip="配一个 Chat 模型就能用：日常对话、写话术、生成内容都走它。选了提供商后 Base URL 和模型会自动匹配，不用手敲。下面还有一台可选的「备用 / 看图模型」——主模型报错时自动顶上，账号诊断还靠它读你的头像图。">?</span></h2>
-        </div>
-        <div class="form-group" style="border-top:1px solid #eee;padding-top:8px;margin-top:8px;">
-          <label class="section-label" style="font-weight:700;color:#333;display:block;margin-bottom:2px;">🤖 Chat 模型（日常对话 / 回复）</label>
-        </div>
-        <div class="form-group">
-          <label>API Key <span class="req">*</span><span class="badge-req">必配</span></label>
-          <div class="input-eye-wrap">
-            <input type="password" id="apiKey" placeholder="sk-xxxxxxxxxxxxxxxx" autocomplete="off">
-            <button class="eye-btn" id="toggleApiKey" title="显示/隐藏">👁</button>
-          </div>
-        </div>
-        <div class="form-group">
-          <label>API 提供商</label>
-          <select id="apiProvider">
-            <option value="deepseek">DeepSeek</option>
-            <option value="ark">火山方舟 Coding Plan</option>
-            <option value="openai">OpenAI</option>
-            <option value="qwen">通义千问（阿里云）</option>
-            <option value="siliconflow">硅基流动 SiliconFlow</option>
-            <option value="qianfan">百度千帆 Qianfan</option>
-            <option value="gemini">Google Gemini（免费）</option>
-            <option value="openrouter">OpenRouter（免费路由）</option>
-            <option value="groq">Groq（免费快）</option>
-            <option value="zhipu">智谱 GLM（免费）</option>
-            <option value="custom">自定义（手动填写）</option>
-          </select>
-        </div>
-        <div class="form-group" id="customBaseUrlGroup" style="display:none">
-          <label>自定义 API Base URL</label>
-          <input type="text" id="apiBaseUrlCustom" placeholder="https://your-api.com/v1">
-        </div>
-        <div class="form-group">
-          <label>模型 <span class="qhelp" tabindex="0" data-tip="日常使用选「Chat 模型（非推理）」即可：快、便宜、稳定。「推理模型」思考深但慢、费 token，一般用不上。">?</span></label>
-          <select id="apiModel">
-            <!-- 由 JS 根据提供商动态填充 -->
-          </select>
-        </div>
-        <div class="form-row">
-          <div class="form-group" style="flex:1">
-            <label>Temperature（创造性）</label>
-            <select id="temperature">
-              <option value="0">0 — 最严谨（适合专业回复）</option>
-              <option value="0.3">0.3 — 偏严谨</option>
-              <option value="0.5">0.5 — 平衡</option>
-              <option value="0.7">0.7 — 偏创意</option>
-              <option value="0.8" selected>0.8 — 较有创意（推荐）</option>
-              <option value="1.0">1.0 — 高创意</option>
-              <option value="1.2">1.2 — 非常发散</option>
-              <option value="1.5">1.5 — 极度发散</option>
-              <option value="2.0">2.0 — 最大随机</option>
-            </select>
-          </div>
-          <div class="form-group" style="flex:1">
-            <label>Max Tokens</label>
-            <select id="maxTokens">
-              <option value="500">500（短回复）</option>
-              <option value="1000">1000</option>
-              <option value="1500">1500</option>
-              <option value="2000" selected>2000（推荐）</option>
-              <option value="3000">3000</option>
-              <option value="4000">4000</option>
-              <option value="6000">6000（长文）</option>
-              <option value="8000">8000（超长）</option>
-            </select>
-          </div>
-        </div>
-        <!-- ── 备用 / 看图模型（主模型失败自动顶上 + 诊断看头像，可选） ── -->
-        <details class="adv-block" style="border-top:1px solid #eee;padding-top:12px;margin-top:18px;">
-          <summary style="cursor:pointer;font-weight:700;font-size:13px;color:#333;">🛟 备用 / 看图模型（高级 · 可选）<span class="qhelp" tabindex="0" data-tip="一台备胎干两件事：① 主模型报错时自动顶上（鉴权失败/余额不足/限流/断网/服务端错误都会自动改用这里重试一次，内容为空之类的问题不会切）；② 给账号诊断读你的头像图（「账号规划 → 基础配置」抓主页后，由它从视觉角度评头像；不配就跳过这段文字建议）。⚠️ 要读图就得选支持图片输入（能看图）的模型，例：通义千问 qwen-vl 系列 / OpenAI gpt-4o；只当备胎用的话，选任意便宜的即可。留空＝不启用备用。">?</span><span style="font-weight:400;color:#999;font-size:11px;">　默认不用管</span></summary>
-          <div class="form-group">
-            <label>备用 API Key</label>
-            <div class="input-eye-wrap">
-              <input type="password" id="fallbackApiKey" placeholder="sk-xxxxxxxxxxxxxxxx（可选）" autocomplete="off">
-              <button class="eye-btn" id="toggleFallbackApiKey" title="显示/隐藏">👁</button>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>备用 API 提供商</label>
-            <select id="fallbackApiProvider">
-              <option value="deepseek">DeepSeek</option>
-              <option value="ark">火山方舟 Coding Plan</option>
-              <option value="openai">OpenAI</option>
-              <option value="qwen">通义千问（阿里云）</option>
-              <option value="siliconflow">硅基流动 SiliconFlow</option>
-              <option value="qianfan">百度千帆 Qianfan</option>
-              <option value="gemini">Google Gemini（免费）</option>
-              <option value="openrouter">OpenRouter（免费路由）</option>
-              <option value="groq">Groq（免费快）</option>
-              <option value="zhipu">智谱 GLM（免费）</option>
-              <option value="custom">自定义（手动填写）</option>
-            </select>
-          </div>
-          <div class="form-group" id="fallbackCustomBaseUrlGroup" style="display:none">
-            <label>备用自定义 API Base URL</label>
-            <input type="text" id="fallbackApiBaseUrlCustom" placeholder="https://your-api.com/v1">
-          </div>
-          <div class="form-group">
-            <label>备用模型</label>
-            <select id="fallbackApiModel"></select>
-          </div>
-        </details>
-
-        <div class="btn-row">
-          <button class="btn-primary" id="saveAiBtn">保存 AI 配置</button>
-          <button class="btn-secondary" id="testAiBtn">🔌 测试连接</button>
-        </div>
-        <div id="aiSaveMsg" class="save-msg"></div>
-        <div id="testResult" class="test-result" style="display:none"></div>
-      </section>
-
-      <!-- ── Tab: 账号安全（🛡 行为层加固：总挡位 / 额度墙 / 静默期 / 单休 / 体检卡）── -->
-      <!-- 与「拟人化与频率」页各管各的：那边管每一步停多久，这边管一天能干多少、什么时候不许干 -->
+      <!-- ── Tab: 账号安全（🛡 只讲什么时候不跑 / 今天实际干了多少 / 体检记录；每日额度 2026-11-09 已全删）── -->
+      <!-- 与「拟人化与频率」页各管各的：那边管每一步停多久，这边管什么时候不许干 -->
       <section id="tab-guard" class="tab-panel">
         <div class="panel-header">
-          <h2>🛡 账号安全 · 这一天怎么动、什么时候不跑 <span class="qhelp" tabindex="0" data-tip="把一天所有自动化按总账封顶（保守 / 谨慎 / 正常），加静默期、每周单休、干歇节拍——管的是执行节奏，不碰稿子本身。所有功能（灌水 / 获客 / 截流 / 日常浏览 / 私信 / 发布台）跑之前都过这一道闸。">?</span></h2>
+          <h2>🛡 账号安全 · 什么时候不跑、今天实际干了多少 <span class="qhelp" tabindex="0" data-tip="静默期 21:00–09:00、早上随机等一会儿再开工、发笔记前后留空——这些都是公网在判。这里只给你看今天实际做了多少（只记账，不设每天上限）和平台警告的记录。所有功能（灌水 / 获客 / 截流 / 日常浏览 / 私信 / 发布台）跑之前都过这一道闸。">?</span></h2>
         </div>
         <div id="guardBody" style="padding:0 12px 12px;"></div>
-      </section>
-
-      <!-- ── Tab: 备份 / 恢复 ── -->
-      <section id="tab-backup" class="tab-panel">
-        <div class="panel-header">
-          <h2>整机备份 / 恢复</h2>
-          <!-- 这一行是两条备份路的互指（与「诊断&配置 → 知识库 → 📦 备份」成对），别收进问号 -->
-          <p style="font-size:12px;color:#888;margin-top:6px;">只想存/搬<b>某一个产品</b>的账号资料（问卷 + 人设 + 卖点 + 知识库 + 内容规划，<b>不含 AI Key</b>）→ 用「账号规划 → 知识库 → 📦 备份」。</p>
-        </div>
-        <div id="backupBody" style="padding:12px;"></div>
       </section>
 
       <!-- ── Tab: 日志统计 ── -->
@@ -217,7 +70,7 @@
       <!-- 拟人化与频率（全系统一套口径）：节奏/停留存 delay_config，灌水上限存 note_trend_config，默认全 0 = 最快。
            入口：已开通获客的档在 获客 → ⚙️ 设置（弹窗内嵌的 #delays）；其余档走左侧这条侧栏。
            私信/触达场合的渠道基调与成交引导 2026-09-25 拆出去，归 线索 → 任务配置（#tab-leadtask） -->
-      <section id="tab-delays" class="tab-panel">
+      <section id="tab-delays" class="tab-panel active">
         <div class="panel-header">
           <h2>🤖 拟人化与频率 <span class="qhelp" tabindex="0" data-tip="这页只有 一个旋钮：挡位——拖到哪档就是哪档的节奏，拖完即生效（不用点保存），评论灌水/回复、私信(DM)发送、通知页获取与回复、消息/会话读取都按它走。挡位只管「每一步停多久 / 隔多久」，不管「一天能跑多少」：灌水上限、防重复冷却、每一步停留这些细项都按稳妥值内置好了，真要逐项改才点下面的「⚙️ 高级配置」。">?</span></h2>
         </div>
@@ -233,11 +86,10 @@
           <div id="delayPresetDesc" style="font-size:12px;color:#555;"></div>
           <div style="margin-top:10px;font-size:13px;">
             ｜ 预计灌完 <b id="delayPresetEst" style="color:var(--c-danger);"></b>
-            ｜ 每轮处理 <span id="delayPresetRound" style="font-weight:600;color:#1f6feb;">不限</span>
           </div>
           <!-- 这一行是指路（回归脚本按 inner_text 认「关键词池 / 灌水历史」），别收进问号 -->
           <div style="font-size:11px;color:#999;margin-top:8px;line-height:1.7;">
-            每轮跑几篇、多久不重复、扫哪些词（关键词池）在下面的「⚙️ 高级配置」里；灌水历史在「🎯 获客 → 笔记池」页尾的折叠块。
+            每轮跑几篇、多久不重复、扫哪些词（关键词池）在下面的「⚙️ 高级配置」里；灌水历史在「🎯 获客 → 复盘」页尾的折叠块。
           </div>
         </div>
 
@@ -283,7 +135,7 @@
                 <input type="number" id="ntScanIntervalMin" min="5" max="240" style="width:100%;padding:6px 8px;font-size:13px;border:1px solid #ddd;border-radius:4px;margin-top:4px;">
               </div>
             </div>
-            <p style="font-size:11px;color:#888;margin:8px 0 0;">扫哪些词、每类怎么搜（最新 / TOP 各排序 / 本地 / 求助）在「🎯 获客 → ⚙️ 任务配置 · 📚 关键词池」里勾；灌水历史在「🎯 获客 → 笔记池」页尾的折叠块里。</p>
+            <p style="font-size:11px;color:#888;margin:8px 0 0;">扫哪些词、每类怎么搜（最新 / TOP 各排序 / 本地 / 求助）在「🎯 获客 → ⚙️ 任务配置 · 📚 关键词池」里勾；灌水历史在「🎯 获客 → 复盘」页尾的折叠块里。</p>
           </div>
 
           <h3 style="font-size:14px;font-weight:600;margin:18px 0 8px;">⏱ 各环节停留 / 间隔 <span class="qhelp" tabindex="0" data-tip="每项都是「最小 至 最大」区间（毫秒），执行时在区间内随机取值，节奏更自然。默认 = 最低值（能跑通的最快值）；建议直接用主页面的挡位套一组，个别项再微调。">?</span></h3>

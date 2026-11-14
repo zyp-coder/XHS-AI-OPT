@@ -344,6 +344,16 @@ window.AutoWaterApp = (function () {
     }
   }
 
+  /* 新一轮开始先把上一轮的名单清空——机器人只认这一轮真搜出来的结果 */
+  function clearNoteList(hint) {
+    try {
+      var nl = document.getElementById('noteList');
+      if (nl) nl.innerHTML = '';
+      var rc = document.getElementById('resultsCount');
+      if (rc) rc.textContent = hint || '';
+    } catch (_) {}
+  }
+
   /* 选定某个关键词为“当前要搜的词”并立刻搜「当前类型」这一类（一次只搜这一个动作）
      队列执行器会传 (idx, 类型)：只搜「这个词 × 这一类」，返回 {ok} 供它判定下一步 */
   async function useKeyword(idx, scenario, passId) {
@@ -364,8 +374,16 @@ window.AutoWaterApp = (function () {
       if (only) opt.kw = list[idx];  // ★ 队列点单：词要精确命中（后台不顺延到别的词）
       /* 拆行后队列点单到「第几次搜索」：只跑这一种筛选（top:likes / pain:求推荐…） */
       if (passId) opt.passId = String(passId);
+      /* ★ 这一轮开始时先把界面名单复位：不清的话机器人会照着上一轮的旧名单去点新词的页面，
+         一篇都点不到，还报成「这次搜索的结果里没有这篇了」（2026-11-05 实锤）。
+         渲染开关也要复位，否则新一轮的结果永远不会画出来。 */
+      foundNotes = [];
+      resultsRendered = false;
+      noteOpened = false;
+      clearNoteList('正在搜「' + (list[idx] || '') + '」，等结果…');
       var r = await sendMsg('searchNotes', opt);
       if (!r.ok) { showError(r.error || '搜索启动失败'); return { ok: false, error: r.error || '搜索启动失败' }; }
+      if (r.keyword && r.keyword !== list[idx]) clearNoteList('正在搜「' + r.keyword + '」，等结果…');
       await loadKwList();
       showPanel('searching');
       if (r.ordered) refreshStatus();
@@ -383,6 +401,10 @@ window.AutoWaterApp = (function () {
     var only = scenario ? String(scenario) : 'highv';
     var nm = label || url;
     try {
+      foundNotes = [];
+      resultsRendered = false;
+      noteOpened = false;
+      clearNoteList('正在扒「' + nm + '」的主页，等结果…');
       var r = await sendMsg('searchNotes', { profile: String(url || ''), label: nm, scenario: only, force: true });
       if (!r.ok) { showError(r.error || '主页扫描启动失败'); return { ok: false, error: r.error || '主页扫描启动失败' }; }
       showPanel('searching');
@@ -546,7 +568,7 @@ window.AutoWaterApp = (function () {
             ' title="' + (note.watered ? '该笔记已灌水' : '打开笔记并在右侧加载评论') + '">' +
             (note.watered ? '✅ 已灌水' : '🔗 打开') +
           '</button>' +
-          '<button class="btn btn-sm btn-del-note" title="从这份搜索结果里删掉这一篇（只动列表：笔记池、灌水记录都不动）">🗑</button>' +
+          '<button class="btn btn-sm btn-del-note" title="从这份搜索结果里删掉这一篇（只动列表：复盘、灌水记录都不动）">🗑</button>' +
         '</div>';
 
       // 🔗 打开笔记按钮

@@ -16,12 +16,29 @@
 import { randomBytes } from 'node:crypto';
 
 export const DOUBAO_VOICES = [
+  { id: 'zh_male_cixingjieshuonan_uranus_bigtts', name: '磁性解说男声 2.0' },
+  { id: 'zh_male_guanggaojieshuo_uranus_bigtts', name: '广告解说 2.0' },
+  { id: 'zh_male_xuanyijieshuo_uranus_bigtts', name: '悬疑解说 2.0' },
+  { id: 'zh_female_zhishuaiyingzi_uranus_bigtts', name: '直率英子 2.0' },
+  { id: 'zh_female_gujie_uranus_bigtts', name: '顾姐 2.0' },
+  { id: 'zh_female_wenroushunv_uranus_bigtts', name: '温柔淑女 2.0' },
+  { id: 'zh_female_jitangmei_uranus_bigtts', name: '鸡汤妹妹 2.0' },
   { id: 'zh_male_liufei_uranus_bigtts', name: '刘飞 2.0' },
   { id: 'zh_male_jieshuoxiaoming_uranus_bigtts', name: '解说小明 2.0' },
   { id: 'zh_male_ruyaqingnian_uranus_bigtts', name: '儒雅青年 2.0' },
   { id: 'zh_female_zhixingnv_uranus_bigtts', name: '知性女声 2.0' },
   { id: 'zh_male_kailangdidi_uranus_bigtts', name: '开朗弟弟 2.0' },
   { id: 'zh_female_wenrouxiaoya_uranus_bigtts', name: '温柔小雅 2.0' },
+  /* 11-10 加的 9 条「像真人、有底气、专业」——与 web/lib/video/voices.js 同步 */
+  { id: 'zh_male_silang_uranus_bigtts', name: '四郎 2.0' },
+  { id: 'zh_male_baqiqingshu_uranus_bigtts', name: '霸气青叔 2.0' },
+  { id: 'zh_male_yuanboxiaoshu_uranus_bigtts', name: '渊博小叔 2.0' },
+  { id: 'zh_male_shenyeboke_uranus_bigtts', name: '深夜播客 2.0' },
+  { id: 'zh_male_gaolengchenwen_uranus_bigtts', name: '高冷沉稳 2.0' },
+  { id: 'zh_male_dongfanghaoran_uranus_bigtts', name: '东方浩然 2.0' },
+  { id: 'zh_male_ruyayichen_uranus_bigtts', name: '儒雅逸辰 2.0' },
+  { id: 'zh_male_wennuanahu_uranus_bigtts', name: '温暖阿虎 2.0' },
+  { id: 'zh_female_qinqienv_uranus_bigtts', name: '亲切女声 2.0' },
 ];
 const VOICE_IDS = new Set(DOUBAO_VOICES.map(v => v.id));
 

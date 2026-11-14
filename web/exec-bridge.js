@@ -1359,6 +1359,10 @@
   function buildRound(j) {
     const a = roundAnchor(j);
     const prog = readProgress(j && j.reports);
+    /* 这一趟的整批名单（2026-11-14）：机灵人搜完就报上来，网页一次铺满整张表。
+       老执行器没有这一份，照旧按日志一篇篇长。 */
+    const plan = (j && j.bench && j.bench.plan && Array.isArray(j.bench.plan.notes))
+      ? j.bench.plan : null;
     /* 本机手点开的这趟没有队单：10 分钟内有回执、最后一句不是收尾＝还在跑（暂停也算） */
     const localLive = !a.live && !!prog.lastAt && !prog.ended && (Date.now() - prog.lastAt < 10 * 60000);
     const today = dayKey(new Date());
@@ -1374,6 +1378,7 @@
     const out = {
       live: !!a.live || localLive, one: a.one, cards: [], head: null, summary: null, end: [], misc: [],
       found: 0, comments: 0, collected: 0, startTm: '', endTm: '', hasAny: lines.length > 0,
+      plan: plan, planLive: !!(plan && plan.live),
     };
     const seen = new Set();
     let card = null;
@@ -1475,6 +1480,13 @@
     if (!out.startTm && a.one) out.startTm = hhmm(a.one.createdAt) || '';
     if (!out.endTm && a.done) out.endTm = hhmm(a.done.doneAt) || '';
     if (!out.comments && out.summary) out.comments = out.summary.comments || 0;
+    /* 名单那一份到了：抬头 / 篇数用它补齐，哪怕日志被挤掉了也照铺 */
+    if (plan) {
+      if (!out.head && plan.k) out.head = { seq: Number(plan.seq) || 0, kind: '搜索', kw: plan.k };
+      if (!out.found) out.found = Number(plan.total) || plan.notes.length;
+      if (!out.hasAny) out.hasAny = true;
+      if (plan.live) out.live = true;
+    }
     return out;
   }
 
@@ -1538,7 +1550,9 @@
     if (benchMode !== 'rec') { recSig = ''; return; }   // 点开一篇之后这块让给评论视图
     const sig = JSON.stringify([!!h.paired, !!h.online, h.lastSeen || 0, r.live,
       r.one ? r.one.id + '|' + r.one.state + '|' + (r.one.doneAt || 0) : '', r.hasAny,
-      r.cards, r.head, r.summary, r.end, r.misc, r.found, r.comments, r.collected, r.startTm, r.endTm]);
+      r.cards, r.head, r.summary, r.end, r.misc, r.found, r.comments, r.collected, r.startTm, r.endTm,
+      r.plan ? [r.plan.at, r.plan.live, r.plan.notes.length,
+        r.plan.notes.filter((n) => n.st !== 'wait').map((n) => n.st + n.c + n.cc).join('')] : '']);
     if (sig === recSig) return;
     recSig = sig;
 
@@ -1555,6 +1569,18 @@
     if (h.paired && !h.online && r.hasAny) {
       add(mk('div', 'offline-tip', '🖐 执行器没回话，下面是它最后一次回的'
         + (h.lastSeen ? '（' + hhmm(h.lastSeen) + '）' : '') + '——等它那台电脑上的执行器连回来，这里会接着长。'));
+    }
+
+    /* 名单已经报上来、但还没搜到笔记：说清是在搜还是没搜到，别摆「今天还没跑过」 */
+    if (r.plan && !r.plan.notes.length) {
+      const box = mk('div', 'r-empty');
+      box.appendChild(mk('div', 'ic', r.planLive ? '🔎' : '📭'));
+      box.appendChild(mk('div', 't', r.planLive ? '正在搜「' + (r.plan.k || '这个词') + '」' : '这一趟没搜到笔记'));
+      box.appendChild(mk('div', 's', r.planLive
+        ? '搜出名单就一次铺满整张表，不用等一篇篇打开。'
+        : (r.plan.why ? '原因：' + r.plan.why : '搜完是空名单，换下一项或看看词/属地。')));
+      add(box);
+      return;
     }
 
     if (!r.hasAny) {
@@ -1579,41 +1605,81 @@
       ? r.startTm + (r.live ? ' – 现在' : (r.endTm && r.endTm !== r.startTm ? ' – ' + r.endTm : ''))
       : (r.live ? '正在跑' : '');
     head.appendChild(document.createTextNode('这一趟：' + (span ? span + ' · ' : '')));
-    if (r.head) head.appendChild(mk('span', 'r-kw', r.head.kind + ' × 「' + r.head.kw + '」'));
+    if (r.head) head.appendChild(mk('span', 'r-kw', (r.head.seq ? '第 ' + r.head.seq + ' 次' : r.head.kind) + ' × 「' + r.head.kw + '」'));
+
+    /* 名单这一份：抬头把总数 / 已看 / 跳过 / 待看 / 评论 / 收人一次报清 */
+    const planNotes = r.plan ? r.plan.notes : null;
+    const snaps = (j && Array.isArray(j.noteSnaps)) ? j.noteSnaps : [];
     const bits = [];
-    if (r.found) bits.push('搜到 ' + r.found + ' 篇');
-    if (r.comments) bits.push('评论 ' + r.comments + ' 条');
-    if (r.collected) bits.push('收进清单 ' + r.collected + ' 人');
+    let planComments = 0, planPeople = 0, nDone = 0, nSkip = 0, nWait = 0, nRun = 0;
+    if (planNotes) {
+      const seen = new Set();
+      planNotes.forEach((pn) => {
+        const st = String(pn.st || 'wait');
+        if (st === 'done' || st === 'err') nDone++;
+        else if (st === 'skip') nSkip++;
+        else if (st === 'run') nRun++;
+        else nWait++;
+        planComments += Number(pn.c) || 0;
+        const snap = planSnapOf(pn, snaps);
+        const card = planCardOf(pn, r.cards, snap);
+        if (card) recInfo(card).people.forEach((w) => { if (!seen.has(w)) { seen.add(w); planPeople++; } });
+      });
+      bits.push('名单 ' + planNotes.length + ' 篇');
+      if (nRun) bits.push('已看 ' + nDone + ' · 正在看 ' + nRun);
+      else bits.push('已看 ' + nDone);
+      if (nSkip) bits.push('跳过 ' + nSkip);
+      if (nWait) bits.push('待看 ' + nWait);
+      if (planComments) bits.push('评论 ' + planComments + ' 条');
+      if (planPeople) bits.push('收进清单 ' + planPeople + ' 人');
+      if (r.plan && !r.plan.live) bits.push('这一趟跑完了');
+    } else {
+      if (r.found) bits.push('搜到 ' + r.found + ' 篇');
+      if (r.comments) bits.push('评论 ' + r.comments + ' 条');
+      if (r.collected) bits.push('收进清单 ' + r.collected + ' 人');
+    }
     if (bits.length) head.appendChild(mk('span', 'r-side', bits.join(' · ')));
 
-    /* 一篇一行：表格只放看得懂的五样；细节（评论全文 / 收进谁 / 备好的话 / 机器那几句）点行展开 */
-    const cards = r.cards.slice(0, REC_LIMIT);
+    /* 一篇一行：名单到了就整张铺满（状态跟着跑）；老执行器没名单，照旧按日志一篇篇长 */
     const tw = add(mk('div', 'rtab-wrap'));
     const tab = mk('table', 'rtab');
     const cg = mk('colgroup');
-    ['33%', '28%', '10%', '15%', '8%', '64px'].forEach((w) => {
-      const col = mk('col');
-      col.style.width = w;
-      cg.appendChild(col);
-    });
+    (planNotes ? ['36%', '9%', '25%', '10%', '10%', '64px'] : ['33%', '28%', '10%', '15%', '8%', '64px'])
+      .forEach((w) => {
+        const col = mk('col');
+        col.style.width = w;
+        cg.appendChild(col);
+      });
     tab.appendChild(cg);
     const thead = mk('thead');
     const htr = mk('tr');
-    ['笔记', '我发了什么', '收进清单', '状态', '时间', ''].forEach((t) => htr.appendChild(mk('th', '', t)));
+    (planNotes ? ['笔记', '评论区', '结果', '收进清单', '时间', ''] : ['笔记', '我发了什么', '收进清单', '状态', '时间', ''])
+      .forEach((t) => htr.appendChild(mk('th', '', t)));
     thead.appendChild(htr);
     tab.appendChild(thead);
     const tbody = mk('tbody');
-    const rfail = roundFail(r);
-    const lastFull = r.cards[r.cards.length - 1];
-    cards.forEach((c, i) => {
-      const isNow = r.live && i === r.cards.length - 1 && !r.summary;
-      tbody.appendChild(recRow(c, i, isNow, c === lastFull ? rfail : ''));
-    });
+    let overTip = '';
+    if (planNotes) {
+      const cap = 200;
+      planNotes.slice(0, cap).forEach((pn) => {
+        const snap = planSnapOf(pn, snaps);
+        const card = planCardOf(pn, r.cards, snap);
+        tbody.appendChild(planRow(pn, pn.i, r, snap, card));
+      });
+      if (planNotes.length > cap) overTip = '这一趟还有 ' + (planNotes.length - cap) + ' 篇没铺上来（一屏最多 ' + cap + ' 篇）';
+    } else {
+      const cards = r.cards.slice(0, REC_LIMIT);
+      const rfail = roundFail(r);
+      const lastFull = r.cards[r.cards.length - 1];
+      cards.forEach((c, i) => {
+        const isNow = r.live && i === r.cards.length - 1 && !r.summary;
+        tbody.appendChild(recRow(c, i, isNow, c === lastFull ? rfail : ''));
+      });
+      if (r.cards.length > REC_LIMIT) overTip = '这一趟还有 ' + (r.cards.length - REC_LIMIT) + ' 篇没铺上来（一屏最多 ' + REC_LIMIT + ' 篇）';
+    }
     tab.appendChild(tbody);
     tw.appendChild(tab);
-    if (r.cards.length > REC_LIMIT) {
-      add(mk('div', 'offline-tip', '这一趟还有 ' + (r.cards.length - REC_LIMIT) + ' 篇没铺上来（一屏最多 ' + REC_LIMIT + ' 篇）'));
-    }
+    if (overTip) add(mk('div', 'offline-tip', overTip));
 
     /* 收尾：为什么停 */
     if (r.end.length) {
@@ -1784,6 +1850,147 @@
     if (isNow) box.appendChild(elem('div', 'drow', '⏳ 这篇还在看评论区（约 15~90 秒）…跑完这趟会就地变成记录'));
     if (!info.sent && !info.people.length && !(c.rows || []).length && !stopFail) {
       box.appendChild(elem('div', 'rdet-v mute', '这篇没留下明细'));
+    }
+    return box;
+  }
+
+  /* ── 整批名单的表格（2026-11-14）：开局就铺满，状态跟着执行器跑 ──
+     名单由执行器报上来（bench.plan）；逐篇的评论数/决定从 noteSnaps 里对回来。 */
+  function planSnapOf(pn, snaps) {
+    if (!Array.isArray(snaps)) return null;
+    const t = String(pn.t || '');
+    for (let i = snaps.length - 1; i >= 0; i--) {
+      const s = snaps[i];
+      if (!s) continue;
+      if (pn.id && s.id && s.id === pn.id) return s;
+      const st = String(s.title || '');
+      if (t && st && (st === t || st.startsWith(t) || t.startsWith(st.slice(0, 20)))) return s;
+    }
+    return null;
+  }
+  function planCardOf(pn, cards, snap) {
+    const mine = String(pn.t || '');
+    const snapT = String((snap && snap.title) || '');
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i], ct = String(c.title || '');
+      if (!ct) continue;
+      if (mine && (ct === mine || ct === mine.slice(0, 30) || mine.startsWith(ct))) return c;
+      if (snapT && (ct === snapT || ct === snapT.slice(0, 30) || snapT.startsWith(ct))) return c;
+    }
+    return null;
+  }
+  function planStat(pn, snap, card, live) {
+    const st = String(pn.st || 'wait');
+    if (st === 'run') return live ? { cls: 'run', text: '正在看评论区' } : { cls: 'warn', text: '跑到一半断了' };
+    if (st === 'skip') return { cls: 'warn', text: '跳过' + (pn.why ? ' · ' + pn.why : '') };
+    if (st === 'err') return { cls: 'warn', text: '没跑成' + (pn.why ? ' · ' + pn.why : '') };
+    if (st === 'wait') return { cls: 'none', text: '排队中' };
+    const sent = Number((snap && snap.sent) || pn.c || 0);
+    if (sent > 0) return { cls: 'ok', text: '已发评论' };
+    const dec = String((snap && snap.decide) || pn.dec || '').replace(/^不评[：:]\s*/, '');
+    if (dec) return { cls: 'none', text: dec.slice(0, 24) };
+    const people = card ? recInfo(card).people.length : 0;
+    if (people > 0) return { cls: 'ok', text: '收进 ' + people + ' 人' };
+    return { cls: 'none', text: '没发评论' };
+  }
+  function planComment(pn, snap) {
+    const st = String(pn.st || 'wait');
+    if (st === 'wait') return { text: '排队中', mute: true };
+    if (st === 'skip' || st === 'err') return { text: '没打开', mute: true };
+    const cc = Number(pn.cc == null ? -1 : pn.cc);
+    if (cc >= 0) return { text: cc + ' 条', mute: false };
+    if (snap) {
+      if (snap.readErr) return { text: '没读到', mute: true };
+      if (snap.totalComments != null) return { text: Number(snap.totalComments) + ' 条', mute: false };
+    }
+    if (st === 'run') return { text: '读评论区…', mute: true };
+    return { text: '—', mute: true };
+  }
+  function planRow(pn, i, r, snap, card) {
+    const live = !!r.planLive;
+    const st = planStat(pn, snap, card, live);
+    const cm = planComment(pn, snap);
+    const key = String(pn.id || pn.t || ('#' + i));
+    const open = recOpen === key;
+    const info = card ? recInfo(card) : { people: [] };
+    const isNow = String(pn.st || '') === 'run' && live;
+    const frag = document.createDocumentFragment();
+
+    const tr = elem('tr', 'note-row' + (isNow ? ' is-now' : '')
+      + (st.cls === 'warn' ? ' is-warn' : '') + (open ? ' is-open' : ''));
+    tr.onclick = (e) => {
+      if (e.target && e.target.closest && e.target.closest('.rc-open')) return;
+      recOpen = open ? '' : key;
+      recSig = '';
+      if (lastBenchJ) renderRecord(lastBenchJ);
+    };
+
+    const t1 = elem('td', 'rc-nt');
+    t1.appendChild(elem('span', 'rc-caret', '▶'));
+    t1.appendChild(elem('span', 'rc-idx', pn.i + '/' + (r.plan.total || r.plan.notes.length)));
+    const tt = elem('span', 'rc-tt', pn.t || '（这篇没报标题）');
+    tt.title = pn.t || '';
+    t1.appendChild(tt);
+
+    const t2 = elem('td', 'rc-cm' + (cm.mute ? ' mute' : ''), cm.text);
+    const t3 = elem('td');
+    const pill = t3.appendChild(elem('span', 'rpill ' + st.cls));
+    pill.appendChild(elem('span', 'dot'));
+    pill.appendChild(document.createTextNode(st.text));
+
+    const t4 = elem('td', 'rc-ppl' + (info.people.length ? '' : ' mute'));
+    if (info.people.length) {
+      t4.appendChild(elem('b', '', String(info.people.length)));
+      t4.appendChild(document.createTextNode(' 人'));
+    } else t4.textContent = (pn.st === 'done' || pn.st === 'run') ? '0 人' : '—';
+
+    const t5 = elem('td', 'rc-time', String(pn.tm || '').slice(0, 5));
+
+    const t6 = elem('td', 'rc-go');
+    if (pn.t) {
+      const btn = t6.appendChild(elem('button', 'rc-open', '打开'));
+      btn.type = 'button';
+      btn.dataset.title = pn.t;
+      btn.title = '让执行器在它那台电脑上打开这一篇（接着可以点「评论刷新」）';
+    }
+
+    [t1, t2, t3, t4, t5, t6].forEach((td) => tr.appendChild(td));
+    frag.appendChild(tr);
+
+    if (open) {
+      const dtr = elem('tr', 'det');
+      const td = dtr.appendChild(elem('td'));
+      td.colSpan = 6;
+      if (card) td.appendChild(recDetail(card, recInfo(card), isNow, ''));
+      else td.appendChild(planDetail(pn, snap));
+      frag.appendChild(dtr);
+    }
+    return frag;
+  }
+  function planDetail(pn, snap) {
+    const box = elem('div', 'rdet');
+    const row = (k, text, cls) => {
+      const r1 = elem('div', 'rdet-row');
+      r1.appendChild(elem('div', 'rdet-k', k));
+      r1.appendChild(elem('div', 'rdet-v' + (cls || ''), text));
+      box.appendChild(r1);
+    };
+    if (snap) {
+      row('评论区', snap.totalComments != null
+        ? ('读到 ' + Number(snap.totalComments) + ' 条评论' + (snap.readErr ? '（' + snap.readErr + '）' : ''))
+        : '还没读到', snap.totalComments == null ? ' mute' : '');
+      if (snap.decide) row('本篇决定', snap.decide);
+      if (snap.reason) row('原因', snap.reason);
+      if (snap.noteReview && (snap.noteReview.verdict || snap.noteReview.action)) {
+        row('笔记结论', [snap.noteReview.matched, snap.noteReview.verdict, snap.noteReview.action].filter(Boolean).join(' · '));
+      }
+      if (snap.sent != null) row('发出去', Number(snap.sent) > 0 ? (Number(snap.sent) + ' 条') : '0 条');
+    } else if (String(pn.st || '') === 'skip' && pn.why) {
+      row('为什么跳过', pn.why);
+    } else if (String(pn.st || '') === 'wait') {
+      row('', '排在名单里还没轮到——执行器跑到这篇会自动更新。', ' mute');
+    } else {
+      row('', '这篇还没留下明细（执行器只回最近几十行）。', ' mute');
     }
     return box;
   }
@@ -2051,10 +2258,34 @@
     window.__xhsChain = chain;
     /* 队列跑动摘要（2026-11-10）：客户机那本队列账只在本机，公网这边靠执行器捎上来。
        变了才重画队列条（8 秒一轮，别每次轮询都重建 DOM）。 */
+    /* 机器在不在线 + 队列刚写过没有（2026-11-13）：队列那本真源在公网，机器每走一步都推上来；
+       这儿按服务器报的「最后一笔队列书面时间」重画一次队列条，离线时队列页顶上给红字 */
+    const handOnline = !!(h && h.online);
+    if (window.__xhsExecOnline !== handOnline) {
+      window.__xhsExecOnline = handOnline;
+      window.__xhsBenchPainted = false;
+    }
+    const qAt = Number(j.qAt) || 0;
+    if (qAt !== (Number(window.__xhsQueueAt) || 0)) {
+      window.__xhsQueueAt = qAt;
+      window.__xhsBenchPainted = false;
+    }
+    /* 机器那份会不会看公网这本队列（2026-11-13）：新包挂线/心跳时报 queue_sync:1；
+       没这个标记＝机器还按本机那本跑，队列页要挑明，别让它闷头跑别的词 */
+    const capsSig = Array.isArray(h.caps) ? h.caps.join(',') : '';
+    if (capsSig !== String(window.__xhsHandCapsSig || '')) {
+      window.__xhsHandCapsSig = capsSig;
+      window.__xhsHandCaps = Array.isArray(h.caps) ? h.caps.slice() : null;
+      window.__xhsQueueSync = capsSig.split(',').indexOf('queue_sync:1') >= 0;
+      window.__xhsBenchPainted = false;
+    }
     const bench = (j.bench && typeof j.bench === 'object') ? j.bench : null;
+    const benchPlan = (bench && bench.plan && Array.isArray(bench.plan.notes)) ? bench.plan : null;
     const benchSig = bench
       ? JSON.stringify(bench.running || null) + '|' + (Array.isArray(bench.done) ? bench.done.length : 0)
         + '|' + ((bench.done && bench.done[0] && bench.done[0].at) || 0) + '|' + (bench.at || 0)
+        + '|' + (benchPlan ? [benchPlan.at, benchPlan.live, benchPlan.notes.length,
+          benchPlan.notes.filter((n) => n.st !== 'wait').length].join(':') : '')
       : '';
     if (window.__xhsExecBenchSig !== benchSig) {
       window.__xhsExecBenchSig = benchSig;
@@ -2262,19 +2493,18 @@
     .sort((a, b) => (Number(a.at) || Number(a.ts) || 0) - (Number(b.at) || Number(b.ts) || 0));
   const RL_MODE_NAME = { note: '只评笔记', both: '评笔记＋回评论区', reply: '只回评论区', people: '只收人' };
   const rlModeText = (m) => RL_MODE_NAME[m] || m || '—';
-  /* 每篇的「笔记层结论」：大V/竞对 · 刚起来 · 本篇怎么做 */
-  const RL_ACT = { grab: '抢首评', comment: '值得评', reply: '只回评论', collect: '只收人', skip: '跳过' };
+  /* 每篇的「笔记层结论」：大V/竞对 · 有没有话题 · 本篇怎么做 */
+  const RL_ACT = { grab: '抢第一条', comment: '值得评', reply: '只回评论', collect: '只收人', skip: '跳过' };
   function rlReviewText(rv) {
     if (!rv || typeof rv !== 'object') return '';
     const who = rv.matched === 'highv' ? '👑 大V' : rv.matched === 'rival' ? '🕵️ 竞对' : '';
-    const fresh = rv.fresh ? '⏱ 刚起来' : '';
+    const topic = rv.verdict === 'ignore' ? '⏭ 没话题' : (rv.verdict ? '💬 有话题' : '');
     const act = rv.fallback ? '没判成·按玩法' : (RL_ACT[rv.action] || (rv.verdict === 'blocked' ? '跳过' : ''));
-    return [who, fresh, act].filter(Boolean).join(' · ');
+    return [who, topic, act].filter(Boolean).join(' · ');
   }
   function rlReviewTip(rv) {
     if (!rv || typeof rv !== 'object') return '';
     return [
-      rv.freshWhy ? ('判成「刚起来」：' + rv.freshWhy) : '',
       rv.reason ? ('AI 判断：' + rv.reason) : '',
       rv.why ? ('这一篇这么做：' + rv.why) : '',
     ].filter(Boolean).join('\n');

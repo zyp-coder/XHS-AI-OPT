@@ -13,8 +13,9 @@
  *   出图那侧的引用 —— 「这一派要什么料」打在 lib/visual-motif.js 每条流派的 kind 上（流派 → 类 id），本文件扫那张表反推出
  *                   每个类被哪些流派用；那边改了这里自动跟上，不两处各写一份。
  *
- *   2026-10-24 另加一层「素材库标签」NP_LIB_TAGS（8 个）：只管素材库页怎么平铺 / 怎么筛 / 给人打标。
- *   18 类不动（缺料分析、AI 判据还按 18 类），旧标签进 8 个时走 NP_LIB_TAG_MAP 归并。
+ *   2026-10-24 另加一层「素材库标签」；2026-11-09 老板改成 4 个大类 NP_MAT_CATS：
+ *   一条料只归一类，类名就是标签，直接对着视频五拍排。18 类不动（缺料分析、AI 判据还按 18 类），
+ *   旧 8 标签 / 18 类名进来一律走 NP_MAT_CAT_MAP 归并，认不出的落「待分类」等人点一下。
  */
 
 const NP_ASSET_KINDS = [
@@ -45,33 +46,83 @@ const NP_USE_TEXT = { on: '用', off: '停用', ask: '还没定' };
 const NP_ASSET_KIND_MAP = {};
 NP_ASSET_KINDS.forEach(function (x, i) { x.i = i + 1; NP_ASSET_KIND_MAP[x.k] = x; });
 
-/* ── 素材库那层的 8 个标签（2026-10-24 老板定的；只管库里怎么摆 / 怎么筛 / 怎么打标，
+/* ── 素材库那 4 个大类（2026-11-09 老板定的；一条料只归一类，类名本身就是它的标签，
    跟上面 18 类「这类该不该备料」是两回事，别互相替换）──
-   旧标签（18 类名或早年手写的）进来一律按 old 归到这 8 个上；认不出的落「其他」，不许自己编新标签。 */
-const NP_LIB_TAGS = [
-  { n: '人物', old: ['团队/个人照片'] },
-  { n: '产品/材料', old: ['产品实拍'] },
-  { n: '现场/场景', old: ['场景空镜', '门店/线下场景', '发货/物流'] },
-  { n: '干活过程', old: ['生产/制作过程', '工具/界面录屏'] },
-  { n: '前后对比', old: ['前后对比'] },
-  { n: '客户反馈', old: ['用户UGC', '案例截图', '问答/互动'] },
-  { n: '资质/凭据', old: ['资质/背书'] },
-  { n: '其他', old: ['标题/封面模板', '图表/流程图', '热点/时效素材', '价格/优惠信息', '风险提示/避坑', '品牌视觉'] },
+   对着视频五拍：封面（取「场馆」第一帧）→ 工作地点 → 引题（我本人）
+                → 内容（现场）→ 导流（到店指引）。
+   旧标签（2026-10-24 那 8 个、18 类名、早年手写的）进来一律按 old 归到这 4 个上；
+   对不上的落「待分类」（wait），等人在卡片上点一下改，不许自己编第 5 类。
+   多标签只留一个，优先级见 NP_MAT_PRIORITY。 */
+const NP_MAT_CATS = [
+  { k: 'me',    n: '我本人',      beat: '引题',         d: '露不露脸都算：正脸、背影、手、侧面',      old: ['人物', '团队/个人照片'] },
+  { k: 'place', n: '场馆',        beat: '工作地点',     d: '教室、门面、器材、窗外、成品摆出来',      old: ['我现场的场景', '现场/场景', '场景空镜', '门店/线下场景', '产品/材料', '产品实拍', '发货/物流'] },
+  { k: 'work',  n: '现场',        beat: '内容',         d: '上手干活的过程：施工、上课、制作、操作',  old: ['干活的事', '干活过程', '生产/制作过程', '工具/界面录屏', '前后对比'] },
+  { k: 'door',  n: '到店指引',    beat: '导流（末段）', d: '门头、怎么走、停车 / 电梯、进门那一路',  old: ['到店指引', '到店路线', '门头', '路线/停车'] },
 ];
-const NP_LIB_TAG_MAP = {};
-NP_LIB_TAGS.forEach(function (x) {
-  NP_LIB_TAG_MAP[x.n] = x.n;
-  x.old.forEach(function (o) { NP_LIB_TAG_MAP[o] = x.n; });
+const NP_MAT_WAIT = 'wait';
+const NP_MAT_WAIT_NAME = '待分类';
+const NP_MAT_CAT_MAP = {};
+NP_MAT_CATS.forEach(function (x) {
+  NP_MAT_CAT_MAP[x.k] = x;
+  NP_MAT_CAT_MAP[x.n] = x;
+  x.old.forEach(function (o) { NP_MAT_CAT_MAP[o] = x; });
 });
-/** 一条标签 → 8 个里的哪个；空的仍返回空，认不出的落「其他」 */
+/** 一条料挂了好几个旧标签时先信哪个 */
+const NP_MAT_PRIORITY = ['work', 'me', 'place', 'door'];
+
+/** 单个词 → 类对象；认不出返回 null（'待分类' 不算类，它是「还没归」） */
+function npMatCatHit(txt) {
+  const s = String(txt || '').trim();
+  if (!s) return null;
+  if (NP_MAT_CAT_MAP[s]) return NP_MAT_CAT_MAP[s];
+  const low = s.toLowerCase();
+  return NP_MAT_CATS.find(function (x) {
+    return low.indexOf(x.n) >= 0 || (s.length >= 2 && x.n.indexOf(s) >= 0) ||
+      x.old.some(function (o) { return s.indexOf(o) >= 0; });
+  }) || null;
+}
+
+/** 一串标签 → 归到哪个大类（返回类 id；认不出返回空串，调用方当「待分类」） */
+function npMatCatOfTags(list) {
+  const hit = {};
+  (Array.isArray(list) ? list : []).forEach(function (t) {
+    const c = npMatCatHit(t);
+    if (c) hit[c.k] = 1;
+  });
+  return NP_MAT_PRIORITY.find(function (k) { return hit[k]; }) || '';
+}
+
+/** 一条料归哪个大类：clip.mcat 明说过就听它（'wait' 也算说过了，不再拿视频标签猜）；
+ *  否则先看这一段的标签，段自己没归上才继承原视频的（去掉 noInherit）。认不出返回空串＝待分类。 */
+function npMatCatOfClip(clip, video) {
+  const c = clip || {};
+  const own = String(c.mcat || '');
+  if (own === NP_MAT_WAIT) return '';
+  if (NP_MAT_CAT_MAP[own]) return NP_MAT_CAT_MAP[own].k;
+  const fromOwn = npMatCatOfTags(c.tags || []);
+  if (fromOwn) return fromOwn;
+  const no = Array.isArray(c.noInherit) ? c.noInherit : [];
+  const inh = ((video && video.tags) || []).filter(function (t) { return t && no.indexOf(t) < 0; });
+  return npMatCatOfTags(inh);
+}
+
+function npMatCatName(k) {
+  const s = String(k || '');
+  if (s === NP_MAT_WAIT) return NP_MAT_WAIT_NAME;
+  const c = NP_MAT_CAT_MAP[s];
+  return c ? c.n : '';
+}
+function npMatCatKeys() { return NP_MAT_CATS.map(function (x) { return x.k; }); }
+
+/** 兼容老调用点：一条标签 → 4 个里的哪个；空的仍返回空，认不出（含手写的「待分类」）落「待分类」 */
 function npLibTag8(txt) {
   const s = String(txt || '').trim();
   if (!s) return '';
-  if (NP_LIB_TAG_MAP[s]) return NP_LIB_TAG_MAP[s];
-  const hit = NP_LIB_TAGS.find(function (x) { return s.indexOf(x.n) >= 0 || x.n.indexOf(s) >= 0; });
-  return hit ? hit.n : '其他';
+  if (s === NP_MAT_WAIT_NAME || s === NP_MAT_WAIT) return NP_MAT_WAIT_NAME;
+  const c = npMatCatHit(s);
+  return c ? c.n : NP_MAT_WAIT_NAME;
 }
-/** 一串标签 → 归并去重（顺序照原样） */
+/** 一串标签 → 归并去重（筛选多选用；一条料真正归哪类走 npMatCatOfTags，多标签按优先级只留一个） */
 function npLibTags8(list) {
   const out = [];
   (Array.isArray(list) ? list : []).forEach(function (t) {
@@ -80,7 +131,12 @@ function npLibTags8(list) {
   });
   return out;
 }
-function npLibTagPool8() { return NP_LIB_TAGS.map(function (x) { return x.n; }); }
+/** 筛选池 = 4 个大类；withWait 时把「待分类」也摆上去（它是筛选项，不算第 5 类） */
+function npLibTagPool8(withWait) {
+  const out = NP_MAT_CATS.map(function (x) { return x.n; });
+  if (withWait) out.push(NP_MAT_WAIT_NAME);
+  return out;
+}
 
 /** 出图流派（lib/visual-motif.js）→ 类 id；那张表读不到时返回空对象，界面照常画，只是「哪个流派要用它」那行空着 */
 function npAssetKindMotifs() {
@@ -154,7 +210,15 @@ const AssetKinds = {
   motifText: npAssetKindMotifText,
   verdict: npKindVerdict,
   useVerdict: npAssetVerdict,
-  NP_LIB_TAGS,
+  NP_MAT_CATS,
+  NP_MAT_WAIT,
+  NP_MAT_WAIT_NAME,
+  matCatOfTags: npMatCatOfTags,
+  matCatOfClip: npMatCatOfClip,
+  matCatName: npMatCatName,
+  matCatKeys: npMatCatKeys,
+  /* 老名字留着当包装（约 20 个调用点还在用）：tag8/tags8/pool8 现在说的是这 4 类 */
+  NP_LIB_TAGS: NP_MAT_CATS,
   tag8: npLibTag8,
   tags8: npLibTags8,
   tagPool8: npLibTagPool8,

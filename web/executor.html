@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>执行器能干什么 · AI运营工具</title>
+<title>执行器能干什么 · 客满来</title>
 <!-- ============================================================
   执行器功能介绍页（2026-10-22）
   ------------------------------------------------------------
@@ -14,15 +14,15 @@
   ============================================================ -->
 <style>
   :root {
-    --ink: #22303c; --ink2: #5a6b7a; --ink3: #8b9aa8;
-    --line: #dbe4ec; --bg: #f1f6fa; --card: #fff;
-    --brand: #2b7fb8; --brand-deep: #16527c; --brand-soft: #eaf3f9; --brand-on: #fff;
+    --ink: #241F1C; --ink2: #6E635C; --ink3: #9C8F87;
+    --line: #E9E0DA; --bg: #FBF7F4; --card: #fff;
+    --brand: #E8413C; --brand-deep: #C9322D; --brand-soft: #FDEDEA; --brand-on: #fff;
     --warm: #b45309; --warm-soft: #fdf6e7; --warm-line: #f0e0b8;
     --ok: #0a7b5a; --ok-soft: #ecfdf5; --ok-line: #a7f3d0;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: linear-gradient(180deg, #e9f2f9, var(--bg) 260px) fixed;
+    background: linear-gradient(180deg, #FBEDEA, var(--bg) 260px) fixed;
     color: var(--ink);
     font: 14px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
     padding: 26px 18px 60px;
@@ -39,16 +39,16 @@
   .hero {
     background: linear-gradient(135deg, var(--brand-deep), var(--brand));
     color: #fff; border-radius: 14px; padding: 24px 26px; margin-bottom: 16px;
-    box-shadow: 0 4px 14px rgba(22, 82, 124, .22);
+    box-shadow: 0 4px 14px rgba(201, 50, 45, .22);
   }
   .hero h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
-  .hero p { font-size: 13.5px; color: #d7e9f6; line-height: 1.9; max-width: 860px; }
+  .hero p { font-size: 13.5px; color: #FCE7E4; line-height: 1.9; max-width: 860px; }
   .hero p b { color: #fff; }
 
   .flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; margin: 16px 0 2px; }
   .flow .step {
     flex: 1 1 150px; background: #fff; border: 1px solid var(--line); border-radius: 12px;
-    padding: 13px 14px; box-shadow: 0 2px 8px rgba(22, 82, 124, .06);
+    padding: 13px 14px; box-shadow: 0 2px 8px rgba(201, 50, 45, .06);
   }
   .flow .step .k { font-size: 11px; font-weight: 700; color: var(--brand-deep); background: var(--brand-soft); border-radius: 6px; padding: 2px 7px; display: inline-block; margin-bottom: 7px; }
   .flow .step b { display: block; font-size: 13.5px; margin-bottom: 3px; }
@@ -58,7 +58,7 @@
   .card {
     background: var(--card); border: 1px solid var(--line); border-radius: 14px;
     padding: 18px 20px 20px; margin-bottom: 16px;
-    box-shadow: 0 2px 10px rgba(22, 82, 124, .07);
+    box-shadow: 0 2px 10px rgba(201, 50, 45, .07);
   }
   .card h2 { font-size: 16px; font-weight: 800; margin-bottom: 3px; }
   .card .sec { font-size: 11.5px; font-weight: 600; color: var(--ink3); margin-left: 8px; }
@@ -67,7 +67,7 @@
   .caps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .cap {
     border: 1px solid var(--line); border-radius: 12px; padding: 14px 15px;
-    background: #fbfdff; display: flex; gap: 12px; align-items: flex-start;
+    background: #FFFDFB; display: flex; gap: 12px; align-items: flex-start;
   }
   .cap .ico { flex: none; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; background: var(--brand-soft); }
   .cap:nth-child(2) .ico { background: #fdf0e6; }
@@ -78,8 +78,8 @@
   .cap .tier { display: inline-block; margin-top: 7px; font-size: 11px; font-weight: 700; color: var(--warm); background: var(--warm-soft); border: 1px solid var(--warm-line); border-radius: 999px; padding: 1px 8px; }
   /* 登录后按档位裁：开着＝绿标；没开那格＝蓝标，点了跳装机页那张档位表 */
   .cap .tier.open { color: var(--ok); background: var(--ok-soft); border-color: var(--ok-line); }
-  .cap .tier.upsell { color: var(--brand-deep); background: var(--brand-soft); border-color: #cfe3f1; cursor: pointer; text-decoration: none; }
-  .cap .tier.upsell:hover { background: #dfeefa; }
+  .cap .tier.upsell { color: var(--brand-deep); background: var(--brand-soft); border-color: #F0C3BE; cursor: pointer; text-decoration: none; }
+  .cap .tier.upsell:hover { background: #FBEAE7; }
   .cap.locked { background: #fafbfc; }
   .cap.locked h3 { color: var(--ink2); }
 
@@ -99,7 +99,7 @@
 
   .cta {
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-    background: linear-gradient(180deg, #fff, #f7fbfe); border: 1.5px solid #cfe2ef;
+    background: linear-gradient(180deg, #fff, #FFF8F5); border: 1.5px solid #F0C3BE;
     border-radius: 14px; padding: 18px 20px; margin-bottom: 16px;
   }
   .cta .txt { flex: 1 1 320px; }
@@ -110,10 +110,10 @@
     border-radius: 10px; padding: 10px 18px; font: inherit; font-size: 13.5px; font-weight: 700;
     text-decoration: none; cursor: pointer; border: none; white-space: nowrap;
   }
-  .btn.primary { background: var(--brand); color: var(--brand-on); box-shadow: 0 3px 10px rgba(43, 127, 184, .25); }
+  .btn.primary { background: var(--brand); color: var(--brand-on); box-shadow: 0 3px 10px rgba(232, 65, 60, .25); }
   .btn.primary:hover { background: var(--brand-deep); }
   .btn.ghost { background: #fff; border: 1px solid var(--line); color: var(--ink2); }
-  .btn.ghost:hover { border-color: #a8cee5; color: var(--ink); background: var(--brand-soft); }
+  .btn.ghost:hover { border-color: #E9B7B2; color: var(--ink); background: var(--brand-soft); }
   .foot { color: var(--ink3); font-size: 12px; margin-top: 4px; line-height: 1.85; }
   .foot b { color: var(--ink2); }
 

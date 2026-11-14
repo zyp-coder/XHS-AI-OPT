@@ -2,7 +2,7 @@
 # 需求档案：资料/发笔记-门面笔记设计.md（碰撞 #1 / #2 / #3＋批4 清单）
 # 这一支只看四件事：
 #   ① 档案那行「下一步」状态机认门面篇：没稿→编辑进门面流；有稿没出口→选出口；封面没定→还差封面（⑤ 那一站）；齐了（talk）→还没录给「拿逐句录的链接」、录完给成片预览（2026-10-19 三档改版后的口径）（永不指回写稿/出图/出片那几条线）
-#   ② 门面篇标「代发」不会被自动抓进每周格子，toast 是指去「🆕 写好等排期」自己挑位子；引流篇照旧能排上
+#   ② 门面篇不进每周排法（现行口径 2026-10-29 起：没有「自动找位子」那颗钮了）：周排方向表只认知识/引流/案例；档案那格悬停写「不进每周排法，发一次钉住就行」；收口那站只给「📅 自己挑个位子发」，提示去「🗓 笔记规划」勾一天
 #   ③ 门面那条横幅（11-04 现行位置＝「复盘 → 📋 选题盘点」顶上）：缺的那格点名「还缺」＋给「✍️ 去建这一篇」；两篇齐了才说「不进每周排法」；置顶状态一颗一色；提纲段名还在数据里。退市契约＝旧「规划页」那块（_diagFacadeHtml／diagRenderPlan／diagStepPlan）与「📌 置顶 / 门面」那串彻底没了，代码 2026-11-04 已删净
 #   ④ 「✏️ 编辑」按下去真落在门面那条流上（台上状态切到 facade、页面容器是写稿那一格）
 # 本机：node 起一台只用临时账本的服务器（DEMO_DATA_DIR 指 tmp/，绝不碰 server/data/），AI 出口拨到小桩。
@@ -23,7 +23,34 @@ REPO = Path(__file__).resolve().parents[2]
 PORT = 8905
 BASE = 'http://127.0.0.1:%d' % PORT
 DATA = REPO / 'tmp' / 'facade-wire-check' / 'data'
+INTRO_SEGS = ['我是谁', '我天天在干什么', '我能帮你办什么事', '我做事的规矩', '凭什么信我', '你来找我怎么走']
+DEAL_SEGS = ['这篇是干什么的', '你最常问我的几件事', '钱怎么算', '什么情况我不接', '怎么找我']
+# 2026-11-04 删净的退市件：旧「规划页」那套函数名 + 当时铺在规划页上的三句话
+RETIRED = ['_diagFacadeHtml', 'diagRenderPlan', 'diagStepPlan', 'diagPlanBuild', 'diagPlanRestore',
+           '_diagMixHtml', '_diagColumnsHtml', '_diagKindName', 'diagRenderReport', 'diagCopyReport',
+           '📌 置顶 / 门面', '从已发的案例篇里挑最强', '主页门面两篇']
 fails = 0
+
+
+def retired_leftovers():
+    hits = []
+    files = []
+    for d in ('web', 'extension', 'executor', 'server'):
+        for fp in (REPO / d).rglob('*'):
+            if not fp.is_file() or fp.suffix not in ('.js', '.html'):
+                continue
+            if {'_rollback', 'download', 'node_modules', '.git'} & set(fp.parts):
+                continue
+            files.append(fp)
+    for fp in files:
+        try:
+            t = fp.read_text(encoding='utf-8', errors='ignore')
+        except OSError:
+            continue
+        got = [k for k in RETIRED if k in t]
+        if got:
+            hits.append('%s: %s' % (fp.relative_to(REPO), '、'.join(got)))
+    return hits
 
 
 def ok(msg):
@@ -52,8 +79,9 @@ class Stub(BaseHTTPRequestHandler):
 
 JS = r'''async () => {
   const miss = [];
-  ['npArNext', 'npArGoNext', 'npAutoPlaceNote', 'npDirNewNote', 'npNotesAll', 'npArchiveCoerce',
+  ['npArNext', 'npArGoNext', 'npArDirCell', 'npFacStepDone', 'npDirNewNote', 'npNotesAll', 'npArchiveCoerce',
     'npFacadeSave', 'npFacadeBar', 'switchMainTab'].forEach(k => { if (typeof window[k] !== 'function') miss.push(k); });
+  if (typeof NP_DIR_KIND === 'undefined') miss.push('NP_DIR_KIND');
   if (typeof FACADE_OUTLINE === 'undefined') miss.push('FACADE_OUTLINE');
   if (typeof npFacadeOf !== 'function') miss.push('npFacadeOf');
   if (miss.length) return { err: '页面里没有 ' + miss.join(' / '), url: location.href };
@@ -92,58 +120,61 @@ JS = r'''async () => {
   const kx = npArNext(kn, null), cx = npArNext(cn, null);
   r.regress = { k: { lab: kx.lab, to: kx.to }, c: { lab: cx.lab, to: cx.to } };
 
-  // ── ② 不进每周排法：那篇直接标成「代发」（档案行上那颗下拉就是这么改的），再点自动排位子 ──
-  const markDai = async (id) => {
-    const k = NP_NOTES_KEY;
-    const o = await chrome.storage.local.get(k);
-    const l = o[k] || [];
-    const z = l.find(x => x && String(x.id) === String(id));
-    if (z) z.status = '代发';
-    await chrome.storage.local.set({ [k]: l });
-  };
-  const toasts = [];
-  const realToast = window.toast;
-  window.toast = (m) => { toasts.push(String(m || '')); };
-  await markDai(ni.id);
-  const rf = await npAutoPlaceNote(ni.id);
-  const di = await npDirNewNote('d', '图文', '');
-  await markDai(di.id);
-  const rd = await npAutoPlaceNote(di.id);
-  const wi = await npDirNewNote('i', '图文', '');
-  await markDai(wi.id);
-  const ri = await npAutoPlaceNote(wi.id);
-  window.toast = realToast;
+  // ── ② 不进每周排法（现行口径：周排只认 k/d/c，门面那格只给悬停说明＋收口那颗「自己挑位子」）──
+  const strip = (s) => String(s || '').replace(/<[^>]+>/g, '');
+  const attr = (s, re) => { const m = String(s || '').match(re); return m ? m[1] : ''; };
+  const fHtml = npArDirCell(base());
+  const doneHtml = npFacStepDone({ kind: 'intro', title: '我是老张，在成都做旧房翻新', segs: [['我是老张', '天天在工地']], gate: 'talk' });
   r.place = {
-    f: { placed: rf.placed, why: rf.why, toast: toasts[0] || '' },
-    d: { placed: rd.placed, why: rd.why || '', toast: toasts[1] || '' },
-    i: { placed: ri.placed, why: ri.why || '', toast: toasts[2] || '' },
-    n: toasts.length,
+    kinds: Object.keys(NP_DIR_KIND).sort().join(','),
+    f: { lab: strip(fHtml), tip: attr(fHtml, /title="([^"]*)"/),
+         noSlot: attr(fHtml, /title="([^"]*)"/).includes('不进每周排法'),
+         pin: attr(fHtml, /title="([^"]*)"/).includes('发一次钉住就行') },
+    done: { btn: strip(doneHtml).includes('📅 自己挑个位子发'),
+            tip: attr(doneHtml, /npf-todate" title="([^"]*)"/),
+            plan: attr(doneHtml, /npf-todate" title="([^"]*)"/).includes('笔记规划')
+                  && attr(doneHtml, /npf-todate" title="([^"]*)"/).includes('勾一天') },
+    d: strip(npArDirCell(npArchiveCoerce({ id: 'dd', dir: 'd', status: '代发', form: '图文', voice: '' }))),
+    i: strip(npArDirCell(npArchiveCoerce({ id: 'ii', dir: 'i', status: '代发', form: '图文', voice: '' }))),
   };
 
-  // ── ③ 规划页那块新说明 ──
-  const h = _diagFacadeHtml();
-  const plain = h.replace(/<[^>]+>/g, '');
-  r.facadeHtml = {
-    introSegs: ['我是谁', '我天天在干什么', '我能帮你办什么事', '我做事的规矩', '凭什么信我', '你来找我怎么走'].every(k => plain.includes(k)),
-    dealSegs: ['这篇是干什么的', '你最常问我的几件事', '钱怎么算', '什么情况我不接', '怎么找我'].every(k => plain.includes(k)),
-    noSlot: plain.includes('不进每周排法') && plain.includes('不占这里的格子'),
-    pointer: plain.includes('笔记档案') && plain.includes('去建'),
-    caseLine: plain.includes('从已发的案例篇里挑最强'),
-    labs: [plain.includes('个人介绍'), plain.includes('成交承接')],
-    len: h.length,
+  // ── ③ 门面横幅（现挂「复盘 → 📋 选题盘点」顶上）：只喂四种档案状态看它怎么画 ──
+  const txt = (l) => npFacadeBar(l).replace(/<[^>]+>/g, '');
+  const cnt = (s, sub) => s.split(sub).length - 1;
+  const clone = (n, patch) => Object.assign(JSON.parse(JSON.stringify(n)), patch || {});
+  const fac = () => list.filter(n => n.dir === 'f' && (n.fkind === 'intro' || n.fkind === 'deal'));
+  const intro = () => fac().find(n => n.fkind === 'intro');
+  const deal = () => fac().find(n => n.fkind === 'deal');
+  const DAY = 86400000;
+  const bNone = txt([]);
+  const bOne = txt([clone(intro(), { title: '我是老张，在成都做旧房翻新' })]);
+  const bBoth = txt([intro(), deal()]);
+  const bPin = txt([clone(intro(), { pinned: true }), deal()]);
+  const bOld = txt([intro(), clone(deal(), { status: '已发', statusAt: { '已发': Date.now() - 100 * DAY } })]);
+  r.bar = {
+    none: { head: bNone.includes('两篇必配，钉在主页顶上'), labs: bNone.includes('个人介绍') && bNone.includes('成交承接'),
+            miss: cnt(bNone, '还缺'), go: cnt(bNone, '✍️ 去建这一篇'),
+            use: bNone.includes('让人 30 秒知道你是谁') && bNone.includes('省掉来回问'), noSlot: bNone.includes('不进每周排法') },
+    one: { miss: cnt(bOne, '还缺'), go: cnt(bOne, '✍️ 去建这一篇'), open: cnt(bOne, '✏️ 编辑这一篇'),
+           noSlot: bOne.includes('不进每周排法') },
+    both: { miss: cnt(bBoth, '还缺'), open: cnt(bBoth, '✏️ 编辑这一篇'), done: bBoth.includes('两篇齐了'),
+            noSlot: bBoth.includes('不进每周排法'), noPin: cnt(bBoth, '还没置顶'),
+            pinGo: cnt(bBoth, '📌 去置顶'), fresh: cnt(bBoth, '🔁 照底料重出一版') },
+    pin: { ok: cnt(bPin, '✓ 已置顶'), no: cnt(bPin, '还没置顶'), go: cnt(bPin, '📌 去置顶') },
+    old: { days: cnt(bOld, '天没动'), refresh: cnt(bOld, '🔁 照底料重出一版'),
+           said: Number((bOld.match(/([0-9]+) 天没动/) || [0, 0])[1]) },
   };
-  // 旧那块真的不画了：pinned 有内容也不出现「📌 置顶 / 门面」那串
-  r.pinnedGone = !(typeof diagRenderPlan === 'function') ? 'no-fn'
-    : (() => {
-        _diagState.notePlan = { stage: 'a', items: [{ title: '测试一篇', kind: 'k' }],
-          pinned: { title: '旧规划给的置顶建议', outline: '旧提纲一句话' } };
-        const box = document.createElement('div'); box.id = 'diagPlanResult';
-        document.body.appendChild(box);
-        diagRenderPlan();
-        const out = box.innerHTML; box.remove(); _diagState.notePlan = null;
-        return { noOld: !out.includes('📌 置顶 / 门面'), noAiTitle: !out.includes('旧规划给的置顶建议'),
-                 hasNew: out.includes('主页门面两篇'), hasTable: out.includes('内容排产表') };
-      })();
+  // 提纲段名现在的家＝数据（逐段问那条流拿它问），横幅上不再铺整页说明
+  r.outline = {
+    labs: [FACADE_OUTLINE.intro.lab, FACADE_OUTLINE.deal.lab],
+    introSegs: FACADE_OUTLINE.intro.segs.map(s => s.k),
+    dealSegs: FACADE_OUTLINE.deal.segs.map(s => s.k),
+    ask: FACADE_OUTLINE.intro.segs.every(s => !!s.ask && !!s.n),
+  };
+  // 退市契约：旧「规划页」那批函数在页面上真的调不到
+  r.retired = ['_diagFacadeHtml', 'diagRenderPlan', 'diagStepPlan', 'diagPlanBuild', 'diagPlanRestore',
+    '_diagMixHtml', '_diagColumnsHtml', '_diagKindName', 'diagRenderReport']
+    .filter(k => typeof window[k] === 'function');
 
   // ── ④ 「✏️ 编辑」按下去落在门面那条流上 ──
   await npArGoNext(list.find(x => x.id === ni.id), 'facade');
@@ -161,7 +192,7 @@ JS = r'''async () => {
 
 
 def main():
-    print('── 🪟 门面笔记批 4：下一步状态机 + 不进周排 + 规划页说明 + 落点（公网那份）──', flush=True)
+    print('── 🪟 门面笔记批 4：下一步状态机 + 不进周排 + 门面横幅 + 落点（公网那份）──', flush=True)
     import shutil
     if DATA.exists():
         shutil.rmtree(DATA)
@@ -241,41 +272,70 @@ def main():
             ok('承接篇是一篇长文：有稿还没存成长文＝回那条流收口；存成长文＝算齐了（不逼人选出口、也不问封面）')
         else:
             bad('承接篇那格不对：%s / %s' % (r['dealNoLong'], r['dealLong']))
-        if r['regress']['k'] == {'lab': '✏️ 编辑', 'to': 'write'} and r['regress']['c']['to'] == 'case':
-            ok('知识 / 案例那两条老路没被门面分支带歪')
+        if r['regress']['k'] == {'lab': '✏️ 编辑', 'to': 'write'} \
+                and r['regress']['c'] == {'lab': '📚 去挑素材', 'to': 'libpick'}:
+            ok('知识那条老路照旧（✏️ 编辑 → 写稿）；案例那条是现行那颗「📚 去挑素材」——都没被门面分支带歪')
         else:
             bad('回归：知识 %s / 案例 %s' % (r['regress']['k'], r['regress']['c']))
 
-        if r['place']['f']['placed'] is False and r['place']['f']['why'] == 'facade' \
-                and '不进每周排法' in r['place']['f']['toast'] and '写好等排期' in r['place']['f']['toast']:
-            ok('门面篇标「代发」：不占周格子，toast＝「🪟 门面篇不进每周排法，去「🆕 写好等排期」自己选位子」（%s）' % r['place']['f']['toast'][:30])
+        if r['place']['kinds'] == 'c,d,k':
+            ok('每周排法的方向表只认知识 / 引流 / 案例（门面与 IP 玩法都进不去）')
         else:
-            bad('门面篇排位子不对：%s' % r['place']['f'])
-        if r['place']['d']['placed'] is True or r['place']['d']['why'] == 'noslot':
-            ok('引流篇照旧走自动排位子（这次：%s）' % ('排上了' if r['place']['d']['placed'] else '没空位'))
+            bad('方向表多了人：%s' % r['place']['kinds'])
+        if r['place']['f']['lab'] == '🪟 介绍' and r['place']['f']['noSlot'] and r['place']['f']['pin']:
+            ok('档案那格叫「🪟 介绍」，悬停说清「不进每周排法，发一次钉住就行」（%s）' % r['place']['f']['tip'][:26])
         else:
-            bad('引流篇排位子被带歪：%s' % r['place']['d'])
-        if r['place']['i']['why'] == 'nodir' and '玩法篇' in r['place']['i']['toast']:
-            ok('IP 玩法篇那句老提示没动')
+            bad('档案格说明不对：%s' % r['place']['f'])
+        if r['place']['done']['btn'] and r['place']['done']['plan']:
+            ok('收口那站给的是「📅 自己挑个位子发」，点明到「🗓 笔记规划」勾一天（%s）' % r['place']['done']['tip'][:30])
         else:
-            bad('IP 篇提示变了：%s' % r['place']['i'])
+            bad('收口那颗位子钮不对：%s' % r['place']['done'])
+        if '不进每周排法' not in r['place']['d'] and ('引流' in r['place']['d'] or '🎭' in r['place']['d']):
+            ok('引流篇那格照旧（%s）' % r['place']['d'][:18])
+        else:
+            bad('引流篇那格被带歪：%s' % r['place']['d'])
+        if '不进每周排法' not in r['place']['i']:
+            ok('IP 玩法篇那格没被门面那句话污染（%s）' % r['place']['i'][:18])
+        else:
+            bad('IP 篇那格变了：%s' % r['place']['i'])
 
-        fh = r['facadeHtml']
-        if fh['introSegs'] and fh['dealSegs']:
-            ok('规划页新说明：两份提纲的段名摊开（介绍 6 段 + 承接 5 段）')
+        bt = r['bar']
+        if bt['none']['head'] and bt['none']['labs'] and bt['none']['miss'] == 2 and bt['none']['go'] == 2 \
+                and bt['none']['use'] and not bt['none']['noSlot']:
+            ok('横幅·两格都缺：两格各标「还缺」＋各一颗「✍️ 去建这一篇」，每格带一句用途；这时候不说「不进每周排法」')
         else:
-            bad('段名没摊全：%s' % fh)
-        if fh['noSlot'] and fh['pointer'] and fh['caseLine'] and all(fh['labs']):
-            ok('新说明带齐三句：不占每周格子 / 缺哪篇去档案横幅「去建」 / 案例从已发的挑最强手动置顶')
+            bad('横幅·两格都缺不对：%s' % bt['none'])
+        if bt['one']['miss'] == 1 and bt['one']['go'] == 1 and bt['one']['open'] == 1 and not bt['one']['noSlot']:
+            ok('横幅·只差一格：建好的给「✏️ 编辑这一篇」，缺的那格仍点名「还缺」')
         else:
-            bad('新说明缺句：%s' % fh)
-        pg = r['pinnedGone']
-        if pg == 'no-fn':
-            bad('规划页渲染函数找不到')
-        elif pg['noOld'] and pg['noAiTitle'] and pg['hasNew'] and pg['hasTable']:
-            ok('旧「📌 置顶 / 门面」那块撤了：规划再产出 pinned 界面也不画，排产表照旧')
+            bad('横幅·一格不对：%s' % bt['one'])
+        if bt['both']['miss'] == 0 and bt['both']['open'] == 2 and bt['both']['done'] and bt['both']['noSlot'] \
+                and bt['both']['noPin'] == 2 and bt['both']['pinGo'] == 2 and bt['both']['fresh'] == 0:
+            ok('横幅·两篇齐了才说收口那句（不进每周排法）＋各给「📌 去置顶」，新篇不催翻新')
         else:
-            bad('旧块没撤干净：%s' % pg)
+            bad('横幅·齐了那格不对：%s' % bt['both'])
+        if bt['pin']['ok'] == 1 and bt['pin']['no'] == 1 and bt['pin']['go'] == 1:
+            ok('置顶状态一颗一色：钉过标「✓ 已置顶」且收起那颗去置顶钮，没钉的照旧「还没置顶」')
+        else:
+            bad('置顶状态不对：%s' % bt['pin'])
+        if bt['old']['days'] == 1 and bt['old']['refresh'] == 1 and bt['old']['said'] >= 90:
+            ok('满 90 天才催翻新：这次标「已 %s 天没动」＋给「🔁 照底料重出一版」' % bt['old']['said'])
+        else:
+            bad('翻新那格不对：%s' % bt['old'])
+        ol = r['outline']
+        if ol['labs'] == ['个人介绍', '成交承接'] and ol['introSegs'] == INTRO_SEGS and ol['dealSegs'] == DEAL_SEGS and ol['ask']:
+            ok('两份提纲的段名还在数据里（介绍 6 段＋承接 5 段，逐段带问法）——摊在那条流里逐段问，不铺在横幅上')
+        else:
+            bad('提纲数据不全：%s' % ol)
+        if not r['retired']:
+            ok('旧「规划页」那 9 个函数页面上真调不到（退市）')
+        else:
+            bad('退市函数还在页面上：%s' % r['retired'])
+        left = retired_leftovers()
+        if not left:
+            ok('代码层也净：web／extension／executor／server 全扫，旧规划页函数名＋三句旧文案 0 处（回滚快照除外）')
+        else:
+            bad('退市件还留在代码里：%s' % '；'.join(left))
 
         ld = r['landed']
         if ld['mode'] == 'facade' and ld['idMatch'] and ld['facKind'] == 'intro' \

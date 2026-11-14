@@ -4,7 +4,7 @@
    要用到已拆出去的那页，走 popup.js 里的 wbGate('包名', 干活的函数)——文件到了再画。 */
 (function () {
   var FILES = {
-    huoke: ['lib/scenario-drain.js', 'exec-douyin.js', 'auto-water-app.js', 'auto-bot.js'],
+    huoke: ['lib/acquire-review.js', 'lib/scenario-drain.js', 'exec-douyin.js', 'auto-water-app.js', 'auto-bot.js'],
     diag: ['lib/pg-diag.js'],
     state: ['lib/pg-state.js']
   };
@@ -58,7 +58,7 @@
     'lib/platforms.js', 'lib/visual-motif.js', 'lib/asset-kinds.js', 'lib/note-plan.js', 'lib/account-guard.js',
     'lib/video/tts-edge.js', 'lib/video/voices.js', 'popup.js', 'lib/daily-browse.js',
     'dropdown-ui.js',
-    'lib/scenario-drain.js', 'exec-douyin.js', 'auto-water-app.js', 'auto-bot.js'];
+    'lib/acquire-review.js', 'lib/scenario-drain.js', 'exec-douyin.js', 'auto-water-app.js', 'auto-bot.js'];
   var t0 = Date.now();
   var timer = setInterval(tick, 200);
   function tick() {

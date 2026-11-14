@@ -1,14 +1,14 @@
 @echo off
 chcp 936 >nul
 setlocal
-title 小红书助手 · 执行器 装机
+title 客满来 · 执行器 装机
 set "SRC=%~dp0"
 if "%SRC:~-1%"=="\" set "SRC=%SRC:~0,-1%"
 set "SLUG=__SLUG__"
 set "DST=%LOCALAPPDATA%\XhsHand\%SLUG%"
 
 echo.
-echo   小红书助手 · 执行器
+echo   客满来 · 执行器
 echo   ------------------------------------
 echo.
 
@@ -94,8 +94,8 @@ exit /b 1
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 if not exist "%STARTUP%" goto startupmissing
 if not exist "%DST%\boot-start.vbs" goto startupmissing
-copy /y "%DST%\boot-start.vbs" "%STARTUP%\小红书助手-执行器.vbs" >nul 2>nul
-if not exist "%STARTUP%\小红书助手-执行器.vbs" goto startupmissing
+copy /y "%DST%\boot-start.vbs" "%STARTUP%\客满来-执行器.vbs" >nul 2>nul
+if not exist "%STARTUP%\客满来-执行器.vbs" goto startupmissing
 echo         已设置：开机自动检查并打开浏览器（重启后什么都不用做）
 exit /b 0
 :startupmissing

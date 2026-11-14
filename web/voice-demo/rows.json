@@ -1,0 +1,146 @@
+[
+  {
+    "v": "zh_male_cixingjieshuonan_uranus_bigtts",
+    "name": "磁性解说男声 2.0",
+    "k": "doubao",
+    "d": "男声 · 解说腔，稳、有分量",
+    "file": "v01.mp3",
+    "secs": 5.568
+  },
+  {
+    "v": "zh_male_guanggaojieshuo_uranus_bigtts",
+    "name": "广告解说 2.0",
+    "k": "doubao",
+    "d": "男声 · 带货口播腔，利落",
+    "file": "v02.mp3",
+    "secs": 5.712
+  },
+  {
+    "v": "zh_male_xuanyijieshuo_uranus_bigtts",
+    "name": "悬疑解说 2.0",
+    "k": "doubao",
+    "d": "男声 · 压着讲，有钩子",
+    "file": "v03.mp3",
+    "secs": 5.04
+  },
+  {
+    "v": "zh_female_zhishuaiyingzi_uranus_bigtts",
+    "name": "直率英子 2.0",
+    "k": "doubao",
+    "d": "女声 · 直爽、接地气",
+    "file": "v04.mp3",
+    "secs": 4.56
+  },
+  {
+    "v": "zh_female_gujie_uranus_bigtts",
+    "name": "顾姐 2.0",
+    "k": "doubao",
+    "d": "女声 · 中年、可信",
+    "file": "v05.mp3",
+    "secs": 4.56
+  },
+  {
+    "v": "zh_female_wenroushunv_uranus_bigtts",
+    "name": "温柔淑女 2.0",
+    "k": "doubao",
+    "d": "女声 · 柔和、清楚",
+    "file": "v06.mp3",
+    "secs": 5.376
+  },
+  {
+    "v": "zh_female_jitangmei_uranus_bigtts",
+    "name": "鸡汤妹妹 2.0",
+    "k": "doubao",
+    "d": "女声 · 有情绪、偏治愈",
+    "file": "v07.mp3",
+    "secs": 5.736
+  },
+  {
+    "v": "zh_male_liufei_uranus_bigtts",
+    "name": "刘飞 2.0",
+    "k": "doubao",
+    "d": "男声 · 新闻播报，字正腔圆",
+    "file": "v08.mp3",
+    "secs": 4.368
+  },
+  {
+    "v": "zh_male_jieshuoxiaoming_uranus_bigtts",
+    "name": "解说小明 2.0",
+    "k": "doubao",
+    "d": "男声 · 专题片旁白",
+    "file": "v09.mp3",
+    "secs": 4.224
+  },
+  {
+    "v": "zh_male_ruyaqingnian_uranus_bigtts",
+    "name": "儒雅青年 2.0",
+    "k": "doubao",
+    "d": "男声 · 沉稳、有质感",
+    "file": "v10.mp3",
+    "secs": 5.04
+  },
+  {
+    "v": "zh_female_zhixingnv_uranus_bigtts",
+    "name": "知性女声 2.0",
+    "k": "doubao",
+    "d": "女声 · 清楚、专业不冷",
+    "file": "v11.mp3",
+    "secs": 4.224
+  },
+  {
+    "v": "zh_male_kailangdidi_uranus_bigtts",
+    "name": "开朗弟弟 2.0",
+    "k": "doubao",
+    "d": "男声 · 轻快、像朋友聊",
+    "file": "v12.mp3",
+    "secs": 4.368
+  },
+  {
+    "v": "zh_female_wenrouxiaoya_uranus_bigtts",
+    "name": "温柔小雅 2.0",
+    "k": "doubao",
+    "d": "女声 · 柔和、慢一点",
+    "file": "v13.mp3",
+    "secs": 4.56
+  },
+  {
+    "v": "zh-CN-XiaoxiaoNeural",
+    "name": "晓晓",
+    "k": "edge",
+    "d": "女声 · 温和自然 · 免费",
+    "file": "v14.mp3",
+    "secs": 4.968
+  },
+  {
+    "v": "zh-CN-XiaoyiNeural",
+    "name": "晓伊",
+    "k": "edge",
+    "d": "女声 · 年轻 · 免费",
+    "file": "v15.mp3",
+    "secs": 5.352
+  },
+  {
+    "v": "zh-CN-YunxiNeural",
+    "name": "云希",
+    "k": "edge",
+    "d": "男声 · 年轻 · 免费",
+    "file": "v16.mp3",
+    "secs": 5.256
+  },
+  {
+    "v": "zh-CN-YunyangNeural",
+    "name": "云扬",
+    "k": "edge",
+    "d": "男声 · 播报腔 · 免费",
+    "file": "v17.mp3",
+    "secs": 4.752
+  },
+  {
+    "v": "zh-CN-YunjianNeural",
+    "name": "云健",
+    "k": "edge",
+    "d": "男声 · 有力 · 免费",
+    "file": "v18.mp3",
+    "secs": 5.4
+  }
+]

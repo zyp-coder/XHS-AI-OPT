@@ -1,0 +1,1080 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>获客规划合表＋队列周历 · 可操作 demo</title>
+<style>
+  :root{
+    --c-brand:#0a6b8a; --c-brand-soft:#f2f8fd; --c-brand-line:#cfe4f5; --c-brand-text:#0a6b8a;
+    --ink:#1f2937; --sub:#6b7280; --line:#eceef0; --bg:#f5f7fa;
+    --ok:#059669; --warn:#b45309; --bad:#dc2626;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;}
+  .top{background:#0f172a;color:#cbd5e1;font-size:12px;padding:6px 14px;display:flex;gap:10px;align-items:center}
+  .top b{color:#fff}
+  .top .r{margin-left:auto;color:#94a3b8}
+  .layout{display:flex;min-height:calc(100vh - 30px)}
+  .rail{width:132px;flex:none;background:#fff;border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+  .rail .g{font-size:10.5px;color:#9ca3af;margin:6px 6px 2px}
+  .rail button{border:0;background:none;text-align:left;padding:7px 9px;border-radius:8px;font:inherit;color:#374151;cursor:pointer}
+  .rail button:hover{background:#f3f6f9}
+  .rail button.on{background:var(--c-brand-soft);color:var(--c-brand-text);font-weight:700}
+  .rail button.sub{padding-left:20px;font-size:12.5px}
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .hero{padding:12px 18px;background:linear-gradient(120deg,var(--c-brand-soft) 0%,#fff 70%);border-bottom:1px solid var(--line)}
+  .hero .t{font-size:16px;font-weight:800}
+  .hero .s{font-size:12px;color:var(--sub)}
+  .page{display:flex;flex-direction:column;min-height:0;flex:1}
+  .plan-tabs{display:flex;gap:8px;padding:10px 16px 0;align-items:flex-end;flex-wrap:wrap}
+  .plan-tab{border:1px solid var(--line);border-bottom:none;background:#fff;border-radius:8px 8px 0 0;padding:8px 14px;font:inherit;font-weight:700;color:#4b5563;cursor:pointer}
+  .plan-tab .s{display:block;font-weight:400;font-size:10.5px;color:#9ca3af}
+  .plan-tab.on{color:var(--c-brand-text);border-color:var(--c-brand-line);box-shadow:0 -2px 0 var(--c-brand) inset}
+  .tabs-hint{margin-left:auto;font-size:11.5px;color:#9ca3af;padding-bottom:8px}
+  .body{padding:12px 16px 18px;overflow:auto}
+  .hintline{font-size:12px;color:#4b5563;background:#fbfdff;border:1px solid #e8eef3;border-radius:8px;padding:7px 10px;margin-bottom:10px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+  .pbcard{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 3px rgba(16,24,40,.05);margin-bottom:10px;overflow:hidden}
+  .pb-a{display:flex;align-items:center;gap:8px;padding:9px 12px;flex-wrap:wrap;border-bottom:1px dashed #f0f2f5}
+  .pb-ico{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+  .pb-name{font-weight:800}
+  .pb-tag{font-size:11px;color:#9ca3af}
+  .pb-today{font-size:10.5px;color:#0a7067;background:#e6f5f3;border-radius:20px;padding:1px 7px;font-weight:700}
+  .pb-cnt{font-size:11px;color:#6b7280}
+  .pb-cnt b{color:#111827}
+  .sp{flex:1}
+  .lab{font-size:11px;color:#9ca3af}
+  .chip{border:1px solid #dbe2ea;background:#fff;border-radius:7px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer;color:#374151}
+  .chip:hover{border-color:var(--c-brand-line);background:#f8fcff}
+  .chip.warn{color:var(--warn);border-color:#f3d19b;background:#fffaf0}
+  .chip .cv{font-weight:600}
+  .perlab{font-size:12px;color:#4b5563;display:inline-flex;align-items:center;gap:4px}
+  .perlab input{width:52px;padding:3px 4px;font-size:12px;border:1px solid #d8dee5;border-radius:4px;text-align:center;font-family:inherit}
+  .pb-b{display:flex;gap:10px;align-items:flex-start;padding:9px 12px 10px;flex-wrap:wrap}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:240px}
+  .wchip{display:inline-flex;align-items:center;gap:4px;background:#f4f7fa;border:1px solid #e6ebf0;border-radius:16px;padding:2px 9px;font-size:12px}
+  .wchip.off{opacity:.55;text-decoration:line-through}
+  .wchip input{margin:0}
+  .wtools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:6px}
+  .wtools input{width:190px;padding:4px 7px;border:1px solid #d8dee5;border-radius:6px;font:inherit;font-size:12px}
+  .btn{border:1px solid #d8dee5;background:#fff;border-radius:7px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:#374151}
+  .btn:hover{border-color:var(--c-brand-line)}
+  .btn.pri{background:var(--c-brand);border-color:var(--c-brand);color:#fff;font-weight:700}
+  .btn.sm{padding:2px 8px;font-size:11.5px}
+  .wrline{display:flex;gap:6px;align-items:center;font-size:12px;color:#4b5563;flex:1;min-width:220px}
+  .wrline .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
+  .wrsrc{font-size:10px;color:#9ca3af;border:1px solid #e6ebf0;border-radius:20px;padding:0 6px;margin-left:4px}
+  .wrsrc.own{color:#0a7067;border-color:#bfe3dd}
+  .wredit{display:none;padding:0 12px 12px}
+  .wredit.open{display:block}
+  .wredit textarea{width:100%;min-height:56px;border:1px solid #d8dee5;border-radius:8px;padding:7px;font:inherit;font-size:12px}
+  .wrdefault{font-size:11px;color:#9ca3af;margin:6px 0}
+  .wracts{display:flex;gap:8px;align-items:center}
+  .wracts .msg{font-size:11px;color:var(--ok)}
+  .pop{position:fixed;z-index:50;background:#fff;border:1px solid #dbe2ea;border-radius:10px;box-shadow:0 12px 30px rgba(16,24,40,.16);padding:10px 12px;min-width:210px}
+  .pop h4{margin:0 0 6px;font-size:12px;color:#6b7280;font-weight:600}
+  .pop .days{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 8px}
+  .pop label{font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+  .pop .quick{display:flex;gap:6px;margin-top:8px}
+  .pop .foot{display:flex;justify-content:flex-end;margin-top:8px}
+  details.all{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 12px}
+  details.all summary{cursor:pointer;font-size:12.5px;font-weight:700}
+  details.all summary .s{font-weight:400;color:#9ca3af;font-size:11px;margin-left:6px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{border-bottom:1px solid #f0f2f5;padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#fafbfc;color:#4b5563;font-weight:700;font-size:11.5px}
+  /* 队列 */
+  .qbar{border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(16,24,40,.05);display:flex;flex-direction:column;flex:1;min-height:0}
+  .qhead{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .qhead .tri{border:0;background:none;font-size:14px;cursor:pointer;color:#6b7280}
+  .qsum{font-size:12.5px;color:#374151}
+  .qsum b{color:#111827}
+  .qacts{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .qacts select{padding:3px 6px;font-size:12px;border:1px solid #d8dee5;border-radius:6px;font-family:inherit}
+  .qacts .qa{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#555}
+  .qacts .qa input{width:52px;padding:3px 4px;border:1px solid #d8dee5;border-radius:4px;text-align:center;font-family:inherit}
+  .qbody{padding:4px 12px 10px;overflow:auto;flex:1;min-height:0}
+  .qgrp{margin-top:10px}
+  .qgrp h5{margin:0 0 4px;font-size:11.5px;color:#6b7280;font-weight:700;letter-spacing:.3px}
+  .qrow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid #f0f2f5;margin-bottom:4px;background:#fff;font-size:12.5px}
+  .qrow.run{border-color:#bfe3dd;background:#f4fbfa}
+  .qrow .nm{font-weight:600}
+  .qrow .ft{color:#9ca3af;font-size:11.5px}
+  .qrow .st{margin-left:auto;font-size:11.5px;color:#6b7280}
+  .qrow .st.run{color:#0a7067;font-weight:700}
+  .qrow .st.done{color:var(--ok)}
+  .qrow .st.bad{color:var(--bad)}
+  .qfoot{padding:8px 12px;border-top:1px solid var(--line);background:#fcfdfe;font-size:11.5px;color:var(--sub);display:flex;gap:6px}
+  .qfoot a,.link{color:var(--c-brand-text);font-weight:700;text-decoration:none;cursor:pointer}
+  .weekh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  .weekh .t{font-size:13.5px;font-weight:800}
+  .seg{display:inline-flex;border:1px solid #d8dee5;border-radius:7px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:#4b5563}
+  .seg button.on{background:var(--c-brand);color:#fff;font-weight:700}
+  .pbp-week{background:#fff}
+  .pbp-week th.today{color:#0a7067;background:#e6f5f3}
+  .pbp-week td.today{background:#f4fbfa}
+  .wchipcell{display:inline-block;background:#f4f7fa;border:1px solid #e6ebf0;border-radius:14px;padding:1px 8px;font-size:11.5px;margin:1px 2px}
+  .wempty{color:#cbd5e1}
+  .rotbox{margin-top:8px;border-top:1px dashed #eef1f4;padding-top:8px}
+  .rot{font-size:11.5px;color:#6b7280;line-height:1.8}
+  .rot.warn{color:var(--warn)}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#111827;color:#fff;font-size:12.5px;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .18s;z-index:99}
+  .toast.on{opacity:.95}
+  .note{margin:10px 16px 34px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .note h3{margin:0 0 6px;font-size:14px}
+  .note ul{margin:6px 0 0 18px;padding:0;font-size:12.5px;color:#4b5563;line-height:1.9}
+  .note .k{font-weight:700;color:#111827}
+  .badge{display:inline-block;font-size:10.5px;border:1px solid #e6ebf0;border-radius:20px;padding:0 7px;color:#9ca3af;margin-left:6px}
+  /* 怎么评：笔记类型表 */
+  .ncard{margin-bottom:10px}
+  .ncard-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+  .ncard-t{font-size:14px;font-weight:800}
+  .ncard-s{font-size:11px;color:#9ca3af}
+  .nt-scroll{overflow:auto;margin-top:6px}
+  .nt-table{background:#fff}
+  .nt-table td{vertical-align:middle}
+  .nt-name{display:flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}
+  .nt-lock{font-size:10px;color:#9ca3af;border:1px solid #e6ebf0;border-radius:20px;padding:0 6px;font-weight:400}
+  .nt-fixed{font-size:12px;color:#b91c1c;font-weight:700}
+  .nt-sel{padding:3px 6px;border:1px solid #d8dee5;border-radius:6px;font:inherit;font-size:12px;background:#fff;max-width:100%}
+  .nt-act{margin-left:4px}
+  .nt-judge{font-size:11.5px;color:#6b7280;line-height:1.55}
+  .nt-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .nt-tools .note{font-size:11.5px;color:#9ca3af}
+  .nt-veto td{background:#fcfcfd}
+  /* 怎么评：场景表（就地摊开） */
+  .ccard-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  .ccard-t{font-size:14px;font-weight:800}
+  .statpill{background:#fff;border:1px solid var(--c-brand-line);border-radius:20px;padding:1px 8px;font-size:11px;color:#4b5563}
+  .cc-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto}
+  .cc-search{display:flex;gap:8px;align-items:center;margin:6px 0 10px}
+  .cc-search input{flex:1;min-width:200px;padding:5px 9px;border:1px solid #d8dee5;border-radius:7px;font:inherit;font-size:12px}
+  .scard{border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:8px;overflow:hidden}
+  .scard-h{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fafbfc;border-bottom:1px solid #f0f2f5;flex-wrap:wrap}
+  .scard-h.folded{border-bottom:none}
+  .sno{font-size:11px;color:#9ca3af;font-weight:700}
+  .srow-main{flex:1;min-width:220px}
+  .srow-t{font-weight:800;font-size:12.5px}
+  .srow-w{font-size:11.5px;color:#6b7280;margin-top:1px}
+  .srow-n{font-size:11px;color:#6b7280;background:#fff;border:1px solid #e6ebf0;border-radius:20px;padding:0 7px;white-space:nowrap}
+  .scard-b{padding:8px 10px}
+  .typechip{display:inline-block;background:#eef6fb;border:1px solid var(--c-brand-line);color:var(--c-brand-text);border-radius:20px;padding:0 7px;font-size:11px;margin-right:4px}
+  .typechip.generic{background:#f4f7fa;border-color:#e6ebf0;color:#6b7280}
+  .sline{font-size:11.5px;color:#6b7280;margin:4px 0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .sline b{color:#374151;font-weight:700}
+  .exchip{background:#f4f7fa;border:1px solid #e6ebf0;border-radius:14px;padding:0 7px;font-size:11px}
+  .sbr{border-left:2px solid #e8eef3;padding:4px 0 4px 8px;margin:6px 0}
+  .sbr-h{font-size:11.5px;color:#374151;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .sbr-h .who{background:#fdf3e3;border:1px solid #f3d9a8;border-radius:20px;padding:0 6px;font-size:10.5px;color:#b45309}
+  .sbr-h .goal{color:#0a7067}
+  .sone{display:flex;gap:6px;font-size:12px;color:#374151;padding:2px 0;align-items:baseline}
+  .sone .sn{font-size:10.5px;color:#9ca3af;min-width:12px}
+  .angle{background:#f1ecfd;border:1px solid #ddd2fb;color:#6d28d9;border-radius:20px;padding:0 6px;font-size:10px;margin-left:6px;white-space:nowrap}
+  .muted{font-size:11.5px;color:#9ca3af}
+  /* 弹层：改卡 / AI 起草 */
+  .mask{position:fixed;inset:0;background:rgba(15,23,42,.38);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px}
+  .mask[hidden]{display:none}
+  .dlg{background:#fff;border-radius:12px;box-shadow:0 24px 60px rgba(16,24,40,.28);width:min(760px,94vw);max-height:90vh;display:flex;flex-direction:column}
+  .dlg-h{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+  .dlg-h .x{margin-left:auto;border:0;background:none;font-size:15px;cursor:pointer;color:#6b7280}
+  .dlg-b{padding:12px 16px;overflow:auto}
+  .dlg-f{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:#fcfdfe}
+  .fld{display:block;margin-bottom:10px;font-size:12px;color:#4b5563}
+  .fld>span{display:block;font-weight:700;color:#374151;margin-bottom:3px}
+  .fld input,.fld textarea,.fld select{width:100%;border:1px solid #d8dee5;border-radius:7px;padding:5px 8px;font:inherit;font-size:12px}
+  .fld textarea{min-height:52px;resize:vertical}
+  .ntpick label{display:inline-flex;align-items:center;gap:4px;margin:0 14px 6px 0;font-size:12.5px;color:#333;cursor:pointer}
+  .br{border:1px solid #eef1f4;border-radius:8px;padding:8px;margin-bottom:8px;background:#fcfdfe}
+  .brh{display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px}
+  .brh .sp{flex:1}
+  .whorow{display:flex;gap:10px;align-items:flex-start}
+  .whorow .fld{flex:none;width:150px}
+  .says{margin-top:4px}
+  .sayrow{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+  .sayrow select{width:110px;flex:none}
+  .sayrow input{flex:1}
+  .btn.xs{padding:1px 6px;font-size:11px}
+  /* 关键词配置：一张表 */
+  .kwhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+  .kwhead .t{font-size:13px;font-weight:800}
+  .kwp-scroll{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+  .kwp-table{font-size:12px;min-width:900px}
+  .kwp-table th{background:#fafbfc;border-bottom:1px solid var(--line);white-space:nowrap}
+  .kwp-table td{vertical-align:middle;padding:8px 9px;border-bottom:1px solid #f2f4f6}
+  .kwp-table tbody tr:hover{background:#fbfdff}
+  .pbcell{display:flex;align-items:center;gap:7px;white-space:nowrap}
+  .pbcell .nm{font-weight:800}
+  .pbcell .sub{display:block;font-size:10.5px;color:#9ca3af;font-weight:400;margin-top:1px}
+  .todaytag{font-size:10px;color:#0a7067;background:#e6f5f3;border-radius:20px;padding:0 6px;font-weight:700}
+  .wf-chips{display:flex;gap:5px;flex-wrap:wrap}
+  .wf-tools{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;align-items:center}
+  .wf-tools input{width:150px;padding:3px 7px;border:1px solid #d8dee5;border-radius:6px;font:inherit;font-size:11.5px}
+  .wf-empty{font-size:11.5px;color:#9ca3af}
+  .qhelp{display:inline-flex;width:16px;height:16px;border-radius:50%;border:1px solid #d8dee5;color:#9ca3af;font-size:10px;align-items:center;justify-content:center;cursor:help;flex:none}
+  .wr-cell{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+  .wr-cell .tx{font-size:11.5px;color:#6b7280;line-height:1.5;max-width:230px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .wr-cell .row{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .wrbox td{background:#fcfdff;padding:10px 12px 12px}
+  .wrbox .wredit{display:block;padding:0}
+</style>
+</head>
+<body>
+<div class="top"><b>客满来 · demo</b><span>这是演示页，不是真系统；数据取自「儿童体适能馆」的形状，改哪格都只在这页生效。</span><span class="r">获客规划合表＋队列周历 · 2026-11-12</span></div>
+
+<div class="layout">
+  <aside class="rail">
+    <button>💬 消息</button>
+    <button>✍ 发笔记</button>
+    <button class="on">🔥 获客</button>
+    <div class="g">获客</div>
+    <button class="sub on" data-go="plan">🗂 获客规划</button>
+    <button class="sub" data-go="queue">📜 队列</button>
+    <button class="sub">🧐 工作台</button>
+    <button class="sub">📥 复盘</button>
+    <button class="sub">🕒 设置</button>
+    <button style="margin-top:8px">📚 笔记池</button>
+    <button>⚙️ 设置</button>
+  </aside>
+
+  <div class="main">
+    <div class="hero"><div class="t">🔥 获客 · 获客规划</div><div class="s" id="heroSub">关键词配置、评论配置——词和排班、笔记类型和场景卡都在这一页</div></div>
+
+    <!-- ===== 获客规划 ===== -->
+    <div class="page" id="pagePlan">
+      <div class="plan-tabs">
+        <button class="plan-tab on" data-pp="find">🔑 关键词配置<span class="s">关键词 · 排班 · 同城</span></button>
+        <button class="plan-tab" data-pp="rate">💬 评论配置<span class="s">笔记类型 · 场景卡</span></button>
+        <span class="tabs-hint">一篇怎么跑、遇到什么话怎么接，都看「评论配置」</span>
+      </div>
+      <div class="body">
+        <section id="ppFind">
+          <div class="hintline">这一签只管<b>关键词</b>：哪个渠道、周几跑、同城怎么算、找词按哪句、这个词挂哪些词。
+            某篇帖子评不评、怎么评、能提到哪一步，去「💬 评论配置」看笔记类型表。<b>要停一个渠道，把周几全部取消勾选。</b></div>
+          <div id="pbCards"></div>
+          <details class="all" id="allWords">
+            <summary>📋 全部词<span class="s" id="allCnt">12 个 · 只管停用 / 删除 / 看上次跑</span></summary>
+            <div style="margin-top:8px">
+              <table>
+                <thead><tr><th style="width:46%">关键词</th><th>挂了哪些玩法</th><th style="width:92px">上次跑</th></tr></thead>
+                <tbody id="allBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <section id="ppRate" hidden>
+          <!-- ① 笔记类型表 -->
+          <div class="card ncard">
+            <div class="ncard-h">
+              <span class="ncard-t">📝 笔记类型表</span>
+              <span class="ncard-s">7 类</span>
+              <span class="ncard-s">一篇怎么跑只看这张表：评不评 / 评论动作 / 提店到哪一步 / 收不收人</span>
+            </div>
+            <div class="hintline" style="margin:6px 0 0">AI 先判这一篇是哪种帖（可以同时中几类），再照这张表跑。同时中几类时：<b>评论动作跟主类型</b>，<b>提店取最严的一档</b>（不提 &lt; 只提身份 &lt; 讲案例 &lt; 可报店名）。广告 / 悲伤两类是安全兜底，锁死不给改。</div>
+            <div class="nt-scroll">
+              <table class="nt-table">
+                <colgroup><col style="width:130px;"><col style="width:242px;"><col style="width:150px;"><col style="width:106px;"><col></colgroup>
+                <thead><tr><th>笔记类型</th><th>评不评 · 怎么评</th><th>提店到哪一步</th><th>收不收人</th><th>怎么认（AI 照这句判）</th></tr></thead>
+                <tbody id="ntBody"></tbody>
+              </table>
+            </div>
+            <div class="nt-tools">
+              <button class="btn sm" onclick="toast('看判帖这一步现在拼给 AI 的提示词（含这张表）')">👁 看提示词</button>
+              <button class="btn sm" onclick="toast('读复盘日志里「没归上卡」的评论原话，AI 归出 2~3 张候选卡')">🤖 让 AI 补卡</button>
+              <span class="note">新场景不用手填：AI 出候选、你点加入；想改现成的卡，就在下面这张场景表里改。</span>
+            </div>
+          </div>
+
+          <!-- ② 评论场景表（整张就地摊在下面） -->
+          <div class="card ccard">
+            <div class="ccard-h">
+              <span class="ccard-t">🧩 评论场景表</span>
+              <span class="statpill" id="ccPill">—</span>
+              <span class="cc-tools">
+                <button class="btn sm" onclick="openDraft()">✨ AI 起草一张卡</button>
+                <button class="btn sm pri" onclick="openEditor(null)">＋ 新建场景卡</button>
+                <button class="btn sm" onclick="toast('老入口照用：单独那一张场景表页还在')">↗ 单独打开</button>
+              </span>
+            </div>
+            <div class="hintline" style="margin:0 0 8px">遇到什么场景、分几种情况、每种情况怎么说，都在这张表里；<b>每张卡最上面标着它管哪几类笔记</b>。改完立刻生效，AI 写评论时按类型取对应的卡。</div>
+            <div class="cc-search">
+              <input id="ccQ" placeholder="搜场景 / 评论例子 / 情况 / 现成说法 / 不许说">
+              <span class="muted" id="ccCnt"></span>
+            </div>
+            <div id="ccList"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ===== 队列 ===== -->
+    <div class="page" id="pageQueue" hidden>
+      <div class="plan-tabs">
+        <button class="plan-tab on" data-qq="now">▶ 现在这趟<span class="s">正在跑 · 还没跑 · 跑完了</span></button>
+        <button class="plan-tab" data-qq="week">📅 周历<span class="s">这一周每天跑哪些词</span></button>
+        <span class="tabs-hint">周几和词在「关键词配置」里改</span>
+      </div>
+      <div class="body" style="display:flex;flex-direction:column">
+
+        <section id="qqNow" style="display:flex;flex-direction:column;flex:1;min-height:0">
+          <div class="qbar">
+            <div class="qhead">
+              <button class="tri" title="展开 / 收起今天的清单" onclick="toggleBody()">▾</button>
+              <span class="qsum" id="qSum">今天 <b>7</b> 个词 · <b>27</b> 次搜索 · 已跑 <b>5</b> 次 · 正在跑：<b>宁波儿童体适能</b> · 最新</span>
+              <span class="qacts">
+                <select id="scope" title="口径：全部未灌过=看到就灌（已灌过 / 队列里已跑过的跳过）；只追涨势=只挑点赞增长中的笔记">
+                  <option>全部未灌过</option><option>只追涨势</option>
+                </select>
+                <select id="pace" title="节奏：定时轮=每「扫描间隔」跑一项，把额度摊开到一天；一遍跑完=从队首连跑到队尾">
+                  <option selected>定时轮</option><option>一遍跑完</option>
+                </select>
+                <span class="qa">这次跑 <input id="quota" type="number" min="0" max="999" placeholder="0"> 条评论</span>
+                <button class="btn" id="pauseBtn" style="display:none" onclick="toggleRun()">⏸ 暂停</button>
+                <button class="btn pri" id="startBtn" onclick="toggleRun()">▶ 开始</button>
+                <button class="btn" onclick="toast('已往队列最前面塞 1 趟日常浏览')">🌿 塞一趟</button>
+                <button class="btn" onclick="toast('手动那条路：搜词 → 看评论 → 自己发')">🖐 手动</button>
+              </span>
+            </div>
+            <div class="qbody" id="qBody">
+              <div class="qgrp"><h5>正在跑</h5><div id="gRun"></div></div>
+              <div class="qgrp"><h5>还没跑 · 按到点顺序往下</h5><div id="gWait"></div></div>
+              <div class="qgrp"><h5>跑完了</h5><div id="gDone"></div></div>
+              <div class="qgrp"><h5>之前没跑完（点「接着补」才补）</h5><div id="gPend"></div></div>
+            </div>
+            <div class="qfoot">今天跑什么，由【关键词配置】的排班和词决定。 <a onclick="goSub('plan')">去关键词配置改 →</a></div>
+          </div>
+        </section>
+
+        <section id="qqWeek" hidden>
+          <div class="card">
+            <div class="weekh">
+              <span class="t">📅 周日历</span>
+              <span style="font-size:11.5px;color:#6b7280" id="wkSub">这一周每个玩法跑哪些词</span>
+              <span class="sp"></span>
+              <span class="seg">
+                <button class="on" data-wk="0">本周</button>
+                <button data-wk="1">下周（接着轮）</button>
+              </span>
+              <span style="font-size:11px;color:#9ca3af">按「关键词配置」里的排班轮出来的，停用的词不进来</span>
+            </div>
+            <div class="hintline" style="margin:0 0 8px">按排班和「每天挑几个词」轮着算出来的；停用的词不进来。词比一周的槽多时，下一周从这周停下的地方接着往下，不会每周都从头。手插和欠账不受排班限制。</div>
+            <table class="pbp-week" id="wkTable"></table>
+            <div class="rotbox" id="wkRot"></div>
+            <div style="margin-top:10px;font-size:12px;color:#6b7280;border-top:1px solid #f0f2f5;padding-top:8px">
+              要改周几跑、加词减词，去 <a class="link" onclick="goSub('plan')">关键词配置 →</a>；
+              要开始 / 暂停这一趟，去 <a class="link" onclick="qqTab('now')">现在这趟 →</a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="note">
+      <h3>方案说明（这页只演确认单里的内容）</h3>
+      <ul>
+        <li><span class="k">关键词配置：</span>「渠道排班」和「关键词表」并成一张表，一个玩法一行：玩法｜周几跑｜同城｜每天挑几个｜关键词｜出词策略。出词策略点「改」，在这一行下面展开来写。原来两张表同一个玩法各出现一次，现在只出现一次。</li>
+        <li><span class="k">周历：</span>整卡从获客规划搬到队列页第二个签，本周 / 下周（接着轮）照旧；周历只读，改周几和词仍回「关键词配置」。</li>
+        <li><span class="k">队列两签：</span>「现在这趟」= 原来那条清单和所有按钮；「周历」= 这一周怎么排。切签不清空正在跑的状态。</li>
+        <li><span class="k">评论配置：</span>先一张<b>笔记类型表</b>（评不评 / 评论动作 / 提店到哪一步 / 收不收人 / 怎么认），下面接着<b>整张评论场景表</b>就地摊开，每张卡标着「管哪几类笔记」；卡能编辑、复制、删、收起，也能新建、让 AI 起草一张。独立那张场景表页还留着，老入口照用。</li>
+        <li><span class="k">没变的：</span>大V 那行不出词、周历里显示「👤 N 个号」；「全部词」折叠还在表下；广告 / 悲伤两类锁死不给改。</li>
+        <li><span class="k">点一点试试：</span>点周几 / 同城那两颗小格弹选项；点出词策略的「改」在行下展开写；加词、勾词；切「💬 评论配置」改类型表下拉、点场景卡的「编辑」，或点「✨ AI 起草一张卡」；切到队列点「📅 周历」再切本周 / 下周；点「开始」看它变成「暂停」。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 改卡 / 新建卡 -->
+<div class="mask" id="editMask" hidden>
+  <div class="dlg">
+    <div class="dlg-h"><b id="editTitle">改这张卡</b><button class="x" onclick="closeMask('editMask')">✕</button></div>
+    <div class="dlg-b">
+      <label class="fld"><span>场景名</span><input id="edName" placeholder="例：孩子上课坐不住，十分钟就要起来走"></label>
+      <div class="fld"><span>这张卡管哪几类笔记（可多选）</span><div id="edTypes" class="ntpick"></div></div>
+      <label class="fld"><span>什么时候用</span><textarea id="edWhen" placeholder="看到什么样的话就套这张卡；写到一眼能懂"></textarea></label>
+      <label class="fld"><span>真实评论例子（一行一条，3～5 条）</span><textarea id="edEx" placeholder="我家也是，一节课坐不住，愁死了"></textarea></label>
+      <div class="fld"><span>分几种情况 · 每种怎么说</span><div id="edBranches"></div>
+        <button class="btn sm" type="button" onclick="addBranch()">＋ 加一种情况</button></div>
+      <label class="fld"><span>必须用的素材</span><input id="edMat" placeholder="真案例 / 资料 / 数字；没有就留空"></label>
+      <label class="fld"><span>不许说的话</span><input id="edForbid" placeholder="例：不说多动症、不承诺一定能坐住"></label>
+    </div>
+    <div class="dlg-f">
+      <button class="btn" onclick="closeMask('editMask')">取消</button>
+      <button class="btn pri" onclick="saveEditor()">存进表</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI 起草一张卡 -->
+<div class="mask" id="draftMask" hidden>
+  <div class="dlg" style="width:min(620px,94vw)">
+    <div class="dlg-h"><b>✨ AI 起草一张卡</b><button class="x" onclick="closeMask('draftMask')">✕</button></div>
+    <div class="dlg-b">
+      <label class="fld"><span>想补什么场景</span><input id="drIdea" placeholder="例：孩子被同学笑，不想再去上课"></label>
+      <label class="fld"><span>真实评论（可留空，一行一条）</span><textarea id="drComments" placeholder="贴几条真评论，起草会更贴着你们号的说法"></textarea></label>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="btn" onclick="runDraft()">让 AI 起草</button>
+        <span class="muted" id="drState"></span>
+      </div>
+      <div id="drPreview" style="margin-top:10px"></div>
+    </div>
+    <div class="dlg-f">
+      <button class="btn" onclick="closeMask('draftMask')">取消</button>
+      <button class="btn pri" id="drAccept" disabled onclick="acceptDraft()">收下</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── 演示数据：照儿童体适能馆的形状 ── */
+const CITY = '宁波';
+const DEF = {
+  highv:  {icon:'👑', label:'大V',       tag:'借主页流量 · 评论区补充', ico:'background:#e6f6fa;color:#0e7490;', nw:false},
+  top:    {icon:'🔥', label:'TOP搜索',   tag:'点赞/评论/收藏最多 · 长期占位', ico:'background:#fdeef4;color:#be185d;'},
+  pain:   {icon:'🎯', label:'咨询帖',    tag:'求助/避雷 · 楼主和回复区都收', ico:'background:#fdf3e3;color:#b45309;'},
+  latest: {icon:'🧭', label:'本地泛搜索', tag:'最新 · 找还没想过去比较的本地人', ico:'background:#e6f5f3;color:#0a7067;'},
+  local:  {icon:'📍', label:'同城本业',  tag:'城市＋本行 · 已经在挑、在比', ico:'background:#eaf1fd;color:#2563eb;'},
+  cross:  {icon:'🧩', label:'同城异业',  tag:'城市＋异业 · 评论区里的本地人', ico:'background:#f1ecfd;color:#6d28d9;'},
+};
+const PBO = ['highv','top','pain','latest','local','cross'];
+const WORDS = ['top','pain','latest','local','cross'];
+const WK = ['周日','周一','周二','周三','周四','周五','周六'];
+const WEEK_ORDER = [1,2,3,4,5,6,0];
+
+const st = {
+  plan: {
+    highv:  {days:[1,2,3,4,5,6,0], city:'off',    per:0},
+    top:    {days:[1,2,3,4,5,6,0], city:'off',    per:3},
+    pain:   {days:[1,2,3,4,5],     city:'priority', per:2},
+    latest: {days:[1,2,3,4,5,6,0], city:'off',    per:3},
+    local:  {days:[1,3,5],         city:'priority', per:3},
+    cross:  {days:[0,6],           city:'force',  per:2},
+  },
+  words: {
+    top:    [{k:'儿童体适能'},{k:'少儿体能训练'},{k:'孩子专注力'}],
+    pain:   [{k:'儿童体适能'},{k:'感统训练'}],
+    latest: [{k:'儿童体适能'},{k:'宁波少儿运动'}],
+    local:  [{k:'宁波儿童体适能'},{k:'宁波少儿体能'}],
+    cross:  [{k:'宁波早教'},{k:'宁波游泳课'}],
+  },
+  wr: { top:'', pain:'', latest:'', local:'', cross:'' },
+  wrOpen: null,
+  wkOff: 0,
+  running: true,
+};
+const BUILTIN_WR = {
+  top:'从这几个词里找点赞/评论多的热帖：写一句内行看了点头的热评，长期挂在前面。',
+  pain:'搜这些词 + 求助词（求推荐 / 听劝 / 避雷）：楼主和回复区同问的人都收。',
+  latest:'搜这些词的最新笔记：找本地日常帖下、还没想过去比较的本地人。',
+  local:'搜「城市＋这些词」的最新笔记：找已经在挑、在比的本地人。',
+  cross:'搜「城市＋异业词」的最新笔记：从别家评论区找本地人。',
+};
+
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const esc = (s)=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),1800); }
+const PB_CNT = ()=>Object.values(st.words).reduce((a,w)=>a+w.length,0);
+const dayLabel = (d)=>{ d=[...d].sort((a,b)=>a-b);
+  if(!d.length) return '这周不跑'; if(d.length===7) return '每天';
+  if(d.length===5 && [1,2,3,4,5].every(x=>d.includes(x))) return '工作日';
+  if(d.length===2 && d.includes(0) && d.includes(6)) return '周末';
+  return d.map(x=>WK[x][1]).join('、'); };
+const CITY_SHORT = {off:'不筛', priority:'优先', force:'全收'};
+const runToday = (s)=>st.plan[s].days.includes(new Date().getDay());
+
+/* ── 关键词配置：一行一个玩法，整张表 ── */
+function renderCards(){
+  const host = $('#pbCards');
+  const rows = PBO.map(s=>{
+    const d = DEF[s], p = st.plan[s], noWord = s==='highv';
+    const ws = st.words[s] || [];
+    const wordsCell = noWord
+      ? `<div class="wf-empty">不出词：按排班去 <b>2 个头部博主</b>的主页看最新笔记，在笔记下面留一句「赞同＋本行视角补充」，评论区里回追问的人。</div>
+         <div class="wf-tools"><button class="btn sm" onclick="toast('看盯的账号：启停、借势还是蹲人、多久进一次主页')">看盯的账号</button></div>`
+      : `<div class="wf-chips">${ws.length
+          ? ws.map(e=>`<label class="wchip"><input type="checkbox" data-sel="${s}|${e.k}"><span>${esc(e.k)}</span></label>`).join('')
+          : '<span class="wf-empty">还没配词：下面直接加一个，或点「✨ 找词」按出词策略找一批。</span>'}</div>
+         <div class="wf-tools">
+           <input data-addin="${s}" placeholder="加一个词，回车">
+           <button class="btn sm" data-add="${s}">＋ 添加</button>
+           <button class="btn sm" data-find="${s}">✨ 找词</button>
+           ${s==='cross'?'<button class="btn sm" onclick="toast(\'从话题采集池挑：挑进来只挂「同城异业」\')">🏷 话题</button>':''}
+           <button class="btn sm" data-batchdel="${s}">🗑 批量移出</button>
+         </div>`;
+    const stratCell = noWord
+      ? '<span class="wf-empty">不出词（看主页最新）</span>'
+      : `<div class="wr-cell">
+           <span class="tx" title="${esc(st.wr[s] || BUILTIN_WR[s])}">${esc(st.wr[s] || BUILTIN_WR[s])}</span>
+           <span class="row"><span class="wrsrc${st.wr[s]?' own':''}">${st.wr[s]?'自己写的':'内置'}</span>
+             <button class="btn sm" data-wredit="${s}">${st.wrOpen===s?'收起':'改'}</button></span>
+         </div>`;
+    const row = `<tr data-pb="${s}">
+      <td><div class="pbcell"><span class="pb-ico" style="${d.ico}">${d.icon}</span>
+        <span><span class="nm">${d.label}</span>${runToday(s)?' <span class="todaytag">今天跑</span>':''}
+        <span class="sub">${d.tag}</span></span></div></td>
+      <td><button class="chip${!p.days.length?' warn':''}" data-pop="days|${s}"><span class="cv">${dayLabel(p.days)}</span></button></td>
+      <td><button class="chip" data-pop="city|${s}"><span class="cv">${CITY_SHORT[p.city]}</span></button></td>
+      <td>${noWord
+        ? '<span class="wf-empty">不出词 · 盯 2 个号</span>'
+        : `<label class="perlab"><input class="per" data-per="${s}" type="number" min="1" max="20" value="${p.per}"> 个</label>`}</td>
+      <td>${wordsCell}</td>
+      <td>${stratCell}</td>
+    </tr>`;
+    const wrRow = (!noWord && st.wrOpen===s) ? `<tr class="wrbox"><td colspan="6">
+        <div class="wredit open" data-wrbox="${s}">
+          <div style="font-size:12px;color:#4b5563;margin-bottom:4px">出词策略：点「✨ 找词」时 AI 按这一句去找词。留空＝用下面那句内置口径。</div>
+          <textarea data-wrtext="${s}" placeholder="${esc(BUILTIN_WR[s])}">${esc(st.wr[s])}</textarea>
+          <div class="wrdefault">内置口径：${esc(BUILTIN_WR[s])}</div>
+          <div class="wracts"><button class="btn sm" data-wrreset="${s}">清掉自己写的</button>
+            <span class="msg" data-wrmsg="${s}"></span><span class="sp"></span>
+            <button class="btn sm pri" data-wrsave="${s}">保存出词策略</button></div>
+        </div>
+      </td></tr>` : '';
+    return row + wrRow;
+  }).join('');
+  const pool = new Set();
+  WORDS.forEach(s=>(st.words[s]||[]).forEach(e=>pool.add(e.k)));
+  host.innerHTML = `
+    <div class="kwhead">
+      <span class="t">📚 关键词</span>
+      <span class="badge" style="margin-left:0">${PBO.length} 个玩法 · ${pool.size} 个词</span>
+      <span class="qhelp" title="一行一个玩法：周几跑 / 同城 / 每天挑几个 / 底下挂哪些词 / 出词策略。词只有一份，一个词可以同时挂在几行里。要一次清掉几个词：先勾词前面的框，再点「🗑 批量移出」（词还在池里，别的玩法照跑）。">?</span>
+    </div>
+    <div class="kwp-scroll">
+      <table class="kwp-table">
+        <colgroup><col style="width:190px;"><col style="width:118px;"><col style="width:88px;"><col style="width:116px;"><col><col style="width:250px;"></colgroup>
+        <thead><tr><th>玩法</th><th>周几跑</th><th>同城</th><th>每天挑几个</th><th>关键词</th><th>出词策略</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+  renderAll();
+  bindCard();
+}
+
+function renderAll(){
+  const pool = new Map();
+  WORDS.forEach(s=>(st.words[s]||[]).forEach(e=>{
+    if(!pool.has(e.k)) pool.set(e.k,{pl:[]});
+    pool.get(e.k).pl.push(s);
+  }));
+  $('#allCnt').textContent = pool.size + ' 个 · 只管停用 / 删除 / 看上次跑';
+  $('#allBody').innerHTML = [...pool.entries()].map(([k,v])=>`<tr>
+    <td><label class="wchip"><input type="checkbox" checked><span>${esc(k)}</span></label></td>
+    <td>${v.pl.map(s=>`<span class="badge">${DEF[s].icon}${DEF[s].label}</span>`).join('')}</td>
+    <td style="color:#9ca3af">2 小时前</td></tr>`).join('') || '<tr><td colspan="3" style="color:#9ca3af;padding:14px">词池是空的。</td></tr>';
+}
+
+function bindCard(){
+  $$('[data-wredit]').forEach(b=>b.onclick=()=>{ const s=b.dataset.wredit; st.wrOpen = st.wrOpen===s?null:s; renderCards(); });
+  $$('[data-wrsave]').forEach(b=>b.onclick=()=>{ const s=b.dataset.wrsave; st.wr[s]=$(`[data-wrtext="${s}"]`).value.trim();
+    $(`[data-wrmsg="${s}"]`).textContent='已存'; toast(`已存：${DEF[s].label} · 出词策略`); setTimeout(renderCards,350); });
+  $$('[data-wrreset]').forEach(b=>b.onclick=()=>{ const s=b.dataset.wrreset; st.wr[s]=''; toast(`已清掉：${DEF[s].label} 用回内置口径`); renderCards(); });
+  $$('[data-add]').forEach(b=>b.onclick=()=>{ addWord(b.dataset.add); });
+  $$('[data-addin]').forEach(i=>i.onkeydown=(e)=>{ if(e.key==='Enter'){ e.preventDefault(); addWord(i.dataset.addin); } });
+  $$('[data-find]').forEach(b=>b.onclick=()=>toast(`按「${DEF[b.dataset.find].label}」的出词策略找一批词（演示页不真找）`));
+  $$('[data-batchdel]').forEach(b=>b.onclick=()=>{
+    const s=b.dataset.batchdel; const sel=$$(`[data-sel^="${s}|"]`).filter(x=>x.checked).map(x=>x.dataset.sel.split('|')[1]);
+    if(!sel.length){ toast('先在词前面勾上要移出的'); return; }
+    st.words[s]=st.words[s].filter(e=>!sel.includes(e.k)); toast(`已移出 ${sel.length} 个词（词还在词池，别的玩法照跑）`); renderCards();
+  });
+  $$('[data-per]').forEach(i=>i.onchange=()=>{ const s=i.dataset.per; st.plan[s].per=Math.max(1,Math.min(20,+i.value||1)); i.value=st.plan[s].per; toast(`已存：${DEF[s].label} · 每天 ${st.plan[s].per} 个`); });
+  $$('[data-pop]').forEach(b=>b.onclick=(e)=>{ e.stopPropagation(); openPop(b); });
+}
+function addWord(s){
+  const inp = $(`[data-addin="${s}"]`); const k=(inp.value||'').trim();
+  if(!k){ toast('先写一个词'); return; }
+  if((st.words[s]||[]).some(e=>e.k===k)){ toast('这个词已经在里面了'); return; }
+  st.words[s].push({k}); toast(`已加：${k} → ${DEF[s].label}`); renderCards();
+}
+
+/* ── 小弹层：周几 / 同城 ── */
+let popEl = null;
+function closePop(){ if(popEl){ popEl.remove(); popEl=null; } }
+document.addEventListener('click',(e)=>{ if(popEl && !popEl.contains(e.target)) closePop(); });
+function openPop(btn){
+  closePop();
+  const [kind,s] = btn.dataset.pop.split('|');
+  const r = btn.getBoundingClientRect();
+  popEl = document.createElement('div');
+  popEl.className='pop';
+  popEl.style.left = Math.min(window.innerWidth-240, r.left)+'px';
+  popEl.style.top = (r.bottom+6)+'px';
+  if(kind==='days'){
+    const d = st.plan[s].days;
+    popEl.innerHTML = `<h4>周几跑（一天可多选）</h4>
+      <div class="days">${WEEK_ORDER.map(i=>`<label><input type="checkbox" data-day="${i}"${d.includes(i)?' checked':''}>${WK[i]}</label>`).join('')}</div>
+      <div class="quick"><button class="btn sm" data-q="all">每天</button><button class="btn sm" data-q="work">工作日</button><button class="btn sm" data-q="weekend">周末</button><button class="btn sm" data-q="none">都不跑</button></div>
+      <div class="foot"><button class="btn sm pri" data-ok="1">存下</button></div>`;
+    popEl.querySelectorAll('[data-day]').forEach(c=>c.onchange=()=>{
+      const i=+c.dataset.day; const arr=st.plan[s].days;
+      const at=arr.indexOf(i); if(c.checked&&at<0) arr.push(i); if(!c.checked&&at>=0) arr.splice(at,1);
+    });
+    popEl.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{
+      const map={all:[1,2,3,4,5,6,0],work:[1,2,3,4,5],weekend:[0,6],none:[]};
+      st.plan[s].days = map[b.dataset.q].slice();
+      popEl.querySelectorAll('[data-day]').forEach(c=>c.checked=st.plan[s].days.includes(+c.dataset.day));
+    });
+    popEl.querySelector('[data-ok]').onclick=()=>{
+      const t = dayLabel(st.plan[s].days);
+      toast(`已存：${DEF[s].label} · 周几跑 ${t}`);
+      if(!st.plan[s].days.length) toast(`已存：${DEF[s].label} 这周不跑（停用就是把周几全取消）`);
+      closePop(); renderCards();
+    };
+  } else {
+    const cur = st.plan[s].city;
+    popEl.innerHTML = `<h4>同城：这个渠道对同城评论怎么处理</h4>
+      ${[['off','不筛','不看属地'],['priority','优先','同省的排前面'],['force','全收','同城的都算机会']].map(([v,t,sub])=>
+        `<label style="display:block;padding:3px 0"><input type="radio" name="city" value="${v}"${cur===v?' checked':''}> <b>${t}</b> <span style="color:#9ca3af">${sub}</span></label>`).join('')}
+      <div class="foot"><button class="btn sm pri" data-ok="1">存下</button></div>`;
+    popEl.querySelectorAll('input[name=city]').forEach(c=>c.onchange=()=>{ st.plan[s].city=c.value; });
+    popEl.querySelector('[data-ok]').onclick=()=>{
+      toast(`已存：${DEF[s].label} · 同城 ${CITY_SHORT[st.plan[s].city]}`);
+      closePop(); renderCards();
+    };
+  }
+  document.body.appendChild(popEl);
+}
+
+/* ── 队列：现在这趟 ── */
+const Q = {
+  run: [{ic:'🧭',nm:'宁波儿童体适能',ft:'最新',st:'跑第 1 篇 / 共 3 篇',cls:'run'}],
+  wait: [
+    {ic:'🔥',nm:'儿童体适能',ft:'点赞最多',st:'约 10 分钟后'},
+    {ic:'🔥',nm:'儿童体适能',ft:'评论最多',st:'排队'},
+    {ic:'🔥',nm:'儿童体适能',ft:'收藏最多',st:'排队'},
+    {ic:'🎯',nm:'儿童体适能',ft:'咨询帖 · 求推荐',st:'到点 15:40'},
+    {ic:'🎯',nm:'儿童体适能',ft:'咨询帖 · 听劝',st:'到点 15:40'},
+    {ic:'🧭',nm:'儿童体适能',ft:'最新',st:'到点 15:50'},
+    {ic:'📍',nm:'宁波少儿体能',ft:'最新',st:'到点 16:00'},
+    {ic:'🧩',nm:'宁波早教',ft:'最新',st:'今天 18:00 以后'},
+  ],
+  done: [
+    {ic:'🧭',nm:'宁波儿童体适能',ft:'最新',st:'15:02 跑完',cls:'done'},
+    {ic:'🧭',nm:'宁波少儿运动',ft:'最新',st:'14:41 跑完',cls:'done'},
+    {ic:'📍',nm:'宁波儿童体适能',ft:'最新',st:'14:12 跑完',cls:'done'},
+  ],
+  pend: [{ic:'🎯',nm:'宁波儿童体适能',ft:'咨询帖 · 避雷',st:'昨天跑一半 · 还剩 1 次',cls:'bad'}],
+};
+function renderQ(){
+  const row = (x)=>`<div class="qrow ${x.cls||''}">
+      <span>${x.ic}</span><span class="nm">${esc(x.nm)}</span>
+      <span class="ft">${esc(x.ft)}</span>
+      <span class="st ${x.cls||''}">${esc(x.st)}</span>
+      ${x.cls==='bad'?'<button class="btn sm" onclick="toast(\'已接着补这一趟\')">接着补</button>':''}
+    </div>`;
+  $('#gRun').innerHTML = st.running ? Q.run.map(row).join('') : '<div style="font-size:12px;color:#9ca3af;padding:4px 2px">停着：当前这一步做完就停下等，点「继续」接着跑。</div>';
+  $('#gWait').innerHTML = Q.wait.map(row).join('');
+  $('#gDone').innerHTML = Q.done.map(row).join('');
+  $('#gPend').innerHTML = Q.pend.map(row).join('');
+  $('#startBtn').style.display = st.running?'none':'';
+  $('#pauseBtn').style.display = st.running?'':'none';
+  $('#startBtn').textContent = '▶ 开始';
+  $('#pauseBtn').textContent = '⏸ 暂停';
+  $('#qSum').innerHTML = st.running
+    ? '今天 <b>7</b> 个词 · <b>27</b> 次搜索 · 已跑 <b>5</b> 次 · 正在跑：<b>宁波儿童体适能</b> · 最新'
+    : '今天 <b>7</b> 个词 · <b>27</b> 次搜索 · 已跑 <b>5</b> 次 · <span style="color:#b45309">停着等你点开始</span>';
+}
+function toggleRun(){
+  st.running = !st.running;
+  toast(st.running?'接着跑（从刚停下的那一步开始）':'当前这一步做完就停下等，进度不丢');
+  renderQ();
+}
+function toggleBody(){
+  const b=$('#qBody'); const hidden = b.style.display==='none';
+  b.style.display = hidden?'':'none';
+  $('.tri').textContent = hidden?'▾':'▸';
+}
+
+/* ── 队列：周历 ── */
+const perDaySlots = (s)=>{ const p=st.plan[s]; return p.days.length? p.per : 0; };
+function buildWeek(off){
+  const today = new Date(); const dow0 = (today.getDay()+6)%7;
+  const mon = new Date(today); mon.setDate(today.getDate()-dow0 + off*7);
+  const res = {};
+  const order = [...WK];
+  PBO.forEach(s=>{
+    res[s] = [];
+    const p = st.plan[s];
+    if(s==='highv'){
+      for(let i=0;i<7;i++){ const d=(i+1)%7; res[s].push({dow:d, words:[], acct:p.days.includes(d)?2:0}); }
+      return;
+    }
+    const ws = (st.words[s]||[]);
+    let cursor = (off * (p.per||0)) % Math.max(1, ws.length);
+    for(let i=0;i<7;i++){
+      const d=(i+1)%7;
+      if(!p.days.includes(d) || !ws.length || !p.per){ res[s].push({dow:d, words:[]}); continue; }
+      const out=[];
+      for(let k=0;k<p.per;k++){ out.push(ws[(cursor+k)%ws.length].k); }
+      cursor = (cursor + p.per) % ws.length;
+      res[s].push({dow:d, words:out});
+    }
+  });
+  return res;
+}
+function renderWeek(){
+  const off = st.wkOff;
+  const wk = buildWeek(off);
+  const todayDow = new Date().getDay();
+  const sameToday = (d)=> !off && d===todayDow;
+  $('#wkSub').textContent = (off?'下周':'这一周') + '每个玩法跑哪些词';
+  let html = `<thead><tr><th style="width:150px">玩法</th>${WEEK_ORDER.map(d=>`<th${sameToday(d)?' class="today"':''}>${WK[d]}</th>`).join('')}</tr></thead><tbody>`;
+  PBO.forEach(s=>{
+    const d=DEF[s]; const rows = wk[s].filter(x=>x.dow);
+    const cells = WEEK_ORDER.map(dw=>{
+      const cell = wk[s].find(x=>x.dow===dw);
+      const cls = sameToday(dw)?' class="today"':'';
+      if(!cell) return `<td${cls}></td>`;
+      if(cell.words.length) return `<td${cls}>${cell.words.map(w=>`<span class="wchipcell">${esc(w)}</span>`).join('')}</td>`;
+      if(s==='highv' && cell.acct) return `<td${cls}>👤 ${cell.acct} 个号</td>`;
+      return `<td${cls}><span class="wempty">—</span></td>`;
+    }).join('');
+    html += `<tr><td><b>${d.icon} ${d.label}</b></td>${cells}</tr>`;
+  });
+  html += '</tbody>';
+  $('#wkTable').innerHTML = html;
+  /* 轮词说明 */
+  const lines = [];
+  WORDS.forEach(s=>{
+    const p=st.plan[s]; const N=(st.words[s]||[]).length;
+    if(!N) return;
+    const slots = p.days.length * p.per;
+    const head = `${DEF[s].icon} ${DEF[s].label}：`;
+    if(!p.days.length) lines.push({warn:false,t:head+'这周没排日子，一个词都不跑'});
+    else if(N>slots) lines.push({warn:true,t:`${head}一周 ${slots} 个槽、有 ${N} 个词，这一周跑到第 ${slots} 个，还有 ${N-slots} 个排不上；下周从第 ${slots+1} 个接着往下，约 ${Math.ceil(N/slots)} 周轮完一圈`});
+    else if(N<slots) lines.push({warn:false,t:`${head}一周 ${slots} 个槽、只有 ${N} 个词，跑完会绕回去，把前面的词再跑一遍`});
+    else lines.push({warn:false,t:`${head}一周 ${slots} 个槽、${N} 个词，刚好一圈跑完`});
+  });
+  $('#wkRot').innerHTML = lines.map(x=>`<div class="rot${x.warn?' warn':''}">${x.t}</div>`).join('') || '<div class="rot">还没排班、也没配词。</div>';
+}
+
+/* ── 怎么评①：笔记类型表（一行一类，四件事都在这一行） ── */
+const NT_ORDER = ['bigv','help','localbiz','localcross','normal','ad','sad'];
+const NT_DEF = {
+  bigv:      {icon:'👑', name:'大V帖',      judge:'盯的账号名单里的头部博主；笔记本身有热度和评论量'},
+  help:      {icon:'🎯', name:'求助咨询帖',  judge:'楼主在求助、避雷、问哪家靠谱；回复区里同问的也算'},
+  localbiz:  {icon:'📍', name:'同城本业',    judge:'同城、本行的笔记，人在挑在比、问哪家好'},
+  localcross:{icon:'🧩', name:'同城异业',    judge:'同城、别家行业（舞蹈 / 游泳 / 轮滑 / 画画…）的笔记'},
+  normal:    {icon:'🔥', name:'普通帖',      judge:'热帖 / 日常 / 闲聊，没有明确求助，也没在挑'},
+  ad:        {icon:'🚫', name:'广告招生帖',  veto:true, judge:'同行招生、卖课、招生简章、优惠团购；纯广告带货也算'},
+  sad:       {icon:'🕯', name:'悲伤纠纷帖',  veto:true, judge:'生病、事故、纠纷、投诉、维权、招聘求助'},
+};
+const NT_MODE = {rate:'评', silent:'不评·只收人', block:'完全不碰'};
+const NT_ACT = {note:'只评笔记', both:'评笔记＋回评论区', reply:'只回评论区', people:'只收人'};
+const NT_STORE = {none:'不提', identity:'只提身份', case:'讲案例', store:'可报店名'};
+const nt = {
+  bigv:      {mode:'rate', act:'both', store:'case',     collect:true},
+  help:      {mode:'rate', act:'both', store:'store',    collect:true},
+  localbiz:  {mode:'rate', act:'both', store:'identity', collect:true},
+  localcross:{mode:'rate', act:'both', store:'case',     collect:true},
+  normal:    {mode:'rate', act:'note', store:'identity', collect:true},
+  ad:        {mode:'silent', act:'people', store:'none', collect:true},
+  sad:       {mode:'block', act:'', store:'none', collect:false},
+};
+function ntSel(kind,id,cur,dis){
+  const map = kind==='mode'?NT_MODE:kind==='act'?NT_ACT:NT_STORE;
+  const keys = Object.keys(map).filter(k=>kind!=='act'||k!=='people');
+  return `<select class="nt-sel" data-ntsel="${id}|${kind}"${dis?' disabled':''}>${keys.map(k=>`<option value="${k}"${k===cur?' selected':''}>${map[k]}</option>`).join('')}</select>`;
+}
+function renderNt(){
+  $('#ntBody').innerHTML = NT_ORDER.map(id=>{
+    const d=NT_DEF[id], t=nt[id], veto=!!d.veto, rate=t.mode==='rate';
+    return `<tr${veto?' class="nt-veto"':''}>
+      <td><div class="nt-name"><span>${d.icon}</span><span>${d.name}</span>${veto?'<span class="nt-lock">🔒 锁死</span>':''}</div></td>
+      <td>${veto?`<span class="nt-fixed">${NT_MODE[t.mode]}</span>`:ntSel('mode',id,t.mode)+`<span class="nt-act">${ntSel('act',id,t.act,!rate)}</span>`}</td>
+      <td>${ntSel('store',id,t.store,!rate)}</td>
+      <td><label style="font-size:12px;display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" data-ntcol="${id}"${t.collect?' checked':''}${t.mode==='block'?' disabled':''}>${t.mode==='block'?'不收':'收进清单'}</label></td>
+      <td class="nt-judge">${d.judge}</td>
+    </tr>`;
+  }).join('');
+  $$('[data-ntsel]').forEach(s=>s.onchange=()=>{
+    const [id,kind]=s.dataset.ntsel.split('|');
+    nt[id][kind]=s.value;
+    if(kind==='mode'){
+      if(s.value==='rate') nt[id].act = (nt[id].act && nt[id].act!=='people') ? nt[id].act : 'both';
+      else nt[id].act = s.value==='silent' ? 'people' : '';
+    }
+    renderNt();
+    toast(`已存：${NT_DEF[id].name} · ${kind==='mode'?'评不评':kind==='act'?'评论动作':'提店到哪一步'}`);
+  });
+  $$('[data-ntcol]').forEach(c=>c.onchange=()=>{
+    const id=c.dataset.ntcol; nt[id].collect=c.checked;
+    toast(`已存：${NT_DEF[id].name} · ${c.checked?'收进清单':'不收人'}`);
+  });
+}
+
+/* ── 怎么评②：评论场景表（整张摊在下面，能看能改） ── */
+const ANGLES = ['共情接住','案例带人','方法拆解','数据实证','专业判断','避坑提醒','对比取舍','随口搭话'];
+const WHO_OPTS = ['不限','家长本人','同行','老师','路人'];
+let SCENES = [
+  { id:'sit', name:'孩子上课坐不住，十分钟就要起来走', types:['localbiz','help'],
+    when:'家长说孩子坐不住、老师说不专心、问是不是不适合；也可能只是随口抱怨一句。',
+    ex:['我家也是，一节课坐不住，愁死了','4岁半，老师说他坐不住，是不是不适合？','一节课十分钟就要起来走'],
+    branches:[
+      {who:'家长本人', cond:'只是抱怨一句，没问具体问题', goal:'先接住，再问几岁', say:[
+        {angle:'共情接住', text:'太理解了，这个年纪的娃坐不住太常见了。你家几岁啦？'},
+        {angle:'随口搭话', text:'我家馆里也一堆这样的，先别急着贴标签。孩子几岁啦？'}]},
+      {who:'家长本人', cond:'问「是不是不适合 / 要不要停」', goal:'先别停，给两周观察法', say:[
+        {angle:'避坑提醒', text:'先别急着停。这个年纪很多不是不适合，是身体没动够；停掉反而少了一个练专注的机会。'},
+        {angle:'方法拆解', text:'先试两周：上课前放电、课后别追问画了什么，只问他玩得开不开心；两周后再看老师的反馈。'}]}],
+    mat:'分龄表；转班案例（未落成稿，先用泛例）',
+    forbid:'不说多动症 / 感统失调，不做医疗判断，不承诺「一定能坐住」' },
+  { id:'age', name:'孩子几岁开始学画画 / 练体能合适', types:['help','normal'],
+    when:'家长直接问几岁开始、我家 3 岁半是不是太早、要不要再等等。',
+    ex:['孩子几岁开始学画画比较好？','同问，我们3岁半是不是太早','几岁开始练体能合适'],
+    branches:[
+      {who:'家长本人', cond:'问「几岁开始」', goal:'给年龄判断 + 一条能核对的标准', say:[
+        {angle:'专业判断', text:'4岁接触画画不早，但别用「坐满一节课」当标准。先看孩子能不能拿笔涂完一张、听得懂一个小指令；这两件能做到，就可以慢慢来。'},
+        {angle:'数据实证', text:'3-5岁先把走跑跳爬玩够，专注时间本来就短；画画课安排20-30分钟、中间能活动一下，比硬坐一节课合适。'}]}],
+    mat:'知识库「3-12 岁体能训练对照表：各年龄段先练什么」',
+    forbid:'不说越早越好，不承诺「赢在起跑线」' },
+  { id:'clumsy', name:'孩子动作笨、老摔跤、跑起来不稳', types:['help','normal','localbiz'],
+    when:'家长说孩子笨手笨脚、老摔跤、跳绳学不会，怀疑天生运动细胞差。',
+    ex:['孩子跑步老摔跤','跳绳怎么都学不会','是不是天生运动细胞差'],
+    branches:[
+      {who:'家长本人', cond:'只是说笨 / 摔跤', goal:'先给三个自查动作，不贴标签', say:[
+        {angle:'方法拆解', text:'先别急着说笨。在家看三个动作：单脚站5秒、原地跳落地稳不稳、脚跟顶脚尖走直线；三个都吃力，再考虑补平衡和协调。'},
+        {angle:'专业判断', text:'很多不是笨，是平衡和核心还没练起来。先玩单脚站、拍气球、熊爬，每天10分钟，两周就能看出变化。'}]}],
+    mat:'知识库「孩子动作笨拙、老摔跤？先观察这三个动作」',
+    forbid:'不说「天生笨」，不做医疗诊断' },
+  { id:'vs', name:'先报体适能，还是直接报篮球 / 轮滑 / 跆拳道', types:['localbiz','localcross'],
+    when:'家长在体适能和专项班之间犹豫，问会不会耽误学专项、几岁能加专项。',
+    ex:['先报体适能还是篮球班','练体能会不会耽误学专项','是不是直接报篮球就行'],
+    branches:[
+      {who:'家长本人', cond:'还没报，问先报哪个', goal:'讲地基和专项的先后', say:[
+        {angle:'对比取舍', text:'体适能练的是跑跳爬、平衡、协调这些底子，专项练的是技术。底子没打好直接上专项，孩子容易动作变形、也容易受挫。'},
+        {angle:'专业判断', text:'先看孩子缺什么：动作控制弱、老摔跤，先补体适能；跑跳稳、能听指令，直接上专项也可以。两个不冲突。'}]}],
+    mat:'知识库「体适能和单项运动班差在哪」',
+    forbid:'不贬低专项班或别家馆' },
+  { id:'first_art', name:'首评：博主在讲孩子坐不住 / 学画画坚持不下去', types:['bigv','normal'],
+    when:'博主正文在讲孩子坐不住、学艺术、要不要坚持；笔记层还没有人给出具体判断。',
+    ex:['（首评没有评论原文，看博主正文）'],
+    branches:[
+      {who:'不限', cond:'博主在讲「坐不住，是不是不适合」', goal:'接住「不是不专心」+ 一句体适能视角', say:[
+        {angle:'专业判断', text:'坐不住这个事，先别急着给孩子下结论。4岁半的娃专注时间本来就短，很多不是不喜欢画画，是身体没放电。'},
+        {angle:'方法拆解', text:'可以试试把画画课放在运动后面：课前半小时跑跳、单脚站、爬一圈，把劲使掉再坐下来，先看两周。'}]}],
+    mat:'分龄知识；口述案例可不用',
+    forbid:'不报店名价格，不写「来我馆」' },
+];
+let ccFolded = {}, ccQ = '', editId = '', draftCard = null;
+
+function ccTypes(c){
+  const chips = (c.types||[]).map(t=>`<span class="typechip">${esc((NT_DEF[t]&&NT_DEF[t].name)||t)}</span>`).join('');
+  return chips || '<span class="typechip generic">通用</span>';
+}
+function ccMatch(c,q){
+  if(!q) return true;
+  let hay = [c.name,c.when,c.mat,c.forbid].join(' ');
+  (c.ex||[]).forEach(x=>{ hay += ' '+x; });
+  (c.branches||[]).forEach(b=>{ hay += ' '+(b.who||'')+' '+b.cond+' '+b.goal;
+    (b.say||[]).forEach(s=>{ hay += ' '+s.angle+' '+s.text; }); });
+  return hay.toLowerCase().indexOf(q.toLowerCase())>=0;
+}
+function ccCard(c,idx){
+  const folded = !!ccFolded[c.id];
+  let says = 0; (c.branches||[]).forEach(b=>{ says += (b.say||[]).length; });
+  const head = `<div class="scard-h${folded?' folded':''}">
+      <span class="sno">${idx<9?'0':''}${idx+1}</span>
+      <div class="srow-main"><div class="srow-t">${esc(c.name)}</div>
+        <div class="srow-w">${ccTypes(c)} 什么时候用：${esc(c.when||'（还没写）')}</div></div>
+      <span class="srow-n">${(c.branches||[]).length} 种情况 · ${says} 句</span>
+      <button class="btn sm" type="button" data-edit>编辑</button>
+      <button class="btn sm" type="button" data-copy>复制</button>
+      <button class="btn sm" type="button" data-del style="color:#a52a2a;border-color:#f2c7c7;">删</button>
+      <button class="btn sm" type="button" data-fold>${folded?'展开 ▾':'收起 ▴'}</button>
+    </div>`;
+  if(folded) return `<div class="scard" data-id="${esc(c.id)}">${head}</div>`;
+  const exs = (c.ex||[]).length
+    ? `<div class="sline"><b>真实评论例子</b>${c.ex.map(x=>`<span class="exchip">${esc(x)}</span>`).join('')}</div>` : '';
+  const brs = (c.branches||[]).map((b,i)=>`<div class="sbr">
+      <div class="sbr-h"><b>情况 ${i+1}</b>${b.who&&b.who!=='不限'?`<span class="who">对方：${esc(b.who)}</span>`:''}
+        <span>${esc(b.cond||'（没写条件）')}</span>${b.goal?`<span class="goal">→ ${esc(b.goal)}</span>`:''}</div>
+      ${(b.say||[]).map((s,j)=>`<div class="sone"><span class="sn">${j+1}</span><span>${esc(s.text)}<span class="angle">${esc(s.angle)}</span></span></div>`).join('')||'<div class="muted">还没写现成说法</div>'}
+    </div>`).join('');
+  const tail = (c.mat||c.forbid)
+    ? `<div class="sline"><b>必须用</b>${esc(c.mat||'（不需要 / 还没填）')}<b>不能说</b>${esc(c.forbid||'（还没写）')}</div>` : '';
+  return `<div class="scard" data-id="${esc(c.id)}">${head}<div class="scard-b">${exs}${brs||'<div class="muted">还没分情况</div>'}${tail}</div></div>`;
+}
+function renderCc(){
+  const q = ccQ.trim();
+  const list = SCENES.filter(c=>ccMatch(c,q));
+  let branches = 0, says = 0;
+  SCENES.forEach(c=>{ branches += (c.branches||[]).length; (c.branches||[]).forEach(b=>{ says += (b.say||[]).length; }); });
+  $('#ccPill').textContent = `${SCENES.length} 张场景卡 · ${branches} 种情况 · ${says} 句现成说法`;
+  $('#ccCnt').textContent = q ? `搜到 ${list.length} 张 / 共 ${SCENES.length} 张` : `共 ${SCENES.length} 张`;
+  const el = $('#ccList');
+  if(!list.length){
+    el.innerHTML = `<div class="muted" style="padding:14px">${q?'没搜到匹配的场景':'表里还没有卡'}</div>`;
+    return;
+  }
+  el.innerHTML = list.map(ccCard).join('');
+  $$('.scard',el).forEach(box=>{
+    const c = SCENES.find(x=>x.id===box.dataset.id);
+    if(!c) return;
+    box.querySelector('[data-edit]').onclick = ()=>openEditor(c);
+    box.querySelector('[data-copy]').onclick = ()=>{
+      const cp = JSON.parse(JSON.stringify(c));
+      cp.id = c.id+'_'+Date.now(); cp.name = c.name+'（副本）';
+      SCENES.push(cp); renderCc(); toast('已复制一张，改完记得点保存');
+    };
+    box.querySelector('[data-del]').onclick = ()=>{
+      if(!confirm(`删掉「${c.name}」？删了就少一张卡，可以点「恢复默认」找回来。`)) return;
+      SCENES = SCENES.filter(x=>x.id!==c.id); renderCc(); toast('已删掉一张卡');
+    };
+    const fb = box.querySelector('[data-fold]');
+    if(fb) fb.onclick = ()=>{ if(ccFolded[c.id]) delete ccFolded[c.id]; else ccFolded[c.id]=1; renderCc(); };
+  });
+}
+$('#ccQ').oninput = ()=>{ ccQ = $('#ccQ').value; renderCc(); };
+
+/* ── 改卡 / 新建卡 / AI 起草 ── */
+function closeMask(id){ $('#'+id).hidden = true; }
+function sayRowHtml(angle,text){
+  return `<div class="sayrow"><select data-s="angle">${ANGLES.map(a=>`<option${a===angle?' selected':''}>${a}</option>`).join('')}</select>
+    <input data-s="text" value="${esc(text||'')}" placeholder="现成说法；AI 会参考改写，不照抄">
+    <button class="btn xs" type="button" onclick="this.closest('.sayrow').remove()">✕</button></div>`;
+}
+function branchHtml(b){
+  b = b||{};
+  const who = WHO_OPTS.includes(b.who) ? b.who : '不限';
+  return `<div class="br">
+    <div class="brh"><b>情况</b><span class="sp"></span><button class="btn xs" type="button" onclick="this.closest('.br').remove();renumberBranches()">删这种情况</button></div>
+    <div class="whorow">
+      <label class="fld"><span>对方是谁</span><select data-b="who">${WHO_OPTS.map(w=>`<option${w===who?' selected':''}>${w}</option>`).join('')}</select></label>
+      <span style="font-size:11px;color:#9ca3af;padding-top:22px">先认人：家长本人 / 同行 / 老师 / 路人；拿不准就「不限」。</span>
+    </div>
+    <label class="fld"><span>什么条件</span><input data-b="cond" value="${esc(b.cond||'')}" placeholder="例：只是抱怨一句，没问具体问题"></label>
+    <label class="fld"><span>怎么回</span><input data-b="goal" value="${esc(b.goal||'')}" placeholder="例：先接住，再问几岁"></label>
+    <div class="says">${(b.say||[]).map(s=>sayRowHtml(s.angle,s.text)).join('') || sayRowHtml('共情接住','')}</div>
+    <button class="btn xs" type="button" onclick="addSay(this.closest('.br'))">＋ 加一句</button>
+  </div>`;
+}
+function addSay(br){ br.querySelector('.says').insertAdjacentHTML('beforeend', sayRowHtml('共情接住','')); }
+function addBranch(){ $('#edBranches').insertAdjacentHTML('beforeend', branchHtml({})); renumberBranches(); }
+function renumberBranches(){ $$('#edBranches .br').forEach((el,i)=>{ const b=el.querySelector('.brh b'); if(b) b.textContent = '情况'+(i+1); }); }
+function openEditor(card){
+  editId = card ? card.id : '';
+  $('#editTitle').textContent = card ? '改这张卡' : '新建场景卡';
+  $('#edName').value = card ? card.name : '';
+  const cur = (card&&card.types) ? card.types : [];
+  $('#edTypes').innerHTML = NT_ORDER.map(id=>`<label><input type="checkbox" data-nt="${id}"${cur.includes(id)?' checked':''}>${NT_DEF[id].name}</label>`).join('');
+  $('#edWhen').value = card ? (card.when||'') : '';
+  $('#edEx').value = card ? (card.ex||[]).join('\n') : '';
+  $('#edMat').value = card ? (card.mat||'') : '';
+  $('#edForbid').value = card ? (card.forbid||'') : '';
+  $('#edBranches').innerHTML = ((card&&card.branches&&card.branches.length) ? card.branches : [{}]).map(branchHtml).join('');
+  renumberBranches();
+  $('#editMask').hidden = false;
+  setTimeout(()=>$('#edName').focus(),30);
+}
+function saveEditor(){
+  const branches = $$('#edBranches .br').map(el=>({
+    who: el.querySelector('[data-b="who"]').value || '不限',
+    cond: el.querySelector('[data-b="cond"]').value.trim(),
+    goal: el.querySelector('[data-b="goal"]').value.trim(),
+    say: $$('.sayrow',el).map(row=>({
+      angle: row.querySelector('[data-s="angle"]').value,
+      text: row.querySelector('[data-s="text"]').value.trim(),
+    })).filter(s=>s.text),
+  })).filter(b=>b.cond||b.say.length);
+  const name = $('#edName').value.trim();
+  if(!name){ toast('先写场景名'); $('#edName').focus(); return; }
+  if(!branches.length){ toast('至少写一种情况'); return; }
+  const types = $$('#edTypes input[data-nt]').filter(el=>el.checked).map(el=>el.dataset.nt);
+  const card = {
+    id: editId || ('c_'+Date.now()),
+    name: name, types: types,
+    when: $('#edWhen').value.trim(),
+    ex: $('#edEx').value.split('\n').map(x=>x.trim()).filter(Boolean),
+    branches: branches,
+    mat: $('#edMat').value.trim(),
+    forbid: $('#edForbid').value.trim(),
+  };
+  const i = SCENES.findIndex(x=>x.id===card.id);
+  if(i>=0) SCENES[i] = card; else SCENES.push(card);
+  closeMask('editMask'); renderCc();
+  toast(i>=0 ? '已存进表' : '已新建一张');
+}
+function openDraft(){
+  draftCard = null;
+  $('#drIdea').value = ''; $('#drComments').value = '';
+  $('#drState').textContent = ''; $('#drPreview').innerHTML = '';
+  $('#drAccept').disabled = true;
+  $('#draftMask').hidden = false;
+  setTimeout(()=>$('#drIdea').focus(),30);
+}
+function runDraft(){
+  const idea = $('#drIdea').value.trim();
+  if(!idea){ toast('先写想补什么场景'); $('#drIdea').focus(); return; }
+  $('#drState').textContent = 'AI 在按你贴的评论起草…';
+  setTimeout(()=>{
+    draftCard = {
+      id:'c_'+Date.now(),
+      name: idea,
+      types:['normal','help'],
+      when:'家长在讲孩子被同伴笑、不想再去上课；心里已经有情绪，不是单纯问价格。',
+      ex: $('#drComments').value.split('\n').map(x=>x.trim()).filter(Boolean),
+      branches:[
+        {who:'家长本人', cond:'孩子只是闹情绪、还没说不去', goal:'先接住，再问具体发生了什么', say:[
+          {angle:'共情接住', text:'这个年纪被笑一下，心里会记很久；先别急着劝他去，先问问他当时听到了什么。'},
+          {angle:'方法拆解', text:'回家可以先陪他玩一个不怕出错的游戏，让他找回一点掌控感；再看是不是课程难度一下上去了。'}]},
+        {who:'家长本人', cond:'已经说「不想再去」', goal:'不逼着去，先分清是怕人还是怕课', say:[
+          {angle:'避坑提醒', text:'别用「都交钱了」逼他去。先分清是怕同学，还是怕动作做不好；两件事处理方式不一样。'}]}],
+      mat:'通用：不引用没落成稿的案例',
+      forbid:'不贴「胆小」标签，不逼孩子，不说「多见见人就好了」',
+    };
+    $('#drState').textContent = '起草好了：看下面的卡，不对就取消，对就收下';
+    $('#drPreview').innerHTML = ccCard(draftCard,0);
+    $$('#drPreview [data-edit],[data-copy],[data-del],[data-fold]').forEach(b=>{ b.style.display='none'; });
+    $('#drAccept').disabled = false;
+  },600);
+}
+function acceptDraft(){
+  if(!draftCard) return;
+  SCENES.push(draftCard);
+  draftCard = null;
+  closeMask('draftMask'); renderCc();
+  toast('已收进场景表 · 之后可以随时改');
+}
+
+/* ── 页面级切换 ── */
+function goSub(which){
+  $$('.rail [data-go]').forEach(b=>b.classList.toggle('on', b.dataset.go===which));
+  $('#pagePlan').hidden = which!=='plan';
+  $('#pageQueue').hidden = which!=='queue';
+  $('#heroSub').textContent = which==='plan'
+    ? '关键词配置、评论配置——词和排班、笔记类型和场景卡都在这一页'
+    : '今天跑什么、跑到哪：正在跑、还没跑、跑完了';
+}
+$$('.rail [data-go]').forEach(b=>b.onclick=()=>goSub(b.dataset.go));
+$$('[data-pp]').forEach(b=>b.onclick=()=>{
+  $$('[data-pp]').forEach(x=>x.classList.toggle('on',x===b));
+  $('#ppFind').hidden = b.dataset.pp!=='find';
+  $('#ppRate').hidden = b.dataset.pp!=='rate';
+});
+function qqTab(which){
+  $$('[data-qq]').forEach(x=>x.classList.toggle('on', x.dataset.qq===which));
+  $('#qqNow').hidden = which!=='now';
+  $('#qqWeek').hidden = which!=='week';
+  $('#qqNow').style.display = which==='now'?'flex':'none';
+  if(which==='week') renderWeek();
+}
+$$('[data-qq]').forEach(b=>b.onclick=()=>qqTab(b.dataset.qq));
+$$('[data-wk]').forEach(b=>b.onclick=()=>{
+  st.wkOff = +b.dataset.wk;
+  $$('[data-wk]').forEach(x=>x.classList.toggle('on',x===b));
+  renderWeek();
+});
+
+renderCards();
+renderQ();
+renderNt();
+renderCc();
+</script>
+</body>
+</html>

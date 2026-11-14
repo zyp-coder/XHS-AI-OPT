@@ -10,14 +10,14 @@
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="lib/video/video.css">
   <script src="theme.js"></script>
-  <script>
-  // 左栏收/展：先按本机记忆把类挂上，免得大窗先展开再收到窄条闪一下
-  try { if (localStorage.getItem('xhs_rail_folded') === '1') document.documentElement.classList.add('rail-folded'); } catch (_) {}
-  </script>
   <!-- 第一次进工作台：先过一遍新手引导（2026-10-16 流程重排：看过按号记、旧号不拦，判断在 gate.js） -->
   <script src="gate.js"></script>
   <script>
   try { XhsGate.popupGate(); } catch (_) {}
+  </script>
+  <script>
+  // 左栏收/展：先按本机记忆把类挂上，免得大窗先展开再收到窄条闪一下
+  try { if (localStorage.getItem('xhs_rail_folded') === '1') document.documentElement.classList.add('rail-folded'); } catch (_) {}
   </script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -82,18 +82,6 @@
       color: var(--c-brand-on); background: var(--c-brand); flex: none;
     }
     .hdr-right { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
-    .hdr-tenant {
-      display: inline-flex; align-items: center; gap: 5px;
-      height: 28px; padding: 0 8px; max-width: 172px;
-      border: 1px solid var(--c-line-2); border-radius: var(--r-sm);
-      background: var(--c-surface); color: var(--c-ink-3);
-    }
-    .hdr-tenant:hover { border-color: var(--c-ink-4); }
-    .hdr-tenant select {
-      border: none; background: transparent; outline: none; cursor: pointer;
-      min-width: 0; max-width: 138px; color: var(--c-ink);
-      font: 600 var(--fs-sm)/1.4 var(--font-ui);
-    }
     /* 顶栏文字入口：❓ 帮助说明（运行日志已收进「今天」那一排） */
     .hdr-link {
       display: inline-flex; align-items: center;
@@ -285,7 +273,7 @@
       content: ''; position: absolute; left: 2px; top: 2px; width: 15px; height: 15px; border-radius: 50%;
       background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .16s;
     }
-    .today-sw input:checked + .knob { background: #0d9488; }
+    .today-sw input:checked + .knob { background: #E8413C; }
     .today-sw input:checked + .knob::after { transform: translateX(15px); }
     .today-fixed { margin: 5px 0 0 42px; font-size: 11px; line-height: 1.6; color: var(--c-ink-3); }
     .today-qa { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -323,7 +311,10 @@
     }
     #demoRoBanner b { color: #5c4300; }
     #hdrMore { position: relative; }
+    #hdrHelp { position: relative; }
     .hdr-menu { top: 32px; right: 0; min-width: 236px; }
+    .hdr-menu a.pop-item { text-decoration: none; }
+    .hdr-menu .hlp-go { margin-left: auto; padding-left: 14px; font-size: var(--fs-xs); color: var(--c-ink-4); white-space: nowrap; }
     .hdr-menu .pop-item.static { cursor: default; }
     .hdr-menu .pop-item.static:hover { background: transparent; }
     .hdr-menu select {
@@ -621,13 +612,13 @@
     .wb-load-card { text-align: center; max-width: 420px; padding: 0 24px; }
     .wb-load-spin {
       display: inline-block; width: 34px; height: 34px; box-sizing: border-box;
-      border: 3px solid var(--c-brand-line, #b5ddd7); border-top-color: var(--c-brand, #0d9488);
+      border: 3px solid var(--c-brand-line, #F0C3BE); border-top-color: var(--c-brand, #E8413C);
       border-radius: 50%; animation: spin .9s linear infinite; margin-bottom: 16px;
     }
     .wb-load-t1 { font-size: 16px; font-weight: 600; color: #2b2f36; }
     .wb-load-t2 { font-size: 12.5px; color: #7b828c; margin-top: 8px; line-height: 1.7; }
     .wb-load-bar { height: 6px; border-radius: 3px; background: #e3e6ea; overflow: hidden; margin-top: 18px; }
-    .wb-load-bar i { display: block; height: 100%; width: 2%; border-radius: 3px; background: var(--c-brand, #0d9488); transition: width .25s ease; }
+    .wb-load-bar i { display: block; height: 100%; width: 2%; border-radius: 3px; background: var(--c-brand, #E8413C); transition: width .25s ease; }
     .wb-load-pct { font-size: 12px; color: #98a0a8; margin-top: 8px; }
     /* 分页补下载 / 获客文件等待时的顶部细条转圈（popup.js 的 wbSpin 用） */
     .wb-top-spin {
@@ -823,8 +814,7 @@
     /* 服务器发页时先按档位挂类：首帧就不露不属于本档的入口；popup.js 上锁后摘掉，改由 xhs-ed-off 管 */
     html.ed-no-huoke #tabHuoke,
     html.ed-no-prospect #tabProspect,
-    html.ed-draft-only #tabNotePlan,
-    html.ed-draft-only #tabNoteWork { display: none !important; }
+    html.ed-draft-only #tabNoteDesk { display: none !important; }
     /* 二级贴在「获客」正下方。窄栏只有 58px，缩进摆不下——缩进与引导线留到宽栏再上 */
     .rail-group { margin-bottom: 4px; }
     .main-tab, .sub-tab {
@@ -837,8 +827,16 @@
       transition: background .14s, color .14s;
     }
     .sub-tab { padding: 7px 2px; font-weight: 500; color: var(--c-ink-3); }
-    /* 走完的节点在二级栏里也认得出：文字转绿（导航栏只剩这一处状态，不再有页内导航圈） */
-    .sub-tab.done { color: #0a7b5a; }
+    /* 填过了的节点转灰（不用再管）；还没填的必填项（基础配置 / 问卷）右上角挂个红点 */
+    .sub-tab.done { color: #98a2b3; }
+    .sub-tab.done .rail-emo { opacity: .55; }
+    .sub-tab.need { color: #b42318; }
+    .sub-tab.need .rail-emo { position: relative; }
+    .sub-tab.need .rail-emo::after {
+      content: ''; position: absolute; top: -1px; right: -3px;
+      width: 6px; height: 6px; border-radius: 50%; background: #e8413c;
+      box-shadow: 0 0 0 2px var(--c-surface, #fff);
+    }
     .sub-tab[disabled] { opacity: .55; cursor: not-allowed; }
     .main-tab .ic { width: 17px; height: 17px; }
     .sub-tab .ic { width: 14px; height: 14px; }
@@ -899,11 +897,11 @@
       .main-tab .rail-emo { width: 20px; font-size: 16px; }
       .sub-tab .rail-emo { width: 16px; font-size: 13px; }
     }
-    /* 左栏收/展钮：钉在栏底，收起＝大窗里也换回窄窗那套 58px 排法，正文自动拿回宽度 */
+    /* 左栏收/展钮：钉在栏顶，收起＝大窗里也换回窄窗那套 58px 排法，正文自动拿回宽度 */
     .rail-fold {
-      flex: none; margin-top: 4px; width: 100%;
+      flex: none; margin: 0 0 6px; width: 100%;
       display: flex; align-items: center; justify-content: center; gap: 5px;
-      padding: 7px 2px; border: none; border-top: 1px solid var(--c-line);
+      padding: 7px 2px; border: none; border-bottom: 1px solid var(--c-line);
       border-radius: var(--r-sm); background: transparent;
       font: 500 10px/1.3 var(--font-ui); color: var(--c-ink-4);
       cursor: pointer; transition: background .14s, color .14s;
@@ -911,7 +909,7 @@
     .rail-fold:hover { background: var(--c-bg-2); color: var(--c-ink-2); }
     .rail-fold .rail-emo { width: auto; font-size: 13px; }
     @media (min-width: 900px) {
-      .rail-fold { font-size: var(--fs-sm); padding: 8px 10px; }
+      .rail-fold { justify-content: flex-end; font-size: var(--fs-sm); padding: 6px 10px; }
       html.rail-folded .rail { width: 58px; padding: 8px 5px; }
       html.rail-folded .main-tab,
       html.rail-folded .sub-tab,
@@ -927,17 +925,22 @@
       html.rail-folded .rail-group .sub-tab { padding: 7px 2px; border-radius: var(--r-sm); }
       html.rail-folded .sub-tab.active { background: var(--c-brand-soft); color: var(--c-brand-ink); font-weight: 500; }
       html.rail-folded .sub-tab.active::before { display: block; height: 16px; }
-      html.rail-folded .main-tab { font-weight: 600; }
-      html.rail-folded .main-tab .rail-emo { width: 18px; font-size: 15px; }
       html.rail-folded .sub-tab .rail-emo { width: 15px; font-size: 12px; }
-    }
-    /* 窄窗本来就是收起的形态，这颗钮点了没变化，不摆 */
-    @media (max-width: 899px) {
-      .rail-fold { display: none; }
+      /* 收起后只剩一列图标，得靠明暗分出「哪一段 / 这一段里的哪一页」：
+         一级整组压灰退到背景；当前打开的这一段把字提亮、竖条加长；当前那一页才涂主色 */
+      html.rail-folded .main-tab { color: var(--c-ink-4); font-weight: 500; }
+      html.rail-folded .main-tab .rail-emo { width: 18px; font-size: 15px; opacity: .5; }
+      html.rail-folded .main-tab:hover { color: var(--c-ink-2); }
+      html.rail-folded .main-tab:hover .rail-emo { opacity: .85; }
+      html.rail-folded .main-tab.active { background: transparent; color: var(--c-ink); font-weight: 700; }
+      html.rail-folded .main-tab.active .rail-emo { opacity: 1; }
+      html.rail-folded .main-tab.active::before { height: 24px; }
     }
     /* 窄窗（手动把大窗拉小）：导航只剩图标，笔记列表也让一步，别把右栏挤到换行 */
     @media (max-width: 899px) {
       .panel-left { width: 260px; min-width: 220px; }
+      /* 窄窗本来就是收起的形态，这颗钮点了没变化，不摆 */
+      .rail-fold { display: none; }
     }
 
     /* 线索页：渠道胶囊（看哪一批） */
@@ -1231,6 +1234,8 @@
     .rc-nt .rc-tt { display: block; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rc-say { color: #3d4653; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rc-say.mute { color: var(--c-ink-4); }
+    .rc-cm { font-family: var(--font-num); font-size: 11.5px; color: var(--sub); white-space: nowrap; }
+    .rc-cm.mute { color: var(--c-ink-4); }
     .rc-ppl { font-family: var(--font-num); color: var(--sub); }
     .rc-ppl b { font-size: 13.5px; color: var(--ink); }
     .rc-ppl.mute b { color: var(--c-ink-4); }
@@ -1986,7 +1991,7 @@
     /* 🎭 玩法三步向导（2026-10-19 玩法合并·批2）：引流笔记新建＝第 1 步定玩法 → 第 2 步定出口 → 第 3 步写稿。
        一张卡＝玩法表的一行（名＋只摆数的账＋默认出口），一次摊 7 张；镜像 tmp/玩法合并-demo.html */
     .np-pw-steps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; font-size: 11.5px; }
-    .np-pw-steps .ws { border: 1px solid var(--c-brand-line, #b5ddd7); background: var(--c-brand-soft, #e6f5f3); color: var(--c-brand-text, #0a7067); border-radius: 20px; padding: 3px 11px; font-weight: 700; }
+    .np-pw-steps .ws { border: 1px solid var(--c-brand-line, #F0C3BE); background: var(--c-brand-soft, #e6f5f3); color: var(--c-brand-text, #0a7067); border-radius: 20px; padding: 3px 11px; font-weight: 700; }
     .np-pw-steps .ws.dn { background: #fff; color: var(--c-ink-3, #8b95a3); border-color: var(--c-line, #eceef0); font-weight: 400; }
     .np-pw-steps i { font-style: normal; color: var(--c-ink-4, #b6bec9); }
     .np-pw-tab { cursor: pointer; font-size: 11.5px; color: var(--c-ink-2, #58616f); border: 1px solid var(--c-line, #eceef0); background: #fff; border-radius: 8px; padding: 3px 10px; }
@@ -2294,11 +2299,6 @@
       <span class="badge" id="statusBadge">检查中…</span>
     </div>
     <div class="hdr-right">
-      <!-- 产品下拉：2026-10-29 先藏起来（换产品改走 设置 → 产品 →「用这一个」），留着备万一要放回来 -->
-      <label class="hdr-tenant" style="display:none;" title="当前产品：切换后配置、知识库、话术、已灌水记录都会随之切换">
-        <svg class="ic ic-sm"><use href="#i-building"></use></svg>
-        <select id="tenantSwitcher"></select>
-      </label>
       <!-- ☀️ 今天：今天跑到哪 / 卡在哪一眼看；点开配「每天自己开始」（字由 renderTodayBtn 填） -->
       <span class="hdr-today-wrap" id="hdrTodayWrap">
         <button type="button" class="hdr-today" id="hdrTodayBtn" data-s="" title="今天：笔记到点发、获客自己跑；点开看今天跑到哪、卡在哪">
@@ -2368,7 +2368,14 @@
       <!-- 🔴 掉登录红标：机器人在的那台电脑退登 / 登错号就亮，点它＝派「登录机器人」给那台电脑，
            由它把小红书登录页打开等你扫码（网页这边不自己开登录页）。字与显示由 paintLoginAlert 管 -->
       <button type="button" class="hdr-alert" id="hdrLoginAlert" style="display:none;" title=""></button>
-      <a class="hdr-link" id="hdrGuideLink" href="guide.html" title="帮助说明：工作台五块、各页干啥、哪些是扩展功能">❓ 帮助说明</a>
+      <span id="hdrHelp">
+        <a class="hdr-link" id="hdrGuideLink" href="help-features.html" title="帮助说明：先看这套系统能干啥，或查左栏每页怎么用">❓ 帮助说明</a>
+        <div class="pop hdr-menu" id="hdrHelpMenu" style="display:none;">
+          <div class="pop-hd">帮助说明</div>
+          <a class="pop-item" id="hdrHelpStart" href="start.html">这套系统是干啥的<span class="hlp-go">去起始页 →</span></a>
+          <a class="pop-item" id="hdrHelpFeat" href="help-features.html">左栏每页怎么用<span class="hlp-go">功能说明 →</span></a>
+        </div>
+      </span>
       <span id="hdrMore">
         <button class="btn btn-icon btn-sm" id="hdrMoreBtn" title="更多：大窗 / 拟人化挡位 / 设置">
           <svg class="ic"><use href="#i-more"></use></svg>
@@ -2398,73 +2405,67 @@
   </div>
 
   <!-- 左侧导航栏：一级 4 个（诊断&配置 / 获客 / 线索 / 发笔记，设置独立在最下），各自下挂二级
-       （诊断&配置 6 节点 / 发笔记：笔记规划·笔记档案·工作台·素材·复盘（素材页内两签：切片台 / 素材库） / 获客：获客规划·队列·复盘·设置；获客的工作台收进「队列 → 🧐 工作台」那第三格 / 线索：任务配置·通知·消息·设置 / 设置：系统级几页）
+       （诊断&配置 6 节点 / 发笔记：我的笔记·发布台·素材·复盘（发布台页内两签：发布排期 / 发布进度；素材页内两签：切片台 / 素材库） / 获客：获客规划·队列·获客记录·设置；获客的工作台收进「队列 → 🧐 工作台」那第三格 / 线索：任务配置·通知·消息·设置 / 设置：系统级几页）
        窄窗（默认 640 弹窗）只 58px 宽——竖着排省下原来两行 Tab 的高度；窗宽 ≥900 自动展成带文字的整栏 -->
   <div class="app-row">
     <aside class="rail" id="rail">
       <nav id="mainTabs" class="rail-nav">
-        <button id="tabNotePublish" class="main-tab" title="发笔记：这里的「笔记档案」是这一块的主页 —— 每篇写过的都留档，新建 / 继续写 / 出片都从档案里进；素材库备料也挂在它下面"><span class="rail-emo">📝</span><span class="rail-tx">发笔记</span></button>
-        <!-- 二级导航（2026-10-29 重排）：笔记规划 → 笔记档案（主入口）→ 工作台（只看发布动态）→ 素材 → 复盘，挂在「发笔记」正下方（切到别的 Tab 这组就没了） -->
+        <!-- 收/展左栏：大窗里收成窄图标条，把宽度让给正文；收没收记在本机，下次打开还是那样 -->
+        <button id="railFoldBtn" class="rail-fold" title="收起左栏，把地方让给正文">
+          <span class="rail-emo rail-fold-ic">«</span><span class="rail-tx rail-fold-tx">收起</span>
+        </button>
+        <button id="tabNotePublish" class="main-tab" title="发笔记：这里的「我的笔记」是这一块的主页 —— 每篇写过的都留档，新建 / 继续写 / 出片都从这里进；素材库备料也挂在它下面"><span class="rail-emo">📝</span><span class="rail-tx">发笔记</span></button>
+        <!-- 二级导航（2026-11-14 菜单整合）：我的笔记（主入口）→ 发布台（页内两签：发布排期 / 发布进度）→ 素材 → 复盘，挂在「发笔记」正下方（切到别的 Tab 这组就没了） -->
         <nav id="noteTabs" class="rail-group" style="display:none;">
-          <button id="tabNotePlan" class="sub-tab" title="笔记规划：哪天发、发什么——三行平台 × 七天，一家一格；小红书图文/长文/视频，抖音、视频号只有视频。同一天视频共用一支片。凌晨 02:00 自动把稿子写好、进笔记档案标「代发」，配图在档案里出，料齐了到点自动发"><span class="rail-emo">🗓</span><span class="rail-tx">笔记规划</span></button>
-          <button id="tabNoteArchive" class="sub-tab active" title="笔记档案：这一块的主页 —— 写过的每一篇都留档（没写完的草稿也在），页顶「✍️ 新建笔记」起新篇；每行一颗「下一步」——按这篇做到哪了（写稿 / 出图 / 出片 / 预览）直接送过去；行尾「🚀 发布」立刻发这一篇"><span class="rail-emo">📒</span><span class="rail-tx">笔记档案</span></button>
-          <button id="tabNoteWork" class="sub-tab" title="工作台：现在发到哪一步（第几篇 / 第几家 / 改稿中 / 开页面 / 传素材 / 点发布）、最近发过什么、卡住要你接手的"><span class="rail-emo">🛠</span><span class="rail-tx">工作台</span></button>
+          <button id="tabNoteArchive" class="sub-tab active" title="我的笔记：这一块的主页 —— 写过的每一篇都留档（没写完的草稿也在），页顶「✍️ 新建笔记」起新篇；每行一颗「下一步」——按这篇做到哪了（写稿 / 出图 / 出片 / 预览）直接送过去；行尾「🚀 发布」立刻发这一篇"><span class="rail-emo">📒</span><span class="rail-tx">我的笔记</span></button>
+          <button id="tabNoteDesk" class="sub-tab" title="发布台：排期和进度在一页——发布排期（哪天发、发什么，三行平台 × 七天；凌晨 02:00 自动备稿、到点自动发）＋ 发布进度（现在发到哪一步、最近发过、卡住要你接手的）"><span class="rail-emo">🗓</span><span class="rail-tx">发布台</span></button>
           <button id="tabNoteBench" class="sub-tab" title="素材：切原片、整理成素材。页内两签——「切片台」导入这一批、挑片切段、整批放进素材文件夹；「素材库」放整理好的文件夹和段，按标签 / 名字 / 说明搜，跨文件夹也能找到。切完就在旁边，直接来用"><span class="rail-emo">📚</span><span class="rail-tx">素材</span></button>
-          <button id="tabNoteReview" class="sub-tab" title="复盘：选题盘点（按知识库类看讲过 / 没讲过）+ 已发复盘（抓主页数字趋势）"><span class="rail-emo">📈</span><span class="rail-tx">复盘</span></button>
+          <button id="tabNoteReview" class="sub-tab" title="发布复盘：选题盘点（按知识库类看讲过 / 没讲过）+ 已发复盘（抓主页数字趋势）"><span class="rail-emo">📈</span><span class="rail-tx">发布复盘</span></button>
         </nav>
-        <button id="tabHuoke" class="main-tab active" title="获客：获客规划（搜什么词·盯谁·怎么评）+ 队列（现在这趟 / 周历 / 工作台）+ 复盘 + 设置（跑活节奏）"><span class="rail-emo">🔥</span><span class="rail-tx">获客</span></button>
+        <button id="tabHuoke" class="main-tab active" title="获客：获客规划（关键词配置 · 评论配置）+ 队列（队列规划 / 今天队列 / 工作台）+ 获客记录 + 设置（跑活节奏）"><span class="rail-emo">🔥</span><span class="rail-tx">获客</span></button>
         <!-- 二级导航：挂在「获客」正下方，跟着它展开收起（切到别的 Tab 这组就没了） -->
         <nav id="subTabs" class="rail-group" style="display:none;">
           <button id="tabPlan" class="sub-tab" title="获客规划：去哪儿找（词 · 排班 · 盯号 · 同城搜索）｜怎么评（笔记类型表 · 场景卡）"><span class="rail-emo">🗂</span><span class="rail-tx">获客规划</span></button>
-          <button id="tabQueue" class="sub-tab" title="队列：今天跑什么、跑到哪（现在这趟 / 周历），跑的时候的工作台（评论分析 · 商机 · 操作日志）也在这页"><span class="rail-emo">📜</span><span class="rail-tx">队列</span></button>
-          <button id="tabPool" class="sub-tab" title="复盘：扫进来的笔记都在这（按类型判状态）——点开去截流评论，扫描一轮 / 补开 / 评论记录也在这页；最近 3 天发的评论逐条摊在表格里，建议就在表格上方"><span class="rail-emo">📥</span><span class="rail-tx">复盘</span></button>
+          <button id="tabQueue" class="sub-tab" title="队列：这一周怎么排（队列规划）、今天跑什么、跑到哪（今天队列），跑的时候看评论和日志（工作台）也在这页"><span class="rail-emo">📜</span><span class="rail-tx">队列</span></button>
+          <button id="tabPool" class="sub-tab" title="获客记录：扫进来的笔记都在这（按类型判状态）——点开去截流评论，扫描一轮 / 补开 / 评论记录也在这页；最近 3 天发的评论逐条摊在表格里，建议就在表格上方"><span class="rail-emo">📥</span><span class="rail-tx">获客记录</span></button>
           <button id="tabHuokeCfg" class="sub-tab" title="设置：跑活节奏 —— 灌水跑多少 / 多久不重复、操作节奏挡位、每一步停多久、关注这类互动行为"><span class="rail-emo">🕒</span><span class="rail-tx">设置</span></button>
         </nav>
-        <button id="tabProspect" class="main-tab" title="AI客服：谁来了、谁该去聊。通知＝平台消息（评论/赞藏/关注），消息＝私信往来"><span class="rail-emo">💬</span><span class="rail-tx">AI客服</span></button>
+        <button id="tabProspect" class="main-tab" title="AI客服：谁来了、谁该去聊。互动通知＝平台消息（评论/赞藏/关注），消息＝私信往来"><span class="rail-emo">💬</span><span class="rail-tx">AI客服</span></button>
         <!-- 二级导航：任务配置 / 通知 / 消息 / 设置，挂在「线索」正下方（切到别的 Tab 这组就没了） -->
         <nav id="leadTabs" class="rail-group" style="display:none;">
-          <button id="tabLeadTaskCfg" class="sub-tab" title="任务配置：私信 / 触达场合 AI 说话带什么去向，加上客服话术库与试问答 —— 🎙 渠道基调 / 💰 成交引导 / 🗨 话术配置 / 🧪 试问答四个横 tab（评论里的承接在 获客 → 任务配置 → 🎯 推广目标）"><span class="rail-emo">🎤</span><span class="rail-tx">任务配置</span></button>
-          <button id="tabLeadNotif" class="sub-tab" title="通知：评论 / 赞藏 / 关注 / AI 里露出的人，回评、生成话术、触达都在这"><span class="rail-emo">🔔</span><span class="rail-tx">通知</span></button>
+          <button id="tabLeadTaskCfg" class="sub-tab" title="话术配置：私信 / 触达场合 AI 说话带什么去向，加上客服话术库与试问答 —— 🎙 渠道基调 / 💰 成交引导 / 🗨 话术配置 / 🧪 试问答四个横 tab（评论里的承接在 获客规划 → 🎯 推广目标）"><span class="rail-emo">🎤</span><span class="rail-tx">话术配置</span></button>
+          <button id="tabLeadNotif" class="sub-tab" title="互动通知：评论 / 赞藏 / 关注 / AI 里露出的人，回评、生成话术、触达都在这"><span class="rail-emo">🔔</span><span class="rail-tx">互动通知</span></button>
           <button id="tabLeadMsg" class="sub-tab" title="消息：私信往来 —— 对方进线等我回、我方触达等对方回"><span class="rail-emo">📩</span><span class="rail-tx">消息</span></button>
           <button id="tabLeadCfg" class="sub-tab" title="设置：只管 Bot —— 多久扫一次新线索（渠道基调与成交引导在「任务配置」里）"><span class="rail-emo">🤖</span><span class="rail-tx">设置</span></button>
         </nav>
-        <button id="tabDiagnose" class="main-tab" title="账号规划：账号资料（基本盘 / 问卷 / 人设含说话风格 / 卖点 / 知识库）——排产表在「发笔记 → 笔记规划」页"><span class="rail-emo">🧭</span><span class="rail-tx">账号规划</span></button>
+        <button id="tabDiagnose" class="main-tab" title="账号规划：账号资料（基本盘 / 问卷 / 人设含说话风格 / 卖点 / 知识库 / 写稿禁忌）——排产表在「发笔记 → 发布排期」页"><span class="rail-emo">🧭</span><span class="rail-tx">账号规划</span></button>
         <!-- 二级导航：6 个节点（节点号只是内部 id，界面上不再显示 ①~⑨）。
              顺序＝配置链：先填基本盘，问卷出资料，人设（含说话风格）/卖点/知识库是资料本身。
              原第 6 项「规划」2026-10-30 撤掉：排产表搬到「发笔记 → 笔记规划」页，本页右上留一颗跳转按钮。
              说话风格已并进「人设」页 tab；客服话术搬到「线索 → 任务配置」；内容基调在写稿 ③、出图风格在写稿 ⑤ 就地展开 -->
         <nav id="diagSubTabs" class="rail-group" style="display:none;">
-          <button class="sub-tab" data-go="1" title="基础配置：产品名称（可多个）+ 账号类型 + 抓主页 + 昵称 / 同城挡位（推广目标与评论区承接在 获客 → 任务配置）"><span class="rail-emo">👥</span><span class="rail-tx">基础配置</span></button>
-          <button class="sub-tab" data-go="2" title="问卷：一次问清 —— 唯一的生成入口，提交一次就把人设、卖点、知识库、排产表都生成并保存"><span class="rail-emo">📋</span><span class="rail-tx">问卷</span></button>
+          <button class="sub-tab" data-go="1" title="基础配置（必填）：产品名称 + 小红书昵称 + 定位与门店（城市 / 区 / 门店名 / 店地址，没有门店可勾掉）。推广目标与评论区承接在 获客 → 任务配置"><span class="rail-emo">👥</span><span class="rail-tx">基础配置</span></button>
+          <button class="sub-tab" data-go="2" title="问卷（必填）：3 道核心题答上就能提交 —— 唯一的生成入口，提交一次就把人设、卖点、知识库、排产表都生成并保存"><span class="rail-emo">📋</span><span class="rail-tx">问卷</span></button>
           <button class="sub-tab" data-go="3" title="人设：立住「你是谁」。页内两个 tab——人设 / 说话风格（AI 写评论私信的口吻与字数在这儿定）"><span class="rail-emo">👤</span><span class="rail-tx">人设</span></button>
           <button class="sub-tab" data-go="7" title="IP 角色：照片和视频里反复出现的这个人。建一张角色卡、出一张正面定妆照，出图时脸 / 发型 / 衣服 / 标志物整组一致"><span class="rail-emo">🎭</span><span class="rail-tx">IP 角色</span></button>
           <button class="sub-tab" data-go="4" title="产品卖点：卖点清单。这一页可以直接维护，也可以在「新增卖点」里选「从问卷同步」重新提炼"><span class="rail-emo">💎</span><span class="rail-tx">产品卖点</span></button>
           <button class="sub-tab" data-go="5" title="知识库：条目的新增 / 编辑 / 启停 + 整套账号资料的备份与导入"><span class="rail-emo">📚</span><span class="rail-tx">知识库</span></button>
+          <button class="sub-tab" data-go="8" title="写稿禁忌：写案例正文时不能说的话（删一条＝允许写一条）、孩子起不起小名、默认写法；可按人设和行业让 AI 出候选"><span class="rail-emo">✍</span><span class="rail-tx">写稿禁忌</span></button>
         </nav>
         <!-- 设置：只剩「系统级」那几页。业务侧配置都跟着业务走了 ——
              诊断&配置（人设 / 卖点 / 知识库 / 说话风格 / 客服话术 / 规划）、获客 → 任务配置（词池 / 盯的账号 / 推广目标与评论区承接）、
              获客 → 设置（拟人化与频率）、线索 → 设置（Bot 间隔）/ 线索 → 任务配置（渠道基调与成交引导） -->
         <div class="rail-sep"></div>
-        <button id="tabSettings" class="main-tab" title="设置：系统配置 —— 产品、AI 模型、日志统计、整机备份"><span class="rail-emo">🔧</span><span class="rail-tx">设置</span></button>
+        <button id="tabSettings" class="main-tab" title="设置：系统配置 —— 跑活节奏、界面主题"><span class="rail-emo">🔧</span><span class="rail-tx">设置</span></button>
         <!-- 二级导航：设置的几页，挂在「设置」正下方。一层平铺，别再插分组名（那会看着像三层） -->
         <nav id="setTabs" class="rail-group" style="display:none;">
-          <button class="sub-tab" data-stab="tenant" title="产品：一个产品一套资料，新建 / 改名 / 删除在这里；切换当前产品用顶栏的下拉框"><span class="rail-emo">🏢</span><span class="rail-tx">产品</span></button>
-          <button class="sub-tab" data-stab="ai" title="AI 模型配置：用哪家模型、Key、以及各场景的模型档位"><span class="rail-emo">🧠</span><span class="rail-tx">AI 模型配置</span></button>
-          <!-- 写稿禁忌（2026-11-11）：写案例正文时按这份清单生成——不能说的话 / 孩子起不起小名 / 默认写法 -->
-          <button class="sub-tab" data-stab="taboo" title="写稿禁忌：写案例时不能说的话（删一条＝允许写一条）、孩子起不起小名、默认写法"><span class="rail-emo">✍</span><span class="rail-tx">写稿禁忌</span></button>
-          <!-- 🛡 账号安全（2026-10-11 行为层加固）：一天所有自动化的总账 + 静默期 + 体检卡；自动化任何时候先过这里 -->
-          <button class="sub-tab" data-stab="guard" title="账号安全：一天所有自动化的总账（保守 / 谨慎 / 正常）+ 静默期 21:00–09:00 + 账号体检卡。排好的篇到点撞静默会自动顺延"><span class="rail-emo">🔐</span><span class="rail-tx">账号安全</span></button>
+          <!-- 写稿禁忌 2026-11-13 搬去「账号规划 → 写稿禁忌」（配置跟着业务走：写稿时就在那一页改） -->
+          <!-- 账号安全 / 日志统计 2026-11-13 先从侧栏撤下（账本早就不拦事、统计没跑起来），页面与逻辑留在 settings.html 里 -->
           <!-- 拟人化与频率：② 升级版起（随获客开通），在 获客 → ⚙️ 设置 里（applyEditionToPopup 会删掉这条）；
                没开通获客的档（① 基础版 / 自定义包）用它兜底，否则那档没地方改节奏 -->
           <button class="sub-tab" data-stab="delays" title="跑活节奏：灌水跑多少/多久不重复 + 操作节奏挡位、每一步停多久、互动行为"><span class="rail-emo">🚶</span><span class="rail-tx">跑活节奏</span></button>
-          <button class="sub-tab" data-stab="logs" title="日志统计：运行次数与 AI 用量"><span class="rail-emo">📊</span><span class="rail-tx">日志统计</span></button>
           <button class="sub-tab" data-stab="theme" title="界面主题：整个界面的配色（预设 / 自定义主色），选完立刻生效；主题跟着当前产品走"><span class="rail-emo">🎨</span><span class="rail-tx">界面主题</span></button>
-          <button class="sub-tab" data-stab="backup" title="整机备份 / 恢复：所有产品 + 运行数据（含 AI Key）加密导出与合并导入"><span class="rail-emo">💾</span><span class="rail-tx">整机备份 / 恢复</span></button>
         </nav>
-        <!-- 收/展左栏：大窗里收成窄图标条，把宽度让给正文；收没收记在本机，下次打开还是那样 -->
-        <button id="railFoldBtn" class="rail-fold" title="收起左栏，把地方让给正文">
-          <span class="rail-emo rail-fold-ic">«</span><span class="rail-tx rail-fold-tx">收起</span>
-        </button>
       </nav>
     </aside>
 
@@ -2590,10 +2591,12 @@
       <div id="noteAssetsContent" class="content" style="display:none;"></div>
       <!-- 发笔记：笔记档案（写过的每一篇都留档，标状态跟进）-->
       <div id="noteArchiveContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：笔记规划（哪天发 / 发什么 / 备稿 02:00 / 几点发；一天一篇） -->
-      <div id="notePlanContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：工作台（发布跑到哪一步 + 最近发过 + 等您接手；只读动态，不放排期操作） -->
-      <div id="noteWorkContent" class="content" style="display:none;"></div>
+      <!-- 发笔记：发布台（页内两签）——发布排期（哪天发 / 发什么 / 备稿 02:00 / 几点发）＋ 发布进度（跑到哪一步 + 最近发过 + 等您接手） -->
+      <div id="noteDeskContent" class="content" style="display:none;">
+        <div id="npDeskTabs" class="dq-tabs" style="margin:0 0 10px;"></div>
+        <div id="notePlanContent" style="display:none;"></div>
+        <div id="noteWorkContent" style="display:none;"></div>
+      </div>
       <!-- 发笔记：复盘分析（按知识库类看讲过 / 没讲过 + 已发复盘的抓主页数字趋势） -->
       <div id="noteReviewContent" class="content" style="display:none;">
         <nav class="audit-tabs">
@@ -2690,6 +2693,16 @@
           <div id="bqBody">
             <div id="queueBody"></div>
             <div id="queueCaps" style="padding:2px 2px 6px;"></div>
+            <!-- 换行规矩（2026-11-13）：一行今天跑够了就换下一行，三个数就地改，改完立刻按新规矩排 -->
+            <div id="bqRowRule" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#6b7280;padding:0 2px 8px;line-height:1.9;">
+              <span>换行规矩：一行每天最多</span>
+              <input id="bqRulePass" type="number" min="1" max="10" value="2" inputmode="numeric" title="一行一天最多连跑几趟" style="width:46px;padding:2px 4px;font-size:11.5px;border:1px solid #ddd;border-radius:4px;text-align:center;">
+              <span>趟；上一趟只多</span>
+              <input id="bqRuleCmt" type="number" min="0" max="50" value="2" inputmode="numeric" title="上一趟只多出这么多条评论（含）＝没东西可评了" style="width:46px;padding:2px 4px;font-size:11.5px;border:1px solid #ddd;border-radius:4px;text-align:center;">
+              <span>条评论、或只看到</span>
+              <input id="bqRuleNote" type="number" min="1" max="50" value="3" inputmode="numeric" title="上一趟看到的笔记少于这么多篇＝样本太少" style="width:46px;padding:2px 4px;font-size:11.5px;border:1px solid #ddd;border-radius:4px;text-align:center;">
+              <span>篇，今天就换下一行</span>
+            </div>
           </div>
         </div>
         <!-- 脚注：今天跑什么由获客规划那张表决定，这里给一条回去改的路 -->
@@ -2871,6 +2884,7 @@
     .rl-line.dim { color: #98a2b3; }
     .rl-empty { color: var(--sub); text-align: center; padding: 30px 0; font-family: inherit; }
     .rl-ft { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 14px; border-top: 1px solid var(--line); background: #fafbfc; }
+
   </style>
   <div class="rl-mask" id="runLogModal" style="display:none;">
     <div class="rl-card">

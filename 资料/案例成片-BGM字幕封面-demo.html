@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案例成片 · BGM / 字幕 / 标题封面（可点 demo）</title>
+<style>
+  :root{
+    --c-brand:#0d9488; --c-brand-ink:#0a7067; --c-brand-text:#0a7067;
+    --c-brand-soft:#e6f5f3; --c-brand-line:#b5ddd7;
+    --c-line:#e9ecf0; --c-line-2:#dde2e9;
+    --c-ink:#14181f; --c-ink-2:#58616f; --c-ink-3:#8b95a3;
+    --ok:#0f9d58; --ok-soft:#eaf7f0; --warn:#b26a00; --warn-soft:#fff6e6;
+    --bg:#f4f6f8; --card:#fff;
+    --grad:linear-gradient(135deg,#0a7067,#0d9488);
+    --sh:0 4px 14px rgba(16,24,40,.07);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--c-ink);font:14px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;}
+  header{padding:20px 24px 6px;}
+  header h1{margin:0 0 4px;font-size:20px;}
+  header p{margin:0;color:var(--c-ink-2);font-size:13px;}
+  main{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.1fr);gap:16px;padding:16px 24px 40px;max-width:1240px;margin:0 auto;}
+  @media(max-width:900px){main{grid-template-columns:1fr;}}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0;}
+  .card{background:var(--card);border:1px solid var(--c-line);border-radius:14px;padding:14px 16px;box-shadow:var(--sh);}
+  .card .hd{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:10px;}
+  .card .hd .sp{flex:1}
+  .note{font-size:12px;color:var(--c-ink-3);line-height:1.7;}
+  .phone-wrap{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;justify-content:center;}
+  .phone{width:288px;border-radius:22px;background:#0f1115;padding:8px;box-shadow:0 12px 32px rgba(16,24,40,.18);}
+  .phone canvas{width:100%;display:block;border-radius:16px;}
+  .side-preview{flex:1;min-width:210px;max-width:280px;}
+  .cap{font-size:11.5px;color:var(--c-ink-3);margin-bottom:5px;}
+  .strip{background:#eef2f5;border-radius:10px;padding:7px 9px;margin-bottom:10px;}
+  .strip b{font-size:12px;}
+  .sub-demo{display:flex;flex-direction:column;gap:2px;}
+  .sub-demo .line{border-radius:6px;background:rgba(0,0,0,.55);color:#fff;text-align:center;padding:1px 6px;font-weight:600;}
+  .sub-demo .old{font-size:16px;line-height:1.35;color:#e9edf3;}
+  .sub-demo .new{font-size:22px;line-height:1.3;}
+  .tagline{font-size:11px;color:var(--c-ink-3);margin-top:3px;}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+  .btn{border:1px solid var(--c-line-2);background:#fff;color:var(--c-ink);border-radius:10px;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer;transition:.15s;}
+  .btn:hover{border-color:var(--c-brand-line);background:#f7fbfa;}
+  .btn.primary{background:var(--grad);border:none;color:#fff;}
+  .btn.primary:hover{filter:brightness(1.04);}
+  .btn[disabled]{opacity:.5;cursor:default;}
+  .btn.small{padding:5px 9px;font-size:12px;border-radius:8px;}
+  .tl{margin-top:12px;display:flex;gap:3px;}
+  .tl i{flex:1;height:26px;border-radius:6px;background:#eef2f5;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;color:var(--c-ink-3);transition:.15s;}
+  .tl i.on{background:var(--c-brand-soft);color:var(--c-brand-text);font-weight:700;box-shadow:inset 0 0 0 1px var(--c-brand-line);}
+  .row{margin-bottom:12px;}
+  .lbl{font-size:12px;font-weight:700;color:var(--c-ink-2);margin-bottom:6px;}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;}
+  .chip{border:1px solid var(--c-line-2);background:#fff;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;transition:.15s;}
+  .chip:hover{border-color:var(--c-brand-line);}
+  .chip.on{border-color:var(--c-brand);background:var(--c-brand-soft);color:var(--c-brand-text);font-weight:700;}
+  .cover-grid{display:flex;gap:8px;flex-wrap:wrap;}
+  .fr{width:86px;border:2px solid var(--c-line);border-radius:9px;overflow:hidden;background:#fff;cursor:pointer;position:relative;}
+  .fr canvas{width:100%;display:block;}
+  .fr span{display:block;font-size:10.5px;text-align:center;padding:3px 0;background:#fafbfc;color:var(--c-ink-2);}
+  .fr.on{border-color:var(--c-brand);box-shadow:0 0 0 3px rgba(13,148,136,.12);}
+  .fr.on::after{content:"已选";position:absolute;left:3px;top:3px;font-size:9px;font-weight:800;color:#fff;background:var(--grad);border-radius:5px;padding:1px 5px;}
+  .cover-wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;}
+  #cover{width:216px;border-radius:10px;border:1px solid var(--c-line);background:#0f1115;}
+  .cover-side{flex:1;min-width:210px;}
+  input[type=text]{width:100%;border:1px solid var(--c-line-2);border-radius:9px;padding:8px 10px;font:inherit;font-size:13px;outline:none;}
+  input[type=text]:focus{border-color:var(--c-brand);box-shadow:0 0 0 3px rgba(13,148,136,.12);}
+  .state{font-size:12px;color:var(--ok);background:var(--ok-soft);border:1px solid #cfe8d4;border-radius:999px;padding:2px 9px;display:inline-block;}
+  .explain{font-size:12.5px;color:var(--c-ink-2);line-height:1.85;}
+  .explain b{color:var(--c-ink);}
+  .explain li{margin-bottom:4px;}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#14181f;color:#fff;border-radius:999px;padding:9px 16px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:9;}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+  .badge{font-size:11px;border-radius:999px;padding:2px 8px;background:var(--warn-soft);color:var(--warn);border:1px solid #f3dfb8;}
+  .badge.ok{background:var(--ok-soft);color:var(--ok);border-color:#cfe8d4;}
+</style>
+</head>
+<body>
+<header>
+  <h1>案例成片 · BGM 整条 / 字幕放大 / 标题封面</h1>
+  <p>可点的 demo：听「改前 / 改后」差别，拖字幕字号，挑内容的一帧做封面、把正文那句打成标题。</p>
+</header>
+
+<main>
+  <section class="col">
+    <div class="card">
+      <div class="hd">▶ 成片预览 · 换句只换画面，BGM 一条垫到底<span class="sp"></span><span class="badge" id="bgmBadge">改前：每句重起</span></div>
+      <div class="phone-wrap">
+        <div class="phone"><canvas id="film" width="540" height="960"></canvas></div>
+        <div class="side-preview">
+          <div class="strip">
+            <div class="cap">同样的画面，字幕两档对照（按成片比例缩一半）</div>
+            <div class="sub-demo">
+              <div class="line old" id="subOld">教练带着他做垫上动作</div>
+              <div class="tagline">现在：标准约 32px</div>
+              <div class="line new" id="subNew">教练带着他做垫上动作</div>
+              <div class="tagline">放大后：标准约 44px</div>
+            </div>
+          </div>
+          <div class="note">字幕底条会跟着加高，底部进度条往上让 6px，多行也不压住。</div>
+        </div>
+      </div>
+      <div class="ctl">
+        <button class="btn" id="playBefore">▶️ 听「改前」：每句重起</button>
+        <button class="btn primary" id="playAfter">▶️ 听「改后」：一条垫到底</button>
+        <button class="btn" id="stopBtn">■ 停</button>
+        <span class="note" id="playState">点一下听差别（配音这里省略，只留 BGM 和素材原声）</span>
+      </div>
+      <div class="tl" id="tl"></div>
+    </div>
+
+    <div class="card">
+      <div class="hd">🎛 出片设置（真界面这块在右栏，和现在一样）</div>
+      <div class="row"><div class="lbl">🎙 音色</div><div class="chips">
+        <span class="chip on">刘飞 2.0</span><span class="chip">晓晓</span><span class="chip">豆包·女声</span>
+      </div></div>
+      <div class="row"><div class="lbl">🎵 BGM</div><div class="chips" id="bgmChips">
+        <span class="chip" data-b="0">🔇 静音</span><span class="chip on" data-b="1">🎹 安静钢琴</span><span class="chip" data-b="2">🥁 轻快节奏</span>
+      </div></div>
+      <div class="row"><div class="lbl">💬 字幕</div><div class="chips">
+        <span class="chip on" data-sub="on">开</span><span class="chip" data-sub="off">关</span>
+      </div></div>
+      <div class="row" style="margin-bottom:0;"><div class="lbl">🔠 字号</div><div class="chips" id="fsChips">
+        <span class="chip on" data-fs="std">标准</span><span class="chip" data-fs="lg">大</span>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="card">
+      <div class="hd">🖼 标题封面 · 从内容的一帧截，正文那句打上去<span class="sp"></span><span class="badge ok" id="coverState">还没定</span></div>
+      <div class="note" style="margin-bottom:10px;">真界面里这一块收在「出片设置」的 🖼 封面 一行，点「挑帧」展开；这里摊开给你看。</div>
+      <div class="cover-wrap">
+        <div>
+          <div class="cap">封面预览 · 3:4（1080×1440）</div>
+          <canvas id="cover" width="540" height="720"></canvas>
+        </div>
+        <div class="cover-side">
+          <div class="lbl">① 挑一帧（内容段的画面，干净、不带字幕和进度条）</div>
+          <div class="cover-grid" id="frames"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+            <label class="btn small" style="cursor:pointer;">⬆ 传自己的图
+              <input type="file" id="upImg" accept="image/*" style="display:none;">
+            </label>
+            <span class="note">换帧不花钱（本机截帧）</span>
+          </div>
+          <div class="lbl" style="margin-top:12px;">② 标题（正文第一句自动压到 14 字内，可改）</div>
+          <input type="text" id="title" maxlength="14" value="三岁娃第一次体能课">
+          <div class="lbl" style="margin-top:12px;">③ 版式</div>
+          <div class="chips" id="lays">
+            <span class="chip on" data-lay="big">大字压中</span>
+            <span class="chip" data-lay="side">左上竖排</span>
+            <span class="chip" data-lay="band">底部白条</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+            <button class="btn primary" id="fixCover">✓ 定这张当封面</button>
+            <button class="btn" id="dlCover">⬇ 下载这张</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hd">📌 这块怎么走 / 变在哪</div>
+      <ul class="explain" style="margin:0;padding-left:18px;">
+        <li><b>BGM：</b>现在成片里有三条声——配音、BGM、素材原声。你听到的「每句重启」是素材原声在每次切镜时从切口重新起；改后新链只留配音＋一条按整片时长现拼的无缝 BGM，开头 0.4 秒淡入、结尾 0.6 秒淡出。</li>
+        <li><b>老的 8 段大组装：</b>只有「🌫 过渡」几段保留原声（本来就是故意留的），其余段同样去掉。</li>
+        <li><b>字幕：</b>标准 32px→44px，「大」42px→57px；底条加高，进度条让 6px。新链和老组装共用一份绘制，一起变。</li>
+        <li><b>封面：</b>出片设置里点「挑帧」→ 从内容段素材给 4~6 帧 → 点一帧 → 标题框里已是正文首句压出来的短句（可改）→ 三套版式挑一套 →「定这张」存进这一篇、可下载；发小红书时当封面图交上去。</li>
+        <li><b>边界：</b>片还没录也能先做封面；没有干活段就用引言段画面；换帧换版式不联网、不花钱。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ── 假素材画面：5 个场景，只用色块和形状画（不上真照片） ── */
+  var SCENES = [
+    { name:'垫上练习', draw:function(g,w,h){
+        g.fillStyle='#dfe8e2'; g.fillRect(0,0,w,h);
+        g.fillStyle='#b9cdc2'; g.fillRect(0,h*0.62,w,h*0.38);
+        g.fillStyle='#5aa07c'; roundRect(g,w*0.10,h*0.66,w*0.80,h*0.18,10); g.fill();
+        fig(g,w*0.40,h*0.60,0.9,'#f2c49b','#e4572e');
+        fig(g,w*0.62,h*0.56,1.05,'#f2c49b','#2f6fb3');
+      }},
+    { name:'教练纠正', draw:function(g,w,h){
+        g.fillStyle='#e7e2d6'; g.fillRect(0,0,w,h);
+        g.fillStyle='#cfc7b5'; g.fillRect(0,h*0.70,w,h*0.30);
+        fig(g,w*0.44,h*0.58,1.0,'#f2c49b','#e4572e');
+        fig(g,w*0.60,h*0.52,1.15,'#f2c49b','#3a7d44');
+      }},
+    { name:'器材墙', draw:function(g,w,h){
+        g.fillStyle='#e3e8ee'; g.fillRect(0,0,w,h);
+        g.fillStyle='#c8d1db';
+        for(var i=0;i<3;i++){ g.fillRect(w*0.08,h*(0.18+i*0.22),w*0.84,h*0.05); }
+        var cols=['#e4572e','#2f6fb3','#f2b134'];
+        for(var j=0;j<3;j++){ for(var k=0;k<3;k++){ g.fillStyle=cols[(j+k)%3]; g.beginPath(); g.arc(w*(0.20+j*0.28),h*(0.30+k*0.22),w*0.07,0,7); g.fill(); } }
+      }},
+    { name:'门口招牌', draw:function(g,w,h){
+        g.fillStyle='#d9e0e6'; g.fillRect(0,0,w,h);
+        g.fillStyle='#4a5563'; g.fillRect(w*0.08,h*0.12,w*0.84,h*0.82);
+        g.fillStyle='#f7f3ea'; g.fillRect(w*0.16,h*0.20,w*0.68,h*0.70);
+        g.fillStyle='#0d9488'; g.fillRect(w*0.20,h*0.24,w*0.60,h*0.14);
+        g.fillStyle='#fff'; g.font='bold '+Math.round(w*0.07)+'px sans-serif'; g.textAlign='center';
+        g.fillText('体能馆', w*0.50, h*0.34);
+      }},
+    { name:'场馆全景', draw:function(g,w,h){
+        g.fillStyle='#e8ecef'; g.fillRect(0,0,w,h);
+        g.fillStyle='#c3d3c8'; g.fillRect(0,h*0.66,w,h*0.34);
+        g.fillStyle='#5aa07c';
+        for(var i=0;i<3;i++) roundRect(g,w*(0.08+i*0.30),h*0.70,w*0.24,h*0.14,8), g.fill();
+        g.fillStyle='#9fb3c2'; g.fillRect(w*0.70,h*0.10,w*0.20,h*0.40);
+      }}
+  ];
+  function roundRect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+  function fig(g,x,y,s,skin,shirt){       /* 无脸人形：头＋身体，不画五官 */
+    g.fillStyle=skin; g.beginPath(); g.arc(x,y-58*s,26*s,0,7); g.fill();
+    g.fillStyle=shirt; roundRect(g,x-30*s,y-30*s,60*s,86*s,14*s); g.fill();
+    g.fillStyle='#33404d'; roundRect(g,x-24*s,y+54*s,20*s,60*s,8*s); g.fill();
+    roundRect(g,x+6*s,y+54*s,20*s,60*s,8*s); g.fill();
+  }
+  function drawScene(g,i,w,h){
+    g.save(); (SCENES[i%SCENES.length]||SCENES[0]).draw(g,w,h);
+    var v=g.createRadialGradient(w/2,h*0.45,h*0.2,w/2,h*0.5,h*0.95);
+    v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.22)');
+    g.fillStyle=v; g.fillRect(0,0,w,h); g.restore();
+  }
+
+  /* ── 手机预览：5 句、每句 2 秒 ── */
+  var LINES = [
+    '小朋友第一次来，先在场馆里跑一圈。',
+    '教练带着他做垫上动作，一次只练一个。',
+    '每做完一组，就停下来纠正一下姿势。',
+    '一节课下来，自己会收器材了。',
+    '想来看看，进门左手边就是前台。'
+  ];
+  var film = $('film'), fg = film.getContext('2d');
+  var fsMode = 'std', subOn = true, cur = -1, curT = 0;
+
+  function drawFilm(){
+    var w=film.width, h=film.height, i = cur<0?1:cur;
+    drawScene(fg, i, w, h);
+    /* 段标 */
+    fg.fillStyle='rgba(0,0,0,.45)'; roundRect(fg,14,14,170,40,8); fg.fill();
+    fg.fillStyle='#fff'; fg.font='600 20px sans-serif'; fg.textAlign='left'; fg.textBaseline='alphabetic';
+    fg.fillText('段'+(i+1)+'/5 · 正文', 24, 42);
+    /* 字幕 */
+    if(subOn && cur>=0){
+      var fs = fsMode==='lg' ? 34*1.6875 : 26*1.6875;   /* 与成片同一口径：1080 宽下的像素 */
+      var size = fs * (w/1080);
+      fg.font='600 '+size+'px "Microsoft YaHei",sans-serif';
+      var maxW = w*0.88, lines = wrap(fg, LINES[i], maxW, 2);
+      var lh = size*1.38, bh = 20 + lines.length*lh;
+      fg.fillStyle='rgba(0,0,0,.55)'; fg.fillRect(0, h-54-bh+10, w, bh);
+      fg.fillStyle='#fff'; fg.textAlign='center';
+      lines.forEach(function(ln,k){ fg.fillText(ln, w/2, h-40-(lines.length-1-k)*lh); });
+    }
+    /* 进度条 */
+    var py = h-14, p = cur<0 ? 0 : Math.min(1, (cur+curT/2)/5);
+    fg.fillStyle='rgba(255,255,255,.25)'; fg.fillRect(0,py,w,6);
+    fg.fillStyle='#f97316'; fg.fillRect(0,py,p*w,6);
+  }
+  function wrap(g,s,maxW,maxLines){
+    var out=[],line='';
+    for(var i=0;i<s.length;i++){ var ch=s[i]; if(g.measureText(line+ch).width>maxW&&line){out.push(line);line=ch;} else line+=ch; }
+    if(line) out.push(line);
+    if(out.length>maxLines){ out.length=maxLines; out[maxLines-1]=out[maxLines-1].slice(0,-1)+'…'; }
+    return out;
+  }
+  function paintTL(){
+    var tl=$('tl'); tl.innerHTML='';
+    for(var i=0;i<LINES.length;i++){ var el=document.createElement('i'); el.textContent='第'+(i+1)+'句'; if(i===cur) el.className='on'; tl.appendChild(el); }
+  }
+  paintTL(); drawFilm();
+
+  /* ── 声音：BGM 程序化琶音；改前每句再叠一段「素材原声」从头起 ── */
+  var AC=null, playing=[], timers=[], tStart=0, raf=0, noise=null, mode='';
+  function ctx(){
+    if(!AC){ var C=window.AudioContext||window.webkitAudioContext; AC=new C(); }
+    if(AC.state==='suspended') AC.resume();
+    return AC;
+  }
+  function tone(ac,dest,f,at,dur,vol,type){
+    var o=ac.createOscillator(), g=ac.createGain();
+    o.type=type||'triangle'; o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,at);
+    g.gain.exponentialRampToValueAtTime(vol||0.05,at+0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001,at+dur);
+    o.connect(g); g.connect(dest); o.start(at); o.stop(at+dur+0.05);
+    playing.push(o);
+  }
+  function bgmTrack(ac,at0,dur){
+    var master=ac.createGain(); master.gain.value=0;
+    master.connect(ac.destination); playing.push(master);
+    master.gain.setValueAtTime(0.0001,at0);
+    master.gain.exponentialRampToValueAtTime(0.16,at0+0.4);
+    master.gain.setValueAtTime(0.16,Math.max(at0+0.5,at0+dur-0.6));
+    master.gain.exponentialRampToValueAtTime(0.0001,at0+dur);
+    var CH=[[261.63,329.63,392],[220,261.63,329.63],[174.61,220,261.63],[196,246.94,293.66]];
+    var step=0;// 每 0.55 秒一个音，铺满整条
+    for(var t=0;t<dur-0.1;t+=0.55){
+      var chord=CH[Math.floor(t/2.5)%4], f=chord[step%chord.length]; step++;
+      tone(ac,master,f,at0+t,0.9,0.05);
+      if(step%4===0) tone(ac,master,f/2,at0+t,0.8,0.05,'sine');
+    }
+  }
+  function noiseBuf(ac){
+    if(noise) return noise;
+    var len=ac.sampleRate*1.4, b=ac.createBuffer(1,len,ac.sampleRate), d=b.getChannelData(0);
+    for(var i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+    noise=b; return b;
+  }
+  function ambienceAt(ac,at){
+    var s=ac.createBufferSource(); s.buffer=noiseBuf(ac);
+    var f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=520;
+    var g=ac.createGain(); g.gain.value=0.5;
+    s.connect(f); f.connect(g); g.connect(ac.destination);
+    s.start(at); s.stop(at+1.1); playing.push(s);
+  }
+  function stopAll(){
+    timers.forEach(function(t){ clearTimeout(t); }); timers=[];
+    cancelAnimationFrame(raf); raf=0;
+    playing.forEach(function(x){ try{ x.stop?x.stop():x.disconnect(); }catch(e){} });
+    playing=[]; cur=-1; curT=0; mode=''; drawFilm(); paintTL();
+    $('playState').textContent='点一下听差别（配音这里省略，只留 BGM 和素材原声）';
+  }
+  function play(m){
+    stopAll();
+    var ac=ctx(), at0=ac.currentTime+0.12, dur=10;
+    mode=m; tStart=performance.now()+120;
+    bgmTrack(ac,at0,dur);
+    if(m==='before'){
+      /* 每句 2 秒切一次素材 → 原声从切口重起（这就是你听到的「BGM 每句启动」） */
+      for(var i=1;i<LINES.length;i++) ambienceAt(ac,at0+i*2);
+      ambienceAt(ac,at0);
+      $('bgmBadge').textContent='改前：每句重起';
+      $('bgmBadge').className='badge';
+      $('playState').textContent='正在放「改前」：每 2 秒切一句，素材原声从切口重起';
+    } else {
+      $('bgmBadge').textContent='改后：一条垫到底';
+      $('bgmBadge').className='badge ok';
+      $('playState').textContent='正在放「改后」：只有一条 BGM，换句不断';
+    }
+    var tick=function(){
+      var el=(performance.now()-tStart)/1000;
+      if(el<0){ raf=requestAnimationFrame(tick); return; }
+      var i=Math.floor(el/2);
+      if(i>=LINES.length){ stopAll(); return; }
+      cur=i; curT=el-i*2;
+      drawFilm(); paintTL();
+      raf=requestAnimationFrame(tick);
+    };
+    raf=requestAnimationFrame(tick);
+    timers.push(setTimeout(stopAll, 10800));
+  }
+  $('playBefore').onclick=function(){ play('before'); };
+  $('playAfter').onclick=function(){ play('after'); };
+  $('stopBtn').onclick=function(){ stopAll(); };
+
+  /* ── 设置 chips ── */
+  function chipGroup(els, onAttr, cb){
+    els.forEach(function(el){ el.onclick=function(){
+      els.forEach(function(x){ x.classList.remove('on'); }); el.classList.add('on');
+      cb(el.getAttribute(onAttr));
+    };});
+  }
+  chipGroup(Array.prototype.slice.call(document.querySelectorAll('#bgmChips .chip')),'data-b',function(v){ if(v==='0') stopAll(); });
+  chipGroup(Array.prototype.slice.call(document.querySelectorAll('[data-sub]')),'data-sub',function(v){ subOn=(v==='on'); drawFilm(); });
+  chipGroup(Array.prototype.slice.call(document.querySelectorAll('#fsChips .chip')),'data-fs',function(v){ fsMode=v; drawFilm(); });
+
+  /* ── 封面：候选帧 / 标题 / 版式 / 合成 ── */
+  var cover=$('cover'), cg=cover.getContext('2d');
+  var pick=0, lay='big', userImg=null, fixed=false;
+  var TITLES=['垫上练习','教练纠正','器材墙','门口招牌','场馆全景'];
+
+  function frameCanvas(i){
+    var c=document.createElement('canvas'); c.width=86; c.height=120;
+    drawScene(c.getContext('2d'), i, c.width, c.height);
+    return c;
+  }
+  function paintFrames(){
+    var box=$('frames'); box.innerHTML='';
+    for(var i=0;i<5;i++){
+      var d=document.createElement('div'); d.className='fr'+(i===pick?' on':'');
+      d.appendChild(frameCanvas(i));
+      var s=document.createElement('span'); s.textContent=TITLES[i]; d.appendChild(s);
+      (function(k){ d.onclick=function(){ pick=k; userImg=null; paintFrames(); paintCover(); }; })(i);
+      box.appendChild(d);
+    }
+  }
+  function coverBg(w,h){
+    if(userImg){
+      var sc=Math.max(w/userImg.width,h/userImg.height);
+      var dw=userImg.width*sc, dh=userImg.height*sc;
+      cg.drawImage(userImg,(w-dw)/2,(h-dh)/2,dw,dh);
+    } else {
+      drawScene(cg, pick, w, h);
+    }
+  }
+  function paintCover(){
+    var w=cover.width, h=cover.height, t=String($('title').value||'').trim();
+    cg.clearRect(0,0,w,h); coverBg(w,h);
+    var font='"Microsoft YaHei","PingFang SC",sans-serif';
+    cg.textBaseline='middle';
+    if(lay==='big'){
+      cg.fillStyle='rgba(0,0,0,.42)'; cg.fillRect(0,h*0.38,w,h*0.24);
+      cg.fillStyle='#fff'; cg.textAlign='center'; cg.font='bold '+Math.round(w*0.088)+'px '+font;
+      var lines=wrap(cg,t,w*0.86,2), lh=Math.round(w*0.088)*1.25;
+      var y0=h*0.50-(lines.length-1)*lh/2;
+      cg.lineWidth=8; cg.lineJoin='round'; cg.strokeStyle='rgba(0,0,0,.55)';
+      lines.forEach(function(ln,i){ var yy=y0+i*lh; cg.strokeText(ln,w/2,yy); cg.fillText(ln,w/2,yy); });
+    } else if(lay==='side'){
+      cg.fillStyle='rgba(0,0,0,.36)'; cg.fillRect(w*0.06,h*0.05,w*0.22,h*0.52);
+      cg.fillStyle='#fff'; cg.textAlign='center'; cg.font='bold '+Math.round(w*0.064)+'px '+font;
+      Array.from(t).slice(0,7).forEach(function(ch,i){ cg.fillText(ch,w*0.17,h*0.10+i*h*0.062); });
+    } else {
+      cg.fillStyle='rgba(255,255,255,.94)'; cg.fillRect(0,h*0.86,w,h*0.14);
+      cg.fillStyle='#14181f'; cg.textAlign='center'; cg.font='bold '+Math.round(w*0.066)+'px '+font;
+      cg.fillText(t.slice(0,16),w/2,h*0.93);
+    }
+    cg.fillStyle='rgba(0,0,0,.28)'; cg.fillRect(0,h-22,150,22);
+    cg.fillStyle='#fff'; cg.textAlign='left'; cg.font='600 12px '+font;
+    cg.fillText('3:4 · 1080×1440', 8, h-11);
+  }
+  $('title').oninput=function(){ if(fixed){ fixed=false; $('coverState').textContent='还没定'; $('coverState').className='badge'; } paintCover(); };
+  chipGroup(Array.prototype.slice.call(document.querySelectorAll('#lays .chip')),'data-lay',function(v){ lay=v; paintCover(); });
+  $('upImg').onchange=function(e){
+    var f=e.target.files&&e.target.files[0]; if(!f) return;
+    var fr=new FileReader();
+    fr.onload=function(){ var im=new Image(); im.onload=function(){ userImg=im; pick=-1; paintFrames(); paintCover(); toast('用了你自己的这张图'); }; im.src=fr.result; };
+    fr.readAsDataURL(f);
+    e.target.value='';
+  };
+  $('fixCover').onclick=function(){
+    var t=String($('title').value||'').trim();
+    if(!t){ toast('标题先写一句'); return; }
+    fixed=true;
+    $('coverState').textContent='已定 · 存进这一篇';
+    $('coverState').className='badge ok';
+    toast('封面定了——存进这一篇档案，发布时当首图交上去');
+  };
+  $('dlCover').onclick=function(){
+    try{
+      var a=document.createElement('a');
+      a.href=cover.toDataURL('image/jpeg',0.92);
+      a.download='封面-案例成片.jpg';
+      a.click(); toast('下载了一张 1080×1440 的封面');
+    }catch(e){ toast('浏览器拦了下载——先点「定这张」'); }
+  };
+
+  var toastT=0;
+  function toast(msg){
+    var el=$('toast'); el.textContent=msg; el.classList.add('on');
+    clearTimeout(toastT); toastT=setTimeout(function(){ el.classList.remove('on'); }, 2200);
+  }
+
+  paintFrames(); paintCover();
+})();
+</script>
+</body>
+</html>

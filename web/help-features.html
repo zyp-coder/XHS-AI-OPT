@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>功能怎么用 · 客满来</title>
+<!-- ============================================================
+  功能说明（帮助说明 · 功能怎么用）
+  · 2026-11-13 新建：点顶栏「❓ 帮助说明」时就地弹层加载这一页（iframe），
+    也能单独打开（顶栏 ❓ 帮助说明 下拉第二项）。
+  · 按左栏菜单逐页讲：这页干啥 / 什么时候用 / 怎么用 / 容易卡住。
+    常用的 8 组讲细（d1~d8），其余 14 个一句带过（o-*）。
+  · 带 ?to=<导航键> 进来直接落到那一页：导航键＝左栏 id（tabQueue…）
+    或 go1~go8 / stab:xxx；也能调 window.helpShowSection(键)。
+  · 菜单只改显示名：内部 id、函数名、存储键都不动。
+  ============================================================ -->
+<style>
+  :root {
+    --brand: #E8413C; --brand-deep: #C9322D; --brand-soft: #FDEDEA;
+    --ink: #241F1C; --ink2: #6E635C; --ink3: #9C8F87;
+    --line: #E9E0DA; --line2: #F1E8E0;
+    --bg: #FBF7F4; --card: #fff;
+    --amber: #a8641a; --amber-bg: #fdf3e3; --amber-line: #f2dfc2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 13px/1.7 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    padding: 16px 18px 30px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+
+  .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .top h1 { font-size: 18px; font-weight: 800; }
+  .top .sub { font-size: 11px; color: var(--ink3); }
+  .top .sp { flex: 1; }
+  .top a { font-size: 12px; color: var(--brand-deep); text-decoration: none; font-weight: 600; }
+  .top a:hover { text-decoration: underline; }
+
+  .lead p { margin-bottom: 10px; font-size: 13px; color: var(--ink2); line-height: 1.8; }
+  .lead p b { color: var(--ink); }
+  .map { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  .map span { font-size: 11px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: #5d5047; }
+  .map span b { color: var(--brand-deep); }
+  .tierline {
+    font-size: 11.5px; color: var(--ink2); background: var(--brand-soft);
+    border: 1px solid #f6d7d4; border-radius: 9px; padding: 8px 11px; margin: 0 0 16px; line-height: 1.75;
+  }
+  .tierline b { color: var(--ink); }
+  .tierline .chip { display: inline-block; background: #fff; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; margin: 0 2px; font-size: 10.5px; white-space: nowrap; }
+
+  .sec-ttl { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; }
+  .sec-ttl b { font-size: 12.5px; letter-spacing: .3px; }
+  .sec-ttl i { flex: 1; height: 1px; background: var(--line2); }
+  .sec-ttl em { font-style: normal; font-size: 10.5px; color: var(--ink3); }
+
+  .dcard {
+    border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+    margin-bottom: 8px; overflow: hidden; scroll-margin-top: 14px;
+  }
+  .dcard[open] { border-color: #f0cfcc; box-shadow: 0 3px 14px rgba(160,80,60,.07); }
+  .dcard > summary { display: flex; align-items: center; gap: 9px; padding: 10px 12px; cursor: pointer; list-style: none; }
+  .dcard > summary::-webkit-details-marker { display: none; }
+  .dcard > summary:hover { background: #fffaf6; }
+  .dno { flex: none; width: 22px; height: 22px; border-radius: 6px; background: var(--brand-soft); color: var(--brand-deep); font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .dtt { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; }
+  .dtt em { font-style: normal; font-weight: 400; font-size: 10.5px; color: var(--ink3); margin-left: 6px; }
+  .dtag { flex: none; font-size: 9.5px; color: var(--brand-deep); background: var(--brand-soft); border-radius: 999px; padding: 2px 7px; white-space: nowrap; }
+  .dcard[open] .dtag { background: #fff; }
+  .darrow { flex: none; font-size: 10px; color: var(--ink3); transition: transform .15s; }
+  .dcard[open] .darrow { transform: rotate(90deg); }
+  .dbody { padding: 2px 12px 12px 43px; }
+  .drow { margin: 8px 0; }
+  .drow > b { display: block; font-size: 11px; color: var(--ink3); font-weight: 700; margin-bottom: 2px; letter-spacing: .3px; }
+  .drow p { font-size: 12.5px; line-height: 1.8; color: #40342d; }
+  .drow ol { margin: 3px 0 0; padding-left: 17px; }
+  .drow ol li { font-size: 12.5px; line-height: 1.8; margin: 3px 0; color: #40342d; }
+  .drow ol li b { color: var(--ink); }
+  .dcare { background: var(--amber-bg); border: 1px solid var(--amber-line); border-radius: 8px; padding: 7px 9px; }
+  .dcare > b { color: var(--amber); }
+  .dcare p { color: #6b4d24; }
+  .shot { margin-top: 10px; border: 1px dashed #dccbbd; border-radius: 8px; background: #fffaf3; padding: 12px; text-align: center; }
+  .shot span { display: block; font-size: 11.5px; color: #8a725d; font-weight: 600; }
+  .shot em { display: block; font-style: normal; font-size: 10.5px; color: var(--ink3); margin-top: 2px; }
+
+  .ones { display: flex; flex-direction: column; gap: 2px; }
+  .one-group { margin-top: 10px; }
+  .one-group > h4 { margin: 0 0 4px; font-size: 11px; color: var(--ink3); font-weight: 700; letter-spacing: .5px; padding-left: 2px; }
+  .one { display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 7px; scroll-margin-top: 14px; }
+  .one:hover { background: #fff6f1; }
+  .one .nm { flex: none; width: 96px; font-size: 11.5px; font-weight: 700; color: #40342d; }
+  .one .nm em { display: block; font-style: normal; font-weight: 400; font-size: 9.5px; color: var(--ink3); }
+  .one .tx { flex: 1; font-size: 11.5px; color: #5d5047; line-height: 1.75; }
+  .one .tg { flex: none; font-size: 9.5px; color: var(--ink3); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+
+  .flash { animation: flash 1.6s ease; }
+  @keyframes flash {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(232,65,60,0); }
+    18%, 60% { box-shadow: 0 0 0 3px rgba(232,65,60,.28); }
+  }
+
+  .foot { margin-top: 20px; font-size: 11px; color: var(--ink3); line-height: 1.8; }
+  .foot b { color: var(--ink2); }
+
+  /* 嵌在弹层里：顶部那行省掉，留白收紧 */
+  body.embed { padding: 12px 14px 24px; }
+  body.embed .top { display: none; }
+
+  @media (max-width: 560px) {
+    body { padding: 12px 12px 24px; }
+    .dbody { padding: 2px 10px 12px 12px; }
+    .one .nm { width: 82px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>功能怎么用</h1><span class="sub">按左栏菜单逐页讲</span>
+    <span class="sp"></span>
+    <a href="intro.html" target="_blank" rel="noopener">这套系统是干啥的 →</a>
+  </div>
+
+  <div class="lead">
+    <p>下面按左栏菜单一页一页讲：<b>这页干啥、什么时候用、怎么用、容易卡在哪</b>。平时最常用的 8 组讲细，其余每个一句带过。点标题展开。</p>
+    <div class="map">
+      <span>销售文档说的「捞顾客」＝ <b>获客</b></span>
+      <span>「立人设」＝ <b>发笔记</b></span>
+      <span>「跟顾客」＝ <b>AI客服</b></span>
+    </div>
+    <div class="tierline">
+      左栏一共 <b>24 个二级菜单</b>；开通获客的档位里「设置 · 跑活节奏」会收进「获客 · 设置」，那栏就不出现，实际 23 个。
+      演示号<b>能看不能改</b>；你自己的号按买的档位开放——
+      <span class="chip">基础版 · 发笔记＋账号规划</span><span class="chip">获客 399 起</span><span class="chip">AI客服 539 起</span><span class="chip">多平台 699</span>。
+      菜单上没有的，就是这一档没开。
+    </div>
+  </div>
+
+  <div class="sec-ttl"><b>一、常用的 8 组，照着做</b><i></i><em>含 9 个菜单页</em></div>
+
+  <!-- 1 问卷 -->
+  <details class="dcard" id="d1">
+    <summary>
+      <span class="dno">01</span>
+      <span class="dtt">账号规划 · 问卷<em>整个系统的第一站</em></span>
+      <span class="dtag">第一次用先来这</span>
+      <span class="darrow">▶</span>
+    </summary>
+    <div class="dbody">
+      <div class="drow"><b>这页干啥</b><p>一次问清账号的底子：你是谁、卖什么、客户是谁、店在哪、说话什么调。提交一次，系统把<b>人设卡、卖点、知识库、排产表</b>整套生成并保存。</p></div>
+      <div class="drow"><b>什么时候用</b><p>第一次用必做；换产品、换门店、换主打人群时，回这页重填一次再提交。</p></div>
+      <div class="drow"><b>怎么用</b>
+        <ol>
+          <li>左栏「账号规划 → 问卷」，13 个回答框，带选择题的直接点一下。</li>
+          <li>尽量写具体：客户是谁、什么情况下来找你、你凭什么让他信。后面写稿越像你。</li>
+          <li>填完点 <b>「保存问卷并同步账号资料」</b>。</li>
+          <li>生成时失败的那几项会单独列出来，点那一项补一次就行。</li>
+        </ol>
+      </div>
+      <div class="drow dcare"><b>容易卡住</b><p>单改「人设 / 卖点 / 知识库」某一页，不会回头改问卷。要重生成，就回问卷再提交一次；提交会覆盖对应那几份。</p></div>
+      <div class="shot"><span>📷 这里放「问卷」真界面截图 ＋ 编号注释</span><em>截图位置先占上，正式版补拍</em></div>
+    </div>
+  </details>
+
+  <!-- 2 我的笔记 -->
+  <details class="dcard" id="d2">
+    <summary>
+      <span class="dno">02</span>
+      <span class="dtt">我的笔记<em>原「笔记档案」· 发笔记的主页</em></span>
+      <span class="dtag">每天从这里开工</span>
+      <span class="darrow">▶</span>
+    </summary>
+    <div class="dbody">
+      <div class="drow"><b>这页干啥</b><p>写过的每一篇都留档：草稿、代发、已发、已归档全在这。新建、继续写、做图、出片、发布，都从这一页进。</p></div>
+      <div class="drow"><b>什么时候用</b><p>每天开工先看今天有什么要发；写完回来改；要做图、出片也从这进。</p></div>
+      <div class="drow"><b>怎么用</b>
+        <ol>
+          <li>页顶 <b>「✍️ 新建笔记」</b> 起新篇：弹层里先选方向 × 形态，当场建一篇草稿。</li>
+          <li>一行一篇：<b>「查看」</b>展开正文和素材；<b>「下一步」</b>按这篇做到哪直接送过去（写稿 / 做图 / 出片 / 预览）。</li>
+          <li>发没发在<b>「状态」列</b>自己拨：草稿 → 代发 → 已发 → 已归档，只往前走。</li>
+          <li>行尾 <b>「🚀 发布」</b> 立刻发这一篇；<b>「✕」</b> 从档案删掉。</li>
+        </ol>
+      </div>
+      <div class="drow dcare"><b>容易卡住</b><p>状态不会自动认，发完要自己拨到「已发」；行里写「⚠ 还缺 N 张」＝素材没传齐，点进去补素材。写稿、出图、出片这些衍生页不单独讲，都算这一页的下游。</p></div>
+      <div class="shot"><span>📷 这里放「我的笔记」真界面截图 ＋ 编号注释</span><em>截图位置先占上，正式版补拍</em></div>
+    </div>
+  </details>
+
+  <!-- 3 发布排期 -->
+  <details class="dcard" id="d3">
+    <summary>
+      <span class="dno">03</span>
+      <span class="dtt">发布台<em>发布排期 ＋ 发布进度 · 多平台档位</em></span>
+      <span class="dtag">多平台 699</span>
+      <span class="darrow">▶</span>
+    </summary>
+    <div class="dbody">
+      <div class="drow"><b>这页干啥</b><p>页内两签：<b>发布排期</b>＝哪天发、发什么（三行平台 × 七天，一家一格）；<b>发布进度</b>＝现在发到哪一步、最近发过什么、卡住要你接手的。到点系统自己把稿子写好、进「我的笔记」标「代发」，料齐了就自动发。</p></div>
+      <div class="drow"><b>什么时候用</b><p>想固定节奏（比如每周三条）时，一次排一周；想临时发一篇，走「我的笔记 → 新建笔记」就行。跑到一半卡住了，切到「发布进度」看。</p></div>
+      <div class="drow"><b>怎么用</b>
+        <ol>
+          <li>左栏「发笔记 → 发布台」，默认停在「🗓 发布排期」。</li>
+          <li>在日历格里点一格，选平台和内容方向 / 栏目。</li>
+          <li>排好就不管了：每天凌晨 02:00 自动写稿，写完在「我的笔记」能看到。</li>
+          <li>切「🛠 发布进度」：这轮挂哪几家、第几篇、到哪一步；卡住要你接手的钉在最下面。</li>
+          <li>想改某天，切回「发布排期」点那格改；不想自动发就把那格清掉。</li>
+        </ol>
+      </div>
+      <div class="drow dcare"><b>容易卡住</b><p>同一天排两个栏目会提示撞车；栏目那条线没素材会提示「缺料没排」，去素材补上。小红书图文 / 长文 / 视频，抖音、视频号只有视频。</p></div>
+      <div class="shot"><span>📷 这里放「发布台」真界面截图（两签各一张）＋ 编号注释</span><em>截图位置先占上，正式版补拍</em></div>
+    </div>
+  </details>
+
+  <!-- 4 素材 -->
+  <details class="dcard" id="d4">
+    <summary>
+      <span class="dno">04</span>
+      <span class="dtt">素材<em>切片台 ＋ 素材库</em></span>
+      <span class="dtag">有原片就先来这</span>
+      <span class="darrow">▶</span>
+    </summary>
+    <div class="dbody">
+      <div class="drow"><b>这页干啥</b><p>把拍回来的原片切成能用的段、整理成素材；写稿、做图、出片都从这取料。页内两签：切片台 / 素材库。</p></div>
+      <div class="drow"><b>什么时候用</b><p>拍完一批活、或者想给某一段单独起个名字备着的时候。</p></div>
+      <div class="drow"><b>怎么用</b>
+        <ol>
+          <li>进「切片台」：导入这一批原片，系统归成一个<b>材料包</b>。</li>
+          <li>挑片切段：一条原片切成几段，每段起名字、写一句说明。</li>
+          <li>整批放进素材文件夹（按日期夹）；切完就在旁边「素材库」能看到。</li>
+          <li>素材库按标签 / 名字 / 说明搜，跨文件夹也能找到。</li>
+        </ol>
+      </div>
+      <div class="drow dcare"><b>容易卡住</b><p>切过的段会标「用过 N 次」，挑段时默认勾上；名字和说明不是必填，但写清楚后面好找。</p></div>
+      <div class="shot"><span>📷 这里放「素材 / 切片台」真界面截图 ＋ 编号注释</span><em>截图位置先占上，正式版补拍</em></div>
+    </div>
+  </details>
+
+  <!-- 5 获客规划 -->
+  <details class="dcard" id="d5">
+    <summary>
+      <span class="dno">05</span>
+      <span class="dtt">获客规划<em>关键词配置 ＋ 评论配置</em></span>
+      <span class="dtag">获客 399 起</span>
+      <span class="darrow">▶</span>
+    </summary>
+    <div class="dbody">
+      <div class="drow"><b>这页干啥</b><p>页内两签：<b>🔑 关键词配置</b>＝去哪儿找（关键词池、排班、盯的账号、同城搜索）；<b>💬 评论配置</b>＝怎么评（笔记类型表、场景卡）。这是获客的总配置。</p></div>
+      <div class="drow"><b>什么时候用</b><p>刚开始跑之前配一次；之后每周看复盘，缺什么词、哪种帖没接住，再回这补。</p></div>
+      <div class="drow"><b>怎么用</b>
+        <ol>
+          <li><b>🔑 关键词配置</b>：输入框回车加词；勾这一行「跑哪一类」；表头节奏下拉定这个类型多久跑一次。</li>
+          <li><b>盯的账号</b>：粘主页链接（必须是 /user/profile/ 那种）或「📥 抓当前页主页」；标 👑高V 或 🕵️竞对。</li>
+          <li><b>推广目标</b>：选一个（个人主页 / 工具 / 应用 / 品牌），承接话术会预填进「评论区承接」，改完<b>记得点保存</b>。</li>
+          <li><b>💬 评论配置</b>：类型表勾「评不评、什么动作、提不提店、收不收人」；场景卡勾适用哪种帖型。</li>
+        </ol>
+      </div>
+      <div class="drow dcare"><b>容易卡住</b><p>关键词不限量；AI 找的词、话题词都是先进候选区，<b>勾了才入池</b>。换推广目标后不点「💾 保存」＝没换。品牌推广＝评论区承接清空。</p></div>
+      <div class="shot"><span>📷 这里放「获客规划」真界面截图 ＋ 编号注释</span><em>截图位置先占上，正式版补拍</em></div>
+    </div>
+  </details>
+
+  <!-- 6 队列 -->
+  <details class="dcard" id="d6">
+    <summary>
+      <span class="dno">06</span>
+      <span class="dtt">队列<em>原「获客 · 队列」· 干活主战场</em></span>
+      <span class="dtag">每天看这页就够</span>
+      <span class="darrow">▶</span>
+    </summary>
+    <div class="dbody">
+      <div class="drow"><b>这页干啥</b><p>这一周怎么排、今天跑什么、跑到哪。页内三签：<b>队列规划 / 今天队列 / 工作台</b>。跑的时候在工作台看评论分析、商机卡、操作日志。</p></div>
+      <div class="drow"><b>什么时候用</b><p>每天干活第一站。开着自动跑的，也来这看一眼今天跑到哪、有没有卡住。</p></div>
+      <div class="drow"><b>怎么用</b>
+        <ol>
+          <li><b>📅 队列规划</b>：这一周每个玩法跑哪些词，按「关键词配置」的排班轮出来；只读，要改周几和词回「获客规划」。</li>
+          <li>切 <b>▶ 今天队列</b>：选<b>口径</b>（全部未灌过 / 只追涨势）和<b>节奏</b>（一遍跑完 / 定时轮）。</li>
+          <li>点 <b>「开始」</b>，从队首一项一项串行跑；<b>「暂停」</b>是这一项做完就停，进度不丢。</li>
+          <li>看额度行：待跑几项、今日评论用了多少 / 上限、这一圈约几天。</li>
+          <li>想手动插一轮日常浏览，点 <b>「🌿 塞一轮日常流程」</b>。</li>
+          <li>跑的时候切到 <b>「工作台」</b> 那格：看评论、找商机、一键发送。</li>
+        </ol>
+      </div>
+      <div class="drow dcare"><b>容易卡住</b><p>运行中不能改口径和节奏（改了下回才生效）；「🕓 还没到点」是排期没到，不是坏了；行里「⤴」是拎到最前，「✕」是取消这一项。</p></div>
+      <div class="shot"><span>📷 这里放「队列」真界面截图 ＋ 编号注释</span><em>截图位置先占上，正式版补拍</em></div>
+    </div>
+  </details>
+
+  <!-- 7 获客记录 -->
+  <details class="dcard" id="d7">
+    <summary>
+      <span class="dno">07</span>
+      <span class="dtt">获客记录<em>原「获客 · 复盘」</em></span>
+      <span class="dtag">第二天回来看成绩</span>
+      <span class="darrow">▶</span>
+    </summary>
+    <div class="dbody">
+      <div class="drow"><b>这页干啥</b><p>扫进来的笔记都在这，按类型判状态；最近 3 天发出去的评论逐条摊在表格里：哪条笔记、排第几、对方原话、你回的那句。建议就摆在表格上方。</p></div>
+      <div class="drow"><b>什么时候用</b><p>跑过一轮之后，第二天回来看哪条接住了、哪条没人理；也是补词、换帖型的依据。</p></div>
+      <div class="drow"><b>怎么用</b>
+        <ol>
+          <li>先看表格上方的建议：这轮哪类帖有效、下一轮加什么。</li>
+          <li>看表格逐行：玩法、排名、对方怎么问、你回了什么。</li>
+          <li>点某条笔记可以跳去工作台，接着截这条下面的评论。</li>
+          <li>页尾 <b>「💬 评论记录」「💧 灌水历史」</b> 展开才拉明细。</li>
+        </ol>
+      </div>
+      <div class="drow dcare"><b>容易卡住</b><p>演示号能看不能改；记录只记自己号真发出去的动作。同一条笔记不会反复说；近 3 天说过的人不重复。</p></div>
+      <div class="shot"><span>📷 这里放「获客记录」真界面截图 ＋ 编号注释</span><em>截图位置先占上，正式版补拍</em></div>
+    </div>
+  </details>
+
+  <!-- 8 话术配置 + 消息 -->
+  <details class="dcard" id="d8">
+    <summary>
+      <span class="dno">08</span>
+      <span class="dtt">话术配置 ＋ 消息<em>原「AI客服 · 任务配置」＋ 私信</em></span>
+      <span class="dtag">AI客服 539 起</span>
+      <span class="darrow">▶</span>
+    </summary>
+    <div class="dbody">
+      <div class="drow"><b>这页干啥</b><p><b>话术配置</b>＝AI 说话的手册：渠道基调、成交引导、话术库、试问答。<b>消息</b>＝私信往来：对方进线等我回、我方触达等对方回。</p></div>
+      <div class="drow"><b>什么时候用</b><p>第一次开通 AI客服先把话术配好；之后客户问了新问题，回来补一条。</p></div>
+      <div class="drow"><b>怎么用 · 话术配置</b>
+        <ol>
+          <li>四个横签：<b>🎙 渠道基调 / 💰 成交引导 / 🗨 话术配置 / 🧪 试问答</b>。</li>
+          <li>话术库点 <b>「➕ 新增一条」</b>：分类、触发词、话术、模式（模板 / AI）、处理（草拟 / 自动 / 关闭）。</li>
+          <li>改完必须点 <b>「💾 保存全部」</b> 才落盘——启停、编辑、删除都只改内存。</li>
+          <li>「🧪 试问答」里模拟客户问一句，看命中哪条、回什么。</li>
+        </ol>
+      </div>
+      <div class="drow"><b>怎么用 · 消息</b>
+        <ol>
+          <li><b>「🔄 刷新消息」</b>读私信会话，未读标红。</li>
+          <li><b>「▸ 我方触达」</b>展开运营会话，点 <b>「💬 去卖」</b> 打开这个会话。</li>
+        </ol>
+      </div>
+      <div class="drow dcare"><b>容易卡住</b><p>价格这类敏感话术建议设成「草拟」，你过一眼再发；话术库不点保存＝白改。互动通知在隔壁「互动通知」那页。</p></div>
+      <div class="shot"><span>📷 这里放「话术配置」真界面截图 ＋ 编号注释</span><em>截图位置先占上，正式版补拍</em></div>
+    </div>
+  </details>
+
+  <div class="sec-ttl"><b>二、其余菜单，一句话</b><i></i><em>14 个</em></div>
+
+  <div class="ones">
+    <div class="one-group">
+      <h4>发笔记</h4>
+      <div class="one" id="o-note-review">
+        <div class="nm">发布复盘<em>原「复盘」</em></div>
+        <div class="tx">选题盘点（哪些讲过、哪些没讲）＋已发笔记的数字趋势。</div>
+      </div>
+    </div>
+
+    <div class="one-group">
+      <h4>获客</h4>
+      <div class="one" id="o-huoke-cfg">
+        <div class="nm">获客 · 设置</div>
+        <div class="tx">跑活节奏：灌水跑多少、多久不重复、每一步停多久、关注这类互动开不开。</div>
+        <span class="tg">399 起</span>
+      </div>
+    </div>
+
+    <div class="one-group">
+      <h4>AI客服</h4>
+      <div class="one" id="o-ai-notif">
+        <div class="nm">互动通知<em>原「通知」</em></div>
+        <div class="tx">评论、赞藏、关注里露出的人，回评、生成话术、触达都在这。</div>
+        <span class="tg">539 起</span>
+      </div>
+      <div class="one" id="o-ai-cfg">
+        <div class="nm">AI客服 · 设置</div>
+        <div class="tx">只管 Bot：多久扫一次新线索、新消息监听开不开。</div>
+        <span class="tg">539 起</span>
+      </div>
+    </div>
+
+    <div class="one-group">
+      <h4>账号规划</h4>
+      <div class="one" id="o-diag-base">
+        <div class="nm">基础配置</div>
+        <div class="tx">产品名称、账号类型、抓主页、昵称清单、同城挡位。</div>
+      </div>
+      <div class="one" id="o-diag-persona">
+        <div class="nm">人设</div>
+        <div class="tx">立住「你是谁」；页内人设 / 说话风格两个 tab，AI 写评论私信的口吻在这定。</div>
+      </div>
+      <div class="one" id="o-diag-ip">
+        <div class="nm">IP 角色</div>
+        <div class="tx">照片和视频里反复出现的这个人：建角色卡、出定妆照，出图时脸和衣服保持一致。</div>
+      </div>
+      <div class="one" id="o-diag-sell">
+        <div class="nm">产品卖点</div>
+        <div class="tx">卖点清单：可从问卷同步、文件导入或手工加，配图随卖点存。</div>
+      </div>
+      <div class="one" id="o-diag-kb">
+        <div class="nm">知识库</div>
+        <div class="tx">条目新增 / 编辑 / 启停，整套账号资料的备份与导入。</div>
+      </div>
+      <div class="one" id="o-diag-taboo">
+        <div class="nm">写稿禁忌</div>
+        <div class="tx">写案例时不能说的话、孩子起不起小名、默认写法；写稿时就在这页改。</div>
+      </div>
+    </div>
+
+    <div class="one-group">
+      <h4>设置</h4>
+      <div class="one" id="o-set-guard">
+        <div class="nm">账号安全</div>
+        <div class="tx">一天所有自动化的总账 ＋ 静默期 ＋ 账号体检卡。</div>
+      </div>
+      <div class="one" id="o-set-delays">
+        <div class="nm">跑活节奏<em>开通获客后这栏不出现</em></div>
+        <div class="tx">没开通获客的档位在这改操作节奏；开通后收进「获客 · 设置」。</div>
+      </div>
+      <div class="one" id="o-set-logs">
+        <div class="nm">日志统计</div>
+        <div class="tx">运行次数与 AI 用量。</div>
+      </div>
+      <div class="one" id="o-set-theme">
+        <div class="nm">界面主题</div>
+        <div class="tx">整个界面的配色（预设 / 自定义主色），选完立刻生效。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    没有截图的页，正式版会补真界面截图＋编号注释；菜单名以左栏为准，括号里是旧名，方便对照你现在装的版本。
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  /* 左栏导航键 → 这一组的落点（d1~d8 展开那组 / o-* 一句话那一行） */
+  var TO = {
+    tabNoteDesk: 'd3', tabNotePlan: 'd3', tabNoteWork: 'd3', tabNoteArchive: 'd2',
+    tabNoteBench: 'd4', tabNoteReview: 'o-note-review',
+    tabPlan: 'd5', tabQueue: 'd6', tabPool: 'd7', tabHuokeCfg: 'o-huoke-cfg',
+    tabLeadTaskCfg: 'd8', tabLeadMsg: 'd8', tabLeadNotif: 'o-ai-notif', tabLeadCfg: 'o-ai-cfg',
+    tabNotePublish: 'd2', tabHuoke: 'd5', tabProspect: 'd8', tabDiagnose: 'd1', tabSettings: 'o-set-guard',
+    go1: 'o-diag-base', go2: 'd1', go3: 'o-diag-persona', go4: 'o-diag-sell', go5: 'o-diag-kb',
+    go7: 'o-diag-ip', go8: 'o-diag-taboo',
+    'stab:guard': 'o-set-guard', 'stab:delays': 'o-set-delays',
+    'stab:logs': 'o-set-logs', 'stab:theme': 'o-set-theme'
+  };
+
+  function flash(el) {
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+    setTimeout(function () { el.classList.remove('flash'); }, 1700);
+  }
+
+  function show(key) {
+    var id = TO[key] || key || 'd2';
+    var card = document.getElementById(id);
+    if (!card) { card = document.getElementById('d2'); id = 'd2'; }
+    if (!card) return false;
+    if (card.tagName === 'DETAILS') card.open = true;
+    setTimeout(function () {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      flash(card);
+    }, 40);
+    return true;
+  }
+
+  window.helpShowSection = function (key) { return show(key); };
+
+  try {
+    if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');
+    var to = new URLSearchParams(location.search).get('to');
+    if (to) setTimeout(function () { show(to); }, 60);
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>

@@ -35,6 +35,7 @@ const HAND_CAPS = [
   'acquire:dy',
   'leads:watch', 'leads:dm',
   'workwin:1', 'ticket:1',
+  'queue_sync:1',
 ];
 /* 配置缓存只认这几把钥匙（公网发什么就铺什么；公网没有的从本机删掉，按默认值走）。
    运行流水/获客清单/回复记录这些数据类 key 不在这里——它们本来就不该跟着配置走。 */
@@ -42,6 +43,8 @@ const EXEC_CFG_KEYS = [
   'config', 'knowledge_base', 'script_library', 'note_plan', 'note_columns',
   'delay_config', 'account_guard', 'ui_theme',
   'drain_scan_cfg', 'auto_water_config', 'daily_browse_config',
+  /* 队列那本账（2026-11-13）：公网那份是真源——干活前整本拉下来，每走一步整本推回去 */
+  'drain_queue',
 ];
 const WW = self.WorkWin || null;   // 干活专用窗口 + 整页锁 + 一次性通行证（exec-workwin.js）
 const AC = self.AcctCheck || null;  // 平台认号（exec-acct-check.js）：挂线认一次、每开一次干活窗口各认一次
@@ -204,9 +207,29 @@ async function fetchConfig(force) {
   }
   const items = {};
   for (const k of EXEC_CFG_KEYS) if (k in j) items[k] = j[k];
+  /* 跑数留在本机：公网那份 drain_scan_cfg 不带「哪个词哪一类上次跑于何时」，
+     整份铺下来会把它盖成空 → 队列排先后全变成并列、盯的账号的「隔几小时」也失效，
+     一段接一段挑同一个词重跑。配置项照公网，只有 kwRuns 按词合并（同一格取较新的时间）。 */
+  if (items.drain_scan_cfg && typeof items.drain_scan_cfg === 'object') {
+    try {
+      const localCfg = await get('drain_scan_cfg');
+      const localRuns = (localCfg && localCfg.kwRuns) || {};
+      const remoteRuns = (items.drain_scan_cfg.kwRuns) || {};
+      const merged = Object.assign({}, remoteRuns);
+      for (const w of Object.keys(localRuns)) {
+        const a = localRuns[w] || {};
+        const m = Object.assign({}, merged[w] || {});
+        for (const rk of Object.keys(a)) m[rk] = Math.max(Number(a[rk]) || 0, Number(m[rk]) || 0);
+        merged[w] = m;
+      }
+      items.drain_scan_cfg = Object.assign({}, items.drain_scan_cfg, { kwRuns: merged });
+    } catch (_) {}
+  }
   const warnings = Array.isArray(j.warnings) ? j.warnings.map(String) : [];
   const warned = new Set(warnings.map((w) => String(w).split(' ')[0]));
-  const drop = EXEC_CFG_KEYS.filter((k) => !(k in items) && !warned.has(k));
+  /* drain_queue 不跟着「公网没有就从本机删」：老后台还没这条接口时一条都不发，
+     照这条删会把机器上那本队列整份抹掉（2026-11-13）。队列的清理由升级迁移那一步做 */
+  const drop = EXEC_CFG_KEYS.filter((k) => k !== 'drain_queue' && !(k in items) && !warned.has(k));
   if (Object.keys(items).length) await chrome.storage.local.set(items);
   if (drop.length) await chrome.storage.local.remove(drop);
   await set('ex.cfgVersion', String(j.version || ''));
@@ -217,6 +240,7 @@ async function fetchConfig(force) {
 
 /* 干活前刷配置：连不上就重试约 10 秒；还不行就用上次缓存并吭一声；连缓存都没有才停手。 */
 async function ensureConfig() {
+  await migrateQueueToCloud();   // 老机器本机那本队列账只删一次，之后以公网为准
   let r = await fetchConfig(true);
   for (let i = 0; !r.ok && i < 3; i++) {
     await new Promise((res) => setTimeout(res, 3000));
@@ -239,17 +263,161 @@ async function ensureConfig() {
 async function clearConfig() {
   await chrome.storage.local.remove(EXEC_CFG_KEYS.concat(['ex.cfgVersion', 'ex.cfgAt', 'ex.cfgAccount']));
 }
+/* ── 队列那本账（2026-11-13）：公网一份才是真源 ──
+ * 干活页每写一步（开跑 / 翻完一篇 / 一行跑完 / 跳过 / 记欠账）发消息过来，这里整本推上去；
+ * 干活前刷配置时整本拉下来（drain_queue 就在上面那几把钥匙里）。
+ * 老版本机器本机自存的那本，升级后第一次刷配置时整本删掉——按老板的话：机器上那份不要了。 */
+const QUEUE_SYNC_KEY = 'drain_queue_sync';
+let _qPushPayload = null, _qPushLoop = null, _qPushFail = 0;
+async function pushQueue(q) {
+  if (!q || typeof q !== 'object') return { ok: false };
+  _qPushPayload = q;
+  if (_qPushLoop) return { ok: true, queued: true };
+  _qPushLoop = (async () => {
+    while (_qPushPayload) {
+      const cur = _qPushPayload;
+      _qPushPayload = null;
+      let ok = false;
+      try {
+        const cred = await getCred();
+        if (!cred || !cred.server) break;   // 没挂线：不推，等挂上再说
+        const r = await fetchT(cred.server + '/api/exec/queue', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handId: cred.handId, token: cred.token, queue: cur }),
+        }, 15000);
+        const j = await r.json();
+        ok = !!(j && j.ok);
+        if (!ok && j && j.error) throw new Error(String(j.error));
+      } catch (_) {}
+      if (!ok) {
+        _qPushFail++;
+        if (_qPushFail >= 4) { _qPushFail = 0; break; }   // 连不上：不死磕，下一趟刷配置时整本再来
+        if (!_qPushPayload) _qPushPayload = cur;
+        await new Promise((res) => setTimeout(res, 2500));
+      } else {
+        _qPushFail = 0;
+      }
+    }
+    _qPushLoop = null;
+  })();
+  return { ok: true };
+}
+async function migrateQueueToCloud() {
+  try {
+    if ((await get(QUEUE_SYNC_KEY)) === 'cloud-1') return;
+    await chrome.storage.local.remove('drain_queue');
+    await set(QUEUE_SYNC_KEY, 'cloud-1');
+    report('🔄 队列账本改用公网那一份：机器上旧的那本已清掉，接下来按公网页排的跑').catch(() => {});
+  } catch (_) {}
+}
+
+/* ▣ 队列跑动状态（2026-11-10）：客户机上这本队列账（正在跑哪一项 / 今天跑过哪几项 / 卡住待处理）
+   只存在本机，公网工作台读不到 → 顶条永远是「已跑 0 次」、也看不到「正在跑：某词」。
+   这里随进度播报捎一份摘要上去（服务器按账号存最近一份）；内容没变就不重复发。 */
+const BENCH_MIN_GAP = 4000;
+let _benchAt = 0, _benchSig = '';
+async function benchSnap(force) {
+  const now = Date.now();
+  if (!force && now - _benchAt < BENCH_MIN_GAP) return null;
+  if (typeof drainGetQueue !== 'function') return null;
+  let q = null;
+  try { q = await drainGetQueue(); } catch (_) { return null; }
+  if (!q) return null;
+  const pick = (x) => x ? {
+    k: String(x.k || ''), label: String(x.label || ''), scenario: String(x.scenario || ''),
+    plat: (x.plat === 'dy') ? 'dy' : 'xhs', passId: String(x.passId || ''),
+    passLabel: String(x.passLabel || ''), at: Number(x.at) || 0,
+  } : null;
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const today0 = d0.toDateString();
+  const isToday = (x) => { const t = Number(x && x.at) || 0; return !!t && new Date(t).toDateString() === today0; };
+  const done = (Array.isArray(q.done) ? q.done : []).filter(isToday).slice(0, 20).map((x) => Object.assign(pick(x), {
+    foundN: Number(x.foundN) || 0, commentN: Number(x.commentN) || 0,
+    allSkipped: !!x.allSkipped, note: String(x.note || '').slice(0, 80),
+  }));
+  const carry = (Array.isArray(q.carry) ? q.carry : []).slice(0, 8).map((x) => Object.assign(pick(x), {
+    day: String(x.day || ''), note: String(x.note || '').slice(0, 80),
+  }));
+  const blocked = ((q.blocked && Array.isArray(q.blocked.rows)) ? q.blocked.rows : []).filter(isToday).slice(0, 8)
+    .map((x) => Object.assign(pick(x), { why: String(x.why || '').slice(0, 80), n: Number(x.n) || 0 }));
+  /* 这一趟的整批名单（2026-11-14）：机灵人搜出结果就写 drain_run_plan，
+     公网按它一次铺满整张表。超过 15 分钟没动＝那趟已经断了，标成收尾，别一直显示「正在跑」 */
+  let plan = null;
+  try {
+    const d = await chrome.storage.local.get('drain_run_plan');
+    const p = d && d.drain_run_plan;
+    if (p && Array.isArray(p.notes) && p.notes.length) {
+      const live = !!p.live && (now - (Number(p.at) || 0) < 15 * 60000);
+      plan = {
+        at: Number(p.at) || 0, live, done: !live || !!p.done,
+        k: String(p.k || ''), label: String(p.label || ''), scenario: String(p.scenario || ''),
+        seq: Number(p.seq) || 0, total: Number(p.total) || p.notes.length,
+        why: String(p.why || ''),
+        notes: p.notes.slice(0, 240).map((n) => ({
+          i: Number(n.i) || 0, id: String(n.id || ''), t: String(n.t || '').slice(0, 60),
+          st: String(n.st || 'wait'), why: String(n.why || '').slice(0, 60),
+          c: Number(n.c) || 0, s: Number(n.s) || 0,
+          cc: (n.cc == null ? -1 : Number(n.cc)), dec: String(n.dec || '').slice(0, 60),
+          tm: String(n.tm || '').slice(0, 5),
+        })),
+      };
+    }
+  } catch (_) {}
+  const snap = {
+    at: now,
+    running: pick(q.running),
+    lastStop: q.lastStop ? Object.assign(pick(q.lastStop), { why: String(q.lastStop.why || '').slice(0, 80) }) : null,
+    done, carry, blocked,
+    ...(plan ? { plan } : {}),
+  };
+  const sig = JSON.stringify(snap.running) + '|' + done.length + '|' + (done[0] ? done[0].at : 0)
+    + '|' + carry.length + '|' + blocked.length + '|' + JSON.stringify(snap.lastStop)
+    + '|' + (plan ? [plan.at, plan.live, plan.done, plan.notes.length,
+      plan.notes.filter((n) => n.st !== 'wait').length,
+      plan.notes.filter((n) => n.st === 'run').map((n) => n.id).join(',')].join(':') : '');
+  if (!force && sig === _benchSig) return null;
+  _benchSig = sig; _benchAt = now;
+  return snap;
+}
 
 async function report(text) {
   const cred = await getCred();
   if (!cred || !cred.server) return;
+  let bench = null;
+  try { bench = await benchSnap(false); } catch (_) {}
   try {
     await fetchT(cred.server + '/api/exec/report', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ handId: cred.handId, token: cred.token, text }),
+      body: JSON.stringify({ handId: cred.handId, token: cred.token, text, ...(bench ? { bench } : {}) }),
     }, 10000);
   } catch { /* 服务器不在/不回话就算了，别把整趟活挂死 */ }
 }
+
+/* 🖊 每一篇的「正文＋读到的评论＋为什么这么决定」回传公网（2026-11-05）：
+   网页「运行日志」里可以逐篇展开看。日志行只放摘要，这里放完整快照。 */
+async function reportSnap(snap) {
+  if (!snap) return;
+  /* 本机也留一份：执行器面板的「笔记列表」直接读这份（公网那本是给网页看的） */
+  try {
+    const d = await chrome.storage.local.get('ex_note_snaps');
+    const arr = Array.isArray(d && d.ex_note_snaps) ? d.ex_note_snaps : [];
+    arr.push(snap);
+    if (arr.length > 240) arr.splice(0, arr.length - 240);
+    await chrome.storage.local.set({ ex_note_snaps: arr });
+  } catch { /* 存不下就算了，别挡住回传公网 */ }
+  const cred = await getCred();
+  if (!cred || !cred.server) return;
+  try {
+    await fetchT(cred.server + '/api/exec/notesnap', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handId: cred.handId, token: cred.token, snap }),
+    }, 10000);
+  } catch { /* 服务器不在/不回话就算了，别把整趟活挂死 */ }
+}
+
+/* 🤖 内核里「搜索 / 换词 / 排序」那些判断也要写进公网日志（auto-water.js 的 _pubLog 来拿）。
+   后台给自己 sendMessage 收不到，所以直接给一个口子。 */
+try { self.__xhsBotReport = (text) => report('🤖 ' + String(text || '')).catch(() => {}); } catch (_) {}
 
 /* 🎵 抖音获客这一轮的结果回传：手只负责「看见并记下」，账记在服务器那只账号的账本里，
    网页工作台的「抖音」页签读同一本（dy_drain_last / dy_leads）；小红书那份照旧不出本机。
@@ -607,7 +775,7 @@ function attachWorkStats(detail, stats) {
 
 /* ── 干活：按档位放行，在本机浏览器里真跑 ── */
 /* 「手点这一轮」放行票（10-26 老板定）：只在老板亲手点的单上开，这一趟收工就收回。
-   票只管静默期与 09:00 后那段起床延迟——单休 / 日额度 / 干歇节拍 / 发布前 15 分钟照挡。 */
+   票只管静默期与 09:00 后那段起床延迟——日额度 / 干歇节拍 / 发布前 15 分钟照挡。 */
 async function setManualOnce(on) {
   try {
     if (typeof AccountGuard === 'undefined' || !AccountGuard) return false;
@@ -744,8 +912,11 @@ async function runWork(cmd) {
      开票后这一趟放静默期；收工在 finally 里收回，自动/定时派下来的单没有这标记、照旧挡。 */
   const manualOnce = !!(cmd.params && cmd.params.manual === true) && await setManualOnce(true);
   if (manualOnce) {
-    try { await report('🛡 这一轮是你手点的：静默期/单休都不拦（只这一趟，跑完照旧）'); } catch (_) {}
+    try { await report('🛡 这一轮是你手点的：静默期不拦（只这一趟，跑完照旧）'); } catch (_) {}
   }
+  /* 分段派单（单脑搬家后公网一次只派一段）：干完不是"待命"，是等公网派下一段——
+     面板上要看得见这个等待状态，别让人以为停了 */
+  const segRun = !!(cmd.params && cmd.params.seg);
   try {
     detail = await execKind(cmd);
     /* 平台在干活途中弹了登录墙：这一单不算跑完，按登录过期回报 */
@@ -766,7 +937,7 @@ async function runWork(cmd) {
     if (manualOnce) await setManualOnce(false);   // 这一趟完了就收回：下一轮/自动跑的照旧 09:00 后才动
     /* AI客服（监听）是长驻的：下完令它就一直活着，别把状态栏改回"待命"；
        登录过期要留着那句提示（面板上看得见），也不改回"待命" */
-    if (!keepActivity && !loginAbort) await setActivity('待命');
+    if (!keepActivity && !loginAbort) await setActivity(segRun ? '这一段跑完了 · 等公网派下一段' : '待命');
     keepActivity = false;
   }
 
@@ -779,7 +950,9 @@ async function runWork(cmd) {
     /* 干完不关窗：面板这行别写「待命」，写这扇窗还在等人 */
     try {
       const held = WW.handedOver && WW.handedOver();
-      if (held) await setActivity(held.ok ? '这趟完了 · 干活窗还开着（页面交给你）' : '这趟停在半路 · 干活窗还开着（页面留给你看）');
+      if (held) await setActivity(segRun
+        ? '这一段完了 · 等公网派下一段（干活窗先开着）'
+        : (held.ok ? '这趟完了 · 干活窗还开着（页面交给你）' : '这趟停在半路 · 干活窗还开着（页面留给你看）'));
     } catch (_) {}
   }
   await ack(cmd.id, ok, noteText, attachWorkStats(detail, stats), { needLogin: loginAbort && !ok });
@@ -1216,8 +1389,8 @@ async function runNotePublish(p) {
   const names = targets.map((t) => npPlatName(t.platform));
 
   /* 🛡 账号安全的闸（改自动化执行节奏先过闸）：排期单＝内核"到点那趟"口径——任何墙都挡
-     （静默/单休/起床前/发布占线），挡了就抛，回执带墙的话，服务器记『被账号安全的闸挡住（顺延）』；
-     手点单＝内核「▶ 现在就发」口径——只有单休/静默期硬挡。再逐单 decideSelf（额度/干歇，
+     （静默/起床前/发布占线），挡了就抛，回执带墙的话，服务器记『被账号安全的闸挡住（顺延）』；
+     手点单＝内核「▶ 现在就发」口径——只有静默期硬挡。再逐单 decideSelf（额度/干歇，
      不拿发布缓冲拦自己——与内核到点那趟同口径）。 */
   let wall = null;
   try { wall = await AccountGuard.blockAllReason(); } catch (_) {}
@@ -1628,7 +1801,8 @@ function waitWorkResult(timeoutMs) {
 async function runHostOnce(qs, timeoutMs) {
   /* 内部页只认一次性通行证：票随网址带过去，hand-mode 验完当场作废（换手 1A） */
   const ticket = WW ? await WW.issueTicket('workbench') : '';
-  const url = chrome.runtime.getURL('popup.html?mode=big' + (ticket ? '&t=' + ticket : '') + (qs ? '&' + qs : ''));
+  /* host=1：宿主页挂极简进度页（work-min.js），旧产品界面整页盖住不露出来 */
+  const url = chrome.runtime.getURL('popup.html?mode=big&host=1' + (ticket ? '&t=' + ticket : '') + (qs ? '&' + qs : ''));
   let tab = null;
   try {
     tab = WW
@@ -1670,17 +1844,21 @@ async function runAcquire(kind, p) {
   const plug = !isDaily && !!(p && p.manual === true);
   /* 🎯 这次跑多少条评论（网页队列页填的，0=不限）：带到宿主页，机器人跑到数就收工 */
   const runQuota = Math.max(0, Number(p && p.runQuota) || 0);
+  /* 🧠 单脑分段（2026-11-09）：公网一次只派一段——seg=1 只跑队列里一行，seg='daily' 只刷一轮首页。
+     不带 seg 的老单（手点开始）也按「只跑一个细项」算，跑完就收工。 */
+  const seg = (p && p.seg === 'daily') ? 'daily' : ((p && Number(p.seg) === 1) ? 1 : '');
 
   await setActivity(`${label}：把机器人叫起来…`);
-  await report(`${isDaily ? '🌿' : '🌾'} 收到${label}命令：起机器人跑一轮${(p && p.kw) ? `（${p.kw}）` : ''}` +
-    (skip.length ? `（这趟跳过：${skip.map((x) => (x === 'dy' ? '抖音' : '小红书')).join('、')}）` : ''));
+  /* 不再在「收到命令」这行点名跳过哪一头（2026-11-04）：跑小红书的趟别提抖音；
+     真跳到哪一头，由机器人按「今天队列里有没有那一头」自己吭一声 */
+  await report(`${isDaily ? '🌿' : '🌾'} 收到${label}命令：起机器人跑${seg ? '一段' : '一轮'}${(p && p.kw) ? `（${p.kw}）` : ''}`);
 
-  /* 定时轮会在项与项之间歇（默认 10 分钟一项），15 分钟的上限不够；一遍跑完仍按 15 分钟 */
-  const waitMs = pace === 'interval' ? 2 * 60 * 60 * 1000 : 15 * 60 * 1000;
+  /* 两项之间由公网随机歇 3~10 分钟，这里是宿主页等回执的上限（兜底）；一段日常浏览要刷 18~22 篇，给够 40 分钟。 */
+  const waitMs = seg === 'daily' ? 40 * 60 * 1000 : (pace === 'interval' ? 2 * 60 * 60 * 1000 : 15 * 60 * 1000);
   const ranAt = Date.now();
   const r = await runHostOnce(
     `scope=${scope}&pace=${pace}&seq=${encodeURIComponent(seq)}` + (skip.length ? `&skip=${encodeURIComponent(skip.join(','))}` : '') +
-    (plug ? '&plug=1' : '') + (runQuota > 0 ? '&quota=' + runQuota : ''),
+    (plug ? '&plug=1' : '') + (runQuota > 0 ? '&quota=' + runQuota : '') + (seg ? '&seg=' + encodeURIComponent(seg) : ''),
     waitMs);
 
   const logTail = String((r && r.logTail) || '');
@@ -1701,12 +1879,20 @@ async function runAcquire(kind, p) {
       : ` · 日常浏览「${String(st.daily.name || '')}」没刷到（${String(st.daily.note || '原因不明')}）`)
     : '';
   const _warn = (st.daily && typeof st.daily === 'object' && !_dn) ? '⚠️ ' : '✅ ';
-  await report(`${_warn}${label}跑完一轮：搜到 ${st.found || 0} 篇 · 评论 ${st.comments || 0} 条${st.leads ? ` · 抖音问价 ${st.leads} 个` : ''}${dl}`);
+  await report(`${_warn}${label}跑完${seg ? '一段' : '一轮'}：搜到 ${st.found || 0} 篇 · 评论 ${st.comments || 0} 条${st.leads ? ` · 抖音问价 ${st.leads} 个` : ''}${dl}${st.note ? '（' + st.note + '）' : ''}`);
   /* 🎵 这轮跑过抖音就把问价线索回传服务器（网页工作台「抖音」页签读它） */
   await pushDyResults(ranAt);
+  /* 回执带三样给公网记账：这一段是哪一行（row）、点开/评论了哪几篇（noteList）、今天各动作累计几次（guard） */
+  let guardUsed = null;
+  try { if (typeof AccountGuard !== 'undefined' && AccountGuard && typeof AccountGuard.usedCounts === 'function') guardUsed = await AccountGuard.usedCounts(); } catch (_) {}
   return JSON.stringify({
     kind: kind, ok: true, found: st.found || 0, comments: st.comments || 0, notes: st.notes || 0,
+    noteList: Array.isArray(st.noteList) ? st.noteList : [],
     daily: st.daily || null,
+    seg: seg || '',
+    row: st.segRow || null,
+    note: String(st.note || ''),
+    guard: guardUsed,
     at: new Date().toISOString(), logTail: logTail.slice(-1500),
   });
 }
@@ -1736,7 +1922,7 @@ async function runSearch(p) {
   if (typeof AutoWater === 'undefined' || !AutoWater || typeof AutoWater.searchNotes !== 'function') {
     throw new Error('内核里没有搜索动作（exec-core 不是这个版本）');
   }
-  /* 🛡 开工前过账号安全的几道闸：静默 / 单休 / 起床 / 发布占线 / 当天额度 */
+  /* 🛡 开工前过账号安全的几道闸：静默 / 起床 / 发布占线 / 当天额度 */
   let wall = null;
   try {
     if (typeof AccountGuard !== 'undefined' && AccountGuard) wall = await AccountGuard.blockAllReason();
@@ -2112,12 +2298,20 @@ async function ack(cmdId, ok, note, detail, extra) {
   if (key && ackedCmdIds.includes(key)) return;   // 同一单只回报一次（兜底补发的失败回执不许盖掉已记好的成功）
   const cred = await getCred();
   if (!cred) return;
+  /* 机器那份（JSON）给人看的日志尾巴另放一份：网页拿它画逐篇记录，不用再把整段 JSON 当日志摊开 */
+  let logText = String(detail || '');
+  try {
+    const o = JSON.parse(logText);
+    if (o && typeof o === 'object' && !Array.isArray(o)) logText = String(o.logTail || '');
+  } catch (_) { /* 不是 JSON（出错的日志原文）：照原样给人看 */ }
+  let bench = null;
+  try { bench = await benchSnap(true); } catch (_) {}
   try {
     const r = await fetchT(cred.server + '/api/exec/ack', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         handId: cred.handId, token: cred.token, cmdId, ok,
-        note: note || '', detail: detail || '', ...(extra || {}),
+        note: note || '', detail: detail || '', log: logText.slice(-3000), ...(bench ? { bench } : {}), ...(extra || {}),
       }),
     }, 15000);
     try {
@@ -2222,6 +2416,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   /* 🤖 面板/干活页的日志回后台：走同一条「报进度」口，后台「流水」框读的就是它 */
   if (msg && msg.type === 'ex.botlog') {
     report('🤖 ' + String(msg.text || ''))
+      .catch(() => {})
+      .then(() => { try { sendResponse({ ok: true }); } catch (_) {} });
+    return true;
+  }
+  /* 干活页推队列（2026-11-13）：整本收下再往公网写，写不上去那边会自动重试几次 */
+  if (msg && msg.type === 'ex.queue.push') {
+    pushQueue(msg.queue)
+      .catch(() => {})
+      .then(() => { try { sendResponse({ ok: true }); } catch (_) {} });
+    return true;
+  }
+  if (msg && msg.type === 'ex.notesnap') {
+    reportSnap(msg.snap)
       .catch(() => {})
       .then(() => { try { sendResponse({ ok: true }); } catch (_) {} });
     return true;

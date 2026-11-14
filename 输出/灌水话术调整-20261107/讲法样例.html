@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>灌水话术·讲法样例 · 2026-11-07</title>
+<style>
+  :root{
+    --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --brand:#2563eb; --brand-bg:#eff6ff;
+    --green:#047857; --green-bg:#ecfdf5; --green-line:#a7f3d0;
+    --amber:#b45309; --amber-bg:#fffbeb; --amber-line:#fde68a;
+    --red:#b91c1c; --red-bg:#fef2f2; --red-line:#fecaca;
+    --purple:#6d28d9; --purple-bg:#f5f3ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f6f7f9;color:var(--ink);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .page{max-width:1180px;margin:0 auto;padding:28px 20px 70px}
+  h1{font-size:27px;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+  h2{font-size:20px;margin:40px 0 12px;padding-left:12px;border-left:5px solid var(--brand)}
+  h3{font-size:15px;margin:0 0 6px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+  .chip{background:#fff;border:1px solid #bfdbfe;color:var(--brand);border-radius:999px;padding:5px 12px;font-size:13px}
+  .grid8{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card .k{font-size:12px;color:var(--muted);margin-top:6px}
+  .card .need{font-size:12px;color:var(--amber);margin-top:4px}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;color:#374151}
+  .tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .panel{display:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+  .panel.on{display:block}
+  .q{background:var(--brand-bg);border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:14px;color:#1e3a8a;margin:8px 0 12px}
+  .switches{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 12px;font-size:13px;color:#374151}
+  .switches label{display:flex;align-items:center;gap:6px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;font-size:14px}
+  th{background:#fafafa;color:#4b5563;font-weight:600;font-size:13px}
+  td.name{width:96px;white-space:nowrap}
+  tr[data-mat] .ok,tr[data-mat] .skip{display:none}
+  tr[data-mat].on .ok{display:inline}
+  tr[data-mat].off .skip{display:inline}
+  .ok{color:var(--ink)}
+  .skip{color:var(--amber);font-size:13px}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--purple-bg);color:var(--purple);margin-left:6px;vertical-align:1px}
+  .note{color:var(--muted);font-size:13px;margin-top:10px}
+  .tool{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:8px 0 12px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:14px}
+  .tool input[type=number]{width:72px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+  .tool select{padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff}
+  .tool button{border:0;background:var(--brand);color:#fff;border-radius:8px;padding:7px 16px;font-size:14px;cursor:pointer}
+  .tool button:hover{background:#1d4ed8}
+  .tool label{display:flex;align-items:center;gap:6px}
+  .bars{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .barrow{display:grid;grid-template-columns:96px 1fr 42px;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+  .bar{height:10px;background:#eef2f7;border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--brand);border-radius:999px}
+  .verdict{border-radius:10px;padding:12px 14px;margin-top:10px;font-size:14px}
+  .verdict.v-ok{background:var(--green-bg);border:1px solid var(--green-line);color:#065f46}
+  .verdict.v-no{background:var(--red-bg);border:1px solid var(--red-line);color:#991b1b}
+  .verdict.v-mid{background:var(--amber-bg);border:1px solid var(--amber-line);color:#92400e}
+  .verdict b{display:block;margin-bottom:4px}
+  textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:14px/1.6 inherit;resize:vertical;background:#fff}
+  .hits{margin-top:10px}
+  .hit{background:#fff;border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px}
+  .hit b{color:#92400e}
+  ol.steps{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px 14px 34px;margin:8px 0}
+  ol.steps li{margin:5px 0}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}
+  @media (max-width:900px){ .grid8{grid-template-columns:repeat(2,1fr)} }
+  @media (max-width:600px){ .grid8{grid-template-columns:1fr} td.name{width:auto} }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>灌水话术·讲法样例</h1>
+  <p class="sub">2026-11-07 · 八式讲法 · 名额分配 · 报店时机 · 去重自查（对着确认单看，点头才改码）</p>
+  <div class="chips">
+    <span class="chip">8 种讲法</span>
+    <span class="chip">共情＋案例占一半</span>
+    <span class="chip">同开头/同检查点 ≤2 条</span>
+    <span class="chip">最近 3 天说过的避开</span>
+    <span class="chip">提店 ≤20%</span>
+  </div>
+
+  <h2>一、八式讲法（行业无关）</h2>
+  <div class="grid8" id="styleCards"></div>
+  <p class="note">八式只写“怎么说话”，不写“孩子/家长/课程”。行业内容全部从人设、知识库、行业包里取。</p>
+
+  <h2>二、同一题的八种写法</h2>
+  <div class="tabs" id="tabs"></div>
+  <div id="panels"></div>
+  <p class="note">“跳过”不是写不出来，是程序判定这条没料，直接换下一种——宁可换讲法，也不编数字、不编身份。</p>
+
+  <h2>三、一批评论怎么分名额</h2>
+  <div class="tool">
+    <label>这批要回 <input id="batch" type="number" value="10" min="1" max="60"> 条</label>
+    <label><input type="checkbox" id="m-case" checked> 有真案例</label>
+    <label><input type="checkbox" id="m-data" checked> 有真数字</label>
+    <label><input type="checkbox" id="m-method" checked> 有方法</label>
+    <label><input type="checkbox" id="m-contrast" checked> 有对比</label>
+    <label><input type="checkbox" id="m-pitfall" checked> 有避坑</label>
+    <label><input type="checkbox" id="m-chat"> 有纯闲聊/夸奖</label>
+    <button id="allocBtn">分名额</button>
+  </div>
+  <div id="allocOut" class="bars"></div>
+  <p class="note">名额只是上限：AI 仍按每条评论挑最合适的；同一种不连着用，名额满了就换下一种。</p>
+
+  <h2>四、什么时候可以提店</h2>
+  <div class="tool">
+    <label><input type="checkbox" id="c-city" checked> 同城（属地同省）</label>
+    <label><input type="checkbox" id="c-intent" checked> 明确在找班/比较机构</label>
+    <label><input type="checkbox" id="c-peer"> 同行/机构招生帖</label>
+    <label><input type="checkbox" id="c-chat"> 纯闲聊/夸奖</label>
+    <label><input type="checkbox" id="c-used"> 这一篇已经提过</label>
+    <label>玩法口径
+      <select id="c-mode">
+        <option value="store">可报店名（对方问才报）</option>
+        <option value="identity">只提身份</option>
+        <option value="none">一个字不提</option>
+      </select>
+    </label>
+    <button id="storeBtn">判一下</button>
+  </div>
+  <div id="storeOut"></div>
+
+  <h2>五、去重自查</h2>
+  <p class="note">拿一条准备发的话，对照最近 3 天这 36 条（11-04 与 11-06，回复＋笔记留言）看看会不会又撞上。</p>
+  <textarea id="dupText">先看孩子单脚站能不能稳5秒、落地膝盖内不内扣，这两样不过关，换什么课都容易摔。</textarea>
+  <div class="tool"><button id="dupBtn">查一下重复</button></div>
+  <div id="dupOut"></div>
+
+  <h2>六、方案说明</h2>
+  <ol class="steps">
+    <li>评论进来，先判“有没有料”：案例、数字、方法、对比、避坑，各自要人设/知识库里真有的东西。</li>
+    <li>没料的那几种直接划掉，再按配比给这一批分名额。</li>
+    <li>AI 在名额内挑最合适的一种；撞到最近 3 天用过的开头/检查点，就换下一种。</li>
+    <li>提店按六个条件判；过不了就只提身份，或一个字不提；一篇最多 1 条、整批 ≤20%。</li>
+    <li>写数据类话术时，数字必须能对上知识库原文；对不上就不许出这条。</li>
+  </ol>
+  <p class="note">demo 边界：样例文字是手写的示意，真实生成按确认单规则；名额、提店计数为示意，最终以代码为准。亲子词的变量化这一轮没动。</p>
+</div>
+<script>
+var DATA = {"STYLES":[{"id":"empathy","name":"共情接住","w":25,"when":"焦虑、后悔、纠结、被否定","need":"不要料","fallback":"直接用"},{"id":"case","name":"案例带人","w":25,"when":"问“真的有用吗”，或话题适合讲个事","need":"一个真实的人/事","fallback":"退成“我这边见过的通常…”，不编细节"},{"id":"method","name":"方法拆解","w":15,"when":"问“怎么做、从哪开始”","need":"一条可拆的流程","fallback":"退成判断型，给一个起点"},{"id":"data","name":"数据实证","w":15,"when":"比效果、问依据","need":"真数字/政策/标准","fallback":"跳过，不编；换方法或判断"},{"id":"judge","name":"专业判断","w":10,"when":"挑机构、问该不该做","need":"一条可核对的标准","fallback":"通用兜底，永远能用"},{"id":"pitfall","name":"避坑提醒","w":5,"when":"求助、避雷、准备开始","need":"一个真坑","fallback":"退成判断型"},{"id":"contrast","name":"对比取舍","w":5,"when":"二选一、拿不定主意","need":"两个方案各适合谁","fallback":"退成判断型"},{"id":"chat","name":"随口搭话","w":5,"when":"纯闲聊、夸一句、玩梗","need":"不要料","fallback":"直接用，短"}],"TABS":{"A":{"tab":"报班二选一","title":"@一只小老虎｜3岁半，兴趣班还是竞赛班","q":"3岁半一直自己滑，不为竞赛，就想参加几次比赛…建议先去兴趣俱乐部还是进竞赛俱乐部呢？","rows":{"empathy":"3岁半就想到这个，说明你是真在替他打算。这个年纪不急着分竞赛，先玩着，他自己想赢的时候再选也不晚。","case":"我馆里有个差不多大的孩子，一开始也纠结这个，后来先在兴趣班玩，半年后自己就想跑快了。","method":"先让他在兴趣班上一两个月，看下课还想不想骑；想骑再去找竞赛班试一节，别一上来就签长期。","data":"3~6 岁是协调和灵敏的敏感期，这个阶段练反应比练速度划算。","judge":"3岁半先别进竞赛班。先看跑跳和单脚站稳不稳，底子没打就上竞速，动作容易变形。","pitfall":"最容易踩的坑是听人说“越早进竞赛越好”，签了长约孩子又不想练，退费很麻烦。","contrast":"兴趣班是玩着练，竞赛班是掐时间练。3岁半更适合前者，等他自己想赢再换。","chat":"这个年纪愿意自己滑就已经很好了，别急着替他做决定。"},"mats":{"data":true,"case":true}},"B":{"tab":"长高辟谣","title":"@momo｜3岁练体能，练过头长不高？","q":"3岁体能也没必要，太小了，练过头长不高。","rows":{"empathy":"会担心这个太正常了，谁家孩子练多一点都会嘀咕。","case":"我这边来问的家长也常说这个，后来发现孩子不长个，多半是睡得太晚，不是练的。","method":"先看两件事：晚上几点睡、每天户外多久；这两样补上，比停课管用。","data":"身高主要看遗传、睡眠和营养，练体能本身不影响长个。","judge":"3岁练体能不是上力量，是走跑跳爬这些基础动作；练过头长不高这个说法不成立。","pitfall":"最怕的是听一句“练多了长不高”就把课停了，孩子动得少，反而吃不好睡不好。","contrast":"练体能和长个子不冲突，冲突的是负重训练和睡不够。","chat":"这个担心我也有过，后来发现是想多了。"},"mats":{"data":false,"case":true}},"C":{"tab":"换个行业看","title":"装修｜全包报价差一倍，差在哪（证明讲法不绑行业）","q":"同样一套房，两家全包报价差了一倍，到底差在哪？","rows":{"empathy":"报价差一倍，换谁都得犯嘀咕。","case":"我这边见过的业主，最后悔的多半是只看总价，没看清单里漏了什么。","method":"把两家报价单摊开一项一项对：拆墙、水电、辅料、垃圾清运，缺项的那家后面都会补回来。","data":"同样面积差一倍，多半差在板材等级和辅料。","judge":"差一倍通常不是谁良心，是清单范围不一样，先对齐范围再比价。","pitfall":"最容易踩的坑是“按实结算”没写上限，最后水电一项就能超预算。","contrast":"低价全包适合不动结构的简装，高价那家多半含了拆改和辅料；看你改不改格局。","chat":"装修报价这事，真是看得人头大。"},"mats":{"data":false,"case":true}}},"HISTORY":[{"t":"11-04 23:03","who":"小以后啊小以后","pos":"评论回复","text":"穿得对是加分，但体能课值不值，得看练的时候有没有人盯着动作。一个老师带十几个孩子那种，动作根本看不过来；真小班得看实际带班人数，一个班不超过8个才顾得上每个孩子跑跳落地对不对。装备是面子，动作是里子。"},{"t":"11-04 23:03","who":"我是一诺呀","pos":"评论回复","text":"核心稳不是天生的，是平衡和协调打底打出来的。在家就能看：单脚站能不能稳5秒，脚跟顶脚尖走直线会不会老歪出去，这两个都吃力，说明基础动作还没够。真要练，先补平衡再谈专项，顺序反了容易卡住。"},{"t":"11-04 23:04","who":"小红薯6AD0DA72","pos":"评论回复","text":"拍短剧也得孩子站得住、动得利索。先看三个动作：单脚站稳不稳5秒，原地跳落地膝盖有没有往里扣，走直线会不会老歪。三个都吃力，多半是基础动作没打够，先补平衡协调再谈别的，别急着上镜头。"},{"t":"11-04 23:16","who":"星空","pos":"评论回复","text":"湿了重是真的，棉的就这样。不过孩子练跑跳的时候，我更在意他出汗后动作会不会变形——衣服贴身上、迈不开腿，落地膝盖就容易内扣。我这边馆里给3-5岁孩子排课，先看跑跳和单脚站，衣服舒服不舒服家长自己摸得出来，动作有没有走样得有人看。同城的可以私信发段孩子跑跳视频，我先帮你看该从哪练起。"},{"t":"11-04 23:17","who":"相忘于江湖","pos":"评论回复","text":"穿十几年是真感情。不过当睡衣穿和运动穿是两回事，睡衣求软，运动求不碍事。孩子练跑跳也一样，我见过穿得挺舒服但落地膝盖往里扣的，家长光看衣服看不出来。我这边先看单脚站能不能稳5秒、原地跳落地膝盖有没有内扣，三个都吃力就先补平衡协调，再谈跑步跳绳。"},{"t":"11-04 23:17","who":"哈利路秋秋哈呀呀","pos":"评论回复","text":"排汗不行这事我信，棉的湿了就是糊身上。带孩子练也一样，衣服贴住了他就不爱动，动作越做越缩。我进馆先看孩子跑跳和单脚站，不是一上来就排课——3-5岁先把走跑跳爬玩够，6-8岁练协调灵敏，9-12岁才加自重力量，一个班不超过8个孩子，动作才看得过来。衣服是小事，动作有没有被看明白才是大事。"},{"t":"11-06 16:04","who":"小面包学古诗","pos":"评论回复","text":"五周八被说平衡不好，我一般先看单脚站能不能稳5秒、原地跳落地膝盖会不会内扣，这两个比买什么车更该先看。平衡车练的是滑行平衡，自行车带脚踏发力完全两码事，先补跑跳和协调再上车会顺很多，我这边就是先看动作再决定练什么。"},{"t":"11-06 16:05","who":"Chole.","pos":"评论回复","text":"这种后悔我懂，孩子哭完还认真练不是严格出成绩，是怕。我这边佛山家长来问，我一般先看孩子跑跳和单脚站，动作吃力就先补平衡协调，不急着上专项，练得开心才留得住。"},{"t":"11-06 16:05","who":"一只小老虎🐯","pos":"评论回复","text":"3岁半不用急着进竞赛俱乐部，先看孩子跑跳和单脚站稳不稳，底子没打直接上竞速，动作容易变形，两个月就没兴趣了。兴趣班先玩着，6岁以后想练再搭着上，先打底子不吃亏。"},{"t":"11-06 16:06","who":"呀比啾啾啾~","pos":"评论回复","text":"不到两岁半练的是走跑跳爬这些基础动作，不上力量不追专项，判断标准不是岁数，是孩子能不能听懂并跟着做。第一次先人少时段让教练带着做两个简单动作，家长在外面看着别中途进去，有安全感了第二次再加同伴。"},{"t":"11-06 16:06","who":"ELUK_神奇糯米鸡","pos":"评论回复","text":"你这个思路很对，5岁前练的就是协调和体能底子。我这边分3-5岁先把走跑跳爬玩够，6-8岁抓协调灵敏敏感期，9-12岁才加自重力量，一个班不超过8人，动作才看得过来。"},{"t":"11-06 16:07","who":"momo","pos":"评论回复","text":"频率看年龄，3-5岁一次课重点是把基础动作玩够，6-8岁才是协调灵敏敏感期，跳格拍球障碍跑见效最快，9-12岁再加自重力量。"},{"t":"11-06 16:07","who":"momo","pos":"评论回复","text":"3岁练体能不是上力量，是走跑跳爬这些基础动作；身高主要看遗传、睡眠和营养，谁承诺练多久长几厘米都不靠谱。"},{"t":"11-06 16:07","who":"🌸大宝Ina","pos":"评论回复","text":"对，3-5岁先把走跑跳爬滚玩够，重点是敢动爱动；平衡车是专项，底子没打直接上，动作容易变形，练两个月就没兴趣了。"},{"t":"11-06 16:07","who":"Eric的慢存档","pos":"评论回复","text":"3岁练体能没错，但练的是走跑跳爬这些基础动作，不上力量、不追专项，能听懂指令跟着做就可以开始了。"},{"t":"11-06 16:08","who":"蜜桃大美人🍑","pos":"评论回复","text":"同感，竞速那套装备和参赛确实烧钱。娃不喜欢反倒省心，先把跑跳平衡这些底子玩扎实，以后想玩什么项目都接得住，不用一上来就砸钱。"},{"t":"11-06 16:08","who":"兜兜-小灯泡","pos":"评论回复","text":"说得在理，练得好的孩子转其他项目确实有底子。不过平衡车练多了，单脚站和落地缓冲反而容易被忽略，我一般会让孩子先补一段基础动作，再谈转不转项。"},{"t":"11-06 16:09","who":"脆皮大西瓜","pos":"评论回复","text":"两岁多这样正常，先别急着上车，在家让他多走直线、单脚站几秒、双脚跳落地，这几样顺了再骑，平衡和胆量都跟上得快。我这边也是先看跑跳和单脚站再排课，底子有了车自然骑得稳。"},{"t":"11-06 16:09","who":"粉粉","pos":"评论回复","text":"这种顾虑我懂，我一般会先看动作：单脚站能不能稳5秒、落地膝盖内不内扣，这两样顺，骑行就是在练协调，不用太担心。"},{"t":"11-06 16:09","who":"we","pos":"评论回复","text":"单脚站稳不稳这个最实在，我在佛山这边看孩子也先看这个，能稳5秒和站不住，排课就不是一套东西。"},{"t":"11-06 16:12","who":"蜜桃大美人🍑","pos":"评论回复","text":"护具确实得戴，不过泵道上摔得多半是孩子还不会用身体卸力，先看看他跑跳和单脚站稳不稳，再决定下不下泵道，比光戴护具更保险。"},{"t":"11-06 16:12","who":"（笔记留言）","pos":"笔记留言","text":"平衡车骑顺了别急着上专项，先看孩子单脚站稳不稳、跳落地会不会晃，这两样不过关，换什么车都容易摔。"},{"t":"11-06 16:13","who":"周可爱带妈","pos":"评论回复","text":"平衡车玩得溜的孩子，多半跑跳和单脚站底子也不差，先把这个练稳，上车学得更快也更少摔。"},{"t":"11-06 16:13","who":"时光与猫","pos":"评论回复","text":"人一多确实容易出事，这种担心很正常。我一般会先看孩子跑起来能不能说停就停、单脚站稳不稳，这两样不过关就先别挤泵道，练稳了再去玩才放心。"},{"t":"11-06 16:14","who":"七朵的小金库","pos":"评论回复","text":"给孩子挑这种车，先别急着看型号，让他单脚站能不能稳5秒、脚跟顶脚尖走直线歪不歪，这两样吃力的话骑什么都容易摔，先补平衡协调比换车管用。"},{"t":"11-06 16:14","who":"（笔记留言）","pos":"笔记留言","text":"先让孩子单脚站十秒、走直线看看稳不稳，平衡感没打好就急着换项目，后面跑跳容易发飘。"},{"t":"11-06 16:15","who":"momo","pos":"评论回复","text":"被震下来这事，车是一方面，人的平衡反应跟不上也占一部分，平时多练单脚站和落地缓冲，遇到高低差身体能自己救回来，比只换减震好的车实在。"},{"t":"11-06 16:16","who":"（笔记留言）","pos":"笔记留言","text":"平衡车练的是平衡和重心控制，之后可以先看孩子跑跳落地稳不稳，不稳就先补基础动作，别急着上专项班。"},{"t":"11-06 16:17","who":"终有月🌙","pos":"评论回复","text":"每年医院花万把块，这种焦虑我懂。体质差的孩子，我一般先看他跑跳和单脚站稳不稳，动作吃力往往说明基础协调没跟上，动起来费劲就更不爱动。先把平衡和协调补上，孩子爱动了，体质才跟得上。我这边进馆先看动作再排课，不承诺包治百病，但练什么摆在你面前看。"},{"t":"11-06 16:17","who":"终有月🌙","pos":"评论回复","text":"场地专不专业，你去看两样就行：地面和器械有没有软包，一个老师实际带几个孩子。一个老师带十几个，动作根本看不过来，练了也白练。我这边一个班不超过8个，进馆先看跑跳和单脚站再排课，不是所有孩子一套课练到底。"},{"t":"11-06 16:18","who":"每天养乐多","pos":"评论回复","text":"这个思路对，先体能再专项。我再补一句：3-5岁体能课重点是把走跑跳爬滚玩够，敢动爱动；6-8岁才是协调灵敏敏感期，跳格、拍球、障碍跑见效最快。底子打稳了再上车，孩子学动作快，也不容易摔。"},{"t":"11-06 16:47","who":"（笔记留言）","pos":"笔记留言","text":"平衡车之后别急着上专项，先看孩子单脚站和落地稳不稳，这两样不过关，球类班先缓一缓。"},{"t":"11-06 16:47","who":"（笔记留言）","pos":"笔记留言","text":"平衡车练的是滑行和重心，4岁后可以加单脚站和立定跳，看落地稳不稳再说下一步 🙂"},{"t":"11-06 16:49","who":"（笔记留言）","pos":"笔记留言","text":"平衡车骑稳了别急着上专项，先看孩子单脚站和落地稳不稳，这两样不过关，后面跑跳容易伤膝盖。"},{"t":"11-06 16:50","who":"（笔记留言）","pos":"笔记留言","text":"骑完别急着换项目，先看孩子单脚站能不能稳住，平衡车练的是滑行，静态平衡和落地缓冲常被漏掉。"},{"t":"11-06 16:51","who":"（笔记留言）","pos":"笔记留言","text":"平衡车骑稳了别急着换项目，先看孩子单脚站能不能稳住五秒，稳不住就先补平衡，再谈跑跳。"}]};
+var STYLES = DATA.STYLES, TABS = DATA.TABS, HISTORY = DATA.HISTORY;
+var MAT_NAME = { case:'案例带人', data:'数据实证', method:'方法拆解', contrast:'对比取舍', pitfall:'避坑提醒' };
+
+/* ── 一、八式卡片 ── */
+(function () {
+  var box = document.getElementById('styleCards');
+  box.innerHTML = STYLES.map(function (s) {
+    return '<div class="card"><h3>' + s.name + '</h3>'
+      + '<div class="k">什么时候用：' + s.when + '</div>'
+      + '<div class="k">要什么料：' + s.need + '</div>'
+      + '<div class="need">没料：' + s.fallback + '</div></div>';
+  }).join('');
+})();
+
+/* ── 二、样例页 ── */
+(function () {
+  var tabs = document.getElementById('tabs'), panels = document.getElementById('panels');
+  var keys = Object.keys(TABS);
+  tabs.innerHTML = keys.map(function (k, i) {
+    return '<button data-tab="' + k + '"' + (i === 0 ? ' class="on"' : '') + '>' + TABS[k].tab + '</button>';
+  }).join('');
+  panels.innerHTML = keys.map(function (k, i) {
+    var t = TABS[k];
+    var rows = STYLES.map(function (s) {
+      var txt = t.rows[s.id] || '';
+      var mat = s.id === 'data' ? 'data' : (s.id === 'case' ? 'case' : '');
+      var skip = s.id === 'data'
+        ? '跳过：知识库没有可引用的数字，不编'
+        : (s.id === 'case' ? '跳过：人设里没有从业身份，改说“我这边见过的”' : '');
+      if (!mat) return '<tr><td class="name"><b>' + s.name + '</b></td><td class="ok">' + txt + '</td></tr>';
+      var on = t.mats[mat] ? ' on' : ' off';
+      return '<tr data-mat="' + mat + '" class="' + on.trim() + '"><td class="name"><b>' + s.name + '</b>'
+        + (mat === 'data' ? '<span class="tag">来自知识库</span>' : '') + '</td>'
+        + '<td><span class="ok">' + txt + '</span><span class="skip">' + skip + '</span></td></tr>';
+    }).join('');
+    return '<div class="panel' + (i === 0 ? ' on' : '') + '" id="panel-' + k + '">'
+      + '<h3>' + t.title + '</h3>'
+      + '<div class="q">对方原话：' + t.q + '</div>'
+      + '<div class="switches">'
+      + '<label><input type="checkbox" data-panel="' + k + '" data-mat="data"' + (t.mats.data ? ' checked' : '') + '> 知识库有可引用的数字</label>'
+      + '<label><input type="checkbox" data-panel="' + k + '" data-mat="case"' + (t.mats.case ? ' checked' : '') + '> 人设里有从业身份（开馆/带学生）</label>'
+      + '</div>'
+      + '<table><thead><tr><th>讲法</th><th>写成什么样</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }).join('');
+
+  tabs.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-tab]');
+    if (!b) return;
+    var k = b.getAttribute('data-tab');
+    Array.prototype.forEach.call(tabs.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+    Array.prototype.forEach.call(panels.querySelectorAll('.panel'), function (p) { p.classList.toggle('on', p.id === 'panel-' + k); });
+  });
+  panels.addEventListener('change', function (e) {
+    var cb = e.target;
+    if (!cb.matches('input[data-panel]')) return;
+    var k = cb.getAttribute('data-panel'), mat = cb.getAttribute('data-mat');
+    Array.prototype.forEach.call(panels.querySelectorAll('#panel-' + k + ' tr[data-mat="' + mat + '"]'), function (tr) {
+      tr.classList.toggle('on', cb.checked);
+      tr.classList.toggle('off', !cb.checked);
+    });
+  });
+})();
+
+/* ── 三、名额分配 ── */
+(function () {
+  var out = document.getElementById('allocOut');
+  function allocate(n, avail) {
+    var total = 0;
+    avail.forEach(function (s) { total += s.w; });
+    var counts = {}, fracs = [], used = 0;
+    avail.forEach(function (s) {
+      var exact = n * s.w / total;
+      counts[s.id] = Math.floor(exact);
+      used += counts[s.id];
+      fracs.push({ id: s.id, f: exact - Math.floor(exact) });
+    });
+    fracs.sort(function (a, b) { return b.f - a.f; });
+    var i = 0;
+    while (used < n) { counts[fracs[i % fracs.length].id]++; used++; i++; }
+    if (n >= avail.length) {
+      avail.forEach(function (s) {
+        if (counts[s.id] === 0) {
+          var maxId = avail[0].id;
+          avail.forEach(function (x) { if (counts[x.id] > counts[maxId]) maxId = x.id; });
+          if (counts[maxId] > 1) { counts[maxId]--; counts[s.id] = 1; }
+        }
+      });
+    }
+    return counts;
+  }
+  function run() {
+    var n = Math.max(1, Math.min(60, parseInt(document.getElementById('batch').value, 10) || 10));
+    var avail = STYLES.filter(function (s) {
+      if (s.id === 'empathy' || s.id === 'judge') return true;
+      if (s.id === 'chat') return document.getElementById('m-chat').checked;
+      return document.getElementById('m-' + s.id).checked;
+    });
+    var counts = allocate(n, avail);
+    var max = Math.max.apply(null, avail.map(function (s) { return counts[s.id]; }));
+    out.innerHTML = avail.map(function (s) {
+      var c = counts[s.id];
+      var pct = Math.round(c / n * 100);
+      return '<div class="barrow"><span>' + s.name + '</span><span class="bar"><i style="width:' + (max ? (c / max * 100) : 0) + '%"></i></span><span>' + c + ' 条</span></div>';
+    }).join('')
+      + '<div class="legend"><span>合计 ' + n + ' 条</span><span>提店上限 ' + Math.max(1, Math.floor(n * 0.2)) + ' 条（20%）</span>'
+      + '<span>同一种不连续；同开头/同检查点 ≤2</span></div>';
+  }
+  document.getElementById('allocBtn').addEventListener('click', run);
+  ['m-case','m-data','m-method','m-contrast','m-pitfall','m-chat'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', run);
+  });
+  run();
+})();
+
+/* ── 四、提店时机 ── */
+(function () {
+  var out = document.getElementById('storeOut');
+  var SENT = {
+    store: '我是佛山做这个的，我们馆里也是先看跑跳再排课，你想看场地可以来转一圈再定。',
+    identity: '我是做这行的，这种情况我一般先看跑跳和单脚站，底子有了再上专项。',
+    none: '先看孩子跑跳和单脚站稳不稳，这两样顺了再上专项。'
+  };
+  function run() {
+    var city = document.getElementById('c-city').checked;
+    var intent = document.getElementById('c-intent').checked;
+    var peer = document.getElementById('c-peer').checked;
+    var chat = document.getElementById('c-chat').checked;
+    var used = document.getElementById('c-used').checked;
+    var mode = document.getElementById('c-mode').value;
+    var reason = '', level = 'none', cls = 'v-no';
+    if (peer) { reason = '同行/机构招生帖：只收人、不留言，绝不提店'; }
+    else if (chat) { reason = '纯闲聊/夸奖：只搭一句，不提店'; }
+    else if (!city) { reason = '外地/全国帖：属地不同省，不提店'; }
+    else if (mode === 'none') { reason = '这个玩法的提店口径是一个字不提'; }
+    else if (!intent) { reason = '同城但没在找班：最多提身份，不推荐店'; level = (mode === 'identity' ? 'identity' : 'none'); cls = 'v-mid'; }
+    else if (used) { reason = '这一篇已经提过一次：不再提，避免一篇里反复推'; level = 'identity'; cls = 'v-mid'; }
+    else if (mode === 'identity') { reason = '同城＋在找班，但玩法口径只允许提身份：不推荐店'; level = 'identity'; cls = 'v-mid'; }
+    else { reason = '同城＋明确在找班＋非同行帖：可以最后一句轻带，店名等对方问'; level = 'store'; cls = 'v-ok'; }
+    var label = { store: '可轻带一句（不写店名地址价格）', identity: '只提身份，不推荐店', none: '一个字不提' }[level];
+    out.innerHTML = '<div class="verdict ' + cls + '"><b>' + label + '</b>' + reason
+      + '<div style="margin-top:6px;color:#374151">示例句：' + SENT[level] + '</div>'
+      + '<div class="legend"><span>这一篇 0/1</span><span>整批 2/' + Math.max(1, Math.floor(10 * 0.2)) + '</span><span>不写店名·地址·价格·微信</span></div></div>';
+  }
+  document.getElementById('storeBtn').addEventListener('click', run);
+  ['c-city','c-intent','c-peer','c-chat','c-used','c-mode'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', run);
+  });
+  run();
+})();
+
+/* ── 五、查重 ── */
+(function () {
+  var out = document.getElementById('dupOut');
+  var PHRASES = ['单脚站','先看','别急着','我一般','底子没打','跑跳','落地','平衡','专项'];
+  function countPhrase(p) { return HISTORY.filter(function (h) { return h.text.indexOf(p) >= 0; }).length; }
+  function run() {
+    var txt = document.getElementById('dupText').value.trim();
+    if (!txt) { out.innerHTML = '<div class="verdict v-mid">先写一句再查。</div>'; return; }
+    var head = txt.slice(0, 6);
+    var sameHead = HISTORY.filter(function (h) { return h.text.slice(0, 6) === head; });
+    var hits = [];
+    PHRASES.forEach(function (p) {
+      if (txt.indexOf(p) < 0) return;
+      var c = countPhrase(p);
+      if (c >= 3) hits.push({ p: p, c: c });
+    });
+    hits.sort(function (a, b) { return b.c - a.c; });
+    var level = (sameHead.length > 0 || hits.some(function (h) { return h.c >= 8; })) ? 'high' : (hits.length ? 'mid' : 'low');
+    var cls = level === 'high' ? 'v-no' : (level === 'mid' ? 'v-mid' : 'v-ok');
+    var title = level === 'high' ? '重复度高：换讲法、换开头' : (level === 'mid' ? '有点眼熟：可以换一个检查点' : '没撞上昨天的话');
+    var list = '';
+    if (sameHead.length) {
+      list += '<div class="hit"><b>开头“' + head + '”最近 3 天用过 ' + sameHead.length + ' 次</b>'
+        + sameHead.slice(0, 2).map(function (h) { return '<div>' + h.t + ' ' + h.who + '：' + h.text.slice(0, 42) + '…</div>'; }).join('') + '</div>';
+    }
+    hits.forEach(function (h) {
+      list += '<div class="hit"><b>“' + h.p + '”最近 3 天出现 ' + h.c + ' 次</b></div>';
+    });
+    var tip = level === 'high'
+      ? '建议：换共情/案例/对比/避坑里的一种，开头别再用“先看/我一般/3岁…”；换个检查点或换成讲个事。'
+      : '按规则：同开头、同检查点全批最多 2 次；跨 3 天命中就换讲法。';
+    out.innerHTML = '<div class="verdict ' + cls + '"><b>' + title + '</b>' + tip + '</div><div class="hits">' + list + '</div>';
+  }
+  document.getElementById('dupBtn').addEventListener('click', run);
+  run();
+})();
+</script>
+</body>
+</html>

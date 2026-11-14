@@ -17,7 +17,6 @@
 
 export const KINDS = [
   { k: 'batchSend',   n: '整页发送',   shared: true },
-  { k: 'tenant',      n: '多产品切换', shared: true },
   { k: 'knowledge',   n: '知识库',     shared: true },
   { k: 'notePublish', n: '发笔记' },
   { k: 'videoFilm',   n: '字效编辑器' },
@@ -72,11 +71,11 @@ export function planExpiredAt(acc, now) {
 
 /** 初始档位表：逐字搬自 build.js PRESETS（搬完打包侧那份只当进门默认，不再当判据） */
 export const DEFAULT_TABLE = {
-  '免费':   { batchSend: true, tenant: true, knowledge: true, notePublish: 'part', videoFilm: false, autoWater: false, dailyBrowse: false, prospectList: false, multiPlatform: false },
-  '基础':   { batchSend: true, tenant: true, knowledge: true, notePublish: true,  videoFilm: true,  autoWater: false, dailyBrowse: false, prospectList: false, multiPlatform: false },
-  '升级':   { batchSend: true, tenant: true, knowledge: true, notePublish: true,  videoFilm: true,  autoWater: true,  dailyBrowse: true,  prospectList: false, multiPlatform: false },
-  '全功能': { batchSend: true, tenant: true, knowledge: true, notePublish: true,  videoFilm: true,  autoWater: true,  dailyBrowse: true,  prospectList: true,  multiPlatform: false },
-  '全平台': { batchSend: true, tenant: true, knowledge: true, notePublish: true,  videoFilm: true,  autoWater: true,  dailyBrowse: true,  prospectList: true,  multiPlatform: true },
+  '免费':   { batchSend: true, knowledge: true, notePublish: 'part', videoFilm: false, autoWater: false, dailyBrowse: false, prospectList: false, multiPlatform: false },
+  '基础':   { batchSend: true, knowledge: true, notePublish: true,  videoFilm: true,  autoWater: false, dailyBrowse: false, prospectList: false, multiPlatform: false },
+  '升级':   { batchSend: true, knowledge: true, notePublish: true,  videoFilm: true,  autoWater: true,  dailyBrowse: true,  prospectList: false, multiPlatform: false },
+  '全功能': { batchSend: true, knowledge: true, notePublish: true,  videoFilm: true,  autoWater: true,  dailyBrowse: true,  prospectList: true,  multiPlatform: false },
+  '全平台': { batchSend: true, knowledge: true, notePublish: true,  videoFilm: true,  autoWater: true,  dailyBrowse: true,  prospectList: true,  multiPlatform: true },
 };
 
 /** 派活的活 → 看哪一格（原来按档位数比大小，现在按格子；self_test 谁都能跑；relogin 只是让那台电脑打开登录页，不算档位） */
@@ -92,6 +91,10 @@ export function ensureTierStore(store) {
     /* 老账本缺格（比如 2026-10-29 新加的「抖音 / 视频号」）：按初始表补齐，已改过的值不动 */
     for (const k of KIND_KEYS) {
       if (!(k in store.tier_table[t])) store.tier_table[t][k] = DEFAULT_TABLE[t][k];
+    }
+    /* 已下架的功能格（如 2026-11-13 撤掉的「多产品切换」）：从老账本里删掉，别在发放页留着空列 */
+    for (const k of Object.keys(store.tier_table[t])) {
+      if (!KIND_KEYS.includes(k)) delete store.tier_table[t][k];
     }
   }
   for (const acc of Object.values(store.accounts || {})) normalizeAcc(acc);

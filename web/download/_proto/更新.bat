@@ -8,7 +8,7 @@ set "SLUG=__SLUG__"
 set "DST=%LOCALAPPDATA%\XhsHand\%SLUG%"
 
 echo.
-echo   小红书助手 · 执行器  更新
+echo   客满来 · 执行器  更新
 echo   ------------------------------------
 echo.
 
@@ -21,7 +21,7 @@ echo   文件已经换成新版了。
 echo.
 echo   顺手补上两样东西：
 if exist "%DST%\boot-start.vbs" (
-  copy /y "%DST%\boot-start.vbs" "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\小红书助手-执行器.vbs" >nul 2>nul
+  copy /y "%DST%\boot-start.vbs" "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\客满来-执行器.vbs" >nul 2>nul
   echo     · 开机自启（以后重启电脑不用管，它自己会检查并打开浏览器）
 ) else (
   echo     · 没找到开机自启文件，跳过
@@ -29,7 +29,7 @@ if exist "%DST%\boot-start.vbs" (
 echo     · 一键修复（扩展被浏览器禁掉时，双击它就能修好）
 echo.
 echo   最后一下：打开扩展页（edge://extensions 或 chrome://extensions），
-echo   找到「小红书助手 · 执行器」，点它卡片下面的「重新加载」。
+echo   找到「客满来 · 执行器」，点它卡片下面的「重新加载」。
 echo   配对号不用重填，挂线不会掉。
 echo.
 echo   注意：如果浏览器开着，开机自启要等你下次重启电脑才会真的生效。

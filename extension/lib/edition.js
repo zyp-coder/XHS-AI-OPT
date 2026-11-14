@@ -21,7 +21,6 @@
  *
  * 功能开关（features）：
  *   batchSend    整页发送评论（同一篇笔记的多条评论一键发完；手动触发；三档共有）
- *   tenant       多租户模式（多产品/多租户切换，三档共有）
  *   knowledge    知识库（录入/导入专业知识，AI 生成时引用；三档共有）
  *   autoWater    获客（任务配置/队列/工作台/笔记池：关键词搜笔记 + 灌水执行器：口径 × 节奏）→ ② 起
  *   prospectList 线索（通知/私信线索汇总 + 获客清单 + 定向私信）→ ③ 起
@@ -57,7 +56,6 @@ const EDITION = {
   // 功能开关
   features: {
     batchSend: true,
-    tenant: true,
     knowledge: true,
     autoWater: true,
     prospectList: true,
@@ -69,7 +67,7 @@ const EDITION = {
 };
 
 /** 服务器下发的八格里有的格名（缺格按「关」算，宁少不多） */
-const EDITION_CELLS = ['batchSend', 'tenant', 'knowledge', 'notePublish', 'autoWater', 'dailyBrowse', 'prospectList', 'videoFilm', 'multiPlatform'];
+const EDITION_CELLS = ['batchSend', 'knowledge', 'notePublish', 'autoWater', 'dailyBrowse', 'prospectList', 'videoFilm', 'multiPlatform'];
 
 /** 领回来的那张表（null = 从没领到过，走包里的进门默认） */
 let _edGrant = null;

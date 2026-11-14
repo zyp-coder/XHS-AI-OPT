@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>获客评论 · 笔记清单（11-04 ~ 11-10）</title>
+<style>
+  :root{--ink:#2F2621;--muted:#8A7D75;--line:#EDE3DC;--paper:#FBF7F3;--brand:#B0433D;--pink:#FBEDE9;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.65 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;}
+  .wrap{max-width:1000px;margin:0 auto;padding:34px 22px 80px;}
+  h1{margin:0 0 6px;font-size:24px;letter-spacing:.01em;}
+  .lead{margin:0 0 14px;color:var(--muted);font-size:13.5px;}
+  .stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;}
+  .stats span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12.5px;color:#6B5A51;}
+  .stats b{color:var(--brand);}
+  .how{background:#fff;border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:10px;padding:11px 14px;font-size:12.8px;color:#5E4B44;margin:0 0 18px;}
+  .how p{margin:0 0 4px;}
+  .how p:last-child{margin:0;}
+  .tools{position:sticky;top:0;z-index:3;background:var(--paper);padding:8px 0 10px;margin-bottom:4px;}
+  input{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;background:#fff;outline:none;}
+  input:focus{border-color:#D9A9A2;box-shadow:0 0 0 3px rgba(176,67,61,.08);}
+  .note{background:#fff;border:1px solid var(--line);border-radius:12px;margin:0 0 9px;overflow:hidden;}
+  .note summary{cursor:pointer;display:flex;align-items:center;gap:9px;padding:11px 14px;list-style:none;}
+  .note summary::-webkit-details-marker{display:none;}
+  .note summary:hover{background:#FFFCFA;}
+  .idx{flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:var(--pink);color:var(--brand);font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;}
+  .tt{font-weight:700;font-size:14.5px;min-width:0;}
+  .badge{flex:0 0 auto;font-size:10.5px;font-weight:800;color:#fff;background:var(--brand);border-radius:5px;padding:1px 6px;}
+  .meta{margin-left:auto;flex:0 0 auto;font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .body{padding:2px 16px 14px 49px;}
+  .th{border-top:1px dashed var(--line);padding:9px 0 8px;}
+  .th:first-child{border-top:none;padding-top:4px;}
+  .c{font-size:13px;color:#5E4B44;}
+  .c b{font-weight:600;color:#3B2F29;}
+  .c i{font-style:normal;color:var(--brand);font-size:11.5px;font-weight:700;margin-right:7px;}
+  .r{margin-top:5px;font-size:13px;color:#7A4A45;background:var(--pink);border-radius:8px;padding:7px 10px;line-height:1.6;}
+  .r span{display:inline-block;font-size:10.5px;font-weight:800;color:var(--brand);margin-right:7px;letter-spacing:.02em;}
+  .go{display:inline-block;margin-top:2px;font-size:12.5px;color:var(--brand);text-decoration:none;border-bottom:1px solid #E3B9B3;}
+  .go:hover{border-bottom-color:var(--brand);}
+  .empty{color:var(--muted);text-align:center;padding:30px 0;}
+  @media (max-width:640px){
+    .wrap{padding:22px 12px 60px;}
+    h1{font-size:19px;}
+    .note summary{flex-wrap:wrap;padding:10px 12px;}
+    .meta{margin-left:0;flex-basis:100%;padding-left:35px;}
+    .body{padding:0 12px 12px 12px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>获客评论 · 别人笔记下的回复清单</h1>
+  <p class="lead">来源：公网「儿童体适能馆」这个号真实跑出来的评论记录，只读导出，没有改动线上。</p>
+  <div class="stats">
+    <span>时间 <b>2026-11-04 ~ 2026-11-10</b></span>
+    <span>笔记 <b>66</b> 篇</span>
+    <span>评论 <b>174</b> 条</span>
+    <span>带「推荐」的是我挑的 <b>5</b> 篇</span>
+  </div>
+  <div class="how">
+    <p><b>怎么用：</b>点标题展开看「家长原话 → 我们回的」，点「打开这篇笔记」到小红书原页。</p>
+    <p>截图时把标题和评论区一起截进去；同一篇里挂了几条就截几条，画面里别带手机号之类的个人信息。</p>
+    <p>这些是别人的笔记，评论可能被作者删，挑好了尽早截。</p>
+  </div>
+  <div class="tools"><input id="q" type="search" placeholder="搜标题里的词，比如：舞蹈、体能、长高、价格、几岁"></div>
+  <div id="list">
+      <details class="note" open data-t="啊啊 千万不要太早学舞蹈 🕺">
+        <summary>
+          <span class="idx">1</span>
+          <span class="tt">啊啊 千万不要太早学舞蹈 🕺</span>
+          <span class="badge">推荐</span>
+          <span class="meta">3 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>想想就开心👀</i><b>所以三岁多可以学吗？打算送她去学芭蕾，又怕被老师硬练受伤掉 04-27 福建 回复</b></div>
+          <div class="r"><span>我们回的</span>三岁多先别急着上芭蕾基本功，这个年龄先把走跑跳爬滚玩够、敢动爱动最要紧。判断标准不是岁数，是孩子能不能听懂指令跟着做动作。真要试，先看老师给不给孩子看动作、会不会一上来就压腿；我是做儿童体能这行的，见过太多底子没打直接进专项、动作变形两个月就没兴趣的。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>momo</i><b>哈哈哈哈，我女儿刚满3岁，我反复问了能不能学，能不能学，舞蹈学校都说的可以，放心嘛，然后每节课老师我都能感受到老师的抓狂 但是下课还跟我说有进步了，我又不忍心放弃 04-23 四川 回复</b></div>
+          <div class="r"><span>我们回的</span>这种纠结太正常了，机构说可以不代表孩子准备好了。三岁左右能听懂简单指令、愿意跟着做动作再开始，练的也该是走跑跳爬这类基础动作，不上力量不追专项。我家馆里进馆先看跑跳和单脚站，按动作情况排课，不是所有孩子一套课练到底——先看孩子怎么动，比听一句“放心嘛”靠谱。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>我就是我哦哦诶呀</i><b>你好，建议几岁学习呢。我女儿3岁半开始学的，现在5岁了还是觉得手和腰没劲，老师说多做仰卧起坐 04-20 山西 回复</b></div>
+          <div class="r"><span>我们回的</span>5岁手腰没劲，多半是6-8岁该抓的协调和灵敏还没打底就上了专项。这个阶段跳格、拍球、障碍跑见效最快，仰卧起坐这年龄很多孩子根本做不来。3-5岁先把走跑跳爬滚玩够，6岁以后再两边搭着上——体适能保底子，专项练技术。我是教儿童体能的，进馆先看跑跳和单脚站再排课，不给孩子看动作就一套课练到底的最该避开。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69e5ce37000000002102c61c?xsec_token=AB024htEsNkyCeMk0V0zwOVbKHyakeOkqT8r6i8gfWPN8=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note" open data-t="少儿体能课上了到底有效果没有？">
+        <summary>
+          <span class="idx">2</span>
+          <span class="tt">少儿体能课上了到底有效果没有？</span>
+          <span class="badge">推荐</span>
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>香菜拌辣油</i><b>作者 我去看的这个一个小时90块，班上9个人，试了一节课，感觉运动量到不到。 03-15 重庆 回复</b></div>
+          <div class="r"><span>我们回的</span>9个人一节课，其实动作基本看不过来，运动量够不够得看老师有没有一个个纠。判断小班别听宣传，就看实际带班人数——一个班超过8个，孩子跑偏了都没人喊停。试听时盯这点比盯价格实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>银豆</i><b>上了娃四岁，回家很快就能睡，玩的也开心，在就是价格高了点 400一节买十节课就是360一节 03-16 湖北 23</b></div>
+          <div class="r"><span>我们回的</span>四岁能睡踏实、玩得开心，其实说明量给对了。这个年龄练的就是走跑跳爬这些基础动作，不上力量不追专项，钱花在&quot;敢动爱动&quot;上。贵不贵看两点：一个班实际几个孩子、有没有按动作排课。这两样到位，360一节不算白花。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>小红薯htnb4re1</i><b>千万别练，没有任何效果 03-21 浙江 回复</b></div>
+          <div class="r"><span>我们回的</span>说&quot;没效果&quot;得先看拿什么当效果。光盯身高体重，一个学期确实看不出啥；但单脚站从5秒到十几秒、高处跳下落地声变小膝盖不内扣、折返跑转身更利索，这些是实打实的变化。每两周拍段同样动作的视频对比，比凭感觉靠谱。练没练对，看动作不看嘴。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69b57460000000002202ae80?xsec_token=ABaMcvYUGxRcqrV6ojK7Nd2ZLKIx4gVo41oVA5cXLxBuA=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note" open data-t="2岁赶追身高（不足半年追7cm）">
+        <summary>
+          <span class="idx">3</span>
+          <span class="tt">2岁赶追身高（不足半年追7cm）</span>
+          <span class="badge">推荐</span>
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>小猫汤米的故事</i><b>体能课真的可以长高吗，最近儿子两岁纠结要不要报名，上了体能课会不会吃的多一些睡的好一些呢 04-27 广东</b></div>
+          <div class="r"><span>我们回的</span>练体能对骨骼发育有好处，但身高主要看遗传，睡眠营养也占很大比重，谁都没法保证练多久长几厘米。两岁先看孩子能不能听懂简单指令、愿意跟着做动作，能就可以从走跑跳爬玩起，别急着上力量。吃睡这块，动够了消耗大，胃口和睡眠确实容易跟着好一些，但也是因人而异。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>酥酥麻</i><b>两岁就能上体能课了吗？我们这边最小要两岁半呢 2025-09-07 广东</b></div>
+          <div class="r"><span>我们回的</span>其实看岁数不如看孩子能不能听懂简单指令、愿意跟着做动作，3岁左右能跟着做就可以开始，但练的是走跑跳爬这类基础动作，不上力量不追专项。两岁多如果坐不住也别硬上，先户外跑跳玩着。真报班看它是不是按3-5岁、6-8岁、9-12岁分开练，一个班不超8人，动作才看得过来。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>甜甜的麻薯球😋</i><b>这种体能课一般多少钱啊？我这边不知道有没有 2025-09-08 广东</b></div>
+          <div class="r"><span>我们回的</span>价格各地差挺多，先别急着比数字。报之前看四件事：实际带班人数，一个老师带十几个孩子动作根本看不过来；地面器械有没有软包、定期检查；课程分不分类龄，还是所有孩子一套内容；教练讲不讲为什么练这个。试听时盯这四点，比问多少钱实在。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/68bd6045000000001d027960?xsec_token=ABCOKvVu61JBfZw9uqp6n8gN1qpmRsZIGhHiO-yK7gDvI=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note" open data-t="孩子4周半，有必要报个舞蹈班吗？">
+        <summary>
+          <span class="idx">4</span>
+          <span class="tt">孩子4周半，有必要报个舞蹈班吗？</span>
+          <span class="badge">推荐</span>
+          <span class="meta">3 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>糖裹布丁媽</i><b>有的，我给娃学舞蹈和线上英语1V1，30一节坚持学了快两年，目前和老师日常对话基本没问题。提前打好基础，积累词汇 03-09 广东 73</b></div>
+          <div class="r"><span>我们回的</span>提前打基础这个思路我认同，当时也是这么看的。不过舞蹈和语言之外，跑跳平衡这些动作底子也得先够了，不然软度上去了动作还是容易变形。我是做儿童体能这行的，见过不少先补平衡协调再进专项的孩子，学起来顺很多。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>一口草莓🍓冰</i><b>如果孩子喜欢就可以，我们家三岁开始跳中国舞，五年了，现在她说不想跳了还有几节课就结束了，当时只是想让她改改体态有青蛙肚，所以干啥都要看你的目的是什么，还有小朋友喜不喜欢，现在兴趣班很多，可以多尝试，选择他们喜欢的，学起来才开心 03-11 四川</b></div>
+          <div class="r"><span>我们回的</span>五年说停就停，换我也会觉得可惜。不过孩子能清楚说出不想跳了，本身也是好事。我带孩子练动作这些年，发现真正留得住的兴趣，往往是动作上先有成就感，跳得稳、落地不摔，才愿意一直练下去。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>关于承宝</i><b>没学之前我感觉我女儿体态也挺好的 学了半年没感觉🈶啥变化 03-10 福建 回复</b></div>
+          <div class="r"><span>我们回的</span>半年看不出变化挺常见的，体态这东西不是照镜子能看出来的。当时也是这么跟家长说的：先看单脚站稳不稳、落地膝盖内不内扣，这些动作有变化了，站相坐相才会跟着改。我是教儿童体能的，进馆也是先看跑跳和单脚站再排课，不是一套课练到底。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69ac3900000000000e00c5ea?xsec_token=ABib9eNfavDhbynwxqbu6WaCr87mIthxP1Mm-JoEPixN8=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note" open data-t="带娃上了体能课，说说我的真实感受">
+        <summary>
+          <span class="idx">5</span>
+          <span class="tt">带娃上了体能课，说说我的真实感受</span>
+          <span class="badge">推荐</span>
+          <span class="meta">2 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>甜甜的麻薯球😋</i><b>我们体质真的太差了，我好焦虑，所以我都在考虑这个到底有没有用，唉 09-27 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>这种焦虑我特别理解，但别指望几节课就少生病，体质这东西得按半年看。你不如先观察他单脚站能不能稳5秒、落地膝盖会不会往里扣，动作能力先上来，体质跟上就是顺带的事。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>骄傲的小孔雀</i><b>体适能和感统更推荐哪个 08-08 广东</b></div>
+          <div class="r"><span>我们回的</span>看孩子缺什么。跑跳、平衡、协调这些通用底子没打好，先上体适能；如果孩子明显怕碰、怕晃、动作特别别扭，再考虑感统。我一般先看单脚站和落地，动作没问题就不用绕弯路。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a5cf508000000000100d46e?xsec_token=AB23jWkU-0hTCil7ywdHdUYyxJGIWtnU7bEM-XrNlJeaM=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="37岁，长高了4厘米">
+        <summary>
+          <span class="idx">6</span>
+          <span class="tt">37岁，长高了4厘米</span>
+          
+          <span class="meta">4 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>momo</i><b>作者 我没有刻意追求长高的，没想过会长高，但是我从去年开始健身（练腿最多），通经络，打太极，然后本身是有脊柱侧弯的，不知道会不会是侧弯改善了 2025-12-11 广东 188 回复</b></div>
+          <div class="r"><span>我们回的</span>侧弯改善确实会让测量身高变好看，其实体态正了，单脚站和落地这些动作也会跟着稳，我在佛山带3-12岁孩子也是先看跑跳和单脚站，再排课。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>旭日</i><b>大概率是骨质增生后的错觉 2025-12-11 广东</b></div>
+          <div class="r"><span>我们回的</span>骨质增生是错觉，但体态改善不是，脊柱侧弯和骨盆前倾矫正后测量身高确实会变，不过我在佛山看孩子只认动作，单脚站稳不稳、落地膝盖扣不扣，比数字实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>鑫鑫</i><b>我38了，最近一年减肥运动，从155长到了158，很神奇 03-25 江苏 12 10</b></div>
+          <div class="r"><span>我们回的</span>运动让体态回正，测量身高确实会变，但骨骼闭合后没法再长，能变的是动作能力，我这边看孩子先看单脚站和跑跳，一个学期单脚站从几秒到十几秒是看得到的。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>Suri</i><b>我就157，健身多少年了也没高 2025-12-11 福建 回复</b></div>
+          <div class="r"><span>我们回的</span>这种没变化很正常，健身练的是肌肉和体态，骨骼闭合后身高基本定死，能看得到的是动作，我带孩子先看单脚站和落地，稳了、不内扣了，比盯身高数字实在。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/693a2de2000000000d03a692?xsec_token=ABK3TrV9HC4IH-Sy6c-Y8kt89aZaqI2WB6WYV2z7IdrX0=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="到底谁在说跳绳可以长高！">
+        <summary>
+          <span class="idx">7</span>
+          <span class="tt">到底谁在说跳绳可以长高！</span>
+          
+          <span class="meta">4 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>丽丽</i><b>你好我女儿六岁四个月，身高110，脾胃不好，又瘦脸色也黄，一天跳多少下合适？我看网上有些人说一天要跳两千下这个是不是太夸张会伤膝盖吗 就是我小孩脾胃不好我一直纠结要不要喝奶 10-29 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>六岁多先别追个数，我一般先看孩子单脚站能不能稳5秒、落地膝盖会不会往里扣，这两个稳了再谈跳绳量。6-8岁是协调灵敏敏感期，跳绳可以跳但别一上来2000下，伤不伤膝盖看落地缓冲，不是看个数。脾胃弱脸色黄先调饮食睡眠，奶喝不喝看有没有乳糖不耐受，这个得查了才知道。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>小红薯_6806</i><b>方法不对，控制速度，一分钟60-100个，200个一组，跳前热身，跳后拉伸，每天500-1000。每周跳三天休息一天，还有两天可以选跑步或游泳，羽毛球，篮球。睡前拉伸或泡脚每天都要有肉蛋奶，维生素D3要每天吃 09-07 福建 15 18</b></div>
+          <div class="r"><span>我们回的</span>你说的分组和热身拉伸都对，我补一个前面没说的：跳之前先看孩子单脚站稳不稳、双脚跳落地膝盖有没有内扣，这两个动作不过关，跳绳量再合理也容易代偿。我这边排课就是先看跑跳和单脚站再定练什么，不是所有孩子一套跳绳计划。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>紫薯</i><b>不要只跳绳，你要混合跳。比如跳200个➕开合这些，娃娃也不会排斥，下载个天天跳绳（这个软件最大的好处就是娃娃不会偷懒，不用家长看着，只要你检查就行），设置每次200，共5-10次，休息30秒，第一次跳绳，第二次自由跳，开合后踢这些（娃娃想怎么跳就怎么跳，没个项目跳50换下一个），再配合推拿（睡前推小腿），，早上起床掉单杠5-10分钟，试试，再不长打针了。我们就是这么跳的，但是还配合了针灸推拿生长贴，我发现8月一整月没有运动，其他都在做一点没有长，估计是运动长高才是最有用的，但是现在其他也在坚持，不管哪种方法最有用，都是相辅相成的。最重要的一点拉伸。 09-02 云南 11 20</b></div>
+          <div class="r"><span>我们回的</span>混合跳这个思路对，孩子不容易烦。不过3-5岁和6-8岁练的东西不一样，3-5岁先把走跑跳爬滚玩够，6-8岁再上跳格、障碍跑这类协调灵敏的，混合跳更适合已经能稳定落地的大孩子。我这边是按年龄段分班练，一个班不超过8个，动作看得过来。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>小米米的电车日记</i><b>我们2号开始跳的，大的11岁，跳600个过渡到800个，周末会去徒步爬山，小的9岁，跳600个，每次跳100个。今天才7天，长了2.5厘米，惊呆我了，我坚持看看是不是跳绳的作用 09-08 江苏</b></div>
+          <div class="r"><span>我们回的</span>7天2.5cm这个数先别急着高兴，早上和晚上量身高本身就能差1-2cm，固定时间量才准。我一般让家长别只盯身高，看单脚站从几秒到十几秒、落地声音变小、折返跑转身更利索，这些一个学期有变化才是真进步。身高幅度遗传占大头，动作能力是能实打实看到的。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a97e0310000000011034e29?xsec_token=AB4KLCfHQ3CKN8qInpA6rnhPxbKU-S0BH2P97G9xZue30=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="小孩子浑身肌肉合适吗？">
+        <summary>
+          <span class="idx">8</span>
+          <span class="tt">小孩子浑身肌肉合适吗？</span>
+          
+          <span class="meta">4 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>脚滑懒脚</i><b>我已经练很久了，腹肌没长出来也没很高，停下来还会长吗？13岁 07-24 福建 19</b></div>
+          <div class="r"><span>我们回的</span>13岁还在长个的窗口期，别自己吓自己，先把睡眠和营养盯住比停练更实在。真要判断还能长多少，去看骨龄比问网友靠谱，身高幅度大头是遗传，运动能帮的是骨骼发育和动作底子，谁也没法保证练多久长几厘米。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>脚滑懒脚</i><b>坏了一学期过去了，我不会一下影响好几cm吧 07-24 福建 回复</b></div>
+          <div class="r"><span>我们回的</span>这种慌很正常，但一学期普通训练真到不了影响好几厘米的程度。真要心里有底，就看三个动作：单脚站能不能稳5秒、双脚跳落地膝盖有没有往里扣、脚跟顶脚尖走直线会不会老歪出去。三个都吃力，说明基础动作没打够，先补平衡协调，不是天生笨。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>爱跳舞爱运动的贝贝</i><b>我们连续上一周体能课（一天1.5小时训练，可能孩子精力也比较好，上完了她还要玩2小时），胳膊就长粗，肩头开始有肌肉线条，腹部也有肌肉了。我们似乎是非常容易长肌肉的类型，如果不走体育路线，是不是不适合体育训练？ 2025-08-17 湖北</b></div>
+          <div class="r"><span>我们回的</span>一周体能课一天1.5小时还能再玩2小时，说明底子不差，长点线条不等于练废了。低龄先上体能打通用底子，跑跳平衡协调这些是地基，6岁以后体适能和专项搭着上——体能保底子，专项练技术。底子没打直接进专项，动作容易变形，两个月就没兴趣。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>爱跳舞爱运动的贝贝</i><b>我问过几个教练，统一的说法是女孩子没那么容易长肌肉，他们教练是每天练4,5个小时，每天吃上顿的饭，持续了几年才有一身肌肉的。可问题是，我家就是长肌肉了呀。都说女孩子不容易出马甲线，我们一个寒假每天舞蹈课上练核心，马甲线就出来了 2025-08-17 湖北 回复</b></div>
+          <div class="r"><span>我们回的</span>教练那句其实没说错，每天练4、5个小时、吃上顿的饭、连续几年才堆出一身肌肉，这个量级和一周几次体能课差着数量级。孩子体脂低、显线条，和真练出大块肌肉是两回事。判断有没有练过量，别盯腹肌，盯单脚站、落地稳不稳更准。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/689f504c000000001d00e5be?xsec_token=ABbxYyQMp_a9DriUEK361xiMJBXAJmLUfsnq6z6v2XJgQ=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="长高！我要长高！">
+        <summary>
+          <span class="idx">9</span>
+          <span class="tt">长高！我要长高！</span>
+          
+          <span class="meta">4 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>wuli张张rr</i><b>运动不行吧 我之前做了一年都没用 09-17 浙江</b></div>
+          <div class="r"><span>我们回的</span>运动一年没效果，多半是没看动作就练。我这边先看跑跳和单脚站，按动作排课，不是一套课练到底。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>斑马还没有睡🍍</i><b>我19岁155还能涨吗，最近在补钙拉伸 做梦都想160＋ 09-23 甘肃 16 回复</b></div>
+          <div class="r"><span>我们回的</span>说实话19岁骨骺线基本闭合了，补钙拉伸改不了遗传。能练的是体态和动作，站直了视觉上能高一点，别被'包长高'的忽悠。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>momo</i><b>体态是好的是不是没希望长高了 09-27 广西 回复</b></div>
+          <div class="r"><span>我们回的</span>体态好说明底子正，但身高主要看遗传，睡眠营养影响也大。体态能改的是站姿和动作，我这边先看跑跳单脚站再排课，不承诺长几厘米。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>小红薯64EE82931</i><b>5cm可能不行，但是拉伸可能能长2-3cm，本身体态问题比较严重的，可能会更多，不过拉伸要坚持。 10-02 河北 20</b></div>
+          <div class="r"><span>我们回的</span>拉伸那2-3cm多半是体态回正，不是骨头长了。真要练，先看单脚站稳不稳、落地膝盖内不内扣，按动作排课比瞎拉有用。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6aa7ca19000000000d024889?xsec_token=ABnZWHmyIh0YykztgSdKL8sUkmyxJ8w-6Q1x3kz9H47lQ=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="三岁高强度训练平衡车是不是太狠了。。。">
+        <summary>
+          <span class="idx">10</span>
+          <span class="tt">三岁高强度训练平衡车是不是太狠了。。。</span>
+          
+          <span class="meta">4 条 · 最近 2026-11-06</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>Eric的慢存档</i><b>作者 我也是这样觉得的 毕竟弟弟太小 我爸爸妈妈现在就在商量决定以后只练体能了 08-17 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>3岁练体能没错，但练的是走跑跳爬这些基础动作，不上力量、不追专项，能听懂指令跟着做就可以开始了。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>🌸大宝Ina</i><b>练体格去找个差不多的体能机构 平衡车 练啥 你告诉我 玩玩就行了 08-29 河南 回复</b></div>
+          <div class="r"><span>我们回的</span>对，3-5岁先把走跑跳爬滚玩够，重点是敢动爱动；平衡车是专项，底子没打直接上，动作容易变形，练两个月就没兴趣了。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>momo</i><b>3岁体能也没必要，太小了，练过头长不高 08-19 重庆 回复</b></div>
+          <div class="r"><span>我们回的</span>3岁练体能不是上力量，是走跑跳爬这些基础动作；身高主要看遗传、睡眠和营养，谁承诺练多久长几厘米都不靠谱。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>momo</i><b>是的，其实练什么都可以，感觉一周三四次，一次一个半小时就差不多了，够累了 08-17 江苏 回复</b></div>
+          <div class="r"><span>我们回的</span>频率看年龄，3-5岁一次课重点是把基础动作玩够，6-8岁才是协调灵敏敏感期，跳格拍球障碍跑见效最快，9-12岁再加自重力量。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a8261d10000000029033947?xsec_token=AB7IP0N2pRcKcXOEjVlS09KoCJ8FdN-am3PUzrYHZcxuA=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="四岁小车手平衡车退坑后骑车却带着风">
+        <summary>
+          <span class="idx">11</span>
+          <span class="tt">四岁小车手平衡车退坑后骑车却带着风</span>
+          
+          <span class="meta">4 条 · 最近 2026-11-06</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>一只小老虎🐯</i><b>3岁半一直自己滑，不为竞赛，就想参加几次比赛，有这种坚定的意志力就行，建议先去兴趣俱乐部还是进竞赛俱乐部呢？ 2025-09-08 上海 回复</b></div>
+          <div class="r"><span>我们回的</span>3岁半不用急着进竞赛俱乐部，先看孩子跑跳和单脚站稳不稳，底子没打直接上竞速，动作容易变形，两个月就没兴趣了。兴趣班先玩着，6岁以后想练再搭着上，先打底子不吃亏。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>Chole.</i><b>我一开始 比赛 非常上头，我们每天都会哭 每次上课都在哭，教练很凶，我安慰自己说 严格出成绩，我的小孩也很争气，每次哭完他训练都是非常认真的。我也见过赛场打孩子，见过训练场上教练怎么训娃，我也羡慕过 那些比我们小还跑的比我们快的小孩。教练说我训练时间不够长，不然以我们的潜力成绩不至如此。5岁了，我终究还是不忍心 2025-03-28 广东 16</b></div>
+          <div class="r"><span>我们回的</span>这种后悔我懂，孩子哭完还认真练不是严格出成绩，是怕。我这边佛山家长来问，我一般先看孩子跑跳和单脚站，动作吃力就先补平衡协调，不急着上专项，练得开心才留得住。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>ELUK_神奇糯米鸡</i><b>平衡车很适合 5 岁前小朋友。的确有竞技对抗，也能锻炼小朋友的体能和协调。最终看需要孩子锻炼什么吧 我的娃也在练，也逼着他上课。他从一开始的恐惧抵触训练摸鱼，到后来接受现实眼神坚定，到现在被小朋友跑赢了后会不甘，开始想进车队想跑赢…其实我儿子有点小女生有点圆滑的性格，注定不能在平衡车脱颖而出。我也没想过让他拿第一。但是他要在训练中懂规矩，懂得收获必须付出，懂得付出了不一定有收获，懂得哭没有用行动起来才能少挨骂，懂得赢的快乐，懂得输的不甘，最后懂得把所有化作成长开心的做自己。 我们花钱花时间的最终目的不是一两场比赛的成绩，而是他在这过程中开始有自己判断和思考，让他能够更好的为未来做铺垫。 2025-05-29 广东 48 11</b></div>
+          <div class="r"><span>我们回的</span>你这个思路很对，5岁前练的就是协调和体能底子。我这边分3-5岁先把走跑跳爬玩够，6-8岁抓协调灵敏敏感期，9-12岁才加自重力量，一个班不超过8人，动作才看得过来。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>呀比啾啾啾~</i><b>我们第一节平衡车正式课，不到两岁半的小朋友，不让教练碰，最后发展成哭，教练看他哭更抱哄完全抗拒，教练也不让妈妈抱说妈妈太惯孩子了，最后孩子爸爸吼孩子，我也说孩子了，回家后反思很不应该，说如果去幼儿园哭就不让他上了吗？我们不能这么惯他 ，一节课撕心裂肺哭40分钟，课没上成我们走了。去下一节游泳课可以跟着老师走，也不需要找我 2025-10-15 山东 回复</b></div>
+          <div class="r"><span>我们回的</span>不到两岁半练的是走跑跳爬这些基础动作，不上力量不追专项，判断标准不是岁数，是孩子能不能听懂并跟着做。第一次先人少时段让教练带着做两个简单动作，家长在外面看着别中途进去，有安全感了第二次再加同伴。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/67dee82e000000001b024f3c?xsec_token=ABUu8oLD1yoTQgRGtg5u-qP7Z7N3jpszCGGvofIcrGKyE=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="舞蹈｜幼儿园大班的第40节课！">
+        <summary>
+          <span class="idx">12</span>
+          <span class="tt">舞蹈｜幼儿园大班的第40节课！</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>momo</i><b>是直接去学这个吗？需要先学芭蕾舞或者中国舞打基础吗？ 05-24 中国香港</b></div>
+          <div class="r"><span>我们回的</span>直接学也行，但要看孩子底子。跑跳、平衡、协调这些是通用底子，底子没打直接进专项，动作容易变形，练两个月就没兴趣。6岁以后可以两边搭着上，体适能保底子，专项练技术。我是做儿童体能的，进馆先看跑跳和单脚站再排课。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>momo</i><b>现在就是太害羞，总不好意思。自己提出来要跳舞，我寻思是学中国舞呢还是学爵士，先带她试听一下吧 07-15 黑龙江 回复</b></div>
+          <div class="r"><span>我们回的</span>害羞的孩子第一次都这样，先别急着定舞种。第一次安排人少的时段，让老师带着熟悉场地和器材，做两个简单动作，不急着进班，有安全感了第二次再加同伴。头两次哭闹很正常，多数孩子第三四次就放开了。我是做这行的，见过太多这样的孩子。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>啦啦啦</i><b>会骨盆前倾吗？我家还是中班 06-30 浙江</b></div>
+          <div class="r"><span>我们回的</span>中班这个年纪先别急着盯体态，先看基础动作够不够。在家就能看：单脚站能不能稳5秒，双脚原地跳落地时膝盖有没有往里扣，脚跟顶脚尖走直线会不会老歪出去。三个都吃力，多半是基础动作没打够，先补平衡和协调再谈专项。我是教儿童体能的，进馆也是先看这些再排课。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69fc95f5000000003701de83?xsec_token=ABHB3iS5fzYgehM_XVUe4WRGV4XMIEn-O3pW63_PPRHXo=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="佛山拼好课">
+        <summary>
+          <span class="idx">13</span>
+          <span class="tt">佛山拼好课</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>哦哦哦哦好吧</i><b>这些店都在佛山哪里的啊？ 09-02 广东</b></div>
+          <div class="r"><span>我们回的</span>我也在佛山，这种拼课主要看店离得近不近，跑太远孩子坚持不下来白搭。我是做儿童体能这行的，本地家长问起我都先让他们挑离家近的。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>倔强的大叔</i><b>怎么拼 10-09 广东</b></div>
+          <div class="r"><span>我们回的</span>拼之前先问清一个班几个人，人多了老师根本看不过来。我是做这行的，见过太多拼完才发现一个老师带十几个孩子的。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>汽车销售 阿彬</i><b>你好，怎么拼法呢？ 09-14 广东</b></div>
+          <div class="r"><span>我们回的</span>拼课适合先试试孩子喜不喜欢，但真要练动作还得看课程分不分龄。我是教这个的，3-5岁和6-8岁练的东西完全不一样，一套课练到底意义不大。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a97882600000000280339dd?xsec_token=AB4KLCfHQ3CKN8qInpA6rnhJKl7-y2iwCJkVmOvn6dXk0=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="哪里有佛山靠谱的舞蹈老师啊啊啊">
+        <summary>
+          <span class="idx">14</span>
+          <span class="tt">哪里有佛山靠谱的舞蹈老师啊啊啊</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>身体健康</i><b>我都想稳一个7岁1个10岁 06-15 广东</b></div>
+          <div class="r"><span>我们回的</span>7岁和10岁正好是两个节奏，我家馆里也是这么分的，7岁抓协调灵敏，10岁可以加点自重力量，先看孩子跑跳单脚站再定练什么。我是做这行的，佛山这边有需要可以聊聊。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>辣妹子</i><b>你要是在黄岐，推荐去黄岐女人街舞蹈，特别是启蒙 分批教 06-08 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>分批教这点确实关键，我这边也是3-5、6-8、9-12分开练，一个班不超过8个孩子，动作才看得过来。我是做儿童体能的，佛山这边家长常问的就是这个。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>雪洁子69070D11</i><b>佛山禅城新开的舞室，一百学舞一个月不限舞种不限课时。私教一对一299三节，一节一个小时 04-09 广东</b></div>
+          <div class="r"><span>我们回的</span>价格便宜是好事，但报之前最好实地看看一个老师实际带几个孩子，十几个孩子一起动作根本看不过来。我是做儿童体能的，进馆先看孩子跑跳和单脚站再排课，这点比价格更值得盯。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69d51e3f00000000210076fb?xsec_token=ABP6_5UPeEYq0vejrgXOpzK5eT3gVwSrvfbJe0h65A4Aw=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="求问，广佛有没有好一点的街舞少年团">
+        <summary>
+          <span class="idx">15</span>
+          <span class="tt">求问，广佛有没有好一点的街舞少年团</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>顺德大雄街舞</i><b>你好 我们这边专攻少儿街舞，注重体能与基本功💪，强调孩子个人能力和自信培养，还有舞台演出机会 免费试课～ 10-10 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>注重体能和基本功这个方向是对的，正好我这边也是做孩子体能这行的。6岁这个阶段协调和灵敏正是敏感期，跳格、拍球、障碍跑这类练下来对学舞帮助挺直接，先把底子打稳再去追专项，后面不容易卡住。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>全舞士</i><b>跳breaking吗？ 09-26 广东</b></div>
+          <div class="r"><span>我们回的</span>6岁这个阶段其实不用急着定breaking还是hiphop，跑、跳、平衡、协调这些通用底子先练扎实，再进专项动作不容易变形。我这边做体能，一般建议6岁以后两边搭着上，体适能保底子，专项练技术。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>twenty_777</i><b>我们现在在高能街舞上，燕岗的，感觉很不错 10-01 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>能找到孩子上着舒服的地方挺难得的。我是做儿童体能这行的，看孩子跳舞前跑跳和单脚站稳不稳，大概能看出底子够不够，底子稳了学动作确实顺很多。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6ab69d230000000014030310?xsec_token=ABJjos_ot61QwXXN-4Pi2_RZA1zTBQKL5XiE6t9g3F2UM=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="佛山有没有好的街舞工作室啊">
+        <summary>
+          <span class="idx">16</span>
+          <span class="tt">佛山有没有好的街舞工作室啊</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>李小娟</i><b>我小孩跟你情况一样，小魂去试了，是教基本功，但是老师没怎么抠细节纠动作；我舞也去试了，大半个小时练体能，太耗课时；总的来说还是看老师，不看机构 2025-09-20 广东</b></div>
+          <div class="r"><span>我们回的</span>你说到点子上了，看老师不看机构。我家孩子也是动作笨拙老摔跤，后来才明白先看单脚站稳不稳、落地膝盖扣不扣，再决定练啥。我是做儿童体能这行的，动作底子没打够直接进专项，孩子容易变形没兴趣。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>皖羲</i><b>作者 回复 李小娟 反正我觉得现在很多街舞店或者老师教的都按那个流程再走一样我也挺无语 2025-09-21 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>太懂这种无语了，流程一样说明根本没看孩子本身怎么样。我们这边也是这么觉得，先看跑跳和单脚站再排课，跟一套课练到底真不是一回事。我是教这个的，动作对不对得先看明白。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>momo</i><b>亲，找到合适的吗?我们也是想打基础 01-03 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>想打基础这个方向是对的。先看孩子单脚站能不能稳5秒、原地跳落地膝盖有没有往里扣，这两个吃力就先补平衡协调，再谈街舞动作。我是做儿童体能的，底子没打直接进专项，动作容易变形。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/68ccc6f4000000001203d3a7?xsec_token=ABBxAyaQYY2Xuep6GGRUF6oAs9_CzINRCy2zmwAgN4sQ0=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="建议申遗！我家娃一个暑假涨了4厘米！">
+        <summary>
+          <span class="idx">17</span>
+          <span class="tt">建议申遗！我家娃一个暑假涨了4厘米！</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>咖啡有点甜甜</i><b>我妹家孩子玩单杠一个月长了3厘米 2025-09-14 河北 15</b></div>
+          <div class="r"><span>我们回的</span>一个月3厘米这数听着悬，身高主要看遗传和睡眠，单杠拉伸对体态有帮助，但谁要能保证练多久长几厘米，那才要留个心眼。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>老坛杉菜</i><b>这会不会只长上半身 2025-09-01 北京</b></div>
+          <div class="r"><span>我们回的</span>单杠主要是拉伸肩背、改善含胸，真要说长个是全身骨骼的事，光吊上半身练不出身高，跑跳落地那一下反而更实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>🌈Cathy妈爱吃糖</i><b>这个和摸高器哪个效果好？ 05-08 河南 回复</b></div>
+          <div class="r"><span>我们回的</span>单杠偏拉伸和体态，摸高器偏弹跳和落地，两个不是一回事；想练协调和落地稳，摸高器更直接，单杠当放松拉伸用就够。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/68a3f812000000001b020d40?xsec_token=AByzCkIeEy82HscdDZ6vxkUW0NEO1XxshR9cI4LUgyRB4=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="或者吃什么会长高？">
+        <summary>
+          <span class="idx">18</span>
+          <span class="tt">或者吃什么会长高？</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>早安丹丹</i><b>吃的啥蛋白呀美少女 07-18 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>蛋白就是肉蛋奶，别光堆量，睡够比吃多更关键。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>布蕾</i><b>作者 请认真读我的标题，我写的是做什么动作 07-15 福建 回复</b></div>
+          <div class="r"><span>我们回的</span>纵向跳加拉伸，先看落地膝盖内不内扣再谈量。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>圆圆的解馋日记</i><b>纵向运动 07-15 福建</b></div>
+          <div class="r"><span>我们回的</span>纵向运动对，但落地膝盖内扣等于白跳，先看单脚站稳不稳。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a5072c5000000001603cf7f?xsec_token=ABC2m_6-2R-WE4wEdRkC7X-5AJspWI_kzb5JQDCYZrBvI=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="🔥坚持吊单杠真的会长高吗❓90%家长做错了❗️">
+        <summary>
+          <span class="idx">19</span>
+          <span class="tt">🔥坚持吊单杠真的会长高吗❓90%家长做错了❗️</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>小红薯61AFE7ED</i><b>医生您能说一下什么年龄的孩子做这个吗？ 05-08 美国 回复</b></div>
+          <div class="r"><span>我们回的</span>3岁左右能听懂简单指令、愿意跟着做动作就可以开始，但练的是走跑跳爬这类基础动作，不上力量不追专项。判断标准不是岁数，是孩子能不能听懂并跟着做。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>百宝袋</i><b>吊单杠只能拉伸脊椎，即使长高了也是短腿 04-09 宁夏</b></div>
+          <div class="r"><span>我们回的</span>拉伸脊椎确实不等于长高，身高幅度主要由遗传决定，睡眠和营养影响也大。能看得到的是动作能力，单脚站、落地、跑跳这些一个学期会有变化，比盯身高数字实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>誉川袜厂</i><b>跳绳 跑步为主 单杠为辅 09-13 浙江 回复</b></div>
+          <div class="r"><span>我们回的</span>这个搭配思路是对的，跳绳跑步练协调和心肺，单杠辅助拉伸。不过6岁前先把跑跳平衡协调这些通用底子打稳，底子没打直接追专项，动作容易变形，练两个月就没兴趣了。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69c7adec000000002103be8f?xsec_token=ABp0HlQcumhkCDZH06N4tx3pVuzCafV9t19nq2qW7pmSs=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="5个简单动作，帮娃长高还能提升专注力、增强肢体力量～#爸爸带娃 #运动从娃娃抓起 #提高身体控制力 #促进长高的动作 #改善身体协调性">
+        <summary>
+          <span class="idx">20</span>
+          <span class="tt">5个简单动作，帮娃长高还能提升专注力、增强肢体力量～#爸爸带娃 #运动从娃娃抓起 #提高身体控制力 #促进长高的动作 #改善身体协调性</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>ZL</i><b>孩子小时候没刷到这些，现在8岁小学二年级了，上过很多专注力课了没用，有啥适用的吗？ 2025-12-02 浙江</b></div>
+          <div class="r"><span>我们回的</span>8岁正好是协调和灵敏的敏感期，跳格、拍球、障碍跑这类见效最快。专注力课没用，可能吧，问题不在坐不坐得住，是基础动作没打够——先看单脚站能不能稳5秒、双脚跳落地膝盖有没有往里扣，两个都吃力就先补平衡协调，再谈专注。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>🌝苏大哥的美厨技🌚</i><b>几岁合适 2025-12-08 广东</b></div>
+          <div class="r"><span>我们回的</span>我们这边一般看孩子能不能听懂简单指令、愿意跟着做动作，3岁左右就行，练的是走跑跳爬这类基础动作，不上力量不追专项。再小就以玩为主，家长带着户外跑跳也行——判断标准不是岁数，是听不听得懂、跟不跟得上。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>用户已注销</i><b>几岁能跳？ 2025-11-30 河北</b></div>
+          <div class="r"><span>我们回的</span>楼下说4岁后也有道理，但更准的是看孩子能不能听懂指令跟着做，3岁左右就够。3-5岁先把走跑跳爬滚玩够，重点是敢动爱动；6岁后再上协调灵敏的跳格拍球，别一上来就追专项成绩。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/692a88bc000000001e014a27?xsec_token=ABrP-Tn-vTMnZq1o-CewGhKyW71gSUJNhWGMen22q57PM=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="想追高，练这一个动作就够了">
+        <summary>
+          <span class="idx">21</span>
+          <span class="tt">想追高，练这一个动作就够了</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>yi ke馨</i><b>一般都不说一天怎么时候做做多少个多少时间的我都不关注 感觉都不专业 08-16 重庆 回复</b></div>
+          <div class="r"><span>我们回的</span>你还别说，光喊动作不给量确实不专业。但量这事得看孩子动作底子，3-5岁和9-12岁能一样吗？我们馆里先看跑跳和单脚站再排，一个班不超过8个孩子，就是怕一刀切。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>小小晞的日常</i><b>这么跳膝盖受得了么 07-02 浙江</b></div>
+          <div class="r"><span>我们回的</span>膝盖受不受得了，关键看落地膝盖有没有往里扣。在家让孩子单脚站能不能稳5秒、双脚原地跳落地膝不内扣，这两样都吃力就先别追跳的数量，先补平衡和协调。我们排课也是先看这些再定练什么。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>Mandy汝</i><b>每天吗？ 08-17 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>不用天天硬跳。3-5岁先把走跑跳爬玩够，6-8岁才是协调灵敏的敏感期，跳格障碍跑见效最快。我们佛山这边排课都按年龄段分开，一个班不超过8个孩子，先看动作再定练多少。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a324b31000000001603f112?xsec_token=ABah_34a3KE7onCINoRezSkmVPW6jSSD_iIsglRCtejJw=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="真的有成年人运动长高吗，跪求#长高 #长高 #成年人长高">
+        <summary>
+          <span class="idx">22</span>
+          <span class="tt">真的有成年人运动长高吗，跪求#长高 #长高 #成年人长高</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>传播负能量</i><b>我朋友确实长高了而且不少 给我羡慕的 2025-12-13 广东 12 回复</b></div>
+          <div class="r"><span>我们回的</span>说实话成年后还能长，多半是体态和骨骼排列被拉正了，不是骨头真的又长了一截。我带孩子看动作这些年，单脚站、落地稳不稳这些底子练好了，人看着就挺一截，比天天盯身高数字实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>改个高大上的名字</i><b>笑死了，打了六年篮球，从初中（164）到高中（167），六年就长了三厘米。上大学以后测身高还缩水了，缩到了165 2025-12-24 北京</b></div>
+          <div class="r"><span>我们回的</span>打了六年篮球长三厘米，问题不在篮球，在于底子没打稳就一头扎进专项。跑跳、平衡、落地这些通用底子没练够，动作容易变形，练久了身体也吃不消。我这边带3-12岁的孩子，先看跑跳和单脚站再排课，6岁以后体适能和专项搭着上，比单练一样靠谱。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>momo</i><b>家里人带我初中查过骨骼，那会医生就说我闭合差不多了只有一点点缝隙，之后没死心，去北方上大学换水土之后体检有长高几厘米。换水土我觉得是可以尝试的方法。 2025-12-06 广东 54</b></div>
+          <div class="r"><span>我们回的</span>说实话骨龄查过心里就有数了，身高幅度主要看遗传，睡眠营养也占大头，谁都没法承诺练多久长几厘米。能看得到的是动作能力，单脚站从几秒到十几秒、落地膝盖不内扣，这些一个学期就有变化。我带孩子练体能，先看跑跳和单脚站再排课，比盯数字实在。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6930f582000000001e02c2f7?xsec_token=AB13Op7AtUQ3kGrH9X06kMemmlFc2-YiB8suNyPL2Plo8=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="想娃多长5cm？运动分3类，别再瞎跑了！">
+        <summary>
+          <span class="idx">23</span>
+          <span class="tt">想娃多长5cm？运动分3类，别再瞎跑了！</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>佛山千灯湖寰宇城体适能冠冠</i><b>先把体态和睡眠这两样看住，比每天硬练一小时管用。练体能对骨骼发育有好处，但要说练了就能长高，这话谁都不敢打包票。 刚刚 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>这话实在，体态和睡眠确实是底子。我这边看下来，3-5岁先把走跑跳爬滚玩够、6-8岁抓协调灵敏，比一上来就追跳绳个数稳当，可能吧。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>核桃妈妈</i><b>作者 搭配小技巧，放大运动效果 1. 运动后补充蛋白质：牛奶、鸡蛋、牛肉，给骨骼生长原料 2. 户外运动多晒太阳：合成维D，帮助钙吸收，缺一不可 3. 运动后别熬夜：22点前入睡，生长激素23点达到分泌峰值 07-10 浙江 回复</b></div>
+          <div class="r"><span>我们回的</span>营养这块补得挺全。不过顺序上我一般会先看孩子跑跳和单脚站稳不稳，再谈加量，动作底子没打够，光补营养和硬练容易变形。3-5岁先把走跑跳爬滚玩够，6-8岁再上跳绳这类，可能吧。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>可乐俩娃的妈</i><b>坚持跳绳 07-12 浙江 回复</b></div>
+          <div class="r"><span>我们回的</span>跳绳是好东西，但只盯个数容易落下平衡和协调。我一般会先让孩子单脚站稳5秒、落地膝盖不内扣，再上跳绳，6-8岁抓协调灵敏这窗口，跳格、拍球、障碍跑见效反而快，可能吧。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a509c1f000000000702750f?xsec_token=ABC2m_6-2R-WE4wEdRkC7X-6xWHm2bqPixh0_2Be0uhig=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="想一年长10公分？就练这个！😎😎😎">
+        <summary>
+          <span class="idx">24</span>
+          <span class="tt">想一年长10公分？就练这个！😎😎😎</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>AnnluckA</i><b>这个真有用吗？ 08-02 广东 17</b></div>
+          <div class="r"><span>我们回的</span>有用，但先别盯厘米数——单脚站从几秒到十几秒、落地膝盖不内扣，这些一个学期就能看见变化。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>偏偏我</i><b>快14岁 155左右 还来得及不…… 之前医生说我长不太高了 最多160多一点 07-30 四川</b></div>
+          <div class="r"><span>我们回的</span>医生说的上限别当成判决书，身高大头看遗传和睡眠，练能改的是动作：单脚站稳、落地不内扣、跑跳更利索，这些看得见。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>🐟破冰</i><b>17岁还行吗 因为有点挑食还熬夜初一就没怎么长了 07-30 湖南 25</b></div>
+          <div class="r"><span>我们回的</span>挑食熬夜这两样比缺练更拖后腿，先睡够再谈练；真要动，从跑跳和单脚站这类基础动作补，别一上来就追专项强度。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a69d7e20000000009036f6b?xsec_token=ABhxYVQJbf8kA_9kHPlW1BiuSQIFvQ7GQfNjgRnlLb9hI=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="小孩摔了一跤说手痛，去照了片，拍了CT都说没问题，但是还是说痛，整个手腕到手肘处抬不起来，碰一下都说痛，怎么办？多久能好？">
+        <summary>
+          <span class="idx">25</span>
+          <span class="tt">小孩摔了一跤说手痛，去照了片，拍了CT都说没问题，但是还是说痛，整个手腕到手肘处抬不起来，碰一下都说痛，怎么办？多久能好？</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>那日神明下落</i><b>我们已经50天了，还是抬起来费力，核磁共振ct都没问题，好焦虑 2025-12-26 广东</b></div>
+          <div class="r"><span>我们回的</span>这种焦虑太正常了，检查都正常反而更没底。50天还抬着费力，我一般会让孩子先试单脚站稳不稳5秒、双脚原地跳落地膝盖有没有往里扣，看是不是受伤后一直不敢用力、动作模式偏了，不是骨头的事。先从轻的够物、爬行慢慢找回发力，别急着拉拽。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>思埠黛莱美赫悠</i><b>我家今天就是这样，一模一样，怎么办好，总是保持一个姿势，不敢抬起来，碰一下就大哭，拍片了也正常1岁多的宝宝适合什么药啊 06-15 广东</b></div>
+          <div class="r"><span>我们回的</span>拍片正常这一步做得对，至少先排了骨头的事。药这块我不敢替医生拿主意，1岁多更得问儿科。动作上我一般会先看孩子敢不敢单脚站、双脚跳落地膝盖内不内扣，碰就哭多半是还怕着，先让他用手够轻的东西、爬一爬把发力找回来，别硬掰。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>🍈晚梨不吃梨&amp;</i><b>我女儿昨晚在床上滚一圈砸到手了然后手就脱臼了 去了医院医生弄了下 现在感觉不脱臼了 也是手腕也肿了一直不敢用力 看说痛 涂万花油可以吗 还要不要再去医院看拍个片呀 2025-12-12 广东</b></div>
+          <div class="r"><span>我们回的</span>复位完还肿还不敢用力，最容易踩的坑就是急着涂药揉、催孩子动。万花油这类我不敢说行不行，得听医生的。我一般会先看孩子单脚站稳不稳、双脚跳落地膝盖有没有内扣，肿没消之前别硬练，等敢用力了再一点点找回平衡和协调，别一上来就跳就跑。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/68b44ae0000000001d029a24?xsec_token=AB4BiEvYUpWKAG5UYgg1qwg2LtWmrcyJVGHI4kmmxZWHk=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="湿性愈合全教程">
+        <summary>
+          <span class="idx">26</span>
+          <span class="tt">湿性愈合全教程</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>Vick7e</i><b>生长因子开了一年了还有效吗 10-07 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>开了一年就别用了，生长因子开封后效价掉得快，涂了也白涂，重开一支新的更稳。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>鱼小月</i><b>一年了，膝盖黑黑的，还来得及去这个颜色吗 2天前 浙江 回复</b></div>
+          <div class="r"><span>我们回的</span>一年了的色素沉着靠药膏很难完全去掉，先坚持防晒加硅酮类产品慢慢淡，别指望几天见效，实在在意再考虑医美。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>矢野凛纱</i><b>请问我这个有点点结痂了 涂完莫匹罗星再贴水胶体 揭下去的时候岂不是会把痂皮扯掉 6天前 河北 回复</b></div>
+          <div class="r"><span>我们回的</span>结痂了就别硬贴水胶体，撕的时候真能把痂带下来，先让痂自然软化脱落，再考虑湿性敷料。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6aa6b1be00000000270153b3?xsec_token=ABAmP_88DfMCALRAusi91G0-WiDw_G8vGPMtD-Kg7k8ng=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="这本来是个意外，我们一开始也没想责怪谁，而且孩子去拍片了也没什么问题，医疗费用走了统筹就没花多少钱，还能报自己的意外险。但是经过小姐妹提醒，这件事机构是有责任的，可以说是全责（问过豆包，八周岁以下孩子，运动场地是水泥地有安全隐患，一个老师要看四五个孩子不能随时关注）。事情下午三点左右发生的，截止到现在没有收到机构的任何关心，让我跟我老公很生气。所以想问问大家，我该怎么去跟机构沟通。#少儿体适能 #">
+        <summary>
+          <span class="idx">27</span>
+          <span class="tt">这本来是个意外，我们一开始也没想责怪谁，而且孩子去拍片了也没什么问题，医疗费用走了统筹就没花多少钱，还能报自己的意外险。但是经过小姐妹提醒，这件事机构是有责任的，可以说是全责（问过豆包，八周岁以下孩子，运动场地是水泥地有安全隐患，一个老师要看四五个孩子不能随时关注）。事情下午三点左右发生的，截止到现在没有收到机构的任何关心，让我跟我老公很生气。所以想问问大家，我该怎么去跟机构沟通。#少儿体适能 #</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>坪洲洪老师🌻</i><b>小朋友摔个包有时候难免意外但是最起码，有些运动需要垫个垫子比较安全，摔个包应该及时用冰敷很快就好了…严重需要敷俩天…只要孩子不吐，不瞌睡就是幸运没事的，如果想睡觉没有精神就需要去一样拍片检查… 05-02 广东</b></div>
+          <div class="r"><span>我们回的</span>垫子这块确实是最基本的，我这边场地是全软包的，孩子跑跳磕碰少很多；另外人也不能多，一个班超过8个老师根本看不过来，这两点比事后冰敷更管用</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>广州ot黄老师</i><b>直接把所有单据给机构然后让他们全款报销就行 04-19 广东</b></div>
+          <div class="r"><span>我们回的</span>单据留好是对的，但正规机构一般还有公共责任险兜底，医药费、合理的误工营养都能报，两条线不冲突；关键看机构愿不愿意主动跑这个流程，我这边遇到事都是先陪去医院再谈保险</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>尚诺</i><b>上课受伤流血我直接带去医院，也没人陪同，也没有说什么，我们是俩小朋友跑撞一起，我娃被弹开撞到椅子流血，老师就说看了监控俩孩子都不是有意的就这样没说法了，小孩肯定都是无意呀，说对方孩子头上肿了，意思扯平了，我反复看监控发现根本俩孩子根本没撞头，服了不想扯皮，非逼人变泼妇才行 07-03 江苏 回复</b></div>
+          <div class="r"><span>我们回的</span>这种最气人的不是磕碰本身，是事后当没事人；选机构时除了看场地软包，还得看一个老师实际带几个孩子，超过8个动作根本看不过来，出事也顾不周全</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69e4df330000000023011324?xsec_token=ABM6KWSYyy-ko3rsvo8rP_vrmK0BNnbGh9vGwfJEQT6oo=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="脆皮初中生-崴脚篇（分享经验贴）已更新后续">
+        <summary>
+          <span class="idx">28</span>
+          <span class="tt">脆皮初中生-崴脚篇（分享经验贴）已更新后续</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>爱喝南瓜粥</i><b>日常防崴脚用哪个合适呀？ 我四月份距腓撕裂了，之后老是容易崴着，前几天还崴了两次，医生让带着护踝别再崴 09-21 河南 回复</b></div>
+          <div class="r"><span>我们回的</span>护踝能帮一把，但反复崴的根子多半在踝周稳定没回来。日常可以加单脚站，从稳5秒练起，再闭眼站，比一直靠护具更治本。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>进击二人组</i><b>我家刚上学脚和地发生了一个很大的对抗杵到了，脚踝肿了，没运动敷药抹药就消肿了，这隔了一个星期走路又不舒服了，放假再去看看吧，他遗传了老父亲的扁平足，医生说没有足弓的人关节受力更多更容易受伤 09-28 四川 回复</b></div>
+          <div class="r"><span>我们回的</span>医生那句没足弓关节受力更多是对的，扁平足落地缓冲差，崴脚就容易反复。这种孩子更要把单脚站和落地缓冲练起来，先看双脚原地跳落地膝盖会不会往里扣，扣就先补平衡和协调。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>家有MM</i><b>咋办啊？可是九月中旬就要体考 08-29 江苏 回复</b></div>
+          <div class="r"><span>我们回的</span>这种着急太正常了。体考项目先别硬上，在家看两个动作：单脚站能不能稳5秒，双脚跳落地膝盖有没有往里扣。稳不住就先补平衡和协调，脚踝没稳住就冲体考，容易二次崴。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69c1df11000000002301e919?xsec_token=ABK8INZA6pknw5Y26QfOuFx_1Qmuttrn1O4KS7Ovu1xrw=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="软组织损伤别大意#医学科普 #医学常识 #骨科 #软组织">
+        <summary>
+          <span class="idx">29</span>
+          <span class="tt">软组织损伤别大意#医学科普 #医学常识 #骨科 #软组织</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>懂我的人</i><b>胳膊摔伤，抬不起来，有个方向角度抬起特别疼，其它动作还可以接受，这是什么情况？求方法 08-22 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>胳膊抬到某个角度特别疼，先别硬掰着练，我这边遇到这种都会先看动作再决定练不练，先养着，等不疼了再从单脚站、慢跑这种基础动作看起。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>梨大胆儿的穷装日记</i><b>软组织损伤当天晚上发烧正常吗 明天需要去挂水消炎吗 08-25 河南 回复</b></div>
+          <div class="r"><span>我们回的</span>损伤当天就发烧，先别自己判断，该去医院看就去，别拖。等烧退了、不疼了，再慢慢从单脚站、原地跳这些基础动作看恢复情况，我这边排课也是先看动作再定练什么。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>Tonia呀</i><b>软组织损伤针灸有效吗 08-14 江苏</b></div>
+          <div class="r"><span>我们回的</span>针灸管不管用得看损伤到哪一步，我更看重不疼之后怎么把动作练回来。像单脚站稳不稳、落地膝盖有没有往里扣，这些先看明白，再决定练什么，比一直躺着养更稳。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a6b185f000000003300cae9?xsec_token=ABrugRIsSvTQHXUINAB9Y23rkSgtyPQUzKxijAb7otGLk=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="宝宝意外骨折后，我学到的这些事｜亲身分享">
+        <summary>
+          <span class="idx">30</span>
+          <span class="tt">宝宝意外骨折后，我学到的这些事｜亲身分享</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>poppy</i><b>打了石膏 也可以再戴个吊袋吗？小孩打了石膏后受伤的那边手臂 肩膀因为重量或者疼痛会垂的比另一边多 绑个吊袋会不会比较好 2025-11-26 福建</b></div>
+          <div class="r"><span>我们回的</span>能，吊带就是帮着托住重量，肩膀不用一直往下拽着。先让医生确认石膏稳不稳，再调长度，让肘弯着大概九十度，别勒着脖子。孩子老摔跤这种，我一般会先看单脚站能不能稳5秒、落地膝盖有没有往里扣，基础动作没打够才容易摔，等拆了石膏可以先把平衡和协调补上，我们馆进馆也是先看跑跳和单脚站再排课。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>🐶🐎</i><b>麻烦问一下，拆除石膏之后胳膊多久可以自己伸直的 2025-03-24 辽宁</b></div>
+          <div class="r"><span>我们回的</span>这个没有统一天数，看骨折位置和固定了多久，一般拆完石膏先练屈伸，几周里慢慢能伸直，别硬掰。我这边看孩子动作，会先看单脚站稳不稳、双脚跳落地膝盖有没有往里扣，基础动作没打够的，后面跑跳也容易卡住，等医生说可以动了，先从平衡和协调慢慢补，我们馆排课也是先看跑跳和单脚站再定。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>佳烨</i><b>上周末在公园跑着摔一跤，手当时就扭曲变形了，当妈的那个心疼呀 不过孩子比我坚强，复位的时候疼的汗直冒才哭了一下，整个过程居然都没怎么吭声，但是能看明显感受到害怕 意外真的是来得又快又猛…… 2025-03-28 湖南</b></div>
+          <div class="r"><span>我们回的</span>心疼，跑着摔成这样当妈的肯定难受。等好了可以看看他单脚站能不能稳5秒、双脚跳落地膝盖有没有往里扣，两个都吃力，多半是平衡和协调没打够，不是孩子笨。先补这些再谈跑跳，我们馆进馆也是先看跑跳和单脚站再排课，不给孩子一套课练到底。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/67d7d1f9000000001d0076db?xsec_token=ABHRP9MjBfNOLrglvx3tdc3MT75DIYVPKP-nIIdPDBLRI=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="摔车后学习了湿性愈合（并不想学）">
+        <summary>
+          <span class="idx">31</span>
+          <span class="tt">摔车后学习了湿性愈合（并不想学）</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>拾夜之影</i><b>我家目前膝盖摔了几天了，就碘伏冲洗，然后无菌敷料盖着，但是伤口老不结痂还渗液，每次伤口换药都很折磨。在考虑要不要湿性愈合了。 2天前 江苏 回复</b></div>
+          <div class="r"><span>我们回的</span>渗液多还盖干纱布，等于把伤口闷在潮湿里反复泡，结痂当然慢。先清创干净，渗液多就一天换两次，油纱布防粘加PU膜锁水，别硬撕，生理盐水泡软再揭。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>抹茶鸡腿 要少吃</i><b>用了这个油纱布还是会沾 换敷贴的时候好痛 ，是不是药膏涂太少了，但是都已经涂到药膏往下流液了 07-21 浙江 回复</b></div>
+          <div class="r"><span>我们回的</span>油纱布粘住别硬撕，先用生理盐水泡软再慢慢揭，硬撕最伤新生肉芽。药膏不是越多越好，涂到不流就行，关键是油纱布要贴平不留气泡，外面再盖干纱布固定。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>吃成一个小胖子a</i><b>第4天后敷水胶体敷料，伤口不贴纱布没有遮挡，会不会被水胶体扯到伤口呀？直接敷上去可以吗？马上就要用了有点担心 09-15 江苏</b></div>
+          <div class="r"><span>我们回的</span>这种担心很正常，水胶体本身不粘湿伤口，贴之前伤口面保持微湿反而更服帖。直接敷上去就行，边缘按压固定，发白再换，别反复撕贴。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a4b4ef000000000110171e6?xsec_token=ABbUr_ncR-fKgqkL5f_276HYFuT7AvwwPsGmCd1Wt9J0U=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="长高黄金期👉每天10分钟10动作帮娃窜个">
+        <summary>
+          <span class="idx">32</span>
+          <span class="tt">长高黄金期👉每天10分钟10动作帮娃窜个</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>小怡</i><b>3岁都开始吗 是不是有点早 09-14 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>我这边看下来，3岁早不早不在岁数，在听不听得懂、跟不跟得上，能跟就练走跑跳爬，不上力量。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>Ms Liu</i><b>我也觉得，我儿子最喜欢骑自行车 并没有帮助生长。14岁骨龄才163 06-20 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>骑行不背这个锅，身高大头在遗传和睡眠营养，运动能看的是单脚站、落地、跑跳这些动作一个学期有变化。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>嘟嘟妈育儿</i><b>只坚持进行一项运动就行是吧？ 10-07 黑龙江</b></div>
+          <div class="r"><span>我们回的</span>单项也能练，但跑跳平衡协调是通用底子，底子没打直接扎进一项，动作容易变形、两个月就没兴趣；我一般先看孩子跑跳和单脚站，再定先补哪块。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69b9472b000000001d01bbf9?xsec_token=ABoyqK7gaRl069J1f8VRqG_pnrwsmK_9hZYhVDb1pGYCc=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="166-182">
+        <summary>
+          <span class="idx">33</span>
+          <span class="tt">166-182</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>金色阳光</i><b>男孩13岁5个月/160 2天前 湖南</b></div>
+          <div class="r"><span>我们回的</span>13岁多这个阶段别急着上负重，先看单脚站稳不稳、落地膝盖内不内扣，自重力量像平板支撑、悬垂这种更合适。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>Coco</i><b>16, 170, 一年半没长了 1天前 美国</b></div>
+          <div class="r"><span>我们回的</span>一年半没动静先别慌，身高这事遗传占大头，睡眠营养也影响大。与其盯数字，不如看单脚站能不能稳十几秒、折返跑转身利不利索，这些一个学期就能看出变化。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>星海苍茫</i><b>14，168 4天前 广东</b></div>
+          <div class="r"><span>我们回的</span>同在广东，14岁这个个头不算矮，但别光看数字。这个阶段先把跑跳落地和单脚站稳不稳看明白，底子稳了再加平板支撑、悬垂这类自重力量，比闷头追厘米数实在。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6ad98bf4000000002c0223a7?xsec_token=ABYTlQkq8h76WDKZXV-wuAnNJ7rEY5mhI8BshKPXJpuBY=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="有没有人现身说法">
+        <summary>
+          <span class="idx">34</span>
+          <span class="tt">有没有人现身说法</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>堃泽</i><b>作者 我是看哪里的科普说青少年发育期不建议健身，会有影响 09-17 浙江 回复</b></div>
+          <div class="r"><span>我们回的</span>其实那类科普说的是大重量器械分化训练，不是不能动。3-5岁先把走跑跳爬玩够，6-8岁练协调灵敏，9-12岁才加平板支撑、悬垂这类自重力量，按这个顺序来根本不用怕影响发育。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>Casillas</i><b>过早开始负重力量训练，会影响身高，建议男生18岁以后再撸铁 09-27 重庆</b></div>
+          <div class="r"><span>我们回的</span>说实话18岁才动有点晚了。影响身高的是大重量器械分化训练，跑跳平衡协调这些底子越早打越好，6-8岁就是协调灵敏敏感期，跳格、拍球、障碍跑见效最快，9-12岁再加自重力量，别把专项大力量和基础体能混一起。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>猪皮怪</i><b>我之前室友他说他中学的时候过度力量训练然后影响了长身高 09-28 四川</b></div>
+          <div class="r"><span>我们回的</span>过度力量训练确实容易出问题，但关键在练什么、怎么排。我这边看孩子是先看跑跳和单脚站再排课，3-5岁不碰力量只玩基础动作，9-12岁才加平板支撑、悬垂这类自重，一个班不超过8个孩子，动作才看得过来，别一上来就上大重量。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6aab498c000000002a02e1a4?xsec_token=ABtL7ijvjMp4pjI4C66gW6mev_36O8Ty30Tzz8zM8Pxpo=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="青少年不适合力量训练？别被谣言害了！">
+        <summary>
+          <span class="idx">35</span>
+          <span class="tt">青少年不适合力量训练？别被谣言害了！</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>卡卡</i><b>力量训练会促进长个吗 01-11 福建 回复</b></div>
+          <div class="r"><span>我们回的</span>运动对骨骼发育有好处，但身高幅度主要由遗传决定，睡眠和营养影响也大，谁都没法承诺练多久长几厘米。能看得到的是动作能力，单脚站、落地、跑跳这些一个学期会有变化，比盯身高数字实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>momo</i><b>请问对于青春期孩子来说负重练习有没有一个明确的重量标准，比如不超过自身体重的百分之多少之类？ 05-24 北京 回复</b></div>
+          <div class="r"><span>我们回的</span>青春期孩子先别急着上负重，9-12岁可以加自重力量，平板支撑、悬垂这些就够，把动作模式打稳再谈重量。每个阶段先把本阶段的地基打稳，跳过地基去追专项成绩，后面更容易卡住。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>一只小内拉</i><b>高一可以用5公斤的哑铃练吗 担心长不高 06-17 四川 回复</b></div>
+          <div class="r"><span>我们回的</span>担心长不高太正常了，其实先别盯哑铃几公斤，先看孩子动作稳不稳。单脚站能不能稳5秒、落地膝盖有没有往里扣，这些吃力的话先补平衡和协调，再谈负重。我们馆里进馆也是先看跑跳和单脚站，按动作情况排课，不是上来就一套练到底。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/681b244a000000002300d9b9?xsec_token=ABs6Sc0cMyq4tfzHYhd0T9bfis8rttNhqIIiLd8gQjD_4=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="你家宝贝多大开始上体能课的？">
+        <summary>
+          <span class="idx">36</span>
+          <span class="tt">你家宝贝多大开始上体能课的？</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>梨涡翘翘（日常带娃版）</i><b>作者 好早，娃能听老师指挥嘛 05-26 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>2岁多主要看能不能听懂简单指令、愿意跟着做动作，能跟就可以玩着练，不听也正常，再大点自然就好了。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>一顆番茄🍅</i><b>太便宜了吧 66一节 我们是2岁半开始上体能课 一节125 06-01 广东</b></div>
+          <div class="r"><span>我们回的</span>2岁半这个阶段不用追专项，把走跑跳爬滚玩够，重点是敢动爱动，动作底子打好了后面学什么都快。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>添儿</i><b>2岁3个月开始上，机构暴雷，被下一个机构接管后，下一个机构也暴雷，现在正在等…… 06-13 天津</b></div>
+          <div class="r"><span>我们回的</span>连遇两次暴雷确实糟心，报班前先看实际带班人数和场地软包，一个老师带十几个孩子的动作根本看不过来，分龄分类的课也更稳当。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a141e3700000000350269f7?xsec_token=ABs3R95w9WKSrBafVH1QsgSiUFZmHmPhORh7tRVh_40QY=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="避开这几个运动，身高会偷偷猛涨！">
+        <summary>
+          <span class="idx">37</span>
+          <span class="tt">避开这几个运动，身高会偷偷猛涨！</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>烤地瓜卖红薯</i><b>ness 一天2小时强度算大吗 08-02 河北 回复</b></div>
+          <div class="r"><span>我们回的</span>一天2小时得看练什么、怎么练。3-5岁重点是把走跑跳爬滚玩够，6-8岁抓协调灵敏，9-12岁才加自重力量，不是所有孩子一个强度。我这边一个班不超过8人，先看跑跳和单脚站再排课，强度跟着动作走才靠谱，反正练过头不如练对路。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>小红薯6601B855</i><b>还好这次暑假班我们没选羽毛球和乒乓球 不然可要拍大腿 07-30 广西</b></div>
+          <div class="r"><span>我们回的</span>没急着上专项是对的。低龄先把跑跳平衡协调这些通用底子打稳，底子没打直接进专项，动作容易变形，练两个月就没兴趣了。我这边进馆先看跑跳和单脚站，按动作排课，一个班不超过8个孩子，反正底子稳了再上专项才不拍大腿。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>思琪麻麻在追高</i><b>运动后营养不足也会有影响的啊！看来光靠运动还不行，还得结合营养哦！ 08-03 广西</b></div>
+          <div class="r"><span>我们回的</span>你说得对，光练不够。不过身高幅度主要由遗传决定，睡眠营养影响也大，谁都没法承诺练多久长几厘米。能看得到的是动作能力，单脚站、落地、跑跳这些一个学期会有变化，把这些练好孩子爱动体质跟上，比盯身高数字实在。我这边不承诺保证长高，练什么怎么练都摆出来看。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a6b480f0000000006005e19?xsec_token=ABrugRIsSvTQHXUINAB9Y23s-w53XhugsHaDpAfXIP-JA=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="别放弃！想长高看这里">
+        <summary>
+          <span class="idx">38</span>
+          <span class="tt">别放弃！想长高看这里</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>阿钰</i><b>其实这些没什么大作用我全做过现在158，13岁 10-24 山东 回复</b></div>
+          <div class="r"><span>我们回的</span>全做过没长高其实不奇怪，拉伸跳跃这类动作本身不直接拔个子，能练的是跑跳、单脚站这些动作底子，身高主要看遗传、睡眠和营养，谁也没法保证练多久长几厘米。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>百香果加冰.</i><b>我感觉应该多运动和拉伸再吃个钙片就可以了我17了本来是172快173了可是需要的时间太久了一个月多 08-31 广西</b></div>
+          <div class="r"><span>我们回的</span>一个月多就盯着数字其实容易急，运动能看得到的是动作能力：单脚站从几秒到十几秒、落地膝盖不往里扣，这些一个学期会有变化，身高幅度还是遗传、睡眠和营养占大头，先看动作比盯数字实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>刘华</i><b>不要做的那里偶尔做行吗 08-27 浙江 回复</b></div>
+          <div class="r"><span>我们回的</span>先分清哪些是打底的：跑、跳、平衡、协调这些通用底子别省，纵向摸高和拉伸偶尔做问题不大，但别拿它替代日常活动量；真要判断，看孩子单脚站稳不稳、落地膝盖扣不扣，比清单做没做全靠谱。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a478817000000001503fd76?xsec_token=AB0ED9KbmTEebopACC-8tYbiQbO9VHWrIkD6JVXCHTd7c=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="#身高 #增高 #当代年轻人的身体现状">
+        <summary>
+          <span class="idx">39</span>
+          <span class="tt">#身高 #增高 #当代年轻人的身体现状</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>momo</i><b>我听过最夸张的，半年就长了八厘米，算上怀孕的话都长了十厘米了。好希望我也能长高 [呃R] 06-16 广东 55 回复</b></div>
+          <div class="r"><span>我们回的</span>半年八厘米这种数字，其实多数是把体态矫正和怀孕的水分一起算进去了，真靠运动一年稳长两三厘米就不错，先把跑跳和单脚站这种基础动作练稳比盯数字实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>SDaren</i><b>为什么高位下拉能长高呢（好奇） 06-01 浙江 81 回复</b></div>
+          <div class="r"><span>我们回的</span>高位下拉不是真把骨头拉长，是脊椎间隙被拉开一点、圆肩驼背回正，量出来才高那么一两厘米，久坐还会缩回去。小孩子其实先把跑跳和单脚站稳住，比吊杠实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>溺水</i><b>你运动了一段时间，脊柱会被拉伸，骨盆回正，脊柱正，而且这不是你不运动马上就会回落，你的肌肉又不是白练的 06-02 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>这话在理，肌肉不是白练的。不过小孩这块我更看单脚站能不能稳五秒、落地膝盖扣不扣，这两样稳了再谈拉伸和身高，顺序反了容易白费劲。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a17fd610000000008030367?xsec_token=ABjlWXrgomxPxlwnAfvZPjVl7xrqhWPZ3u3iFikuN3lcU=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="现在平衡车是不流行了吗，想给孩子报平衡车培训班，发现周边没有一家教这个的之前有开这个课程的，现在也不教了">
+        <summary>
+          <span class="idx">40</span>
+          <span class="tt">现在平衡车是不流行了吗，想给孩子报平衡车培训班，发现周边没有一家教这个的之前有开这个课程的，现在也不教了</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-06</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>终有月🌙</i><b>作者 我们这里不仅俱乐部少了，学费还贵了 真的场地还不专业，我都在犹豫要不要花这个钱了 2025-07-14 湖北 回复</b></div>
+          <div class="r"><span>我们回的</span>场地专不专业，你去看两样就行：地面和器械有没有软包，一个老师实际带几个孩子。一个老师带十几个，动作根本看不过来，练了也白练。我这边一个班不超过8个，进馆先看跑跳和单脚站再排课，不是所有孩子一套课练到底。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>终有月🌙</i><b>作者 回复 要吃要喝要哼哼 我可太需要生病少这条了，我家娃体质差，每年在医院至少要花万把块 2025-07-13 湖北 回复</b></div>
+          <div class="r"><span>我们回的</span>每年医院花万把块，这种焦虑我懂。体质差的孩子，我一般先看他跑跳和单脚站稳不稳，动作吃力往往说明基础协调没跟上，动起来费劲就更不爱动。先把平衡和协调补上，孩子爱动了，体质才跟得上。我这边进馆先看动作再排课，不承诺包治百病，但练什么摆在你面前看。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>每天养乐多</i><b>我给孩子报过平衡车。我告诉你找个体能课上体能课就行！然后让孩子骑，骑一个月左右，可以上动作，你扶着孩子前把！先从收脚练，然后单脚踩座椅！ 2025-07-18 河北</b></div>
+          <div class="r"><span>我们回的</span>这个思路对，先体能再专项。我再补一句：3-5岁体能课重点是把走跑跳爬滚玩够，敢动爱动；6-8岁才是协调灵敏敏感期，跳格、拍球、障碍跑见效最快。底子打稳了再上车，孩子学动作快，也不容易摔。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/68722dd50000000017034427?xsec_token=ABJXmTsKvKo5kwEm5lmiWcyxaWvg5-uc0F7-6_4eUAc5I=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="免费‼️佛山桥底儿童公园平衡车泵道遛娃滑板">
+        <summary>
+          <span class="idx">41</span>
+          <span class="tt">免费‼️佛山桥底儿童公园平衡车泵道遛娃滑板</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-06</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>蜜桃大美人🍑</i><b>戴上护具再下泵道吧，有时候看到这个泵道上血迹的，看着都疼 2024-12-07 广东</b></div>
+          <div class="r"><span>我们回的</span>护具确实得戴，不过泵道上摔得多半是孩子还不会用身体卸力，先看看他跑跳和单脚站稳不稳，再决定下不下泵道，比光戴护具更保险。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>时光与猫</i><b>太多人，家长要陪跑，我看过有小孩摔倒成口血！ 2025-03-18 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>人一多确实容易出事，这种担心很正常。我一般会先看孩子跑起来能不能说停就停、单脚站稳不稳，这两样不过关就先别挤泵道，练稳了再去玩才放心。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>周可爱带妈</i><b>太哇塞了、最爱平衡车 2024-12-05 广东</b></div>
+          <div class="r"><span>我们回的</span>平衡车玩得溜的孩子，多半跑跳和单脚站底子也不差，先把这个练稳，上车学得更快也更少摔。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6751829400000000080070ad?xsec_token=ABWeVnObHAXTtMxdZZjmhttm7ia5bolR-4P9hBKuW7mHk=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="有必要给两岁娃报平衡车课吗">
+        <summary>
+          <span class="idx">42</span>
+          <span class="tt">有必要给两岁娃报平衡车课吗</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-06</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>we</i><b>赞同，我家也是报了班，但没怎么去比赛，但身体协调性和体能真的杠杠的，特别腿部力量很强，现在园里跑步和单脚独立，用腿的都是前几名，游泳也比别人快半个身位，现在不用我敢着，自己都积极去上课了，现在朋友问我，我首推平衡车+体能 2025-04-12 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>单脚站稳不稳这个最实在，我在佛山这边看孩子也先看这个，能稳5秒和站不住，排课就不是一套东西。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>粉粉</i><b>一直在考虑一个问题，平衡车会影响弟弟发育吗？ 2025-04-08 广东 11</b></div>
+          <div class="r"><span>我们回的</span>这种顾虑我懂，我一般会先看动作：单脚站能不能稳5秒、落地膝盖内不内扣，这两样顺，骑行就是在练协调，不用太担心。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>脆皮大西瓜</i><b>孩子多大尝试的呢，我们都两岁10个月了，车子慢悠悠蹬两下就要下来 01-05 江苏 回复</b></div>
+          <div class="r"><span>我们回的</span>两岁多这样正常，先别急着上车，在家让他多走直线、单脚站几秒、双脚跳落地，这几样顺了再骑，平衡和胆量都跟上得快。我这边也是先看跑跳和单脚站再排课，底子有了车自然骑得稳。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/67d3c5b0000000000e006b6d?xsec_token=ABM-SbAR1yAgIrFOm_GBPN9oN2nmE1C27coAT9g8dG1ek=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="体能服我要爱你一辈子了!">
+        <summary>
+          <span class="idx">43</span>
+          <span class="tt">体能服我要爱你一辈子了!</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-04</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>星空</i><b>可是这个不是速干，湿了很重啊 09-01 广东</b></div>
+          <div class="r"><span>我们回的</span>湿了重是真的，棉的就这样。不过孩子练跑跳的时候，我更在意他出汗后动作会不会变形——衣服贴身上、迈不开腿，落地膝盖就容易内扣。我这边馆里给3-5岁孩子排课，先看跑跳和单脚站，衣服舒服不舒服家长自己摸得出来，动作有没有走样得有人看。同城的可以私信发段孩子跑跳视频，我先帮你看该从哪练起。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>哈利路秋秋哈呀呀</i><b>这个衣服真的没有外面人吹乎的那么好，体能训练时候出汗糊的前胸后背贴的死死的，都是湿的，排汗也不行 09-05 天津 回复</b></div>
+          <div class="r"><span>我们回的</span>排汗不行这事我信，棉的湿了就是糊身上。带孩子练也一样，衣服贴住了他就不爱动，动作越做越缩。我进馆先看孩子跑跳和单脚站，不是一上来就排课——3-5岁先把走跑跳爬玩够，6-8岁练协调灵敏，9-12岁才加自重力量，一个班不超过8个孩子，动作才看得过来。衣服是小事，动作有没有被看明白才是大事。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>相忘于江湖</i><b>我平常拿来当睡衣穿，夏天就当衣服穿，穿十几年了，有些屁股上都有洞了 08-30 江西 14 13</b></div>
+          <div class="r"><span>我们回的</span>穿十几年是真感情。不过当睡衣穿和运动穿是两回事，睡衣求软，运动求不碍事。孩子练跑跳也一样，我见过穿得挺舒服但落地膝盖往里扣的，家长光看衣服看不出来。我这边先看单脚站能不能稳5秒、原地跳落地膝盖有没有内扣，三个都吃力就先补平衡协调，再谈跑步跳绳。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a8865dc000000003703d912?xsec_token=AByl67rpef40dD6DWB49e48LJkuUFtVO9OOAUtA1X-EQ4=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="泳娃体能课穿搭～">
+        <summary>
+          <span class="idx">44</span>
+          <span class="tt">泳娃体能课穿搭～</span>
+          
+          <span class="meta">3 条 · 最近 2026-11-04</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>我是一诺呀</i><b>核心好稳啊 01-02 浙江</b></div>
+          <div class="r"><span>我们回的</span>核心稳不是天生的，是平衡和协调打底打出来的。在家就能看：单脚站能不能稳5秒，脚跟顶脚尖走直线会不会老歪出去，这两个都吃力，说明基础动作还没够。真要练，先补平衡再谈专项，顺序反了容易卡住。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>小以后啊小以后</i><b>这套体能课穿太合适了 01-02 浙江</b></div>
+          <div class="r"><span>我们回的</span>穿得对是加分，但体能课值不值，得看练的时候有没有人盯着动作。一个老师带十几个孩子那种，动作根本看不过来；真小班得看实际带班人数，一个班不超过8个才顾得上每个孩子跑跳落地对不对。装备是面子，动作是里子。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>小红薯6AD0DA72</i><b>孩子有拍短剧的想法吗 01-02 江苏 回复</b></div>
+          <div class="r"><span>我们回的</span>拍短剧也得孩子站得住、动得利索。先看三个动作：单脚站稳不稳5秒，原地跳落地膝盖有没有往里扣，走直线会不会老歪。三个都吃力，多半是基础动作没打够，先补平衡协调再谈别的，别急着上镜头。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69553063000000001f00b15a?xsec_token=ABLdjhEgIwTqDO122pO_ujs2-qAkOHKqYFufLMHT9KM_o=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="#兼职美术老师招聘 #佛山大沥兼职#佛山南海美术老师">
+        <summary>
+          <span class="idx">45</span>
+          <span class="tt">#兼职美术老师招聘 #佛山大沥兼职#佛山南海美术老师</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>Anti-clockwise🙀</i><b>还招人吗 10-28 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>问一句心里踏实点，我身边朋友当时也是这么一条条问过来的，对方说还招就赶紧把时间对上</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>問</i><b>找人吗 10-28 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>这种短问一句的最省事，对方回个‘找’你就接着往下聊</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6ad5c169000000000c00e76c?xsec_token=AB3eUVjui6AlOR9djOlNY9-3YNhFtyLbi7yDwD8ZKIayg=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="适合4-6岁宝宝学习的启蒙舞蹈哦">
+        <summary>
+          <span class="idx">46</span>
+          <span class="tt">适合4-6岁宝宝学习的启蒙舞蹈哦</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>只小牛牛呀</i><b>好棒，我可以带着儿子在家里跳一跳了，激发一下他的兴趣了 10-29 上海 回复</b></div>
+          <div class="r"><span>我们回的</span>在家带娃跳挺好的，先让他敢动爱动最重要。不过4-6岁这个阶段，跑跳、单脚站这些协调底子稳了，再学舞蹈动作会更顺，落地也不容易膝盖往里扣。我是做儿童体能的，平时就这么看孩子。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>爱画画的米粒老师</i><b>36的宝宝也想学 10-07 河南</b></div>
+          <div class="r"><span>我们回的</span>36的宝宝身体可不一定有4岁的软，我天天带小孩练平衡协调，自己上去单脚站都未必稳5秒。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6ac4ea90000000001a0298c6?xsec_token=ABdMjK7jFB3evYcniYBYT3a1h3ZvkNWq86-qrpE_h8x0A=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="世界公认三大长高动作，你都知道吗？">
+        <summary>
+          <span class="idx">47</span>
+          <span class="tt">世界公认三大长高动作，你都知道吗？</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>陳巳水</i><b>引体向上有用吗 08-16 湖南</b></div>
+          <div class="r"><span>我们回的</span>引体向上对肩背和核心是真有用，但孩子拉不动就先做悬垂，挂个十几秒也算练，别硬上次数。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>宥你真好</i><b>胯下击掌行吗？ 10-02 河北 回复</b></div>
+          <div class="r"><span>我们回的</span>胯下击掌行，练的是协调和抬腿，但落地要轻，膝盖别内扣，先慢做对再加速度。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/68b52937000000001d0348cf?xsec_token=AB9cUBi02iJebjPGhBrnzIz3QDvNUBpdFmj9vQXDlb-t4=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="三年时间从165cm长到191cm的我来了">
+        <summary>
+          <span class="idx">48</span>
+          <span class="tt">三年时间从165cm长到191cm的我来了</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>light</i><b>那女孩子 20 多的话，也是能长的对吗 05-29 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>二十多岁还能不能长，说白了得看骨骺线，光靠拉伸摸高真改不了多少，别把自己逼太紧。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>大栗子</i><b>这个更假 165长到191 09-05 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>165到191这种跨度，反正我是不太信光靠一套动作能办到的。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a18e2c0000000003700c513?xsec_token=ABoOgWs3DIZtiZEpfPX3ijY-6mfmoS7bs8tMEOG5M6Sx4=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="在校外培训机构上体能课的时候不小心骨折了">
+        <summary>
+          <span class="idx">49</span>
+          <span class="tt">在校外培训机构上体能课的时候不小心骨折了</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>Erin</i><b>如果不是场地的问题，不是老师安排的项目超过小朋友正常能力，就别找。另外，如果摔一下就骨折，可以检查下小朋友有没有缺钙。 06-27 四川</b></div>
+          <div class="r"><span>我们回的</span>你这条说得在理，场地和课程难度确实是分界线。我再补一个常被忽略的点：摔一下会不会骨折，除了钙，也看孩子落地时膝盖会不会往里扣、单脚站能不能稳5秒，这两个动作吃力的话，跑跳中缓冲就差，容易摔实。我们馆进馆先看跑跳和单脚站再排课，不是所有孩子一套课，就是先把落地和平衡补上。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>佛山千灯湖寰宇城体适能冠冠</i><b>先看场地软包和带课人数够不够，这两样不到位，摔了就不是偶然。孩子跑跳前有没有做单脚站这类动作筛查，比事后追责更该问。 刚刚 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>同在佛山，你说到点上了，单脚站稳不到5秒、落地膝盖内扣的孩子，跑跳项目真得先降难度。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a3f5885000000001602484b?xsec_token=ABZ6UFu6Q3J-F2BZM3yORQysifDeOq17SzhXPjfXxSG3k=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="游乐场里面摔伤">
+        <summary>
+          <span class="idx">50</span>
+          <span class="tt">游乐场里面摔伤</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>快乐小神仙</i><b>怎么会磕成这样子啊，好可怜。。这种不一般都是软包的吗？ 10-12 湖南</b></div>
+          <div class="r"><span>我们回的</span>软包不是有就行，柱子这种尖角处得看厚度和包边有没有做到位，太薄或者只包平面不包棱角，孩子一撞照样出事。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>快乐小神仙</i><b>确定软包厚度不够吗？你可以查一下相关的规定，如果不符合规定的话你可以把证据保留好，然后和商家沟通，看能不能争取医疗费全赔（但是我猜能难全赔哦）。摔成这样孩子真的可怜 10-12 湖南 回复</b></div>
+          <div class="r"><span>我们回的</span>留证据是对的，除了厚度还得看包边和固定方式，很多地方软包是贴上去的，一撞就翘边，棱角还是露着的。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6acc81c5000000001403bff7?xsec_token=ABCnpsRCRiag0D6s2YcD5omO23C84KYqh4jAfjx9aPbgI=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="篮球娃的第一次伤筋动骨">
+        <summary>
+          <span class="idx">51</span>
+          <span class="tt">篮球娃的第一次伤筋动骨</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>圆脸</i><b>我家13岁，练了5年，第一次被垫脚伤了韧带 真的觉得这个运动，好残酷危险 04-16 北京</b></div>
+          <div class="r"><span>我们回的</span>练了5年才第一次伤韧带，说明底子其实不差，这种被垫脚更多是意外。倒是可以借着养伤这段时间看看孩子单脚站稳不稳、落地膝盖会不会往里扣，这两个稳了再回球场，比硬扛着上更让人放心。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>俩娃他妈</i><b>筋膜枪是起什么作用的，还有你说的电疗 05-30 安徽</b></div>
+          <div class="r"><span>我们回的</span>筋膜枪是练完放松肌肉用的，电疗是受伤后康复科的手段，一个管日常、一个管伤后，别混着用。孩子用筋膜枪别对着骨头和关节打，顺着肌肉走就行，真伤到了还是先停训。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69e0d869000000002103941d?xsec_token=ABXwnOvQpK_KTrNYbzeKSN8KHPv81O_63RSL7FFw1BVtc=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="小区内带娃也要留意！妈妈好崩溃">
+        <summary>
+          <span class="idx">52</span>
+          <span class="tt">小区内带娃也要留意！妈妈好崩溃</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>球球姐姐</i><b>亲 现在恢复怎么样 还看得出来疤痕吗 我的宝宝昨天也摔额头了 缝的美容针 我好担心 4天前 甘肃</b></div>
+          <div class="r"><span>我们回的</span>这种担心太正常了，先别老盯着疤看。我家访时也常遇到爱摔的孩子，其实多半是平衡没打好底，在家先看单脚站能不能稳5秒、原地跳落地膝盖有没有往里扣，两个都吃力就先补平衡协调，比事后焦虑管用。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>紫琳在成长</i><b>我家的额头也是磕到了，心疼极了，好在现在不怎么明显了 2025-11-08 江苏 回复</b></div>
+          <div class="r"><span>我们回的</span>恢复得好就放心了。不过说实话，孩子老磕碰不全是看不住，很多是落地缓冲和平衡没练够。在家让他双脚原地跳，看落地膝盖内不内扣，再脚跟顶脚尖走直线，两个都歪就说明底子得补，别等下次再磕。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/68fb31d7000000000702254a?xsec_token=ABRmA_1k7uVcHG8ypeBYGbDv4CwMSL3JFjgS-HOrVJ1e4=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="原来运动真的能控骨龄！✅长高的关键不是猛动">
+        <summary>
+          <span class="idx">53</span>
+          <span class="tt">原来运动真的能控骨龄！✅长高的关键不是猛动</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>先吃一顿</i><b>如何长高被你说明白了 06-14 江西</b></div>
+          <div class="r"><span>我们回的</span>看懂这点就少走弯路了。不过说实话，身高幅度主要看遗传，睡眠营养也占大头，谁都没法承诺练多久长几厘米。能实实在在看到的是单脚站、落地、跑跳这些动作一个学期的变化，底子练好了孩子爱动体质跟上，比盯数字实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>花碳</i><b>这也是我的困惑，有用 06-13 四川</b></div>
+          <div class="r"><span>我们回的</span>有这种困惑太正常了，很多家长都卡在这。其实在家就能先看三个动作：单脚站稳不稳5秒、双脚跳落地膝盖有没有往里扣、脚跟顶脚尖走直线会不会老歪。三个都吃力，多半是基础动作没打够，先补平衡协调再谈专项，比瞎练强。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a2cbd4c00000000060349f6?xsec_token=ABGxjIq2iKfoHSvUM3H71yFXKPcivY4QjnNdfnkhWQ3yg=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="青春期练力量，会不会影响长高？">
+        <summary>
+          <span class="idx">54</span>
+          <span class="tt">青春期练力量，会不会影响长高？</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>Qinglinchen</i><b>已经坚持运动三个月 了虽然没变化什么，但继续就是了（也可能是动作不标准没有成效吧 07-12 马来西亚</b></div>
+          <div class="r"><span>我们回的</span>三个月没变化先别急着加量，可能是没盯对地方。在家看三个：单脚站能不能稳5秒、原地跳落地膝盖有没有往里扣、脚跟顶脚尖走直线会不会老歪出去。这三样有一个吃力，就是基础动作没打够，先把平衡协调补上再谈效果。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>蔬菜直供</i><b>请问一下你14岁身高多少了？是2012年的孩子吗？ 08-10 山西 回复</b></div>
+          <div class="r"><span>我们回的</span>想拿身高做参照太正常了，不过这个真比不出来，身高主要看遗传，睡眠营养也占大头，谁都没法拍胸脯说练多久长几厘米。真要盯，盯单脚站从几秒到十几秒、落地声音变小这些，比数字实在。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a537f83000000001101a784?xsec_token=ABX5iITDBgvxb65_8SzCYu94UBnoVvvU5RC06lXum5aDM=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="回家我妈见我第一句话就是怎么感觉变高了">
+        <summary>
+          <span class="idx">55</span>
+          <span class="tt">回家我妈见我第一句话就是怎么感觉变高了</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>云泽</i><b>请问大佬是怎么拉伸的，是练了很久吗，诚心想请教大佬具体的方法或者有什么视频推荐。 09-28 上海 回复</b></div>
+          <div class="r"><span>我们回的</span>别急着找拉伸视频，先单脚站5秒看看稳不稳，站不稳说明平衡协调没打底，光拉没用。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>z.</i><b>其实就是给体态练好了 我也是这样的 10-03 浙江 回复</b></div>
+          <div class="r"><span>我们回的</span>对，体态一正显高，但别只盯数字，看落地膝盖内不内扣、单脚站从几秒到十几秒更实在。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6ab8f0d20000000014002b59?xsec_token=AB-rd0xuxdaoH--7n5-DVTimF0PJ0QbBEswrrb4m6b2nU=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="5岁女儿跑酷1年，长高11cm背肌都练出来了！">
+        <summary>
+          <span class="idx">56</span>
+          <span class="tt">5岁女儿跑酷1年，长高11cm背肌都练出来了！</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>vincybbb</i><b>系边度学阿 08-18 广东</b></div>
+          <div class="r"><span>我们回的</span>找机构先看两点：一个老师实际带几个孩子，课程分不分龄。一个老师带十几个还说自己小班的，动作根本看不过来。我这边3-5岁、6-8岁、9-12岁分开练，一个班不超过8个。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>吖溜溜Bb</i><b>一周几节课？ 08-18 广东</b></div>
+          <div class="r"><span>我们回的</span>频率看孩子恢复，一周两三次够了。比起盯身高，我更看单脚站稳不稳、落地膝盖内不内扣，每两周拍段同样动作的视频对比，比凭感觉靠谱。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a8457ab00000000320207a1?xsec_token=AB1Nq4qObLsEzdO3gG35038D4TVM3tWzVhlyNg3h5SnV4=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="科学有效长高，这4个动作必须做。一年长高10㎝不是问题#有助于孩子长高的运动 #创作者中心 #创作灵感 #隆昌市创星体育 #隆昌少儿体适能 #10分钟运动howto">
+        <summary>
+          <span class="idx">57</span>
+          <span class="tt">科学有效长高，这4个动作必须做。一年长高10㎝不是问题#有助于孩子长高的运动 #创作者中心 #创作灵感 #隆昌市创星体育 #隆昌少儿体适能 #10分钟运动howto</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>点点</i><b>这些动作有一定道理，但</b></div>
+          <div class="r"><span>我们回的</span>这个说法确实得打个问号。运动对骨骼发育有好处，但身高幅度主要看遗传，睡眠营养也占大头，没人能承诺练多久长几厘米。我一般先看孩子动作：3岁左右能听懂指令就让他玩走跑跳爬，6-8岁抓协调灵敏，9-12岁才加平板支撑这类自重力量，一个学期单脚站、落地这些能力是肉眼可见地变。反正别盯数字，盯动作更实在。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>Sara</i><b>16岁，还能高吗 09-28 广东</b></div>
+          <div class="r"><span>我们回的</span>这种顾虑很正常。16岁还有没有空间，得看骨骺线闭没闭，这个岁数谁都给不了准数，说'保证'的反而要留心。反正能练的是动作本身，单脚站稳不稳、落地膝盖会不会内扣，这些练好了体态和运动表现都跟着上来。我这边看孩子也是先看动作再谈别的。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6ab5a8420000000015014d6e?xsec_token=AB1sOECDX4tmZnunLGe8ST9CEOr20auwa8P9WE1NTu-AU=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="九号平衡车避雷！骑了两天后悔死了">
+        <summary>
+          <span class="idx">58</span>
+          <span class="tt">九号平衡车避雷！骑了两天后悔死了</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-06</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>七朵的小金库</i><b>有没有可能它针对的是小孩的，我也在看平衡车。客服说mini的适合成人 2025-04-02 内蒙古</b></div>
+          <div class="r"><span>我们回的</span>给孩子挑这种车，先别急着看型号，让他单脚站能不能稳5秒、脚跟顶脚尖走直线歪不歪，这两样吃力的话骑什么都容易摔，先补平衡协调比换车管用。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>momo</i><b>plus也不好 上次给我震掉下来了拖鞋都卡脚踝上了 2025-01-18 安徽 回复</b></div>
+          <div class="r"><span>我们回的</span>被震下来这事，车是一方面，人的平衡反应跟不上也占一部分，平时多练单脚站和落地缓冲，遇到高低差身体能自己救回来，比只换减震好的车实在。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6765256c0000000013018d90?xsec_token=ABI1F4MTHHQ3BN3p7gxk-fhpkmxUcUK9p1e4aJR0uYNwk=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="儿童平衡车赛事该往哪走？">
+        <summary>
+          <span class="idx">59</span>
+          <span class="tt">儿童平衡车赛事该往哪走？</span>
+          
+          <span class="meta">2 条 · 最近 2026-11-06</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>兜兜-小灯泡</i><b>尽力就好！也有快乐骑行，看你初心和娃的坚持，他愿意，我们也尽力支持，边打比赛去新城市玩乐。坚持了会有自己收获，练的好的小朋友转型其他圈也打下了基础，个人体会，不喜勿喷 03-06 湖北 回复</b></div>
+          <div class="r"><span>我们回的</span>说得在理，练得好的孩子转其他项目确实有底子。不过平衡车练多了，单脚站和落地缓冲反而容易被忽略，我一般会让孩子先补一段基础动作，再谈转不转项。</div>
+        </div>
+        <div class="th">
+          <div class="c"><i>蜜桃大美人🍑</i><b>竞速就是费钱 幸好娃不喜欢 03-05 广东 回复</b></div>
+          <div class="r"><span>我们回的</span>同感，竞速那套装备和参赛确实烧钱。娃不喜欢反倒省心，先把跑跳平衡这些底子玩扎实，以后想玩什么项目都接得住，不用一上来就砸钱。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69a944cd000000002802309a?xsec_token=ABDtDqaVw1kGHaizwkqJzJmiruCjvgYPvRPloukP-AqIw=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="禅城少儿舞蹈室">
+        <summary>
+          <span class="idx">60</span>
+          <span class="tt">禅城少儿舞蹈室</span>
+          
+          <span class="meta">1 条 · 最近 2026-11-10</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>桔子</i><b>在哪 四岁能学吗 08-13 广东</b></div>
+          <div class="r"><span>我们回的</span>四岁能不能学，主要看孩子听不听得懂指令、愿不愿意跟着做动作，不看岁数。我们家孩子这个年纪也先练走跑跳这些基础，不上力量不追专项。我是做儿童体能的，进馆一般先看跑跳和单脚站再排课。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a796b360000000021021929?xsec_token=AB5S-fboCIN9FuLPzv0NB7DtCVsPNT61C9WJzrQSFP-48=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="孩子强身别盲目❌高强度运动真的要谨慎">
+        <summary>
+          <span class="idx">61</span>
+          <span class="tt">孩子强身别盲目❌高强度运动真的要谨慎</span>
+          
+          <span class="meta">1 条 · 最近 2026-11-09</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>*半颗糖*</i><b>我以前也觉着练越多越好，娃跳完老喊膝盖酸才反应过来，现在量减下来又加了块减震垫，保护膝盖最重要 10-19 山西 回复</b></div>
+          <div class="r"><span>我们回的</span>减量加垫子是对的，不过膝盖酸也得看看落地：双脚跳落地膝盖有没有往里扣，有的话先补平衡和协调，再谈跳多少。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6ace0fb6000000000a01c04a?xsec_token=AB4CZghXzrfC0Un1P5VCMkV60_z2yPhb6nJTabe_SXQQ0=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="避雷！悟形猿速运动馆大宁店！孩子跑酷骨折">
+        <summary>
+          <span class="idx">62</span>
+          <span class="tt">避雷！悟形猿速运动馆大宁店！孩子跑酷骨折</span>
+          
+          <span class="meta">1 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>momo</i><b>下课摔了，自担风险。对方如果第一时间安慰你，承担责任，是不是你就不要他们赔钱了？还是反而更要狠狠敲一笔？ 04-16 上海</b></div>
+          <div class="r"><span>我们回的</span>责任归责任，但选班时有个细节能提前避掉大半麻烦：看场地地面和器械有没有软包、有没有定期检查记录，再看教练遇到孩子摔倒会不会先看动作再判断。我这边进馆先看孩子跑跳和单脚站，按动作排课，一个班不超过8个孩子，教练才看得过来。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69e064ad000000002300787f?xsec_token=ABXwnOvQpK_KTrNYbzeKSN8DiaZklgernAKfq9K6bPQf4=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="孩子在校受伤必看！家长这样做。。。">
+        <summary>
+          <span class="idx">63</span>
+          <span class="tt">孩子在校受伤必看！家长这样做。。。</span>
+          
+          <span class="meta">1 条 · 最近 2026-11-08</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>小灵灵</i><b>昨天我小孩在学校走廊无缘无故被同学踢到隐私部位，阴茎流血，老师第一时间通知家长带娃去医院就医已做缝合处理，对方家长也一起到医院也主动缴费，后续该怎么办 09-09 广东</b></div>
+          <div class="r"><span>我们回的</span>佛山这边碰到这种情况，先把病历、诊断证明、缴费单子全留好，缝合记录也算证据，后续怎么谈都得靠它。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/685281c70000000017031e50?xsec_token=ABajekPBBbx6upbA6OTExy1bYk0EWgOA3wxikNkq8SdGw=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="两年从 163 窜到 188我的  7 天循环长高训练">
+        <summary>
+          <span class="idx">64</span>
+          <span class="tt">两年从 163 窜到 188我的  7 天循环长高训练</span>
+          
+          <span class="meta">1 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>大眼睛</i><b>我们家就是爱吃零食和垃圾食品，现骨龄快超三岁了，身高很矮，现在只能逼着他运动，跟着你这个试试。 08-07 湖北 回复</b></div>
+          <div class="r"><span>我们回的</span>骨龄超了更别急着硬逼跳绳摸高，先看孩子跑跳和单脚站稳不稳，动作没打底，逼着上量容易变形还伤膝盖。在家先看三个：单脚站能不能稳 5 秒、双脚跳落地膝盖有没有内扣、脚跟顶脚尖走直线会不会老歪出去，三个都吃力就先补平衡协调。反正先看动作再排课，比逼着练靠谱。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6a7554510000000032020ba4?xsec_token=ABCVQkgqr-DeL8_t3xYHYGF9Z69Hx6qsmfbGQm1XMiE6U=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="7岁女孩追高训练">
+        <summary>
+          <span class="idx">65</span>
+          <span class="tt">7岁女孩追高训练</span>
+          
+          <span class="meta">1 条 · 最近 2026-11-07</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>静</i><b>深圳哪里都可以吗，费用多少 04-14 广东</b></div>
+          <div class="r"><span>我们回的</span>费用各馆差挺多，先看带班人数更实在，一个老师带十几个孩子那种，动作根本看不过来。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/69db644b0000000023011ef2?xsec_token=ABjGYDH-B2CrXsIozsAsw1q0_ZjFLQeM1g_-v1lHcl5S0=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <details class="note"  data-t="平衡车，从入门到精通的练习顺序">
+        <summary>
+          <span class="idx">66</span>
+          <span class="tt">平衡车，从入门到精通的练习顺序</span>
+          
+          <span class="meta">1 条 · 最近 2026-11-06</span>
+        </summary>
+        <div class="body">
+          
+        <div class="th">
+          <div class="c"><i>小面包学古诗</i><b>五周八，平衡车还没玩过，去机构说平衡不好，有必要买平衡车吗，还是说买自行车 01-30 浙江</b></div>
+          <div class="r"><span>我们回的</span>五周八被说平衡不好，我一般先看单脚站能不能稳5秒、原地跳落地膝盖会不会内扣，这两个比买什么车更该先看。平衡车练的是滑行平衡，自行车带脚踏发力完全两码事，先补跑跳和协调再上车会顺很多，我这边就是先看动作再决定练什么。</div>
+        </div>
+          <a class="go" href="https://www.xiaohongshu.com/explore/6790e18c000000002602ffab?xsec_token=ABP1EDqDVnoTQR2NFquKEFJ_QPQ5ZO2S60LzjIx71hYMs=&amp;xsec_source=pc_search&amp;source=web_search_result_note" target="_blank" rel="noreferrer">打开这篇笔记</a>
+        </div>
+      </details>
+      <p class="empty" id="empty" style="display:none">没搜到，换个词试试。</p>
+  </div>
+</div>
+<script>
+  var q = document.getElementById('q');
+  var notes = [].slice.call(document.querySelectorAll('.note'));
+  var empty = document.getElementById('empty');
+  q.addEventListener('input', function () {
+    var v = q.value.trim().toLowerCase();
+    var shown = 0;
+    notes.forEach(function (el) {
+      var hit = !v || (el.getAttribute('data-t') || '').toLowerCase().indexOf(v) >= 0;
+      el.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    });
+    empty.style.display = shown ? 'none' : '';
+  });
+</script>
+</body>
+</html>

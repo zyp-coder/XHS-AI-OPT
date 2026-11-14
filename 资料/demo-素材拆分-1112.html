@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>素材分组 demo · 切片台 / 素材库 × 材料包 / 案例库</title>
+<style>
+  :root{
+    --brand:#b23b3b; --ink:#2f3540; --mute:#8a929e; --line:#e8eaee;
+    --cream:#fff9ee; --cream-line:#ecdfc3; --cream-ink:#8a6d3b; --cream-ink-2:#7a5a1e;
+    --bg:#f5f6f8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 20px 60px}
+  .hdr{display:flex;align-items:baseline;gap:10px;margin:6px 0 4px}
+  .hdr .crumb{font-size:12px;color:var(--mute)}
+  .hdr h1{font-size:19px;margin:0}
+  .rule{margin:6px 0 14px;font-size:12px;color:#6b7280;background:#fff;border:1px dashed var(--line);border-radius:9px;padding:8px 11px}
+  .rule b{color:var(--brand)}
+  .tabs{display:flex;gap:6px;margin:0 0 14px}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 13px;font-size:13px;font-weight:700;color:#5b6472;cursor:pointer}
+  .tab.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .panel{display:none}
+  .panel.on{display:block}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 12px}
+  .sec-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin:0 0 10px}
+  .sec-h .sub{font-weight:400;font-size:11.5px;color:var(--mute)}
+  .sec-h .sp{flex:1}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;color:#4a5260;cursor:pointer}
+  .btn:hover{border-color:#d5d9e0;background:#fafbfc}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.sm{padding:4px 9px;font-size:11.5px}
+  .btn.ghost{background:transparent;color:var(--mute);font-weight:400}
+  .mini{width:24px;height:24px;line-height:1;border-radius:50%;border:1px solid var(--line);background:#fff;color:#9aa1ab;cursor:pointer;font-size:14px}
+  .packbox{border:1px solid var(--cream-line);background:linear-gradient(#fffdf8,#fff9ee);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+  .packhead{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--cream-ink);margin:0 0 10px}
+  .packhead b{font-size:13px;color:var(--cream-ink-2)}
+  .packhead .sp{flex:1}
+  .slots{display:flex;flex-direction:column;gap:8px}
+  .slots.dense{gap:7px}
+  .slot{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #efe6d3;border-radius:10px;padding:8px 12px;min-width:0;flex-wrap:wrap}
+  .slot.empty{border-style:dashed;background:#fffdf8}
+  .slot .ic{flex:none;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff}
+  .slot.empty .ic{opacity:.42}
+  .slot .tx{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;line-height:1.5}
+  .slot .ty{font-size:13px;font-weight:700;color:#7a5a1e;flex:none}
+  .slot .nm{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;min-width:0}
+  .slot .miss{font-size:11px;color:#b06a5b}
+  .slot .mt{font-size:11px;color:#9aa1ab}
+  .slot .acts{display:flex;gap:4px;flex:none;margin-left:auto}
+  .slot.add{border:1px dashed #d9c9a5;background:transparent;justify-content:center;color:#a08a5f;font-size:12px;font-weight:700;cursor:pointer}
+  .slot.add:hover{background:#fffdf5}
+  .addform{display:none;gap:6px;align-items:center;margin-top:9px}
+  .addform.on{display:flex}
+  .addform input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px}
+  .note{font-size:11px;color:#9aa1ab;line-height:1.7;margin:9px 0 0}
+  .filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:700;color:#5b6472;cursor:pointer}
+  .chip.on{background:#fdf2f2;border-color:#e7bcbc;color:var(--brand)}
+  .day{border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 10px;overflow:hidden}
+  .day .h{padding:11px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+  .day .h:hover{background:#fbfcfd}
+  .day .d{font-size:14px;font-weight:800;letter-spacing:.3px}
+  .day .tag{font-size:10.5px;font-weight:700;color:var(--brand);background:#fdf2f2;border-radius:999px;padding:1px 8px}
+  .day .n{font-size:11.5px;color:var(--mute)}
+  .day .sp{flex:1}
+  .day .car{color:#9aa1ab;font-size:11px;transition:transform .15s}
+  .day.open .car{transform:rotate(90deg)}
+  .day .body{display:none;border-top:1px solid var(--line);padding:12px 14px;background:#fcfcfd}
+  .day.open .body{display:block}
+  .clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:9px}
+  .clip{border:1px solid var(--line);border-radius:10px;background:#fff;padding:9px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+  .clip .top{display:flex;align-items:center;gap:7px}
+  .clip .nm{flex:1;min-width:0;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .clip .du{font-size:10.5px;color:var(--mute);flex:none}
+  .clip .meta{display:flex;flex-wrap:wrap;gap:5px}
+  .tg{font-size:10px;font-weight:700;border-radius:999px;padding:1px 7px;background:#f3f5f8;color:#68707d}
+  .tg.work{background:#eef6ef;color:#2f7a45}
+  .tg.place{background:#eef2fa;color:#2f4f8a}
+  .tg.me{background:#fdeeee;color:#b23b3b}
+  .tg.door{background:#fdf5e3;color:#8a6516}
+  .tg.pend{background:#f7f7f9;color:#9aa1ab}
+  .used{font-size:10.5px;color:#9aa1ab}
+  .clip .acts{display:flex;gap:5px;flex-wrap:wrap}
+  .photoRow{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px dashed #d9dce2;border-radius:12px;background:#fafbfc;color:#68707d;font-size:12px;margin:0 0 10px}
+  .photoRow b{color:var(--ink)}
+  .batch{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:9px 12px;margin:0 0 8px;font-size:12.5px;flex-wrap:wrap}
+  .batch b{font-size:13px}
+  .batch .sp{flex:1}
+  .batch .st{font-size:11px;color:var(--mute)}
+  .mask{position:fixed;inset:0;background:rgba(20,24,31,.38);display:none;align-items:flex-start;justify-content:center;padding:56px 16px;z-index:50}
+  .mask.on{display:flex}
+  .modal{width:min(640px,100%);max-height:78vh;overflow:auto;background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.18)}
+  .modal h3{margin:0 0 6px;font-size:15px}
+  .modal .sub{font-size:11.5px;color:var(--mute);margin:0 0 10px;line-height:1.7}
+  .cand{display:flex;align-items:center;gap:9px;padding:8px 10px;margin:5px 0;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer}
+  .cand:hover{border-color:#d8dde5;background:#fcfcfd}
+  .cand .ic{flex:none;width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:#f6f7f9;font-size:13px}
+  .cand .tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.45}
+  .cand .nm{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cand .ds{font-size:10.5px;color:var(--mute)}
+  .cand .go{flex:none;font-size:11px;font-weight:700;color:var(--brand)}
+  .modal .end{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2f3540;color:#fff;font-size:12px;padding:8px 14px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:80vw}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(-4px)}
+  .why{margin-top:16px;font-size:11.5px;color:#8a929e;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 13px;line-height:1.8}
+  .why b{color:#5b6472}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr"><span class="crumb">发笔记 · 素材</span><h1>素材</h1></div>
+  <div class="rule">两个页面，<b>同一份料、同一种分法</b>：<b>材料包</b>＝每篇都带的那几段；<b>案例库</b>＝这一天的现场活动，按天放。切片台管切和归，素材库管挑和看。</div>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="bench">✂ 切片台</button>
+    <button class="tab" data-tab="lib">📚 素材库</button>
+  </nav>
+
+  <!-- 切片台 -->
+  <section class="panel on" id="p-bench">
+    <div class="packbox">
+      <div class="packhead">
+        <span>🔒</span><b>材料包</b>
+        <span>每篇案例都带这几段；能换、能移出，这个包改不了名也删不掉。</span>
+        <span class="sp"></span>
+        <span class="cnt" style="font-weight:700;color:#7a5a1e"></span>
+      </div>
+      <div class="slots dense" data-slots="bench"></div>
+      <div class="addform" data-addform="bench">
+        <input placeholder="这一格叫什么？比如「团队照 / 资质证明」" maxlength="12">
+        <button class="btn primary sm" data-addok="bench">加进来</button>
+        <button class="btn sm" data-addcancel="bench">取消</button>
+      </div>
+      <p class="note">点「放一段」从案例库挑一段；「传新视频」直接切进这一行。换掉或点 ×，原来那段退回它那天，料不丢。</p>
+    </div>
+
+    <div class="card">
+      <div class="sec-h">🗂 案例库 <span class="sub">按天放：导入原片 → 切开 → 落进当天的夹</span><span class="sp"></span>
+        <button class="btn sm" data-npl="folders">📁 文件夹</button>
+        <button class="btn primary sm" data-import="1">⬆ 导入这一批</button></div>
+      <div data-batches="1"></div>
+      <p class="note">切开的新料默认落「今天」这一天；要当每篇都带的料，去上面材料包点「放一段」，或在素材库里从卡片上点「放进材料包」。</p>
+    </div>
+  </section>
+
+  <!-- 素材库 -->
+  <section class="panel" id="p-lib">
+    <div class="packbox">
+      <div class="packhead">
+        <span>🔒</span><b>材料包</b>
+        <span>跟切片台顶上那几行是同一份；这里也能换。</span>
+        <span class="sp"></span>
+        <span class="cnt" style="font-weight:700;color:#7a5a1e"></span>
+      </div>
+      <div class="slots" data-slots="lib"></div>
+      <div class="addform" data-addform="lib">
+        <input placeholder="这一格叫什么？比如「团队照 / 资质证明」" maxlength="12">
+        <button class="btn primary sm" data-addok="lib">加进来</button>
+        <button class="btn sm" data-addcancel="lib">取消</button>
+      </div>
+      <p class="note">每篇案例都带这几段。从案例库挑一段换进来，换掉或移出的退回它那天，料不丢。</p>
+    </div>
+
+    <div class="card" style="padding:10px 14px">
+      <div class="sec-h">🗂 案例库 <span class="sub">按天看：点开哪天摊开哪天的段</span><span class="sp"></span>
+        <button class="btn sm" data-npl="reclass">✏️ 改归类</button>
+        <button class="btn sm" data-npl="ledger">📊 素材账</button>
+        <button class="btn sm ghost" data-npl="old">🗄 旧数据</button></div>
+      <div class="filters" data-filters="1"></div>
+      <div class="note" style="margin:0">「放进材料包」＝把这段放进顶上对应的那一行；原来那天就少这一段，点 × 能退回去。类型只做标签和筛选，不再单独排一块。</div>
+    </div>
+    <div data-days="1"></div>
+    <div class="photoRow"><span>🖼</span><div><b>AI 补的画面 · 11 张</b>　按需生成的静图，不占某一天，单独放这一行</div></div>
+  </section>
+
+  <div class="why">
+    <b>为什么这么分：</b>原来素材库顶上一排写着「我本人 / 我的场地 / 干活的事」，问「这段拍的是什么」；底下一排文件夹问「这段放在哪」——两套并列还重名。
+    现在两页都只按「放哪」分两块——<b>材料包</b>（每篇都带）和<b>案例库</b>（按天）；「拍的是什么」只做卡片上的小标签和「按类型找」的筛选。
+  </div>
+</div>
+
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── 真数据（这个号的真实名字和段数） ── */
+const days = [
+  { date: '11-12', today: true, clips: [
+    { n: '场馆2-1·01', dur: 3, cat: '待分类', used: 0 },
+    { n: '1·01', dur: 9, cat: '待分类', used: 0 },
+  ]},
+  { date: '11-01', clips: [
+    { n: '室内体能训练室·数人在室内，左侧玻璃门附近有人走', dur: 17, cat: '到店指引', used: 5 },
+    { n: '室内体适能训练辅助小孩', dur: 14, cat: '我本人', used: 4 },
+    { n: '室内平衡木辅助活动片段', dur: 9, cat: '现场', used: 3 },
+    { n: '室内儿童体能训练的辅助训练过程', dur: 12, cat: '现场', used: 2 },
+    { n: '儿童体能训练馆内的爬行训练', dur: 11, cat: '现场', used: 2 },
+    { n: '儿童体能训练室辅助儿童练单杠', dur: 17, cat: '我本人', used: 1 },
+    { n: '室内儿童体能区的人物动作', dur: 14, cat: '场馆', used: 1 },
+    { n: '儿童体能训练室·小男孩站在地面，成年男子扶着蓝色', dur: 19, cat: '现场', used: 0 },
+  ]},
+  { date: '11-10', clips: [] },
+];
+const slots = [
+  { key: 'me',    label: '我本人',   hint: '正脸 / 背影 / 手 / 侧面',   icon: '🙋', color: '#E8413C', clip: null },
+  { key: 'scene', label: '现场',     hint: '干活的过程 / 操作 / 服务实拍', icon: '🎬', color: '#2F7A45', clip: null },
+  { key: 'place', label: '场馆',     hint: '教室 / 门面 / 场地看一圈',    icon: '🏠', color: '#3B62A8', clip: null },
+  { key: 'door',  label: '到店指引', hint: '门头 / 怎么走 / 停车电梯',    icon: '🚪', color: '#B4611F', clip: null },
+];
+const cats = ['全部', '我本人', '现场', '场馆', '到店指引', '待分类'];
+let filter = '全部';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let toastAt = 0;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastAt); toastAt = setTimeout(() => t.classList.remove('on'), 2600);
+}
+function allClips() {
+  const out = [];
+  for (const d of days) for (const c of d.clips) out.push({ ...c, from: d.date });
+  return out;
+}
+function catClass(cat) {
+  if (cat === '我本人') return 'me';
+  if (cat === '现场') return 'work';
+  if (cat === '场馆') return 'place';
+  if (cat === '到店指引') return 'door';
+  if (cat === '待分类') return 'pend';
+  return '';
+}
+function durText(sec) { return Math.max(1, Math.round(sec)) + ' 秒'; }
+
+/* ── 材料包（两个页签共用同一份数据） ── */
+function renderSlots(variant) {
+  const box = document.querySelector('[data-slots="' + variant + '"]');
+  if (!box) return;
+  box.innerHTML = slots.map((s, i) => {
+    if (!s.clip) {
+      return '<div class="slot empty">' +
+        '<span class="ic" style="background:' + s.color + '">' + s.icon + '</span>' +
+        '<span class="tx"><span class="ty">' + esc(s.label) + '</span><span class="miss">还没放 · 成片会缺这段</span><span class="mt">' + esc(s.hint) + '</span></span>' +
+        '<span class="acts"><button class="btn sm" data-swap="' + i + '">放一段</button>' +
+          (variant === 'bench' ? '<button class="btn sm ghost" data-newclip="' + i + '">传新视频</button>' : '') + '</span></div>';
+    }
+    return '<div class="slot">' +
+      '<span class="ic" style="background:' + s.color + '">' + s.icon + '</span>' +
+      '<span class="tx"><span class="ty">' + esc(s.label) + '</span><span class="nm" title="' + esc(s.clip.n) + '">' + esc(s.clip.n) + '</span>' +
+      '<span class="mt">' + durText(s.clip.dur) + ' · 来自「' + esc(s.clip.from) + '」 · 用过 ' + s.clip.used + ' 次</span></span>' +
+      '<span class="acts"><button class="btn sm" data-swap="' + i + '">换</button><button class="mini" data-clear="' + i + '" title="移出（退回它那天）">×</button></span></div>';
+  }).join('') + '<div class="slot add" data-addslot="' + variant + '">＋ 加一格</div>';
+  box.querySelectorAll('[data-swap]').forEach(b => b.onclick = () => openPicker(+b.dataset.swap));
+  box.querySelectorAll('[data-newclip]').forEach(b => b.onclick = () => toast('demo：选原片导入，切开直接落进这一格（也留一份在当天？按「搬进」算）'));
+  box.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => {
+    const s = slots[+b.dataset.clear];
+    if (!s.clip) return;
+    days.find(d => d.date === s.clip.from)?.clips.push({ n: s.clip.n, dur: s.clip.dur, cat: s.clip.cat, used: s.clip.used });
+    toast('已移出「' + s.label + '」——这段退回「' + s.clip.from + '」');
+    s.clip = null; renderAll();
+  });
+  box.querySelector('[data-addslot]').onclick = () => {
+    document.querySelector('[data-addform="' + variant + '"]').classList.add('on');
+    document.querySelector('[data-addform="' + variant + '"] input').focus();
+  };
+  $$('.cnt').forEach(el => el.textContent = slots.filter(s => s.clip).length + '/' + slots.length + ' 格已放');
+}
+function openPicker(slotIdx) {
+  const slot = slots[slotIdx];
+  const cands = allClips().filter(c => !slots.some(s => s.clip && s.clip.n === c.n));
+  const rows = cands.length ? cands.map(c =>
+    '<div class="cand" data-pick="' + esc(c.n) + '" data-from="' + esc(c.from) + '">' +
+      '<span class="ic">' + slot.icon + '</span>' +
+      '<span class="tx"><span class="nm">' + esc(c.n) + '</span><span class="ds">' + durText(c.dur) + ' · 来自「' + esc(c.from) + '」 · ' + esc(c.cat) + ' · 用过 ' + c.used + ' 次</span></span>' +
+      '<span class="go">选它</span></div>').join('')
+    : '<div class="note">案例库里没有可挑的段了——先导入一批、切开再回来。</div>';
+  showModal('<h3>为「' + esc(slot.label) + '」放一段</h3>' +
+    '<p class="sub">从案例库里挑一段：放进来以后每篇都带；原来那天就少这一段，点 × 能退回去。</p>' + rows +
+    '<div class="end"><button class="btn" data-close="1">取消</button></div>');
+  $('#modal').querySelectorAll('[data-pick]').forEach(el => el.onclick = () => {
+    const name = el.dataset.pick, from = el.dataset.from;
+    const day = days.find(d => d.date === from);
+    const i = day.clips.findIndex(c => c.n === name);
+    const c = day.clips[i];
+    const had = !!slot.clip;
+    if (slot.clip) days.find(d => d.date === slot.clip.from)?.clips.push({ n: slot.clip.n, dur: slot.clip.dur, cat: slot.clip.cat, used: slot.clip.used });
+    slot.clip = { n: c.n, dur: c.dur, cat: c.cat, used: c.used, from };
+    day.clips.splice(i, 1);
+    closeModal(); renderAll();
+    toast(had ? '「' + slot.label + '」换成这段了；原来那段退回它那天' : '「' + slot.label + '」放上了这段；原来那天就少这一段');
+  });
+}
+$$('[data-addok]').forEach(b => b.onclick = () => {
+  const form = b.closest('.addform');
+  const nm = (form.querySelector('input').value || '').trim();
+  if (!nm) { toast('先给这一格起个名字'); return; }
+  if (slots.some(s => s.label === nm)) { toast('已经有一格叫「' + nm + '」了'); return; }
+  slots.push({ key: 'x' + slots.length, label: nm, hint: '自己加的，每篇都带', icon: '➕', color: '#8a6d3b', clip: null });
+  form.querySelector('input').value = ''; form.classList.remove('on');
+  renderAll(); toast('加了一格「' + nm + '」——以后每篇都带上');
+});
+$$('[data-addcancel]').forEach(b => b.onclick = () => b.closest('.addform').classList.remove('on'));
+
+/* ── 切片台：按天的批次 ── */
+function renderBatches() {
+  const box = $('[data-batches]');
+  const done = { '11-01': 8 };
+  box.innerHTML = days.map(d => {
+    const total = d.clips.length + (done[d.date] || 0);
+    const cut = done[d.date] || 0;
+    const ongoing = d.today && d.clips.every(c => c.cat === '待分类');
+    return '<div class="batch">' +
+      '<b>' + esc(d.date) + '</b>' + (d.today ? '<span class="tag" style="font-size:10.5px;color:#b23b3b;background:#fdf2f2;border-radius:999px;padding:1px 8px;font-weight:700">今天</span>' : '') +
+      '<span class="st">' + total + ' 条原片 · ' + (cut ? '已切 ' + cut + '/' + total : '还没切') + '</span>' +
+      '<span class="sp"></span>' +
+      '<button class="btn sm" data-cut="' + esc(d.date) + '">' + (cut ? '重切' : '开始切') + '</button>' +
+      '<button class="btn sm ghost" data-open="' + esc(d.date) + '">看这天切好的 →</button>' +
+      '</div>';
+  }).join('');
+  box.querySelectorAll('[data-cut]').forEach(b => b.onclick = () => toast('demo：开始切「' + b.dataset.cut + '」这一批'));
+  box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
+    document.querySelector('[data-tab="lib"]').click();
+    setTimeout(() => { const row = document.querySelector('[data-date="' + b.dataset.open + '"]'); if (row) { row.classList.add('open'); row.scrollIntoView({ block: 'center' }); } }, 60);
+  });
+}
+
+/* ── 素材库：按天 + 筛选 ── */
+function renderFilters() {
+  const box = $('[data-filters]');
+  box.innerHTML = cats.map(c => '<button class="chip' + (filter === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + c + '</button>').join('') +
+    '<span style="flex:1"></span><button class="btn ghost sm" data-clearfilter="1">清空筛选</button>';
+  box.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { filter = b.dataset.cat; renderAll(); });
+  box.querySelector('[data-clearfilter]').onclick = () => { filter = '全部'; renderAll(); };
+}
+function renderDays() {
+  const box = $('[data-days]');
+  box.innerHTML = days.map((d, di) => {
+    const list = d.clips.filter(c => filter === '全部' || c.cat === filter);
+    return '<div class="day' + (d.today ? ' open' : '') + '" data-date="' + esc(d.date) + '" data-day="' + di + '">' +
+      '<div class="h"><span class="car">▶</span><span class="d">' + esc(d.date) + '</span>' +
+        (d.today ? '<span class="tag">今天</span>' : '') +
+        '<span class="n">' + d.clips.length + ' 段</span><span class="sp"></span>' +
+        '<button class="btn sm" data-import="1">＋ 补这一天的</button></div>' +
+      '<div class="body">' + (d.clips.length
+        ? (list.length ? '<div class="clips">' + list.map(c => clipCard(c, d.date)).join('') + '</div>'
+          : '<div class="note">这一天没有「' + esc(filter) + '」的段</div>')
+        : '<div class="note">这一天还没有料——导入后切开默认就落在这</div>') + '</div></div>';
+  }).join('');
+  box.querySelectorAll('.day .h').forEach(h => h.onclick = (e) => {
+    if (e.target.closest('[data-import]')) { toast('demo：补一天的导入'); return; }
+    h.parentElement.classList.toggle('open');
+  });
+  box.querySelectorAll('[data-topack]').forEach(b => b.onclick = () => openSlotChooser(b.dataset.topack, b.dataset.day));
+}
+function clipCard(c, date) {
+  return '<div class="clip">' +
+    '<div class="top"><span class="nm" title="' + esc(c.n) + '">' + esc(c.n) + '</span><span class="du">' + durText(c.dur) + '</span></div>' +
+    '<div class="meta"><span class="tg ' + catClass(c.cat) + '">' + esc(c.cat) + '</span><span class="used">用过 ' + c.used + ' 次</span></div>' +
+    '<div class="acts"><button class="btn sm" data-topack="' + esc(c.n) + '" data-day="' + esc(date) + '">放进材料包</button>' +
+      '<button class="btn sm ghost" data-edit="1">✎ 改一下</button>' +
+      '<button class="btn sm ghost" data-del="1">🗑</button></div></div>';
+}
+function openSlotChooser(name, date) {
+  const rows = slots.map((s, i) =>
+    '<div class="cand" data-slot="' + i + '"><span class="ic">' + s.icon + '</span>' +
+      '<span class="tx"><span class="nm">' + esc(s.label) + '</span><span class="ds">' + (s.clip ? '现在放着「' + esc(s.clip.n) + '」，会被换掉' : '空着 · ' + esc(s.hint)) + '</span></span>' +
+      '<span class="go">放这里</span></div>').join('');
+  showModal('<h3>「' + esc(name) + '」放进材料包哪一格？</h3>' +
+    '<p class="sub">放进来以后每篇都带这段；原来「' + esc(date) + '」那天就少这一段，点 × 能退回去。</p>' + rows +
+    '<div class="end"><button class="btn" data-close="1">取消</button></div>');
+  $('#modal').querySelectorAll('[data-slot]').forEach(el => el.onclick = () => {
+    const i = +el.dataset.slot, slot = slots[i];
+    const day = days.find(d => d.date === date);
+    const idx = day.clips.findIndex(c => c.n === name);
+    const c = day.clips[idx];
+    if (slot.clip) days.find(d => d.date === slot.clip.from)?.clips.push({ n: slot.clip.n, dur: slot.clip.dur, cat: slot.clip.cat, used: slot.clip.used });
+    slot.clip = { n: c.n, dur: c.dur, cat: c.cat, used: c.used, from: date };
+    day.clips.splice(idx, 1);
+    closeModal(); renderAll();
+    toast('「' + name + '」已放进「' + slot.label + '」');
+  });
+}
+
+function showModal(html) {
+  $('#modal').innerHTML = html; $('#mask').classList.add('on');
+  $('#modal').querySelectorAll('[data-close]').forEach(b => b.onclick = closeModal);
+}
+function closeModal() { $('#mask').classList.remove('on'); }
+$('#mask').onclick = (e) => { if (e.target.id === 'mask') closeModal(); };
+$$('.tab').forEach(t => t.onclick = () => {
+  $$('.tab').forEach(x => x.classList.remove('on'));
+  t.classList.add('on');
+  $$('.panel').forEach(p => p.classList.remove('on'));
+  $('#p-' + t.dataset.tab).classList.add('on');
+});
+
+function renderAll() { renderSlots('bench'); renderSlots('lib'); renderBatches(); renderFilters(); renderDays(); }
+renderAll();
+</script>
+</body>
+</html>

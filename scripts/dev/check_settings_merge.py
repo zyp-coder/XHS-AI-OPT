@@ -434,24 +434,6 @@ with tempfile.TemporaryDirectory(prefix='xhs-merge-') as profile, sync_playwrigh
         assert after and after != before, '顶栏切换没生效：%s → %s' % (before, after)
         print('PASS 顶栏下拉可切换：%s → %s' % (before, after))
 
-        # 9) 向导页（首次设置）也能起来：独立页面，走 lib 的服务商表
-        wiz = ctx.new_page()
-        wiz.on('pageerror', lambda e: ERRORS.append('wizard: ' + str(e)[:200]))
-        wiz.goto(sw.url.replace('background.js', 'wizard.html'))
-        wiz.wait_for_selector('#apiModel option', state='attached', timeout=15000)  # 向导逻辑在 IIFE 里，只从 DOM 验
-        w = wiz.evaluate('''() => ({
-            providers: typeof PROVIDER_CONFIG === 'object' ? Object.keys(PROVIDER_CONFIG).length : -1,
-            kbs: typeof KB_CATEGORIES === 'object' ? KB_CATEGORIES.length : -1,
-            prov: document.getElementById('apiProvider').value,
-            models: Array.from(document.getElementById('apiModel').options).map(o => o.value),
-            base: document.getElementById('customBaseUrl').value,
-        })''')
-        assert w['providers'] >= 10 and w['kbs'] == 8, '向导页没拿到共享表: %s' % w
-        assert w['prov'] == 'deepseek' and w['models'] == ['deepseek-v4-flash', 'deepseek-v4-pro'], '向导页模型联动不对: %s' % w
-        assert w['base'] == 'https://api.deepseek.com/v1', '向导页 BaseURL 没按共享表反填: %s' % w['base']
-        print('PASS 向导页：共享表 + 自动识别 %s + 模型 %s' % (w['prov'], w['models']))
-        wiz.close()
-
         # 10) 独立设置页（options_page 那条路）：2 个租户时应保留「切换」按钮（内嵌才收）
         solo = ctx.new_page()
         solo.on('pageerror', lambda e: ERRORS.append('settings-solo: ' + str(e)[:200]))

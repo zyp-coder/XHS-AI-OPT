@@ -1,15 +1,15 @@
 @echo off
 chcp 936 >nul
 setlocal
-title 小红书助手 · 执行器 开机自启
+title 客满来 · 执行器 开机自启
 set "DST=%~dp0"
 if "%DST:~-1%"=="\" set "DST=%DST:~0,-1%"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
-set "LNK=%STARTUP%\小红书助手-执行器.vbs"
+set "LNK=%STARTUP%\客满来-执行器.vbs"
 set "BASE=%LOCALAPPDATA%\XhsHand"
 
 echo.
-echo   小红书助手 · 执行器   设「开机自启」
+echo   客满来 · 执行器   设「开机自启」
 echo   ------------------------------------
 echo.
 echo   它做什么：在系统的「启动」里放一张小卡片，每次开机自己检查一遍、

@@ -125,7 +125,7 @@ function persist() {
  *      （连 _crypt_salt_v1 盐一起克隆——加密数据才解得开）。
  *    ★ 后台副本按请求路由：bg 每次读写 storage.local 时用 bookBagFor(当前账号) 决定落哪本；
  *      没有请求上下文（启动初始化 / 种子 / 维护）时落模板。
- *    ★ 单个小账本内部仍是老结构（config/tenants/note_plan… 全在里面），扩展代码一个字不用改。 ── */
+ *    ★ 单个小账本内部仍是老结构（config/note_plan… 全在里面），扩展代码一个字不用改。 ── */
 const META_KEYS = new Set(['accounts', 'sessions', 'books', 'signup_ips', 'demo_quota', 'demo_budget', 'blobs', 'blobs_h',
   /* v8 起：执行器通道的名册层（挂在根上，别被当成"0 号用户旧账"搬进模板） */
   'exec_hands', 'exec_cmds', 'exec_log', 'exec_killed', 'exec_reports',
@@ -930,7 +930,7 @@ async function visionProbe(force) {
   }
   if (!force && _visionProbe.at && _visionProbe.model === env.visionModel && Date.now() - _visionProbe.at < (_visionProbe.active ? 10 * 60 * 1000 : 60 * 1000)) return _visionProbe;
   if (budgetUsed() >= dailyCap()) {
-    _visionProbe = { at: Date.now(), model: env.visionModel, keyReady: true, active: false, code: 'budget', error: '今天的服务器 AI 总预算用完了', hint: '明天再试，或到「设置 → AI 模型配置」填自己的 Key' };
+    _visionProbe = { at: Date.now(), model: env.visionModel, keyReady: true, active: false, code: 'budget', error: '今天的服务器 AI 总预算用完了', hint: '明天再试' };
     return _visionProbe;
   }
   /* 重试已经收在 visionChatOnce 里（网络/超时试三次），这里只探一次、如实定性。 */
@@ -968,6 +968,22 @@ function visionTagPool(pool) {
   const arr = Array.isArray(pool) ? pool.map(x => String(x || '').trim()).filter(Boolean) : [];
   return Array.from(new Set(arr)).slice(0, 40);
 }
+/* 素材库四个大类怎么跟画面挂上（2026-11-09 老板定的）——只讲画面特征，不碰行业，
+   行业词一个都不写：账号换行业，这套照样用。 */
+const VISION_CATS = [
+  { n: '我本人',     k: 'me',    d: '画面主体是账号本人——正脸、背影、手、侧面，露不露脸都算' },
+  { n: '我现场的场景', k: 'place', d: '场地环境、门面、器材、窗外、成品摆出来；案例封面取这一类的第一帧' },
+  { n: '干活的事',   k: 'work',  d: '正在上手干活的过程：施工、上课、制作、操作、收拾' },
+  { n: '到店指引',   k: 'door',  d: '门头招牌、怎么走、停车 / 电梯、进门那一路；案例末段用它' },
+];
+function visionCatBrief(pool) {
+  const hit = VISION_CATS.filter(c => pool.indexOf(c.n) >= 0);
+  return hit.length ? hit.map(c => c.n + '＝' + c.d).join('；') : '';
+}
+function visionCatKey(name) {
+  const c = VISION_CATS.find(x => x.n === String(name || '').trim());
+  return c ? c.k : '';
+}
 const AI_GRAINS = {
   coarse: { label: '粗', min: 20, target: 25 },
   mid: { label: '中', min: 10, target: 15 },
@@ -990,6 +1006,17 @@ function visionPick(items, key) {
   let best = '', n = -1;
   cnt.forEach((v, k) => { if (v > n) { n = v; best = k; } });
   return best;
+}
+/* 模型有时把提示词里的「在哪：/动作：」照抄进正文，段名里会多出一个标签前缀——入库前摘掉 */
+function visionCleanText(s, max) {
+  let t = String(s || '').replace(/[\r\n]+/g, ' ').trim();
+  t = t.replace(/^(?:画面)?(?:在哪|位置|地点|场地|场景)\s*[:：]\s*/, '')
+    .replace(/^(?:动作|做什么|在做什么)\s*[:：]\s*/, '')
+    .replace(/^(?:阶段|做到哪一步|进度)\s*[:：]\s*/, '')
+    .replace(/^画面是\s*[:：]?\s*/, '')
+    .replace(/^[“"'《]+|[”"'》]+$/g, '')
+    .trim();
+  return max ? t.slice(0, max) : t;
 }
 function visionSummary(items, pool, seq) {
   const scene = visionPick(items, 'scene');
@@ -1033,12 +1060,12 @@ async function visionGroups(env, beats, dur, prof, pool) {
     '｜动作：' + (b.action || '不明') + '｜阶段：' + (b.stage || '不明') + (b.tags.length ? '｜标签：' + b.tags.join('/') : '')).join('\n');
   const sys = '你在整理一条实拍视频的分段。只按看到的内容整理，不猜人名、身份、品牌，不评价好坏。严格只回 JSON。';
   const text = '你在整理一条实拍视频的分段。下面按时间顺序列出每一小段画面的描述（编号从 0 开始）。\n' +
-    '请把讲同一件事、同一工序、同一区域的连续小段接成一大段；不要因为换动作、换工具、换角度、走近走远就断开。\n' +
-    '只有换房间 / 区域、施工阶段明显变了、镜头对准完全不同的主体，才断开。宁可少切，不要切碎。\n' +
+    '请把讲同一件事、同一处地方的连续小段接成一大段；不要因为换动作、换工具、换角度、走近走远就断开。\n' +
+    '只有换场地 / 区域、做事阶段明显变了、镜头对准完全不同的主体，才断开。宁可少切，不要切碎。\n' +
     '这条视频总长 ' + dur + ' 秒；按「' + prof.label + '」的目标，大约每段 ' + prof.target + ' 秒、最多 ' + prof.maxN + ' 段，每段最短约 ' + prof.minLen + ' 秒。\n' +
     '下面共 ' + beats.length + ' 条，必须每一条都覆盖到、不重不漏、前后相接（第一组从 0 开始，最后一组到 ' + (beats.length - 1) + ' 结束）。\n\n' +
-    lines + '\n\n只回 JSON：{"groups":[{"from":0,"to":7,"name":"这一段叫什么（≤24字）","desc":"一句看得见的说明（≤80字）","tag":"从标签池挑0或1个"}]}\n' +
-    '标签只能从这些里挑：' + (pool.join('、') || '（不给标签）') + '。';
+    lines + '\n\n只回 JSON：{"groups":[{"from":0,"to":7,"name":"这一段叫什么（≤24字）","desc":"一句看得见的说明（≤80字）","tag":"从给定大类里挑0或1个，拿不准空着"}]}\n' +
+    '大类只能从这些里挑：' + (visionCatBrief(pool) || (pool.join('、') || '（不给大类）')) + '。';
   const read = (r) => {
     const j = visionJson(r.content);
     const arr = j && Array.isArray(j.groups) ? j.groups : null;
@@ -1139,10 +1166,11 @@ async function visionSegments(env, data) {
   let okN = 0, lastErr = null;
   for (const bt of batches) {
     const lines = bt.frames.map((f, i) => '第' + (i + 1) + '张：t=' + f.t.toFixed(1) + '秒').join('\n');
-    const sys = '你在看一条实拍视频的连续画面（家装施工或体能课）。只写画面里看得见的东西：房间/区域、谁在做什么动作、施工到哪一步。你这一步只记录内容，不决定怎么分段。不猜人名、身份、品牌，不评价好坏。严格只回 JSON。';
+    const sys = '你在看一条实拍视频的连续画面。只写画面里看得见的东西：在哪、谁在做什么动作、手上做到哪一步。你这一步只记录内容，不决定怎么分段；同时按给定的几个大类给每一帧挑最贴的一个（拿不准就空着，不硬塞）。不猜人名、身份、品牌，不评价好坏。严格只回 JSON。';
     const user = '按顺序看这 ' + bt.frames.length + ' 张画面，已知整条视频长 ' + dur + ' 秒。\n' + lines +
-      '\n\n请回：{"frames":[{"i":0,"scene":"客厅/卫生间/操场…","action":"画面里谁在做什么","stage":"施工到哪一步，看不见就空","tag":"从给定标签里挑0或1个"}],...每张都要},"changes":[内容明显变化的帧序号（从0开始）...]}\n' +
-      '规则：changes 只标这三种——换房间 / 区域、施工阶段明显变了、镜头对准完全不同的主体；同一房间换动作、换工具、换个角度、走近走远都不要标。拿不准就不标。第 1 张只是承接上一批，不要标。标签只能从这些里挑：' + (pool.join('、') || '（不给标签）') + '。';
+      '\n\n请回：{"frames":[{"i":0,"scene":"在哪：场地 / 区域 / 门口","action":"画面里谁在做什么","stage":"做到哪一步，看不见就空","tag":"从给定大类里挑0或1个"}],...每张都要},"changes":[内容明显变化的帧序号（从0开始）...]}\n' +
+      '规则：changes 只标这三种——换场地 / 区域、做事阶段明显变了、镜头对准完全不同的主体；同一处换动作、换工具、换个角度、走近走远都不要标。拿不准就不标。第 1 张只是承接上一批，不要标。' +
+      '大类只能从这些里挑：' + (visionCatBrief(pool) || (pool.join('、') || '（不给大类）')) + '。';
     try {
       const r = await visionChatOnce(env, { system: sys, text: user, images: bt.frames.map(f => ({ url: f.img })), maxTokens: 1000, temperature: 0.1 });
       const j = visionJson(r.content);
@@ -1152,9 +1180,9 @@ async function visionSegments(env, data) {
         const li = Number(x && x.i);
         if (!(li >= 0 && li < bt.frames.length)) return;
         labels.set(bt.start + li, {
-          scene: String((x && x.scene) || '').trim().slice(0, 20),
-          action: String((x && x.action) || '').trim().slice(0, 30),
-          stage: String((x && x.stage) || '').trim().slice(0, 30),
+          scene: visionCleanText(x && x.scene, 20),
+          action: visionCleanText(x && x.action, 30),
+          stage: visionCleanText(x && x.stage, 30),
           tag: String((x && x.tag) || '').trim().slice(0, 20),
         });
       });
@@ -1236,13 +1264,17 @@ async function visionSegments(env, data) {
     }
   }
   groups = visionEnforce(groups, beats, prof, pool);
-  const segs = groups.map((g, i) => ({
-    a: Math.round(g.a * 10) / 10,
-    b: Math.round(g.b * 10) / 10,
-    name: String(g.name || '').trim().slice(0, 24) || ('第 ' + (i + 1) + ' 段'),
-    tags: (g.tags || []).slice(0, 2),
-    desc: String(g.desc || '').trim().slice(0, 80) || '这一段画面里看不到明确内容',
-  })).filter(s => s.b - s.a > 0.05);
+  const segs = groups.map((g, i) => {
+    const cat = String((g.tags || [])[0] || '').trim();
+    return {
+      a: Math.round(g.a * 10) / 10,
+      b: Math.round(g.b * 10) / 10,
+      name: String(g.name || '').trim().slice(0, 24) || ('第 ' + (i + 1) + ' 段'),
+      tags: cat ? [cat] : [],
+      mcat: visionCatKey(cat),
+      desc: String(g.desc || '').trim().slice(0, 80) || '这一段画面里看不到明确内容',
+    };
+  }).filter(s => s.b - s.a > 0.05);
   if (!segs.length) throw new Error('AI 没分出可用的段');
   return {
     ok: true, model: env.visionModel, grain: prof.key, segments: segs,
@@ -1262,8 +1294,8 @@ async function visionLabels(env, data) {
     const part = segs.slice(start, start + 8);
     const text = '这是同一集合里 ' + part.length + ' 段素材的关键帧，顺序如下：\n' +
       part.map((s, i) => '第' + (i + 1) + '张 id=' + s.id + '（' + (Number(s.a) || 0) + '–' + (Number(s.b) || 0) + '秒）').join('\n') +
-      '\n\n逐张认，只回 JSON：{"items":[{"id":"原样抄","scene":"这一张在哪个房间 / 区域（≤6字，例：客厅、卫生间、门店门口、操场）","name":"这一段叫什么（房间/区域+动作或施工阶段，≤16字）","tag":"从标签池挑1个","desc":"一句看得见的说明（房间+谁在做什么/施工到哪一步，≤50字）"}]}\n' +
-      '标签只能从这些里挑：' + (pool.join('、') || '（不给标签）') + '。不猜人名/身份/品牌，不评价好坏。';
+      '\n\n逐张认，只回 JSON：{"items":[{"id":"原样抄","scene":"这一张在哪：场地 / 区域 / 门口 / 路面（≤6字）","name":"这一段叫什么（在哪 + 在做什么，≤16字）","tag":"从给定大类里挑1个，拿不准空着","desc":"一句看得见的说明（在哪 + 谁在做什么，≤50字）"}]}\n' +
+      '大类只能从这些里挑：' + (visionCatBrief(pool) || (pool.join('、') || '（不给大类）')) + '。不猜人名/身份/品牌，不评价好坏。';
     try {
       const r = await visionChatOnce(env, { text, images: part.map(s => ({ url: String(s.img) })), maxTokens: 900, temperature: 0.1 });
       const j = visionJson(r.content);
@@ -1277,10 +1309,11 @@ async function visionLabels(env, data) {
         if (!tag && Array.isArray(s.hints)) tag = String(s.hints.find(t => pool.indexOf(String(t)) >= 0) || '');
         items.push({
           id: String(s.id), ok: true,
-          scene: String(hit.scene || '').trim().slice(0, 8),
-          name: String(hit.name || '').trim().slice(0, 24),
+          scene: visionCleanText(hit.scene, 8),
+          name: visionCleanText(hit.name, 24),
           tags: tag ? [tag] : [],
-          desc: String(hit.desc || '').trim().slice(0, 80),
+          mcat: visionCatKey(tag),
+          desc: visionCleanText(hit.desc, 80),
         });
       });
     } catch (e) {
@@ -1377,7 +1410,7 @@ async function runCaseArticleAction(body, req) {
   const lines = segs.map((s, i) => (i + 1) + '. ' + (s.name || '') + '：' + (s.desc || '') + (s.tags.length ? '（标签：' + s.tags.join('、') + '）' : '')).join('\n');
   try {
     const r = await textChatOnce({
-      system: '你是小红书家装/施工案例的写手。只写正文，不写标题，不加话题标签，不用 Markdown，不用编号。只用给出的每段说明里的信息，不编数字、不编人名、不编品牌、不评价好坏。按拍摄顺序写，像带顾客走一遍现场；自然分段，口语一点，不要“首先/其次/最后”这种套话。',
+      system: '你是小红书案例笔记的写手，行业以「集合」和「背景」里给的为准，不预设行业。只写正文，不写标题，不加话题标签，不用 Markdown，不用编号。只用给出的每段说明里的信息，不编数字、不编人名、不编品牌、不评价好坏。按拍摄顺序写，像带人从头走一遍；自然分段，口语一点，不要“首先/其次/最后”这种套话。',
       user: '集合：' + colName + '\n背景：' + (brief || '（没写）') + '\n按这个顺序写一条案例正文：\n' + lines + '\n\n直接给正文，别解释，别加引号。',
       maxTokens: 1200, temperature: 0.65,
     });
@@ -1388,6 +1421,470 @@ async function runCaseArticleAction(body, req) {
     return { ok: true, text, chars: text.length };
   } catch (e) {
     return { ok: false, code: 'gen-failed', error: '案例正文没写出来：' + String((e && e.message) || e) };
+  }
+}
+/* 案例一条龙（2026-11-10 老板定）：勾完段，AI 一次给标题＋按段分的口播＋正文。
+   讲法固定四块——场馆 → 本人（顺口说哪个场）→ 今天干了什么／谁表现怎么样 → 到店就一句招呼；
+   每行不超过这段画面的字数上限（跟出片字幕同一把尺），不编人数/名字/效果。 */
+/* 案例一条龙（2026-11-10 v2 老板定）：勾完段 → 只出三块「引言 / 内容 / 到店」。
+   引言和到店按账号资料现拼（一般不用改）；内容由 AI 把各段画面说明融成一段故事。
+   合并正文＝三块连起来，发帖和片子都用它；视频按每句真实朗读时长切镜。 */
+async function runCaseScriptAction(body, req) {
+  const acc = resolveAccount(req);
+  if (!acc) return { ok: false, error: '先领个号（或登录）就能用了', demo: 'need-account' };
+  const data = (body && body.data) || {};
+  const segs = (Array.isArray(data.segments) ? data.segments : [])
+    .map(s => ({
+      cat: String((s && s.cat) || '').trim().slice(0, 12),
+      catName: String((s && s.catName) || '').trim().slice(0, 16),
+      name: String((s && s.name) || '').trim().slice(0, 40),
+      desc: String((s && s.desc) || '').trim().slice(0, 160),
+      tags: Array.isArray(s && s.tags) ? s.tags.map(x => String(x || '').trim()).filter(Boolean).slice(0, 4) : [],
+      secs: Math.max(1, Math.min(60, Number(s && s.secs) || 0)),
+    }))
+    .filter(s => s.name || s.desc)
+    .slice(0, 30);
+  if (!segs.length) return { ok: false, error: '还没挑段——先勾几段素材' };
+  if (budgetUsed() >= dailyCap()) return { ok: false, code: 'budget', error: '今天的服务器 AI 总预算用完了（每天上限 ' + dailyCap() + ' 次）——明天再试' };
+  const info = acc.kind === 'demo' ? null : textQuotaInfo(store, acc, quotaUsed(acc.id));
+  if (info && info.left <= 0) return { ok: false, code: 'quota', error: textQuotaBlockedText(acc, info) };
+  const colName = String(data.colName || '').trim().slice(0, 40) || '今天干的活';
+  const instruct = String(data.instruct || '').trim().slice(0, 200);
+  const prev = (data.current && typeof data.current === 'object') ? data.current : null;
+  const clean = (x) => String(x == null ? '' : x).replace(/^["“「『]+|["”」』]+$/g, '').trim();
+  const prevContent = clean(prev && prev.content).slice(0, 400);
+  const again = String(data.mode || '') === 'again' || !!prevContent;
+  /* 最近几篇的正文（客户端从笔记档案带过来）：小名、开头句式、同一种案例别反复用 */
+  const recentTexts = (Array.isArray(data.recentTexts) ? data.recentTexts : [])
+    .map(x => clean(x).replace(/\s*\n+\s*/g, '').slice(0, 200))
+    .filter(Boolean).slice(0, 3);
+  const recentLine = recentTexts.length
+    ? '最近写过的几篇（换孩子、换开头、换讲法——这些小名、开头句式、用过的案例别再用）：\n' +
+      recentTexts.map((t, i) => (i + 1) + '. ' + t).join('\n')
+    : '';
+
+  /* 人设／位置：开场"我是谁、做了多少年、这是我们的场馆"、到店"店在哪儿"都从账号资料读 */
+  let cfg = {};
+  try {
+    const bag = bookBagFor(acc.id);
+    cfg = (bag && bag.config && typeof bag.config === 'object') ? bag.config : {};
+  } catch (_) {}
+  const persona = (cfg.persona && typeof cfg.persona === 'object') ? cfg.persona : {};
+  let pText = String(persona.text || '').trim();
+  if (!pText && persona.card && typeof persona.card === 'object') {
+    pText = [persona.card.identity, persona.card.proof, persona.card.stance, persona.card.catchphrase]
+      .map(x => String(x || '').trim()).filter(Boolean).join('；');
+  }
+  if (!pText) pText = String(persona.bio || '').trim();
+  const cty = (cfg.myCity && typeof cfg.myCity === 'object') ? cfg.myCity : {};
+  const locParts = [cty.city, cty.district, cty.poi].map(x => String(x || '').trim()).filter(Boolean);
+  const loc = locParts.join(' · ');
+  const locShort = String(cty.district || cty.city || '').trim();
+  const storeName = String(cty.poi || acc.name || '').trim();
+  /* 店地址跟着人设页那个「怎么写」：完整 / 只到街道 / 正文不写（2026-11-12 老板要：到店那段直接说店名和位置） */
+  const addrFull = String(cty.address || '').trim();
+  const addrShort = String(cty.addressShort || '').trim();
+  const addrMode = String(cty.addressMode || 'full');
+  const addrSay = addrMode === 'none' ? '' : (addrMode === 'street' ? (addrShort || addrFull) : addrFull);
+
+  const cleanLine = (x) => String(x == null ? '' : x).replace(/^["“「『]+|["”」』]+$/g, '').replace(/\s+/g, ' ').trim();
+  /* 超长的别硬砍在半个词上：先找上限内最后一个标点收住，实在没有再硬截 */
+  const fit = (s, n) => {
+    s = String(s || '').trim();
+    if (s.length <= n) return s;
+    const head = s.slice(0, n);
+    const cut = (head.match(/^[\s\S]*[，,、。；;！!？?]/) || [''])[0].replace(/[，,、。；;！!？?]+$/, '').trim();
+    return cut.length >= Math.max(6, Math.round(n * 0.6)) ? cut : head.replace(/[，,、。；;！!？?]+$/, '').trim();
+  };
+  /* 正文超字数不留在半句上：先收在句号处（宁可少讲一句），没有句号就收在一个完整短句后补句号 */
+  const fitEnd = (s, n) => {
+    s = String(s || '').trim();
+    if (s.length <= n) return s;
+    const head = s.slice(0, n);
+    const sentCut = (head.match(/^[\s\S]*[。！？!?]/) || [''])[0].replace(/[。！？!?]+$/, '').trim();
+    if (sentCut.length >= Math.max(8, Math.round(n * 0.55))) return sentCut;
+    const cut = (head.match(/^[\s\S]*[，,、；;]/) || [''])[0].replace(/[，,、；;。！？!?]+$/, '').trim();
+    if (cut.length >= Math.max(6, Math.round(n * 0.4))) return cut + '。';
+    return head.replace(/[，,、；;。！？!?]+$/, '').trim();
+  };
+  const splitSent = (s) => String(s || '').split(/(?<=[。！？!?；;])/).map(x => x.trim()).filter(Boolean);
+
+  const introIdx = segs.map((s, i) => (s.cat === 'place' || s.cat === 'me') ? i : -1).filter(i => i >= 0);
+  const workIdx = segs.map((s, i) => (s.cat !== 'place' && s.cat !== 'me' && s.cat !== 'door') ? i : -1).filter(i => i >= 0);
+  const doorIdx = segs.map((s, i) => s.cat === 'door' ? i : -1).filter(i => i >= 0);
+  const placeSecs = introIdx.reduce((n, i) => n + (segs[i].cat === 'place' ? segs[i].secs : 0), 0);
+  const meTailSecs = introIdx.reduce((n, i) => n + (segs[i].cat === 'me' ? Math.min(segs[i].secs, 2) : 0), 0);
+  const introSecs = placeSecs > 0 ? placeSecs + meTailSecs : introIdx.reduce((n, i) => n + segs[i].secs, 0);
+  const doorSecs = doorIdx.reduce((n, i) => n + segs[i].secs, 0);
+  const workSecs = workIdx.reduce((n, i) => n + segs[i].secs, 0);
+  const introMax = Math.max(26, Math.min(48, Math.round(introSecs * 4.4) || 30));
+  /* 写法：编号与客户端 NPC_CASE_STYLES 对齐；没传就听这个号的默认写法，再没有＝课后汇报 */
+  const CASE_STYLE = {
+    report: { name: '课后汇报', mult: 4.5 },
+    single: { name: '单动作拆解', mult: 4.4 },
+    qa: { name: '家长问答', mult: 4.4 },
+    diary: { name: '现场日记', mult: 5.1 },
+    contrast: { name: '前后对比', mult: 4.4 },
+    quote: { name: '家长口吻转述', mult: 4.6 },
+    checklist: { name: '报班前三条提醒', mult: 4.8 },
+    reverse: { name: '结果倒叙', mult: 4.4 },
+    roll: { name: '挨个孩子一句', mult: 5.0 },
+    myth: { name: '常见误区纠错', mult: 4.6 },
+    detail: { name: '两三个画面两个细节', mult: 4.4 },
+  };
+  const prod = (cfg.product && typeof cfg.product === 'object') ? cfg.product : {};
+  const styleKey = CASE_STYLE[String(data.style || '')] ? String(data.style)
+    : (CASE_STYLE[String(prod.caseStyle || '')] ? String(prod.caseStyle) : 'report');
+  const contentMax = Math.max(16, Math.min(260, Math.round((workSecs || 12) * CASE_STYLE[styleKey].mult)));
+  /* 到店那句要给店名＋地址留位置：上限至少容得下整句模板，别把地址砍成半截 */
+  const doorMaxBase = Math.max(14, Math.min(30, Math.round(doorSecs * 3.2) || 16));
+
+  /* 引言／到店：模板现拼；上一版老板改过就沿用他的字，不重写 */
+  const years = (pText.match(/[一二三四五六七八九十百零两\d]+\s*年/) || [''])[0].replace(/\s+/g, '');
+  const locSay = String(locShort || '').replace(/[区县]$/, '');
+  const who = storeName || String(acc.name || '').trim() || '这家店的老板';
+  const yrClause = years ? ('，在' + (locSay || '这儿') + '做了' + years) : (locSay ? ('，在' + locSay) : '');
+  const intro = fit(clean(prev && prev.intro) || ('大家好，我是' + who + yrClause + '，这就是我们的场馆'), introMax);
+  const doorLoc = [locShort, addrSay].filter(Boolean).join('，');
+  const doorPoi = String(cty.poi || '').trim();     // 店名只认门店名，不拿账号名冒充
+  const doorText = (doorPoi && doorLoc) ? ('附近的朋友来看看，' + doorPoi + '在' + doorLoc)
+    : (doorPoi ? ('附近的朋友来看看，我们店叫' + doorPoi)
+      : (doorLoc ? ('附近的朋友来看看，店在' + doorLoc) : '附近的朋友来看看，来店里坐坐'));
+  const doorMax = Math.max(doorMaxBase, Math.min(64, doorText.length));
+  const door = fit(clean(prev && prev.door) || doorText, doorMax);
+
+  const whoLine = '账号：' + String(acc.name || '').trim() + (storeName && storeName !== String(acc.name || '') ? '（店：' + storeName + '）' : '') + (loc ? '；位置：' + loc : '');
+  const personLine = pText ? '人设里的身份和口气（照这个写，不许变成顾客/路人，也不报履历流水账）：' + pText.slice(0, 600) : '';
+  /* 人设硬要求（2026-11-12 老板定）：每一篇正文都要听出「我」是谁、什么态度、怎么说——不再只当口气参考 */
+  const pcard = (persona.card && typeof persona.card === 'object') ? persona.card : {};
+  const pBits = [
+    String(pcard.identity || '').trim() ? '身份：' + String(pcard.identity).trim() : '',
+    String(pcard.stance || '').trim() ? '态度：' + String(pcard.stance).trim() : '',
+    String(pcard.catchphrase || '').trim() ? '常挂嘴边的一句：' + String(pcard.catchphrase).trim() : '',
+  ].filter(Boolean).join('；');
+  const personaLock = (personLine || pBits)
+    ? ['【每一篇都必须带上「我」】' + (pBits ? pBits + '。' : '') +
+      '正文里至少有一句能听出我是谁、我是什么态度：用顺口的方式说（比如「我带体能八年」「我不说包会」），别整段自我介绍、别报履历流水账。',
+      '这句每次换着说法：最近几篇里已经出现过的身份句、口号、口头禅，这次别原样搬，换个说法或者改讲我的态度和做法。',
+      '就算在转述家长或孩子的话，说话的一直是「我」，不许整篇变成家长、顾客的口气。',
+      '交 JSON 时把正文里那句能听出「我」的话原样抄进 persona 字段（4~20 字）。'].join('\n')
+    : '';
+  /* 人设那句「常说的」「我是谁」最近刚原样用过 → 明令这一篇不许照搬（2026-11-12 实测：只写「换着说法」模型不听） */
+  const banPhrases = [];
+  if (recentTexts.length) {
+    const cands = [
+      String(pcard.catchphrase || ''), String(pcard.identity || ''), String(pcard.stance || ''),
+      ...String(persona.text || '').split(/[。！？\n]+/).map(x => x.trim()).filter(x => x.length >= 6 && x.length <= 24),
+    ];
+    cands.forEach(p => {
+      [p, p.split(/[，,；;]/)[0]].forEach(seg => {
+        const s = String(seg || '').trim();
+        if (s.length >= 4 && !banPhrases.includes(s) && recentTexts.some(t => t.includes(s))) banPhrases.push(s);
+      });
+    });
+  }
+  const banLine = banPhrases.length
+    ? '下面这几句最近几篇刚原样用过，这一篇一个字都别照搬——意思可以留，换个说法讲，或者这次干脆只讲我的做法：' +
+      banPhrases.slice(0, 5).map(x => '「' + x + '」').join('、')
+    : '';
+  const sps = Array.isArray(cfg.product && cfg.product.sellPoints) ? cfg.product.sellPoints : [];
+  const sellLine = sps.length ? ('这个号的卖点（挑 1~2 条最贴的用，按意思重说，别照抄）：\n' +
+    sps.slice(0, 6).map(x => '- ' + String((x && x.title) || '').trim() + '：' + String((x && x.content) || '').trim().slice(0, 90)).join('\n')) : '';
+  /* 写稿禁忌与孩子称呼：设置页「✍ 写稿禁忌」一栏管这两项。
+     字段不存在＝没配过 → 用默认六条＋小名开；空数组＝老板明确清空 → 不做禁忌。 */
+  const DEFAULT_TABOO = [
+    '不保证长高',
+    '不保证体质达标、体测满分',
+    '不说“几节课包会”',
+    '不说“一个班固定几个人”，改说“小班”“人不多”',
+    '不说“比别家强”，不贬低同行',
+    '不替家长下医疗判断',
+  ];
+  const tabooList = Array.isArray(prod.tabooList)
+    ? prod.tabooList.map(x => String(x || '').trim()).filter(Boolean).slice(0, 20)
+    : DEFAULT_TABOO;
+  const kidNick = prod.kidNickname !== false;
+  /* 班额那条还在不在：决定「孩子们今天的状态」能不能报具体人数 */
+  const classTaboo = tabooList.some(x => /班额|人数|几个人|多少人|几个孩子|多少孩子|一个班/.test(x));
+  const tabooLine = tabooList.length
+    ? ('这些不能写（写了就重写）：' + tabooList.join('；') + '。这条比下面「老板要这么改」优先，冲突时听这里的；被要求写禁忌里的内容，直接绕开，别把话头带出来（别写成“多少钱、有没有优惠”这种半句）。')
+    : '';
+  /* 班额那条还在：连“今天来了几个孩子”这种具体人数也不写——模型容易把“班额”和“今天到场人数”分开算 */
+  const classLine = classTaboo ? '具体人数一个都不写：不管是“一个班几个”还是“今天来了几个”，都用“十来个”“七八个”“人不多”这种说法。这条同样比「老板要这么改」优先。' : '';
+  /* 这一篇指定了孩子的叫法（改稿屏「孩子称呼」）：none＝这篇不起名，其它＝就用这个名字 */
+  const kidNameWant = String(data.kidName || '').trim().slice(0, 6);
+  const kidNone = kidNameWant === 'none';
+  /* 报班提醒、误区纠错这两种本来不围着某个孩子讲，不硬要求起名；
+     画面里本来就没孩子（纯场地/器材）也不硬要 */
+  const kidInFrames = (segs || []).some(x => /孩子|小朋友|娃|男孩|女孩|小姑娘|小家伙/.test(String(x.name || '') + String(x.desc || '') + String((x.tags || []).join(''))));
+  const kidForce = kidNick && !kidNone && kidInFrames && !['checklist', 'myth'].includes(styleKey);
+  const nickLine = (kidNick && !kidNone)
+    ? ('孩子只用小名称呼（比如小宇、果果、豆豆这种，全篇用同一个），不写真实姓名、姓氏、全名。' +
+       (kidForce ? '只要正文写到某一个具体孩子（哪怕只有一句），就必须给他一个小名，不要用“有个孩子”“一个孩子”来指一个正在做动作的具体孩子。' : ''))
+    : '孩子不起名字，用“有个孩子”“一个上大班的孩子”这种说法，不写真实姓名、姓氏、全名。';
+  const nickFixedLine = (kidNameWant && !kidNone && /^[\u4e00-\u9fa5]{1,4}$/.test(kidNameWant))
+    ? '这一篇那个具体孩子就叫「' + kidNameWant + '」，全篇都用这个名字（不写姓氏和全名）。'
+    : '';
+  /* 老板 2026-11-12：稿里老是只讲动作、不落到孩子身上，名字自然就没有了 */
+  const kidLandLine = kidForce
+    ? '这条稿要落到人：至少讲到一个画面里的孩子，用他的小名说（比如“豆豆走到一半就停，我在旁边等着”），别整段只说练了什么、练得怎么样，一个孩子都不提。'
+    : '';
+  const nickAsk = (kidNick && !kidNone)
+    ? '给他起个小名叫着（比如小宇、果果、豆豆这种，全篇用同一个，不写姓氏和全名）'
+    : '用“有个孩子”这种说法，不起名字';
+  /* 五种写法的骨架（老板 2026-11-11 验过）：同一批画面标签，换骨架＝换一条稿 */
+  const STYLE_TIPS = {
+    report: [
+      '这一块是给家长看的课后汇报，按这个顺序写（可以合并句子，但四层都要有）：',
+      '① 今天这节课练了什么：一句话点名项目和动作（例：今天这节课带他们走了平衡木、跨了栏，还上了单杠）。',
+      classTaboo
+        ? '② 孩子们今天的状态：写多少人用“十来个”“七八个”这种大概说法，谁玩得最起劲，整体活不活跃；这段可以放开写，得像课堂上的样子。'
+        : '② 孩子们今天的状态：人数可以照实说（这个号把班额那条禁忌删了），今天来了多少个孩子就写多少个，谁玩得最起劲，整体活不活跃；这段可以放开写，得像课堂上的样子。',
+      '③ 汇报一个孩子的变化：' + nickAsk + '，说上什么班、原来是什么情况（坐不住、不敢上器械、动作不稳），加了体适能之后现在怎么样——只讲一个看得出的变化，讲清楚（比如上课能坐得住了、敢自己走完平衡木）。这个例子可以是班上真实见过的孩子，不要求和画面里的是同一个，但别把画面里某个孩子的动作安到他身上。',
+      '④ 把课程卖点织进这个孩子身上：从下面给的卖点里挑 1~2 条最贴的，说成这个孩子身上发生的事，别整段念卖点、别写成广告词。',
+      '案例和卖点换着来：讲哪个孩子（坐不住、不敢上器械、落地不稳、跟不上队）、现在什么变化、用哪条卖点，每次挑不一样的；连着换一版时别把上一版的案例照搬。',
+    ],
+    single: [
+      '这条只讲一个动作。从素材里挑今天最有画面的一个（单杠 / 平衡木 / 跨栏 / 爬绳里选一个），其余项目最多一句带过，别铺开。',
+      '按这个顺序写：',
+      '① 今天重点就练这一个动作，先一句话说它到底练什么（比如单杠看着是翻上去，其实先练的是抓握和腰腹）。',
+      '② 孩子一开始卡在哪：结合画面说清楚，比如得有人托着、走到一半会停、落地会晃。',
+      '③ 我们怎么带他：保护、分解、鼓励这些说人话，别写操作清单，也别写成电报句。',
+      '④ 今天做到了什么：只写画面里看得到的，比如“有人护着能翻成倒挂了”，不写自己能翻、不写站得稳。',
+      '⑤ 卖点挑 1 条，织进这个动作里。',
+    ],
+    qa: [
+      '这条用“家长问、我来答”的写法。',
+      '① 开头先抛一个家长最常问的问题，而且这个问题今天这节课正好能回答（比如孩子不敢上器械、走平衡木怕、落地不稳）。',
+      '② 用今天课上的画面回答：我们是怎么看的、怎么带的。',
+      '③ 说一句平时我们练这类孩子会先练什么。',
+      '④ 今天这个孩子有什么变化，只写画面里看得到的，别补“站稳了”“不晃了”。',
+      '⑤ 卖点挑 1 条织进去。',
+      '开头要像真有人问，别写成“最近很多家长问我”这种套话。',
+    ],
+    diary: [
+      '这条像当天随手记的现场日记，按时间顺序讲，不总结大道理。',
+      '① 进门 / 场馆里是什么样。',
+      '② 先练了什么，孩子们什么状态。',
+      '③ 中间挑一个孩子的小插曲（走到一半停、要人托、落地晃一下）说两句。',
+      '④ 后面又练了什么——注意换项目很可能是换孩子，别把前后几段写成同一个人，换人就换称呼。',
+      '⑤ 收尾一句今天的感受，别写欢迎到店。',
+      '卖点最多挑 1 条，顺着某句话带出来，别硬塞；这条可以少讲卖点，把现场感写足。',
+    ],
+    contrast: [
+      '这条讲一个前后对比，只讲同一段画面里的前后变化，别跨段合并，别编“刚来那会儿”。',
+      '① 先是什么样：比如先抓着栏杆站着、得有人托着才翻得过去、走到一半停下来。',
+      '② 后来什么样：同一段里后来跨过去了、翻成倒挂了。只写画面看得到的结果，不补“自己敢了”“站稳了”。',
+      '③ 中间我们做了什么：一句说清平时怎么带。',
+      '④ 一句卖点收住。',
+      '对比要落在“能不能做到”上；哪一段里看不出前后变化，就别硬拿来说。',
+      '标题要讲这条片子里的事，不要写“同一段里的前后变化”这种内部说法。',
+    ],
+    quote: [
+      '这条用“家长跟我说了什么”的写法。',
+      '① 开头原话引一句家长说的话，像真人在门口跟你唠：可以带一点口语碎片（例：「哎，他在家连沙发都不敢跳，你们是怎么教的？」），但整句要念得顺，别堆语气词。',
+      '② 接住这句话：用我的身份和做法回答（我带这类孩子会先看什么、先扶哪一步），带上我自己的说法，别讲大道理。',
+      '③ 落到今天画面里的一个孩子，只写画面看得到的变化。',
+      '④ 卖点最多一句，顺着这句对话带出来，别转成广告词。',
+      '整篇是「我」在转述家长的话，不是家长在自述；家长的话只占一小句。',
+    ],
+    checklist: [
+      '这条不汇报今天，改成「给这类孩子报班前，先看三件事」。',
+      '① 开头一句就点明：给孩子选这种课的家长，先看三件事。',
+      '② 三件事逐条说，每件一句标准，再接今天画面里的一个例子。',
+      '③ 每一条都要带「我」的判断：我见过太多……、我不建议……、我一般先……',
+      '④ 收尾一句我的态度，不喊到店、不总结大道理。',
+    ],
+    reverse: [
+      '这条倒着讲：先给结果，再回头讲过程。',
+      '① 第一句直接甩今天最出结果的那一下（谁做到了什么），让人想听下去。',
+      '② 回头讲他之前卡在哪、我当时怎么带的——用「我」的做法说，别写成旁观者。',
+      '③ 再说今天做到了哪一步，只写画面看得到的，不补“自己敢了”“站稳了”。',
+      '④ 卖点挑 1 条收住。',
+    ],
+    roll: [
+      '这条挨个孩子说，一人一句。',
+      '① 今天来的几个孩子，一人一句，每句给一个小细节（谁卡在哪、谁今天敢了哪一步），别点名式罗列。',
+      '② 中间穿插一两句我的旁白：我怎么看、我怎么带，带上我的身份和经验。',
+      '③ 最后收一句这几个孩子共同的变化，再接一句我的态度。',
+      '④ 换孩子就换称呼（“另一个孩子”“后面那个”），别把几个人写混。',
+    ],
+    myth: [
+      '这条先破一个家长常见的误解。',
+      '① 开头就抛误解：「很多家长以为……其实不是」。误解要跟今天画面里的事对得上。',
+      '② 用今天画面上发生的事来证明，只写看得到的。',
+      '③ 接我的做法：我平时怎么带这类孩子，带上我的身份和态度。',
+      '④ 卖点挑 1 条，顺着误解的答案带出来。',
+    ],
+    detail: [
+      '这条只挑两三个画面，每个画面一个细节，不铺全班、不讲流程。',
+      '① 每段就一句画面里的小事（谁停了一下、谁要人扶、谁松了手），像随手记。',
+      '② 每个细节后面带一句我的判断或做法，能听出是我在带。',
+      '③ 短句、口语，不总结大道理、不喊口号。',
+      '④ 卖点最多 1 条，可以不提。',
+    ],
+  };
+  const styleIntro = STYLE_TIPS[styleKey];
+  const list = segs.map((s, i) => {
+    const tag = s.catName || ({ place: '场馆', me: '本人', work: '干活', door: '到店' })[s.cat] || '画面';
+    const use = (s.cat === 'place' || s.cat === 'me') ? '；只配开头那句的画面，别写进内容'
+      : (s.cat === 'door' ? '；只配最后那句招呼的画面，别写进内容' : '');
+    return '[' + i + '] 【' + tag + '】' + (s.desc || s.name) +
+      '（标签：' + (s.tags.length ? s.tags.join('、') : '无') + '；这段 ' + s.secs + ' 秒' + use + '）';
+  }).join('\n');
+  const system = [
+    '你在给一家线下门店写一条「今天干活」短视频的中间那段口播。说话的人就是店主本人，对着镜头讲，不是广告文案。',
+    whoLine, ...(personLine ? [personLine] : []), ...(personaLock ? [personaLock] : []),
+    '开头那句（我是谁、做了几年、在哪个片区、这就是我们的场馆）和最后一句到店招呼已经由系统写好了，你别写、也别重复。',
+    '你只写中间「内容」这一块。这不是逐镜解说：别照着画面顺序一镜一句地复述；今天哪个孩子练了什么、做到哪一步、我怎么带的，要用他的小名讲出来。',
+    ...styleIntro,
+    sellLine,
+    '【场馆】【本人】【到店】那几段是给开头和结尾配画面的，它们的画面别写进内容。',
+    '不同段可能是不同孩子，别把几段并成同一个孩子；一个名字只对应一段画面，换人就说“另一个孩子”“后面那个孩子”。',
+    '只写画面看得到的结果：有人托着才翻过去，就写有人护着；走到一半停下，就别写稳稳走完；别替画面加“自己能行”“站稳了”。',
+    styleKey === 'quote'
+      ? '家长那句原话可以带一句孩子在家里的表现，但只一句、不编具体细节；讲现在这个孩子，就不写“刚来那会儿”具体怎样、不写日期。'
+      : '画面里没有的过去别硬编：讲画面里这个孩子，就不写“刚来那会儿”具体怎样、不写日期；要讲班上真实见过的例子，用“咱们这儿有个孩子”概括说，别安到画面里那个孩子身上。',
+    styleKey === 'quote'
+      ? '不写精确年龄、成绩数字；变化只写到“能不能做到”；家长那句原话就是概括出来的一句常见说法，别编具体家庭情况和承诺。'
+      : '不写精确年龄、成绩数字；变化只写到“能不能做到”，不编家长原话。',
+    nickLine,
+    ...(nickFixedLine ? [nickFixedLine] : []),
+    ...(kidLandLine ? [kidLandLine] : []),
+    tabooLine,
+    classLine,
+    '口气要亲切，像课后跟来接孩子的家长唠两句：可以说“咱们”“您家孩子”这种话，也可以用“哈”“呀”收一下，但别腻、别卖萌、别喊“亲”“家人们”。',
+    '每句说完整，像对着人说话那样一口气讲完；不许写成“扶着挪两步”“拆成小步再来”这种电报句。',
+    '口语，' + (styleKey === 'diary' ? '6~10' : '5~8') + ' 句，一段写完不分段；总共不超过 ' + contentMax + ' 字——这是硬上限，写超了会被截断。',
+    '字数紧就先压场景描写和项目罗列，孩子的变化和卖点必须留着。',
+    '结尾自然收住，别写“欢迎来店里”“附近的朋友来看看”“店在哪儿”这类到店招呼，系统会在后面接一句。',
+    '全文不提镜头、视频、字幕、片段；不用“首先/其次/最后”；不堆感叹号；不带话题标签；不用 Markdown。',
+    recentLine,
+    banLine,
+    recentTexts.length ? '标题也要贴着这一篇的画面和讲法自己取，不许跟最近几篇重样、别直接拿口号当标题。' : '',
+    prevContent ? '上一版是：「' + prevContent + '」。这版要明显不一样：换一个孩子讲、换一条卖点、换开头的说法，别重复上一版的句式和顺序。' : '',
+    instruct ? '老板要这么改：' + instruct : '',
+    (instruct && (tabooLine || classLine)) ? '最后再核一遍：上面那些禁忌和人数规则是硬的，改法里跟它冲突的部分不写。' : '',
+    '只输出 JSON，不要解释、不要代码块：{"title":"不超过 20 字","content":"…","persona":"正文里那句能听出我是谁/我的态度的话（原样抄，4~20 字）","kidName":"正文里那个孩子的称呼（比如小宇）；正文没写具体孩子就留空"}',
+  ].filter(Boolean).join('\n');
+  const parseReply = (rawIn) => {
+    let raw = String(rawIn || '').trim().replace(/^```[a-z]*\s*/i, '').replace(/```$/, '').trim();
+    const m = raw.match(/\{[\s\S]*\}/);
+    let obj = null;
+    try { obj = JSON.parse(m ? m[0] : raw); } catch (_) { obj = null; }
+    let content = cleanLine(obj && obj.content);
+    if (!content && !obj) content = cleanLine(raw);   // AI 直接回了一段话也收下
+    content = content
+      .replace(/^内容[:：]\s*/, '')
+      .replace(/\s*\n+\s*/g, '')
+      .replace(/^["“「『]+|["”」』]+$/g, '')
+      .trim();
+    /* 结尾如果自己收了到店招呼，去掉——后面已经有到店那块了 */
+    let sents = splitSent(content);
+    while (sents.length > 1 && /(附近的朋友|欢迎来|来店里|店就在|店在哪儿|有空来|来找我)/.test(sents[sents.length - 1])) sents.pop();
+    content = sents.join('').replace(/[。，]+$/, '').trim();
+    const kidRaw = cleanLine(obj && obj.kidName).replace(/[“”"「」『』]/g, '').slice(0, 6);
+    return {
+      aiTitle: cleanLine(obj && obj.title), content: content, sents: splitSent(content), mark: cleanLine(obj && obj.persona),
+      kidName: (kidRaw && /^[\u4e00-\u9fa5]{1,4}$/.test(kidRaw) && content.includes(kidRaw)) ? kidRaw : '',
+    };
+  };
+  /* 人设自检：正文里得真能听出「我」——AI 抄回的那句要在正文里，或正文里出现人设的身份/态度/口头禅 */
+  const personaLanded = (content, mark) => {
+    if (!personLine && !pBits) return true;
+    const mk = String(mark || '').trim();
+    if (mk.length >= 4 && content.includes(mk)) return true;
+    const keys = [String(pcard.identity || ''), String(pcard.stance || ''), String(pcard.catchphrase || ''), String(pcard.proof || '')]
+      .flatMap(x => String(x || '').split(/[，,；;。\s、]+/))
+      .map(x => x.trim()).filter(x => x.length >= 4);
+    return keys.some(k => content.includes(k));
+  };
+  const user = '素材文件夹：' + colName + '\n按画面顺序（下标从 0 开始）：\n' + list + '\n\n交 JSON。';
+  const reusedLine = (content) => banPhrases.filter(p => String(content || '').includes(p)).slice(0, 3);
+  /* 该起小名的那几种，别用“有个孩子”指一个正在做动作的具体孩子（“咱们这儿有个孩子”那种举例不算）；
+     正文里真讲到孩子了，就得有一个小名（老板 2026-11-12：稿里不能老是没名字） */
+  const unnamedKid = (content) => /(?<!咱们这儿)有个(孩子|小朋友)/.test(String(content || ''));
+  const hasKidWord = (content) => /孩子|小朋友|娃|男孩|女孩|小家伙/.test(String(content || ''));
+  const noKidName = (content, nm) => {
+    const c = String(content || '');
+    if (!hasKidWord(c)) return false;
+    const n = String(nm || '').trim();
+    return !(n && c.includes(n));
+  };
+  try {
+    const r = await textChatOnce({ system: system, user: user, maxTokens: 900, temperature: again ? 0.9 : 0.7 });
+    let parsed = parseReply(r.content);
+    const why = [];
+    const fixes = [];
+    if (!personaLanded(parsed.content, parsed.mark)) {
+      why.push('没把「我」写出来');
+      fixes.push('必须有一句能听出我是谁、我是什么态度，但换个说法说（可以直接说身份/年资，或讲我的做法）');
+    }
+    const dup = reusedLine(parsed.content);
+    if (dup.length) {
+      why.push('照搬了最近用过的原话（' + dup.map(x => '「' + x + '」').join('、') + '）');
+      fixes.push('上面点名的原话一个字都别再用');
+    }
+    const kidWantNow = (kidNameWant && !kidNone) ? String(kidNameWant) : '';
+    if (kidForce && unnamedKid(parsed.content)) {
+      why.push('把具体孩子写成了“有个孩子”，没起小名');
+      fixes.push('文里那个具体孩子要带小名（小宇、果果、豆豆这种），全篇同一个，别写“有个孩子”');
+    } else if (kidForce && !hasKidWord(parsed.content)) {
+      why.push('整段只说练了什么，一个孩子都没提到');
+      fixes.push('至少讲到一个画面里的孩子，用他的小名说' + (kidWantNow ? '（就用「' + kidWantNow + '」）' : '（小宇、果果、豆豆这种）'));
+    } else if (kidForce && noKidName(parsed.content, kidWantNow || parsed.kidName)) {
+      why.push('讲了孩子却没给小名');
+      fixes.push('文里那个具体孩子要带小名' + (kidWantNow ? '，就用「' + kidWantNow + '」' : '（小宇、果果、豆豆这种）') + '，全篇同一个');
+    }
+    if (why.length) {
+      const retrySys = system + '\n【补一道，上一版' + why.join('；') + '】' + fixes.join('；') + '，再交。';
+      const r2 = await textChatOnce({ system: retrySys, user: user, maxTokens: 900, temperature: 0.8 });
+      const p2 = parseReply(r2.content);
+      const ok2 = p2.content && !reusedLine(p2.content).length
+        && (!kidForce || (!unnamedKid(p2.content) && hasKidWord(p2.content) && !noKidName(p2.content, kidWantNow || p2.kidName)));
+      if (ok2 && (personaLanded(p2.content, p2.mark) || !parsed.content)) parsed = p2;
+      else if (!parsed.content && p2.content) parsed = p2;
+    }
+    const aiTitle = parsed.aiTitle;
+    let content = parsed.content;
+    let sents = parsed.sents;
+    if (content.length < 8) throw new Error('AI 写的内容太短');
+    content = fitEnd(content, contentMax);
+    /* 班额那条还在时，模型偶尔会被「老板要这么改」带着报具体人数——兜一道：
+       只动“今天来了四个孩子 / 班里五个娃”这种到场人数，画面里的“两个孩子在爬绳”不动。 */
+    if (classTaboo) {
+      content = content
+        .replace(/(来了|一共|总共|班里|班上|课上|今天有|今天来)\s*([0-9]{1,3}|[一二两三四五六七八九十]{1,2})\s*个?\s*(孩子|人|娃|小朋友)/g, '$1十来个$3')
+        .replace(/十来来个/g, '十来个');
+    }
+    const title = cleanLine((prev && prev.title) || aiTitle).slice(0, 20) || colName;
+    const body = [intro, content, door].filter(Boolean).join('\n\n');
+
+    /* 老界面兜底：按原来的 groups/lines 形状回一份（逐段一句），新界面只认三块 */
+    const groups = [];
+    if (introIdx.length) groups.push({ role: 'intro', segIdx: introIdx, text: intro, max: introMax, secs: introSecs });
+    workIdx.forEach((i, k) => {
+      const max = Math.max(9, Math.min(36, Math.round(segs[i].secs * 3.2)));
+      const part = k < workIdx.length - 1 ? (sents[k] || '') : (sents.slice(k).join('') || sents[sents.length - 1] || '');
+      groups.push({ role: 'work', segIdx: [i], text: fit(part, max), max, secs: segs[i].secs });
+    });
+    if (doorIdx.length) groups.push({ role: 'door', segIdx: doorIdx, text: door, max: doorMax, secs: doorSecs });
+    const lines = segs.map(() => '');
+    const maxBy = segs.map(() => 0);
+    groups.forEach(g => g.segIdx.forEach(i => { lines[i] = g.text; maxBy[i] = g.max; }));
+
+    try { await bumpQuota(acc.id, 'genCaseScript', true, true); } catch (_) {}
+    return {
+      ok: true, blocks: true, title: title, intro: intro, content: content, door: door, body: body,
+      style: styleKey, styleName: CASE_STYLE[styleKey].name,
+      kidName: kidNone ? ''
+        : (kidNameWant && content.includes(kidNameWant)) ? String(kidNameWant)
+          : (String(parsed.kidName || '') && content.includes(String(parsed.kidName))) ? String(parsed.kidName) : '',
+      blockMax: { intro: introMax, content: contentMax, door: doorMax },
+      groups: groups, lines: lines, bodyOld: body, max: maxBy, loc: loc, introSecs: introSecs,
+    };
+  } catch (e) {
+    return { ok: false, code: 'gen-failed', error: '这条内容没写出来：' + String((e && e.message) || e) };
   }
 }
 
@@ -1486,7 +1983,7 @@ const authGate = {
 async function aiChatOnce({ system, user, maxTokens, accountName }) {
   const env = readEnv();
   if (!env.key) throw new Error('服务器还没配 AI Key（server/.env 的 AI_API_KEY）');
-  if (budgetUsed() >= dailyCap()) throw new Error(`今天的服务器 AI 总预算用完了（每天上限 ${dailyCap()} 次）——明天再跑，或到「设置 → AI 模型配置」填自己的 Key`);
+  if (budgetUsed() >= dailyCap()) throw new Error(`今天的服务器 AI 总预算用完了（每天上限 ${dailyCap()} 次）——明天再跑`);
   const base = (env.base || 'https://api.deepseek.com/v1').replace(/\/$/, '');
   const model = env.model || 'deepseek-chat';
   const resp = await fetch(`${base}/chat/completions`, {
@@ -1575,16 +2072,20 @@ const WHITELIST = new Set([
   'saveKnowledgeBase', 'clearKnowledgeBase',
   // 问卷同步 / 账号诊断 / 内容规划（AI）
   'aiDiagnosisSync', 'accountDiagnose', 'diagnoseRefine', 'notePlan', 'aiNotePlan',
-  'aiNoteStyleAdvice', 'aiWeekPlan', 'aiDeepReport', 'aiSellPointBuild',
-  'aiGenerateSellPoints', 'aiGeneratePeople', 'aiGenerateTopics', 'aiGenerateHotspots',
+  'aiNoteStyleAdvice', 'aiWeekPlan', 'aiDeepReport', 'aiSellPointBuild', 'aiTabooBuild',
+  'aiGenerateSellPoints', 'aiGeneratePeople', 'aiGenerateTopics', 'aiGenerateHotspots', 'aiTopicBankBuild',
   'aiCategorizeKb', 'aiGenKeywords',
   // 🗣 获客话术（2026-10-29）：按账号人设生成四步 + 一条示范评论（纯 AI，不碰平台）
   'aiGenerateDrainTalk',
-  // 多租户（产品列表）/ 整机备份
-  'listTenants', 'switchTenant', 'createTenant', 'renameTenant', 'deleteTenant',
-  'exportAllData', 'importAllData',
+  // 👁 看提示词（2026-11-08）：只拼不调模型，纯存储读取
+  'drainPromptPreview',
+  // 📈 拓客复盘（2026-11-08）：把昨天的评论逐条判分（纯 AI，不碰平台、不改账本）
+  'acquireReviewGrade',
+  // 🧩 评论场景表（2026-11-11）：真评论重放 / AI 起草一张卡（纯 AI＋存储，不发送）
+  // 🧩 复盘补卡（2026-11-12）：没归上卡的原话 → 2~3 张候选卡（只出候选，不写表）
+  'commentCardsReplay', 'commentCardsDraft', 'drainCardSuggest',
   // ✍️ 发笔记写稿链（AI）
-  'aiRewriteNote', 'aiGenerateWriteVariants', 'aiGenerateDrainVariants', 'aiMindStructure', 'aiMindEdit',
+  'aiRewriteNote', 'formOpenings', 'aiGenerateWriteVariants', 'aiGenerateDrainVariants', 'aiMindStructure', 'aiMindEdit',
   'aiCaseStages', 'aiCaseVo', 'aiCaseCovers',
   'reviseNote', 'suggestNoteCuts', 'regenNoteDescs', 'genNoteCover', 'genAssetNeeds',
   'genNoteShots', 'genIpStories', 'genIpDraft', 'genNoteLongform',
@@ -1645,10 +2146,10 @@ try {
       return textQuotaInfo(store, acc, quotaUsed(ctx.accountId)).left > 0;
     },
     quotaBlockedMessage: () => {
-      if (budgetUsed() >= dailyCap()) return `今天的服务器 AI 总预算用完了（每天上限 ${dailyCap()} 次）——明天再来，或到「设置 → AI 模型配置」填上你自己的 AI Key 立刻就能继续`;
+      if (budgetUsed() >= dailyCap()) return `今天的服务器 AI 总预算用完了（每天上限 ${dailyCap()} 次）——明天再来`;
       const c = quotaCtx.getStore();
       const acc = c && c.accountId ? store.accounts[c.accountId] : null;
-      if (!acc) return 'AI 额度用完了——到「设置 → AI 模型配置」填上你自己的 AI Key 就能继续';
+      if (!acc) return 'AI 额度用完了——明天再来';
       return textQuotaBlockedText(acc, textQuotaInfo(store, acc, quotaUsed(acc.id)));
     },
   });
@@ -1657,18 +2158,6 @@ try {
   console.error('[demo] ⚠ 后台副本没起来（页面/账本不受影响）：', e.message);
 }
 
-/* 注入演示 AI 配置：账本里没 Key 且 .env 配了真 Key → 塞标记 Key（出门换真身）。
- * ★ 先等后台自带的启动初始化跑完（租户初始化没有并发守卫——两边同时跑会各建一个租户），
- *   都是本地读写、很快；等不到最多 8 秒，照样往下走。v5 起这些初始化都落在"账号模板"上。 */
-async function waitTenantSettled(timeoutMs = 8000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeoutMs) {
-    const tpl = store.books[BOOK_TEMPLATE] || {};
-    if (tpl.tenants && tpl.current_tenant_id) return true;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  return false;
-}
 /* 演示 AI 输出上限：扩展默认 4096 会被模型"思考"占满（内容规划这类长任务写不出正文），
  * 抬到 16384（扩展报错文案自己的建议值）；用户手动设得更高的不动。 */
 const DEMO_MAX_TOKENS = 16384;
@@ -1677,7 +2166,6 @@ async function seedDemoAi() {
   if (!bg) return;
   const env = readEnv();
   try {
-    if (!(await waitTenantSettled())) console.log('[demo] ⚠ 等租户初始化超时（继续）');
     const cur = await bg.dispatch({ action: 'getConfig' });
     const curAi = (cur && cur.ok && cur.config && cur.config.ai) || {};
     /* 输出上限校正（2026-10-13 真跑实测：思考 7104 字顶爆 4096、内容规划没出正文）。 */
@@ -1857,7 +2345,7 @@ await seedDemoData();
  * 规矩：只建一次（bag.demo_seed_v=1），之后访客怎么改都保留——不重置、不自动恢复、不清理。
  * 这些号不带 demo_preset（那是真实新号的「样例」标记，首次真实生成会被清掉）。 */
 const DEMO_RO_MSG = '演示号只读，注册自己的号后可改';
-const DEMO_CONFIG_KEEP = new Set(['weekPlan', 'weekPlanPlat', 'weekPlanGrid', 'weekPlanTime', 'planAutoImg']);   // 排期是操作，不算底子
+const DEMO_CONFIG_KEEP = new Set(['weekPlan', 'weekPlanPlat', 'weekPlanGrid', 'weekTopicGrid', 'weekPlanTime', 'planAutoImg']);   // 排期是操作，不算底子
 
 /* 演示号底子只读：动作层先拦一批，存储层再兜一道（规划/知识库是页面直接写 storage 的） */
 const DEMO_LOCKED_ACTIONS = new Set([
@@ -1870,8 +2358,6 @@ const DEMO_LOCKED_ACTIONS = new Set([
   'updateKnowledgeEntry', 'saveKnowledgeBase', 'clearKnowledgeBase',
   // 问卷诊断 / 规划与评估（重新生成一律锁）
   'aiDiagnosisSync', 'accountDiagnose', 'diagnoseRefine', 'notePlan', 'aiNotePlan', 'aiDeepReport',
-  // 多产品 / 整机备份
-  'switchTenant', 'createTenant', 'renameTenant', 'deleteTenant', 'importAllData',
   // 获客 / AI客服里会真写账本的动作（演示数据只读；纯 AI 草拟不在此列）
   'drainSaveScanCfg', 'drainSaveReplenishCfg', 'drainTrackNote', 'drainImportFound',
   'saveAiCsConfig', 'importAiCsConfig', 'setAutoScanChat', 'setMsgWatch',
@@ -2128,6 +2614,73 @@ const DEMO_BIZ = {
         { author: '示例·周先生', comment: '收藏了，明年装修翻出来对着看', loc: '江苏' },
         { author: '示例·郑女士', comment: '第2个坑我也踩过，看着心疼', loc: '广东' },
         { author: '示例·胡先生', comment: '看哭了，我家墙面也是返潮起皮', loc: '四川' },
+        { author: '示例·小陈', comment: '楼主家最后总共花了多少', loc: '北京' },
+        { author: '示例·阿蓝', comment: '已转发给老公，让他看着办', loc: '' },
+      ],
+    },
+  },
+  home: {
+    city: '广州',
+    keywords: ['沙发怎么选', '窗帘遮光', '客厅软装搭配', '旧房换新家具', '小户型家具', '灯具怎么配'],
+    notes: [
+      { sc: 'latest', title: '买沙发前先量这3个尺寸，我家就吃了亏', author: '示例·装修日记', likes: 9800, comments: 286, sub: 64, delta: 28, hours: 4, mc: { rank: 2, likes: 31, excerpt: '坐深和过道先量，别只看客厅能放多长，进门和拐角也要算。' } },
+      { sc: 'top', title: '窗帘遮光率怎么选？跑完6家店整理了一张表', author: '示例·软装阿棠', likes: 12300, comments: 452, sub: 103, delta: 19, hours: 8, mc: { rank: 1, likes: 66, excerpt: '卧室85%到95%，客厅40%到60%，全遮光白天也得开灯。' } },
+      { sc: 'local', title: '广州老房换新｜63㎡软装清单和预算', author: '示例·小城改造记', likes: 3120, comments: 165, sub: 38, delta: 7, hours: 9 },
+      { sc: 'pain', title: '沙发坐半年就塌了，求懂行的帮我看看', author: '示例·天河小两口', likes: 876, comments: 72, sub: 18, delta: 4, hours: 5, mc: { rank: 3, likes: 22, excerpt: '先看海绵密度和框架，便宜沙发多半在这两样上省。' } },
+      { sc: 'top', title: '软装配色翻车现场：这5个坑提前避开', author: '示例·软装避坑指南', likes: 18600, comments: 398, sub: 92, delta: 15, hours: 11 },
+      { sc: 'latest', title: '旧房换家具前，先看门框和楼道尺寸', author: '示例·老房换新记', likes: 654, comments: 41, sub: 8, delta: 3, hours: 2 },
+      { sc: 'rival', title: '家居店不会告诉你的报价明细', author: '示例·整家工作室', likes: 14200, comments: 267, sub: 71, delta: 14, hours: 13, mc: { rank: 4, likes: 17, excerpt: '上楼费、安装费、旧家具清运，开单前都要问清楚含不含。' } },
+    ],
+    logs: [
+      { n: 0, author: '示例·李女士', comment: '我们家客厅不大，沙发坐深选多少合适？怕买大了过道没了。', reply: '客厅进深有限就选坐深 55-60 厘米的，起身不费劲；量一下沙发到电视柜还剩多宽，过道至少留 60 厘米。你把大概尺寸发我，我帮你算一版。', source: 'batch', hours: 2 },
+      { n: 1, author: '示例·王先生', comment: '卧室窗帘想睡懒觉，遮光要多少？', reply: '卧室想要睡懒觉，遮光 85%-95% 就够；别一味追求全遮光，白天也要开灯。褶皱常规 1.8-2 倍，太少会显平。', source: 'single', hours: 6 },
+      { n: 2, author: '示例·陈小姐', comment: '63 平旧房换沙发和窗帘，大概多少钱？', reply: '广州这边主要看沙发尺寸、面料和窗帘米数。你把客厅长宽和窗户尺寸发我，我先按两个档给你估个区间，再说到店看样。', source: 'batch', hours: 25 },
+    ],
+    leads: [
+      { nick: '示例·李女士', entry: '评论', n: 0, comment: '我们家客厅不大，沙发坐深选多少合适？怕买大了过道没了。', signal: '评论里问到沙发坐深和过道尺寸', hours: 0.4, intent: 'high', tags: ['沙发', '尺寸'], summary: '客厅偏小，正在挑沙发尺寸', keyword: '沙发怎么选', reply: '李女士，先量客厅进深和沙发到电视柜的距离，过道留 60 厘米以上；坐深 55-60 厘米更稳。尺寸发我，我帮你排一版。' },
+      { nick: '示例·王先生', entry: '点赞', n: 1, comment: '', signal: '赞了你的评论「窗帘先看朝向和作息，再谈遮光率」', hours: 1.2, intent: 'medium', tags: ['窗帘', '遮光'], summary: '关注窗帘遮光，已点赞评论', reply: '王先生，卧室按 85%-95% 选，客厅 40%-60% 就够。你家窗户朝哪边？我按朝向给你说个更准的数。' },
+      { nick: '示例·陈小姐', entry: '关键词命中', n: 2, comment: '63 平旧房换沙发和窗帘，大概多少钱？', signal: '评论里同时出现「旧房换新」「窗帘」', hours: 2.4, intent: 'high', tags: ['旧房换新', '广州'], summary: '63 平旧房，准备换沙发和窗帘', keyword: '旧房换新家具', reply: '陈小姐，把客厅长宽和窗户尺寸发我，我先按两个档给你估区间；旧房换新还要量门框和楼道，免得沙发进不去。' },
+      { nick: '示例·周先生', entry: '收藏', n: 4, comment: '', signal: '收藏了你的笔记「软装配色翻车现场」', hours: 4, intent: 'medium', tags: ['软装', '配色'], summary: '准备配软装，先收藏配色清单', reply: '周先生，先定墙地柜的颜色，再挑沙发窗帘；拿不准就用同色系深浅变化，比撞色稳。需要的话我发你一份搭配顺序。' },
+      { nick: '示例·赵女士', entry: '关注', n: 5, comment: '', signal: '关注了你', hours: 7, intent: 'low', tags: ['软装'], summary: '关注软装内容，需求还不明确', reply: '赵女士，看到你关注了软装搭配。你家这次是想整套换，还是先换一两件？先聊两句，我帮你排个先后。' },
+      { nick: '示例·孙先生', entry: '回复', n: 0, comment: '海绵密度怎么看？', signal: '在你的评论下追问沙发海绵', hours: 18, intent: 'high', tags: ['沙发', '海绵'], summary: '正在挑沙发，追问海绵密度', reply: '孙先生，看标签上的密度，低于 30D 的久坐容易塌；再当场坐三下看回弹。你是在店里看还是网上挑？' },
+      { nick: '示例·吴女士', entry: '评论', n: 6, comment: '旧房换沙发，门框太窄进不去怎么办？', signal: '评论里问旧房沙发搬运', hours: 28, intent: 'medium', tags: ['旧房换新', '送货'], summary: '旧房准备换沙发，先问搬运', await: true, reply: '吴女士，先量门框净宽、楼道拐角和电梯尺寸；沙发的包装宽度一般比成品大，按包装尺寸留余量。量完发我，我帮你挑能进的款。' },
+    ],
+    msgs: [
+      { nick: '示例·郑先生', msg: '那你们这个沙发包含送货安装吗？', ctx: '你在他笔记下评论：沙发先量尺寸，再谈面料和价格。', history: [['assistant', '沙发先量尺寸，再谈面料和价格。'], ['user', '那你们这个沙发包含送货安装吗？']], hours: 0.25, unread: true, status: '谈单中', step: 'talking', intent: 'high', tags: ['沙发', '送货'], summary: '正在问送货安装，已聊到报价', reply: '含送货和安装，上楼费按有没有电梯算，开单前给你写清楚；旧家具清运要另外说一声，我帮你一起排。' },
+      { nick: '示例·何女士', msg: '我先量一下客厅，晚点把尺寸发你', ctx: '你私信她：把客厅长宽、窗户尺寸和门框净宽发我，我先帮你排沙发和窗帘。', history: [['assistant', '把客厅长宽、窗户尺寸和门框净宽发我，我先帮你排沙发和窗帘。'], ['user', '我先量一下客厅，晚点把尺寸发你']], hours: 1.1, unread: true, status: '谈单中', step: 'talking', intent: 'medium', tags: ['尺寸', '窗帘'], summary: '准备量尺寸，等回传', reply: '好，不着急。量的时候把沙发到电视柜的距离也带上，我顺手帮你留过道。' },
+      { nick: '示例·陈先生', msg: '好的，谢谢，我先和家里商量一下', ctx: '你私信他：这是按 63 平排的沙发窗帘清单，你先对照看看。', history: [['assistant', '这是按 63 平排的沙发窗帘清单，你先对照看看。'], ['user', '好的，谢谢，我先和家里商量一下']], hours: 25, unread: false, status: '已成交', step: 'closed', intent: 'high', tags: ['整屋软装', '已成交'], summary: '已确认软装清单并成交', sold: true, repliedIncoming: '好的，谢谢，我先和家里商量一下', reply: '好的，商量好跟我说一声，我先把到货和安装的顺序给你排出来。' },
+      { nick: '示例·林女士', msg: '你们店在哪？想去看看实物', ctx: '你私信她：先把想要的风格发我，我提前给你备好面料和色板。', history: [['assistant', '先把想要的风格发我，我提前给你备好面料和色板。'], ['user', '你们店在哪？想去看看实物']], hours: 92, unread: false, status: '已触达', step: 'touched', intent: 'medium', tags: ['到店'], summary: '想来看实物，尚未回复', await: true, reply: '在广州，具体位置我发你。你来之前说一声想要的风格，我把沙发面料和窗帘色板提前摆出来，到了直接看。' },
+    ],
+    bench: {
+      n: 0,
+      summary: '这条笔记的评论区里，有 3 个人说到了自家的具体情况（客厅小怎么选坐深、旧沙发塌了、窗帘遮光），可以直接回过去接着聊。',
+      hits: [
+        { author: '示例·李女士', comment: '我们家客厅不大，沙发坐深选多少合适？怕买大了过道没了。', why: '评论里问到沙发坐深和过道，家里正在挑', loc: '广东广州', same: true, approach: '先给判断',
+          copies: [
+            '先量客厅进深和沙发到电视柜的距离，过道留 60 厘米以上；坐深 55-60 厘米更稳，起身也不费劲。尺寸发我，我帮你算。',
+            '小客厅别只看沙发能放多长，进门拐角和过道也要算；坐深超过 65 厘米，空间会明显变挤。',
+            '我们店里小客厅一般推荐坐深 55-60 厘米、细腿款，视觉上更轻。你客厅大概多宽？我按尺寸给你挑两款。',
+          ],
+          labels: ['朋友分享型', '数据分析型', '产品介绍型'] },
+        { author: '示例·王先生', comment: '沙发坐半年就塌了，是不是海绵问题？', why: '在你上一条评论下追问海绵，像是准备换沙发', loc: '广东', same: true, approach: '直接给做法',
+          copies: [
+            '先看海绵密度，低于 30D 的久坐容易塌；再当场坐三下看回弹，起身慢的就是密度不够。',
+            '塌陷一半在海绵、一半在框架：框架用薄板或没做加固，坐久了也会下沉。你是在店里买的还是网上？',
+            '我们店的沙发会标海绵密度和框架材质，密度 35D 以上更耐坐。你要是在广州，来店里坐十分钟比看图准。',
+          ],
+          labels: ['朋友分享型', '数据分析型', '产品介绍型'] },
+        { author: '示例·吴女士', comment: '旧房换沙发，门框太窄进不去怎么办？', why: '评论里问旧房搬运，准备换沙发', loc: '广东佛山', same: false, approach: '提醒风险',
+          copies: [
+            '先量门框净宽、楼道拐角和电梯尺寸；沙发的包装宽度一般比成品大，要按包装留余量。',
+            '旧房最怕买完进不去：拆包装、拆扶手都能救，但有的款拆不了。开单前把尺寸报给店家，让他们确认能不能进。',
+            '我们送货前会先问门框和电梯尺寸，进不去的款提前换。你把门框净宽发我，我帮你筛一遍。',
+          ],
+          labels: ['朋友分享型', '数据分析型', '产品介绍型'] },
+      ],
+      filler: [
+        { author: '示例·周先生', comment: '收藏了，明年换家具翻出来对着看', loc: '广东' },
+        { author: '示例·郑女士', comment: '第2个坑我也踩过，坐垫半年就塌', loc: '广东' },
+        { author: '示例·胡先生', comment: '看完想把家里窗帘换了', loc: '四川' },
         { author: '示例·小陈', comment: '楼主家最后总共花了多少', loc: '北京' },
         { author: '示例·阿蓝', comment: '已转发给老公，让他看着办', loc: '' },
       ],
@@ -2656,6 +3209,7 @@ async function ensureDemoAccounts() {
       acc.kind = 'demo';
       acc.demoKey = d.key;
       acc.demoLabel = d.name;
+      acc.name = d.name;
       acc.industry = d.industry;
       acc.readonlyFoundation = true;
       if (!TIERS.includes(acc.tier)) acc.tier = d.tier;
@@ -2664,8 +3218,7 @@ async function ensureDemoAccounts() {
     }
   }
   await persist();
-  const order = ['demo_deco_full', 'demo_baby_full', 'demo_edu_full', 'demo_kidsport_full',
-    'demo_tier_free', 'demo_tier_basic', 'demo_tier_pro', 'demo_tier_full', 'demo_tier_allplat'];
+  const order = ['demo_deco_full'];
   for (const id of order) {
     const d = DEMO_ACCOUNTS.find((x) => x.id === id);
     if (!d) continue;
@@ -2772,6 +3325,10 @@ async function runAction(name, body, req) {
   if (name === 'genCaseArticle') {
     try { return await runCaseArticleAction(body, req); }
     catch (e) { return { ok: false, error: '[demo] 案例正文接口出错：' + e.message }; }
+  }
+  if (name === 'genCaseScript') {
+    try { return await runCaseScriptAction(body, req); }
+    catch (e) { return { ok: false, error: '[demo] 案例口播接口出错：' + e.message }; }
   }
   if (!bg) return { ok: false, error: '[demo] 后台副本没起来：' + (bgBootError || '未知原因') };
   if (!WHITELIST.has(name)) {
@@ -3114,7 +3671,7 @@ async function handleApi(path, body, req, res) {
         dayUsed: (store.image_quota && store.image_quota.day === budgetDay()) ? Number(store.image_quota.used) || 0 : 0,
         dayCap: env.imgDailyCap,
       },
-      template: { keys: Object.keys(tpl).length, hasSample: !!tpl.demo_preset, hasTenant: !!(tpl.tenants && tpl.current_tenant_id) },
+      template: { keys: Object.keys(tpl).length, hasSample: !!tpl.demo_preset },
       tier_table: store.tier_table,
     });
   }

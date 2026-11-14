@@ -21,7 +21,6 @@ var DIAG_KB_QUESTIONS = [
   '有没有具体的数字、价格、政策或行业数据，顾客需要知道的？',
   '你最想让大家记住你的 2-3 个专业观点或干货结论是什么？',
 ];
-var DIAG_ACCOUNT_TYPES = ['干货分享型', '测评型', '生活方式种草型', '教程/步骤型', '经验情感型', '资料整理型', '个人IP/创始人型'];
 var DIAG_PLAN_QUESTIONS = [
   '你的笔记主要想讲什么内容？（可结合人设/产品卖点/知识库来定）',
   '主要写给谁看（目标人群）？他们最关心、最需要什么？',
@@ -57,9 +56,10 @@ async function renderDiagnosis(container) {
     '<style>#diagBody .btn{min-height:34px;padding:7px 12px;font-size:12px;line-height:1.5;white-space:normal}#diagBody .btn-outline{background:#fff;color:var(--primary);border-color:#d8dee9}#diagBody .btn-outline:hover:not(:disabled){background:var(--primary-bg);border-color:var(--primary)}#diagBody button:disabled{opacity:.55;cursor:not-allowed}#diagBody input:not([type=checkbox]):not([type=file]),#diagBody textarea,#diagBody select{padding:8px 10px;border:1px solid #d8dee9;border-radius:8px;font-size:13px;line-height:1.6;background:#fff;color:#333}#diagBody textarea{resize:vertical}#diagBody input:focus-visible,#diagBody textarea:focus-visible,#diagBody button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}#diagBody .diag-sync-line{font-size:12px;line-height:1.7;margin:6px 0;overflow-wrap:anywhere}#diagBody .dg-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line,#eceef0)}#diagBody .dg-tab{border:0;background:none;padding:6px 12px;margin-bottom:-1px;font-size:12px;font-weight:600;color:#6b7280;cursor:pointer;border-bottom:2px solid transparent}#diagBody .dg-tab:hover{color:#374151}#diagBody .dg-tab.active{color:var(--c-brand-text,var(--xhs-red));border-bottom-color:var(--c-brand,var(--xhs-red))}#diagBody .diag-kb-input-bad{border-color:#c62828 !important;background:#fff5f5 !important}#diagBody .diag-kb-input-bad:focus-visible{outline-color:#c62828}#diagBody .diag-kb-input-warn{border-color:#b45309 !important;background:#fff8e6 !important}#diagBody .diag-kb-input-warn:focus-visible{outline-color:#b45309}#diagBody .diag-kb-cnt{font-size:11px;color:#8a929e;margin:2px 2px 0;text-align:right}#diagBody .diag-kb-cnt.warn{color:#b45309}#diagBody .diag-kb-tip{font-size:11px;color:#8a929e;margin:2px 2px 6px;line-height:1.5}#diagBody .diag-kb-tip.warn{color:#b45309}</style>',
     '<div style="padding:14px 16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--c-surface),var(--c-brand-soft));">',
     '  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">',
-    '    <span style="font-weight:700;font-size:15px;color:var(--ink);flex:1;min-width:160px;">账号规划 · 一份问卷同步账号资料<span class="qhelp" tabindex="0" data-tip="左栏是一条链：先在「基础配置」填产品名称、账号类型并保存；再去「问卷」答完提交一次，AI 就把人设、卖点、知识库都生成并保存，这几页随时能查看与修改。排产表在「发笔记 → 笔记规划」页。顾客话术在「AI客服 → 任务配置」，内容基调 / 出图风格在写稿 ③ / ⑤ 就地展开，推广目标与评论区承接在「获客 → 任务配置」。">?</span></span>',
+    '    <span style="font-weight:700;font-size:15px;color:var(--ink);flex:1;min-width:160px;">账号规划 · 一份问卷同步账号资料<span class="qhelp" tabindex="0" data-tip="左栏是一条链：先在「基础配置」把昵称和定位填齐并保存（都必填）；再去「问卷」答完 3 道核心题提交一次，AI 就把人设、卖点、知识库都生成并保存，这几页随时能查看与修改。排产表在「发笔记 → 笔记规划」页。顾客话术在「AI客服 → 任务配置」，内容基调 / 出图风格在写稿 ③ / ⑤ 就地展开，推广目标与评论区承接在「获客 → 任务配置」。">?</span></span>',
     '    <button type="button" id="diagGoNotePlan" class="btn btn-outline" style="margin:0;flex:none;" title="排产表、这周发什么、什么时候补下一批，都在「发笔记 → 笔记规划」">📒 去笔记规划</button>',
     '  </div>',
+    '  <div id="diagProgress" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#6b7280;margin-top:8px;"></div>',
     '</div>',
     '<div id="diagBody" style="padding:14px;font-size:13px;color:#333;">正在恢复账号诊断…</div>',
   ].join('');
@@ -75,16 +75,17 @@ async function renderDiagnosis(container) {
           _diagState.profile = diagnosis.profile || null;
           _diagState.userBio = diagnosis.bio == null ? null : String(diagnosis.bio);
           _diagState.unifiedAnswers = Array.isArray(diagnosis.answers) ? diagnosis.answers : [];
-          _diagState.accountType = diagnosis.accountType || '';
           // 恢复诊断是异步的，期间用户可能已经点了别的节点 —— 点过就别把他拽回原节点（diagGo 里置的 pinned）
           if (!_diagState.stepPinned) _diagStep = _diagState.unifiedAnswers.length ? 3 : 1;
         }
         _diagState.loaded = true;
       }
       _diagState.diagnosis = diagnosis;
-      _diagState.baseSavedAt = _diagBaseSavedAtOf(cfg);
+      _diagState.baseCfg = { myAccountNames: cfg.myAccountNames || [], myCity: cfg.myCity || null };
+      _diagState.baseSavedAt = Number(cfg.baseSavedAt || 0);
       _diagState.scriptStyle = cfg.scriptStyle || {};
       _diagState.persona = (cfg.persona && cfg.persona.text) || _diagState.persona;
+      _diagState.tabooSaved = !!(cfg.product && Array.isArray(cfg.product.tabooList));   // 没配过＝用默认清单，但不算「填过」
       _diagState.notePlan = stored.note_plan || null;
       _diagState.report = stored.deep_report || null;   // 跟着租户走：没有就清空，别留着上一个租户的报告
     }
@@ -99,29 +100,42 @@ async function renderDiagnosis(container) {
    界面上已不再显示 ①~⑨ 序号；说话风格并进了「人设」页的 tab，客服话术搬到「线索 → 任务配置」，内容基调搬到写稿 ③
    第 7 个「IP 角色」2026-10-30 从人设页的第三个横签拎出来单列：老板找不到，二级一眼看见才对；
    原第 6 项「规划」同日撤掉（排产表搬到「发笔记 → 笔记规划」） */
-const DIAG_STEPS = [1, 2, 3, 7, 4, 5];
-/** 基础配置「保存过」的判据：新数据看 baseSavedAt；老数据没这个字段，填过任一格或以前抓过主页就算保存过 */
-function _diagBaseSavedAtOf(cfg) {
+const DIAG_STEPS = [1, 2, 3, 7, 4, 5, 8];
+/* 基础配置的必填项：昵称至少一个、城市、区/县；有门店还要门店名和店地址，没有门店勾一下就不用填后两项 */
+function _diagBaseOf(cfg) {
   const c = cfg || {};
-  const at = Number(c.baseSavedAt || 0);
-  if (at) return at;
-  if (c.diagnosis && c.diagnosis.profile) return 1;
-  const p = c.product || {};
-  if ((Array.isArray(p.names) && p.names.length) || (p.name && p.name !== '我的产品')) return 1;
-  if ((c.myAccountNames || []).length) return 1;
-  if (c.myCity && (c.myCity.city || c.myCity.ipLocation)) return 1;
-  if (c.diagnosis && String(c.diagnosis.accountType || '').trim()) return 1;
-  return 0;
+  const mc = (c.myCity && typeof c.myCity === 'object') ? c.myCity : {};
+  const names = (Array.isArray(c.myAccountNames) ? c.myAccountNames : [])
+    .map(function (s) { return String(s || '').trim(); }).filter(Boolean);
+  const noStore = !!mc.noStore;
+  return {
+    nickname: names.length > 0,
+    city: !!String(mc.city || '').trim(),
+    district: !!String(mc.district || '').trim(),
+    store: noStore || (!!String(mc.poi || '').trim() && !!String(mc.address || '').trim()),
+    noStore: noStore,
+  };
 }
+function _diagBaseMissing(cfg) {
+  const b = _diagBaseOf(cfg);
+  const miss = [];
+  if (!b.nickname) miss.push('小红书昵称');
+  if (!b.city) miss.push('城市');
+  if (!b.district) miss.push('区 / 县');
+  if (!b.store) miss.push('门店名和店地址（没有门店就勾「没有门店」）');
+  return miss;
+}
+function _diagBaseDone(cfg) { return _diagBaseMissing(cfg).length === 0; }
 function _diagStepDone(t) {
   const results = (_diagState.diagnosis && _diagState.diagnosis.results) || {};
   const result = results[{ 3: 'persona', 4: 'product', 5: 'knowledge' }[t]];
-  // 基础配置只要保存过就算完成；问卷提交过才算完成（还有没提交的改动就不打勾）；
-  // 人设/卖点/知识库按问卷同步的结果；IP 角色建过一个就打勾
+  // 基础配置按必填项是否填齐；问卷 3 道核心题答上并提交过才算完成（还有没提交的改动就不算）；
+  // 人设/卖点/知识库按问卷同步的结果；IP 角色建过一个就算
   // 规划这一项 2026-10-30 从本页撤掉（排产表搬到「发笔记 → 笔记规划」），完成圈不再跟着报告走
-  if (t === 1) return !!(_diagState.baseSavedAt || _diagState.profile);
+  if (t === 1) return _diagBaseDone(_diagState.baseCfg);
   if (t === 2) return _diagQuizSubmitted() && !_diagState.quizDirty;
   if (t === 7) return !!(typeof _npChars !== 'undefined' && _npChars && _npChars.list && _npChars.list.length);
+  if (t === 8) return !!_diagState.tabooSaved;   // 写稿禁忌：保存过一次就算填过（清空保存也算）
   if (!result || result.status !== 'done' || _diagState.quizDirty) return false;
   return true;
 }
@@ -130,25 +144,51 @@ function _diagStyleSet() {
   const s = _diagState.scriptStyle || {};
   return !!(String(s.toneProfile || '').trim() || String(s.toneMannerisms || '').trim() || String(s.personaSample || '').trim());
 }
-// 问卷「提交过」的判据：库里有非空答案（跟当前编辑器内容无关，页面重进也算）
+// 问卷「提交过」的判据：库里 3 道核心题答上了、并且点过提交（跟当前编辑器里没提交的改动无关）
+const DIAG_QUIZ_CORE = [0, 1, 6];
+function _diagQuizCoreMiss(answers) {
+  const list = Array.isArray(answers) ? answers : [];
+  return DIAG_QUIZ_CORE.filter(function (i) {
+    const a = list.find(function (x) { return x && x.q === DIAG_QUIZ[i].q; }) || list[i] || {};
+    return !String((a && a.answer) || '').trim();
+  });
+}
 function _diagQuizSubmitted() {
   const answers = (_diagState.diagnosis && _diagState.diagnosis.answers) || [];
-  return answers.some(function (a) { return String((a && a.answer) || '').trim(); });
+  return _diagQuizCoreMiss(answers).length === 0;
+}
+/* 页面顶上的两件必填：基础配置、问卷（左边导航跟着亮红点/转灰） */
+function _diagPaintProgress() {
+  const box = document.getElementById('diagProgress'); if (!box) return;
+  const baseOk = _diagBaseDone(_diagState.baseCfg);
+  const quizOk = _diagQuizSubmitted() && !_diagState.quizDirty;
+  const baseWhy = baseOk ? '已填好' : ('还差 ' + _diagBaseMissing(_diagState.baseCfg).join('、'));
+  const coreMiss = _diagQuizCoreMiss((_diagState.diagnosis && _diagState.diagnosis.answers) || []);
+  const quizWhy = quizOk ? '已通过' : (coreMiss.length ? ('还差 ' + coreMiss.length + ' 道必答题') : '已答完，记得点提交');
+  const chip = function (name, ok, why) {
+    return '<span style="display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;border:1px solid ' +
+      (ok ? '#e3e6eb' : '#f3c9c7') + ';background:' + (ok ? '#f7f8fa' : '#fff4f3') + ';color:' + (ok ? '#98a2b3' : '#b42318') + ';">' +
+      (ok ? '✓ ' : '！') + name + '<span style="color:' + (ok ? '#b0b8c4' : '#c2524d') + ';font-weight:400;">· ' + why + '</span></span>';
+  };
+  box.innerHTML = '<span style="font-weight:700;color:#374151;">必填 ' + ((baseOk ? 1 : 0) + (quizOk ? 1 : 0)) + '/2</span>' +
+    chip('基础配置', baseOk, baseWhy) + chip('问卷', quizOk, quizWhy);
 }
 /* 6 个节点画在左侧栏「诊断&配置」下方的二级 tab 里（popup.html #diagSubTabs）；页面内不再有导航圈。
-   完成状态只靠 .done 变绿——不再往标签里塞「✓」，免得跟行首图标叠成两个图标 */
+   完成状态靠 .done 转灰（填过了不用再管）；还没填的必填项挂红点 */
 function _diagPaintNav() {
-  const nav = document.getElementById('diagSubTabs'); if (!nav) return;
-  DIAG_STEPS.forEach(function (n) {
+  const nav = document.getElementById('diagSubTabs');
+  if (nav) DIAG_STEPS.forEach(function (n) {
     const btn = nav.querySelector('[data-go="' + n + '"]'); if (!btn) return;
     const cur = n === _diagStep, done = _diagStepDone(n);
     btn.classList.toggle('active', cur);
     btn.classList.toggle('done', done && !cur);
+    btn.classList.toggle('need', !done && !cur && (n === 1 || n === 2));
     btn.disabled = !!_diagState.busy;
   });
+  _diagPaintProgress();
 }
 /* 节点号 → 画法：值即下面那几个 diagStep* 函数（函数声明会提升，写在这儿也能引用到） */
-const DIAG_VIEWS = { 1: diagStepBase, 2: diagStepQuiz, 3: diagStepPersona, 4: diagStepSell, 5: diagStepKb, 7: diagStepIpChars };
+const DIAG_VIEWS = { 1: diagStepBase, 2: diagStepQuiz, 3: diagStepPersona, 4: diagStepSell, 5: diagStepKb, 7: diagStepIpChars, 8: diagStepTaboo };
 function diagGo(n, restoreView) {
   if (_diagState.busy && !restoreView) return;
   _diagStep = n;
@@ -161,7 +201,7 @@ function diagGo(n, restoreView) {
   if (typeof draw === 'function') draw(body);
 }
 
-/* ── 基础配置（产品名称 + 账号类型 + 昵称 + 同城：账号与产品的基本盘）
+/* ── 基础配置（产品名称 + 小红书昵称 + 定位与门店：昵称和定位必填）
       推广目标 & 评论区承接 2026-09-25 搬去「获客 → 任务配置 → 🎯 推广目标」（词池 / 盯人之后第三个 tab） ── */
 function diagStepBase(body) {
   if (!body) return;
@@ -171,8 +211,10 @@ function diagStepBase(body) {
     '#diagStepBody .diag-s1-h{font-weight:700;font-size:13px;color:#333;margin-bottom:6px}' +
     '#diagStepBody .diag-s1-sub{display:block;font-weight:400;color:#999;font-size:11px;margin-top:2px;line-height:1.5}' +
     '#diagStepBody .diag-s1-tip{font-size:11px;color:#999;margin-top:4px;line-height:1.6}' +
-    '#diagStepBody .diag-s1-lab{font-size:12px;color:#333;margin:8px 0 4px}' +
-    '#diagStepBody .diag-acct-chip{font-size:12px;padding:5px 10px;border:1px solid #dfe3ea;border-radius:14px;background:#f6f7f9;color:#555;cursor:pointer}' +
+    '#diagStepBody .diag-req{color:#d92d20;font-weight:700;margin-left:3px}' +
+    '#diagStepBody .diag-base-bad{border-color:#e0a6a1 !important;background:#fff7f6 !important}' +
+    '#diagStepBody .diag-loc-off input,#diagStepBody .diag-loc-off select{background:#f5f6f8 !important;color:#9aa3ae !important;}' +
+    '#diagStepBody .diag-nostore{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#4b5563;cursor:pointer;font-weight:400;}' +
     '</style>' +
     _diagCard(
       _diagStepTitle('基础配置 · 账号与产品的基本盘',
@@ -182,64 +224,58 @@ function diagStepBase(body) {
       '<div class="diag-s1-sec" style="border-top:0;margin-top:6px;padding-top:0;"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;">' +
       '<div style="flex:1 1 240px;min-width:0;display:flex;flex-direction:column;"><div class="diag-s1-h">产品名称<span class="diag-s1-sub">每行一个：第一行＝主名，后面＝别名·留空＝「我的产品」</span></div>' +
       '<textarea id="diagProdName" rows="3" placeholder="例：贷款计算器小程序／别名再占一行" style="width:100%;box-sizing:border-box;flex:1;min-height:74px;"></textarea></div>' +
-      '<div style="flex:1 1 240px;min-width:0;display:flex;flex-direction:column;"><div class="diag-s1-h">我的小红书昵称<span class="diag-s1-sub">认「这条是不是我评过」</span></div>' +
+      '<div style="flex:1 1 240px;min-width:0;display:flex;flex-direction:column;"><div class="diag-s1-h">我的小红书昵称<span class="diag-req">*</span><span class="diag-s1-sub">必填，至少一个；认「这条是不是我评过」</span></div>' +
       '<textarea id="diagAccountNames" rows="3" placeholder="每行一个，可填多个（含曾用昵称）" style="width:100%;box-sizing:border-box;flex:1;min-height:74px;"></textarea></div>' +
       '</div></div>' +
-      '<div class="diag-s1-sec"><div class="diag-s1-h">账号类型 <span class="qhelp" tabindex="0" data-tip="规划与评估按它写；不选＝AI 判断">?</span></div>' +
-      '<div id="diagAcctChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
-      DIAG_ACCOUNT_TYPES.map(function (ty) {
-        return '<button type="button" class="diag-acct-chip" data-v="' + _dEsc(ty) + '">' + _dEsc(ty) + '</button>';
-      }).join('') + '</div>' +
-      '<input id="diagAcctCustom" type="text" placeholder="其他类型可自填，留空由 AI 判断" style="width:100%;box-sizing:border-box;"></div>' +
-      '<div class="diag-s1-sec"><div class="diag-s1-h">同城挡位 &amp; 城市 <span class="qhelp" tabindex="0" data-tip="对截流决策的影响：这一挡决定「读到同城的真人评论时，回不回、往不往前排」。同城就回＝不挑商机，同城一律回（含看不出需求的）；同城优先＝同城往前排，话术尽量走同城案例角度，不强制回；关闭＝属地不参与判断，不单独对同城评论。城市是比对基准：手填城市或省份；留空＝不做同城判断。">?</span></div>' +
-      '<select id="diagSameCity" style="width:100%;box-sizing:border-box;">' +
-      '<option value="force">同城就回</option>' +
-      '<option value="priority">同城优先</option>' +
-      '<option value="off">关闭</option>' +
-      '</select>' +
-      '<div class="diag-s1-lab">📍 城市</div>' +
-      '<div style="display:flex;gap:6px;align-items:center;">' +
-      '<input id="diagCityInp" style="flex:1;box-sizing:border-box;" placeholder="城市或省份，如：深圳"></div>' +
-      '<div id="diagCityHint" class="diag-s1-tip"></div></div>' +
-      ''
+      '<div class="diag-s1-sec">' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><div class="diag-s1-h" style="margin-bottom:0;flex:1;min-width:140px;">📍 定位与门店<span class="diag-req">*</span></div>' +
+      '<label class="diag-nostore"><input type="checkbox" id="diagLocNoStore" style="width:auto;margin:0;"> 没有门店（线上做，不挂店）</label></div>' +
+      '<div class="diag-s1-tip" style="font-size:12px;color:#666;margin:4px 0 8px;">城市、区必填；有门店再填门店名和店地址。发笔记挂定位、评论区同城判断都读这里。</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<div style="flex:1 1 200px;min-width:0;font-size:11px;color:#888;">城市<span class="diag-req">*</span><span style="display:block;margin-top:3px;"><input id="diagLocCity" type="text" placeholder="如：成都" style="width:100%;box-sizing:border-box;"></span></div>' +
+        '<div style="flex:1 1 200px;min-width:0;font-size:11px;color:#888;">区 / 县<span class="diag-req">*</span><span style="display:block;margin-top:3px;"><input id="diagLocDistrict" type="text" placeholder="如：高新区" style="width:100%;box-sizing:border-box;"></span></div>' +
+      '</div>' +
+      '<div id="diagLocStoreFields" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
+        '<div style="flex:1 1 200px;min-width:0;font-size:11px;color:#888;">门店名<span class="diag-req">*</span><span style="display:block;margin-top:3px;"><input id="diagLocPoi" type="text" placeholder="如：小超人儿童体适能" style="width:100%;box-sizing:border-box;"></span></div>' +
+        '<div style="flex:1 1 200px;min-width:0;font-size:11px;color:#888;">店地址<span class="diag-req">*</span><span style="display:block;margin-top:3px;"><input id="diagLocAddr" type="text" placeholder="如：天府三街 88 号 2 楼" style="width:100%;box-sizing:border-box;"></span></div>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:flex-end;">' +
+        '<div style="flex:1 1 240px;min-width:0;font-size:11px;color:#888;">店地址在正文里怎么写<span style="display:block;margin-top:3px;"><select id="diagLocAddrMode" style="width:100%;box-sizing:border-box;">' +
+          '<option value="full">完整地址（街道门牌）</option>' +
+          '<option value="street">只到街道（不写门牌）</option>' +
+          '<option value="none">正文不写，只挂定位</option>' +
+        '</select></span></div>' +
+      '</div>' +
+      '<div id="diagLocHint" style="font-size:11px;color:#999;margin-top:6px;line-height:1.6;"></div></div>'
     );
-  const chips = document.getElementById('diagAcctChips');
-  if (chips) chips.querySelectorAll('.diag-acct-chip').forEach(function (b) {
-    b.onclick = function () {
-      if (_diagState.busy) return;
-      _diagState.accountType = b.getAttribute('data-v');
-      _diagAcctPaint(_diagState.accountType);
-    };
-  });
-  document.getElementById('diagAcctCustom')?.addEventListener('input', function (e) {
-    _diagState.accountType = e.target.value.trim(); e.target.dataset.touched = '1';
-    _diagAcctPaint(_diagState.accountType, true);
-  });
   document.getElementById('diagS1Save')?.addEventListener('click', diagBaseSave);
+  document.getElementById('diagLocNoStore')?.addEventListener('change', _diagNoStorePaint);
+  ['diagAccountNames', 'diagLocCity', 'diagLocDistrict', 'diagLocPoi', 'diagLocAddr'].forEach(function (id) {
+    document.getElementById(id)?.addEventListener('input', function (e) { e.target.classList.remove('diag-base-bad'); });
+  });
   diagBasePrefill();
 }
-/* 账号类型 chips 上色 + 回填自填框（keepInput：用户正在打字，别抢他的光标内容） */
-function _diagAcctPaint(type, keepInput) {
-  const input = document.getElementById('diagAcctCustom');
-  if (input && !keepInput) input.value = type || '';
-  document.querySelectorAll('.diag-acct-chip').forEach(function (el) {
-    const selected = el.getAttribute('data-v') === type;
-    el.style.background = selected ? 'var(--xhs-red)' : '#f6f7f9';
-    el.style.color = selected ? '#fff' : '#555';
-    el.style.borderColor = selected ? 'var(--xhs-red)' : '#dfe3ea';
+/* 「没有门店」勾上：门店名 / 店地址 / 地址写法三格灰掉不用填；取消勾选恢复 */
+function _diagNoStorePaint() {
+  const on = !!((document.getElementById('diagLocNoStore') || {}).checked);
+  ['diagLocPoi', 'diagLocAddr', 'diagLocAddrMode'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = on;
+    el?.classList.remove('diag-base-bad');
   });
+  const box = document.getElementById('diagLocStoreFields');
+  if (box) box.classList.toggle('diag-loc-off', on);
 }
-/* 预填整页：产品名称 + 账号类型 + 昵称 + 同城挡位与城市（页顶一个 💾 全存） */
+/* 预填整页：产品名称 + 昵称 + 定位（页顶一个 💾 全存） */
 async function diagBasePrefill() {
   try {
     const cfg = await _diagGetCfg();
     const setV = function (id, v) { const el = document.getElementById(id); if (el && v != null) el.value = v; };
     setV('diagProdName', _diagProdNamesOf(cfg.product || {}).join('\n'));
-    _diagState.accountType = _diagState.accountType || (cfg.diagnosis || {}).accountType || '';
-    _diagAcctPaint(_diagState.accountType);
     setV('diagAccountNames', (cfg.myAccountNames || []).join('\n'));
-    setV('diagSameCity', ['force', 'priority', 'off'].includes(cfg.sameCityMode) ? cfg.sameCityMode : 'priority');
-    await diagCityPaint();
+    _diagState.baseCfg = { myAccountNames: cfg.myAccountNames || [], myCity: cfg.myCity || null };
+    await diagLocPaint(cfg.myCity);
+    _diagPaintNav();
   } catch (_) {}
 }
 /* 产品名多值（五十二改）：names[] 第一个＝主名、后面＝别名；name 恒＝主名，读旧字段的地方一字不用改。
@@ -260,62 +296,78 @@ function _diagProdSetNames(cfg, text) {
   cfg.product.name = arr[0] || '我的产品';
   return arr;
 }
-/* 同城城市：回填已记录的值 + 一行来源说明；抓主页成功后也重画一次（手填过的以手填为准） */
-async function diagCityPaint() {
-  const inp = document.getElementById('diagCityInp'); if (!inp) return;
-  const mc = await _diagGetMyCity();
+/* 📍 定位与门店：回填已记录的值 + 一行来源说明 */
+async function diagLocPaint(mc0) {
+  const inp = document.getElementById('diagLocCity'); if (!inp) return;
+  const mc = (mc0 && typeof mc0 === 'object') ? mc0 : await _diagGetMyCity();
   const shown = mc.city || mc.ipLocation || '';
-  inp.value = shown;
-  inp.dataset.init = shown;   // 保存时拿它判「用户动过没」：没动过就保留抓主页记下的 source
-  const hint = document.getElementById('diagCityHint'); if (!hint) return;
+  const setV = function (id, v) { const el = document.getElementById(id); if (el) { el.value = v; el.dataset.init = v; } };
+  setV('diagLocCity', shown);
+  setV('diagLocDistrict', String(mc.district || ''));
+  setV('diagLocPoi', String(mc.poi || ''));
+  setV('diagLocAddr', String(mc.address || ''));
+  const modeEl = document.getElementById('diagLocAddrMode');
+  if (modeEl) { modeEl.value = String(mc.addressMode || 'full'); modeEl.dataset.init = modeEl.value; }
+  const noStoreEl = document.getElementById('diagLocNoStore');
+  if (noStoreEl) noStoreEl.checked = !!mc.noStore;
+  _diagNoStorePaint();
+  const hint = document.getElementById('diagLocHint'); if (!hint) return;
   const src = mc.source === 'manual' ? '你手填的' : (mc.updatedAt ? '从主页读到的' : '');
-  hint.textContent = (src ? '当前：' + (mc.city || '-') + '（' + src + '）' : '还没记录城市——手填一个，留空＝不做同城判断') +
-    (mc.ipLocation ? ' · 主页 IP 属地：' + mc.ipLocation : '') +
-    (!inp.value ? '' : ' · 留空＝不做同城判断');
+  const locNow = [mc.city, mc.district, mc.poi].filter(Boolean).join(' · ');
+  hint.textContent = (src ? '当前：' + (locNow || '-') + '（' + src + '）' : '还没记录定位——填城市和区，发笔记与评论同城都用它') +
+    (mc.noStore ? '｜没有门店：不挂店地址' : (mc.address ? '｜店地址：' + mc.address : '')) +
+    (mc.ipLocation ? ' · 主页 IP 属地：' + mc.ipLocation : '');
 }
-/* 一次保存整页：产品名称 + 账号类型 + 昵称 + 同城挡位与城市（推广目标/承接在 获客 → 任务配置） */
+/* 一次保存整页：产品名称 + 昵称 + 定位（评论里的同城用法在玩法配置） */
 async function diagBaseSave() {
   const btn = document.getElementById('diagS1Save');
   if (!btn || _diagState.busy) return;
+  const val = function (id) { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+  const names = val('diagAccountNames').split(/[\n,，;；]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  const city = val('diagLocCity');
+  const district = val('diagLocDistrict');
+  const noStore = !!((document.getElementById('diagLocNoStore') || {}).checked);
+  const poi = noStore ? '' : val('diagLocPoi');
+  const address = noStore ? '' : val('diagLocAddr');
+  const miss = [], bad = [];
+  if (!names.length) { miss.push('小红书昵称'); bad.push('diagAccountNames'); }
+  if (!city) { miss.push('城市'); bad.push('diagLocCity'); }
+  if (!district) { miss.push('区 / 县'); bad.push('diagLocDistrict'); }
+  if (!noStore && !poi) { miss.push('门店名（没有门店就勾「没有门店」）'); bad.push('diagLocPoi'); }
+  if (!noStore && !address) { miss.push('店地址（没有门店就勾「没有门店」）'); bad.push('diagLocAddr'); }
+  ['diagAccountNames', 'diagLocCity', 'diagLocDistrict', 'diagLocPoi', 'diagLocAddr'].forEach(function (id) {
+    document.getElementById(id)?.classList.remove('diag-base-bad');
+  });
+  if (miss.length) {
+    bad.forEach(function (id) { document.getElementById(id)?.classList.add('diag-base-bad'); });
+    _diagMsg('diagS1Msg', '还差必填：' + miss.join('、') + '。填齐再点保存。', true);
+    document.getElementById(bad[0])?.focus();
+    return;
+  }
   _diagState.busy = 's1-save'; btn.disabled = true;
   _diagMsg('diagS1Msg', '正在保存…');
   try {
     const cfg = await _diagGetCfg();
     cfg.product = cfg.product || {};
-    _diagProdSetNames(cfg, ((document.getElementById('diagProdName') || {}).value || ''));
-    cfg.myAccountNames = String(((document.getElementById('diagAccountNames') || {}).value || ''))
-      .split(/[\n,，;；]/).map(function (s) { return s.trim(); }).filter(Boolean);
-    const scm = ((document.getElementById('diagSameCity') || {}).value || '');
-    if (['force', 'priority', 'off'].includes(scm)) cfg.sameCityMode = scm;
-    // 城市：只有手填改动过才写（没动过就保留抓主页记下的 auto 值和 IP 属地）
-    let cityNote = '';
-    const cityInp = document.getElementById('diagCityInp');
-    if (cityInp) {
-      const val = String(cityInp.value || '').trim();
-      if (val !== String(cityInp.dataset.init || '')) {
-        const old = (cfg.myCity && typeof cfg.myCity === 'object') ? cfg.myCity : {};
-        cfg.myCity = { city: val, ipLocation: old.ipLocation || '', source: 'manual', updatedAt: Date.now() };
-        cityInp.dataset.init = val;
-        cityNote = val ? ('同城城市记为你手填的「' + val + '」') : '同城城市已清空（不再做同城判断）';
-      }
-    }
+    _diagProdSetNames(cfg, val('diagProdName'));
+    cfg.myAccountNames = names;
+    const old = (cfg.myCity && typeof cfg.myCity === 'object') ? cfg.myCity : {};
+    const addressMode = noStore ? 'none' : (val('diagLocAddrMode') || 'full');
+    const short = address.replace(/\s*\d+\s*号.*$/, '').trim() || address;
+    cfg.myCity = Object.assign({}, old, {
+      city: city, district: district,
+      poi: poi, address: address, addressShort: short,
+      addressMode: addressMode, noStore: noStore,
+      source: 'manual', updatedAt: Date.now(),
+    });
     cfg.baseSavedAt = Date.now();
-    const type = ((document.getElementById('diagAcctCustom') || {}).value || '').trim();
-    cfg.diagnosis = cfg.diagnosis || {};
-    const oldType = String(cfg.diagnosis.accountType || '');
-    let planDropped = false;
-    if (type !== oldType) {
-      cfg.diagnosis.accountType = type;
-      // 类型换了，规划就是按旧类型写的：清掉完成标记，催一次重新生成
-      if (cfg.diagnosis.results && cfg.diagnosis.results.plan) { delete cfg.diagnosis.results.plan; planDropped = true; }
-    }
+    // 账号类型已撤：老号里残留的字段顺手清掉，别再让下游读到
+    if (cfg.diagnosis && cfg.diagnosis.accountType != null) delete cfg.diagnosis.accountType;
     await _diagSaveCfg(cfg);
-    _diagState.accountType = type;
+    _diagState.baseCfg = { myAccountNames: cfg.myAccountNames, myCity: cfg.myCity };
     _diagState.baseSavedAt = cfg.baseSavedAt;
-    _diagState.diagnosis = cfg.diagnosis;   // 类型换了会清掉规划标记，导航圈要立刻跟上
-    _diagMsg('diagS1Msg', '✅ 已保存：基础配置已写回账号资料。'
-      + (cityNote ? cityNote + '。' : '') + (planDropped ? '账号类型变了，规划要重新生成。' : ''));
-    await diagCityPaint();   // 城市那行的来源说明跟着变（手填 / 清空）
+    _diagMsg('diagS1Msg', '✅ 已保存，基础配置齐了。');
+    await diagLocPaint(cfg.myCity);
   } catch (e) {
     _diagMsg('diagS1Msg', '❌ 保存失败：' + (e.message || e) + '，可重试。', true);
   } finally {
@@ -509,7 +561,7 @@ function diagStepQuiz(body) {
     _diagStepTitle('问卷 · 13 题一次问清',
       '<button type="button" id="diagQuizNext" class="btn btn-primary" style="margin:0;">保存问卷并同步账号资料</button>') +
     '<div id="diagQuizMsg" role="status" style="font-size:12px;margin:8px 0;white-space:pre-wrap;"></div>' +
-    '<div style="font-size:12px;color:#888;margin:4px 0;">能点的先点，想补再补一句。提交一次＝生成并保存人设、卖点、知识库、规划；改了再提交，只补没成的项。</div>' +
+    '<div style="font-size:12px;color:#888;margin:4px 0;">带 <span style="color:#d92d20;font-weight:700;">*</span> 的 3 道必答题（你是谁 / 产品服务 / 目标顾客）答上才能提交；其余题能填就填。提交一次＝生成并保存人设、卖点、知识库、规划；改了再提交，只补没成的项。</div>' +
     '<div id="diagQuiz_Qs" style="margin-top:6px;"></div>'
   );
   const saved = _diagState.unifiedAnswers || [];
@@ -523,14 +575,18 @@ function diagStepQuiz(body) {
         ' style="display:inline-block;padding:3px 10px;margin:0 6px 6px 0;font-size:12px;line-height:18px;border-radius:14px;cursor:pointer;' +
         (on ? 'border:1px solid var(--c-brand);color:var(--c-brand-text);background:var(--c-brand-soft);font-weight:600;' : 'border:1px solid #ddd;color:#444;background:#fff;') + '">' + _dEsc(o) + '</button>';
     }).join('');
-    const tag = item.opts ? '<span style="font-weight:400;color:#999;margin-left:6px;">' + (item.multi ? '可多选' : '选一个') + '</span>' : '';
+    const tag = (DIAG_QUIZ_CORE.indexOf(i) >= 0 ? '<span style="color:#d92d20;font-weight:700;margin-left:6px;">* 必答</span>' : '') +
+      (item.opts ? '<span style="font-weight:400;color:#999;margin-left:6px;">' + (item.multi ? '可多选' : '选一个') + '</span>' : '');
     const hint = item.hint ? '<div style="font-size:11px;color:#999;margin:2px 0 4px;">' + _dEsc(item.hint) + '</div>' : '';
     return '<div style="margin-bottom:10px;"><label for="diagQuizQ' + i + '" style="font-size:12px;">Q' + (i + 1) + '. ' + _dEsc(item.q) + tag + '</label>' +
       (chips ? '<div style="margin:6px 0 2px;">' + chips + '</div>' : '') + hint +
       '<textarea id="diagQuizQ' + i + '" class="diagQuiz_Q" data-i="' + i + '" rows="2" style="width:100%;box-sizing:border-box;" placeholder="' + (item.opts ? '补充说明（可不填）' : '你的回答…') + '">' + _dEsc(sp.rest) + '</textarea></div>';
   }).join('');
   body.querySelectorAll('.diagQuiz_Q').forEach(function (el) {
-    el.addEventListener('input', function () { _diagCaptureQuiz(); _diagState.quizDirty = true; _diagState.syncMessage = '修改尚未提交，请保存问卷并同步。'; _diagRefreshQuizStatus(); });
+    el.addEventListener('input', function () {
+      el.style.borderColor = ''; el.style.background = '';
+      _diagCaptureQuiz(); _diagState.quizDirty = true; _diagState.syncMessage = '修改尚未提交，请保存问卷并同步。'; _diagRefreshQuizStatus();
+    });
   });
   body.querySelectorAll('.diagQuiz_chip').forEach(function (el) {
     el.addEventListener('click', function () {
@@ -572,16 +628,22 @@ async function diagQuizSync() {
   if (_diagState.busy) return;
   _diagCaptureQuiz();
   const answers = _diagState.unifiedAnswers.map(function (a, i) { return { q: a.q || DIAG_UNIFIED_QUESTIONS[i], answer: String(a.answer || '').trim() }; });
-  if (!answers.some(function (a) { return a.answer; })) {
-    _diagState.syncMessage = '请至少填写一题后再提交。';
+  const miss = _diagQuizCoreMiss(answers);
+  if (miss.length) {
+    miss.forEach(function (i) {
+      const el = document.getElementById('diagQuizQ' + i);
+      if (el) { el.classList.add('diag-base-bad'); el.style.borderColor = '#e0a6a1'; el.style.background = '#fff7f6'; }
+    });
+    _diagState.syncMessage = '还有 ' + miss.length + ' 道必答题没答：' + miss.map(function (i) { return 'Q' + (i + 1) + ' ' + DIAG_QUIZ[i].q; }).join('；') + '。答完再提交。';
     _diagRefreshQuizStatus();
+    document.getElementById('diagQuizQ' + miss[0])?.focus();
     return;
   }
   _diagState.busy = 'sync';
   _diagRefreshQuizStatus();
   try {
-    const r = await _diagSay('aiDiagnosisSync', { profile: _diagState.profile, bio: _diagBio(), answers: answers, accountType: _diagState.accountType || '' });
-    if (r && r.diagnosis) { _diagState.diagnosis = r.diagnosis; _diagState.accountType = r.diagnosis.accountType || ''; _diagState.quizDirty = false; }
+    const r = await _diagSay('aiDiagnosisSync', { profile: _diagState.profile, bio: _diagBio(), answers: answers });
+    if (r && r.diagnosis) { _diagState.diagnosis = r.diagnosis; _diagState.quizDirty = false; }
     if (r && r.persona && r.persona.text) _diagState.persona = r.persona.text;
     if (r && r.plan) _diagState.notePlan = r.plan;
     if (!r || !r.ok) throw new Error((r && r.error) || '同步未完成');
@@ -679,7 +741,7 @@ async function diagPersonaEditSave() {
   const btn = document.getElementById('diagPEditSave'); const msg = document.getElementById('diagPEditMsg');
   const edit = document.getElementById('diagPEdit');
   if (!btn) return; const text = (edit && edit.value) ? edit.value.trim() : '';
-  if (!text) { if (msg) { msg.style.color = '#c62828'; msg.textContent = '人设内容不能为空'; } return; }
+  if (!text) { if (msg) { msg.style.color = '#c62828'; msg.textContent = '人设内容不能为空。'; } return; }
   btn.disabled = true; if (msg) msg.textContent = '';
   try {
     // 手改的只是正文：把已有的卡 / 封面短语 / 问卷答案原样带上，别一次保存把结构化信息抹掉
@@ -689,7 +751,7 @@ async function diagPersonaEditSave() {
     const saved = await _diagSay('setPersona', { persona: persona });
     if (!saved || !saved.ok) throw new Error('保存失败');
     _diagState.persona = text; if (edit) edit.dataset.touched = '';
-    if (msg) { msg.style.color = '#0a7b5a'; msg.textContent = '✅ 已保存修改后的人设。'; }
+    if (msg) { msg.style.color = '#0a7b5a'; msg.textContent = '✅ 已保存。'; }
   } catch (e) { if (msg) { msg.style.color = '#c62828'; msg.textContent = '❌ ' + (e.message || e); } }
   finally { btn.disabled = false; }
 }
@@ -1008,7 +1070,6 @@ async function _ipcAiBuild() {
       profile: _diagState.profile || {},
       persona: String(p.text || _diagState.persona || ''),
       product: (cfg && cfg.product) || {},
-      accountType: _diagState.accountType || (cfg && cfg.diagnosis && cfg.diagnosis.accountType) || '',
       existing: st.list.map(function (x) { return x.name; }).filter(Boolean),
       seed: String(Date.now()).slice(-5),
     });
@@ -1278,6 +1339,98 @@ function diagSellDialog(mode, index) {
   document.getElementById(mode === 'manual' || mode === 'edit' ? 'diagSellTitle' : mode === 'file' ? 'diagSellFileBtn' : mode === 'quiz' ? 'diagSellQuizRun' : 'diagSellDialogTitle').focus();
 }
 /* extra 可带 name / guideText：问卷整理出的产品信息跟卖点一次写盘 */
+var _diagSellAi = { items: [] };
+function diagSellAiOpen() {
+  if (_diagState.busy || _diagSellState.loading) return;
+  const panel = document.getElementById('diagSellAiPanel'); if (!panel) return;
+  _diagSellAi.items = [];
+  diagSellAiPaint();
+  diagSellAiMessage('');
+  const btn = document.getElementById('diagSellAiGen');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  if (!panel.open) panel.showModal();
+  diagSellAiRun();
+}
+function diagSellAiClose() {
+  const panel = document.getElementById('diagSellAiPanel');
+  if (panel && panel.open) panel.close();
+  const btn = document.getElementById('diagSellAiGen');
+  if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.focus(); }
+}
+function diagSellAiMessage(text, error) {
+  const el = document.getElementById('diagSellAiMsg');
+  if (el) { el.textContent = text; el.style.color = error ? '#c62828' : '#555'; }
+}
+function diagSellAiPaint() {
+  const box = document.getElementById('diagSellAiList'); if (!box) return;
+  const items = _diagSellAi.items || [];
+  box.innerHTML = items.map(function (it, i) {
+    return '<label class="diag-ai-row"><input type="checkbox" data-ai-i="' + i + '"' + (it.pick ? ' checked' : '') + '>' +
+      '<span><span class="diag-ai-t">' + _dEsc(it.title) + '</span><div class="diag-ai-c">' + _dEsc(it.content) + '</div></span></label>';
+  }).join('');
+  const tools = document.getElementById('diagSellAiTools');
+  if (tools) tools.hidden = !items.length;
+  diagSellAiCount();
+}
+function diagSellAiCount() {
+  const n = (_diagSellAi.items || []).filter(function (x) { return x.pick; }).length;
+  const el = document.getElementById('diagSellAiCnt'); if (el) el.textContent = String(n);
+  const btn = document.getElementById('diagSellAiWrite');
+  if (btn) btn.disabled = !n || !!_diagState.busy;
+}
+async function diagSellAiRun() {
+  if (_diagState.busy) return;
+  if (_diagSellState.loading) { diagSellAiMessage('卖点还在读取，稍等一下再点「重新生成」。'); return; }
+  const brief = await _diagAiBrief();
+  if (!brief.persona && !brief.industry && !brief.productName) {
+    diagSellAiMessage('人设、行业、产品名都还是空的——先填一样，AI 才有东西可写。', true);
+    return;
+  }
+  _diagState.busy = 'sell-ai'; diagSellLock();
+  _diagSellAi.items = [];
+  diagSellAiPaint();
+  diagSellAiMessage('正在按人设和行业生成候选卖点…');
+  try {
+    const r = await _diagSay('aiSellPointBuild', {
+      answers: [],
+      persona: brief.persona,
+      industry: [brief.industry, brief.productName].filter(Boolean).join(' · '),
+      existing: _diagSellState.entries.slice(0, 10),
+    });
+    if (!r || !r.ok || !Array.isArray(r.sellPoints) || !r.sellPoints.length) throw new Error((r && r.error) || 'AI 未返回卖点');
+    const have = {};
+    _diagSellState.entries.forEach(function (e) { have[String(e.title || '').trim()] = 1; });
+    const items = r.sellPoints.map(function (s) {
+      return { title: String((s && s.title) || '').trim(), content: String((s && s.content) || '').trim(), pick: false };
+    }).filter(function (s) { return s.title && s.content && !have[s.title]; });
+    if (!items.length) throw new Error('候选和现有卖点标题都重复了，先改几条旧卖点再试');
+    _diagSellAi.items = items;
+    diagSellAiPaint();
+    diagSellAiMessage('生成了 ' + items.length + ' 条候选；勾选后点「写入勾选的卖点」。');
+  } catch (e) {
+    diagSellAiMessage('生成失败：' + (e.message || e) + '。可稍后重试。', true);
+  } finally {
+    _diagState.busy = ''; diagSellLock(); diagSellAiCount();
+  }
+}
+async function diagSellAiWrite() {
+  if (_diagState.busy || _diagSellState.loading || !_diagSellState.loaded) return;
+  const picked = (_diagSellAi.items || []).filter(function (x) { return x.pick; });
+  if (!picked.length) { diagSellAiMessage('先勾选要写的卖点。', true); return; }
+  const entries = _diagSellState.entries.slice();
+  const before = entries.length;
+  _diagSellMerge(entries, picked.map(function (x) { return { title: x.title, content: x.content }; }));
+  if (entries.length > 10) {
+    diagSellAiMessage('加上勾选的会超过 10 条上限（现在 ' + before + ' 条，勾了 ' + picked.length + ' 条）；先删几条旧卖点再写。', true);
+    return;
+  }
+  const okSaved = await diagSellSaveEntries(entries, '已写入 ' + picked.length + ' 条 AI 卖点。', 'diagSellMsg');
+  if (okSaved) {
+    _diagSellAi.items = [];
+    diagSellAiPaint();
+    diagSellAiClose();
+  }
+}
 async function _diagSellWrite(entries, extra) {
   const cfg = await _diagGetCfg();
   cfg.product = cfg.product || {};
@@ -1337,6 +1490,39 @@ async function diagSellSubmit() {
   }
 }
 /* ── 产品卖点 ── */
+/* 「🤖 AI 生成」的原料：人设 + 行业 + 产品名（问卷同步那条老路不经过这里） */
+var DIAG_AI_STYLE = '#diagStepBody .diag-ai-row{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eef1f5}' +
+  '#diagStepBody .diag-ai-row:last-of-type{border-bottom:0}' +
+  '#diagStepBody .diag-ai-row input[type=checkbox]{margin-top:3px;flex:none;width:15px;height:15px}' +
+  '#diagStepBody .diag-ai-row>span{min-width:0}' +
+  '#diagStepBody .diag-ai-t{font-weight:600;font-size:13px;color:#1f2937}' +
+  '#diagStepBody .diag-ai-c{font-size:12px;color:#4b5563;line-height:1.65;margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}' +
+  '#diagStepBody .diag-ai-tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;background:#eef2ff;color:#4f46e5;margin-left:6px;font-weight:400}' +
+  '#diagStepBody .diag-ai-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 2px}' +
+  '#diagStepBody .diag-ai-tools .lnk{font-size:12px;color:#2563eb;background:none;border:0;padding:0;cursor:pointer}' +
+  '#diagStepBody .diag-ai-tools .lnk:disabled{color:#98a2b3;cursor:default}' +
+  '#diagStepBody .diag-ai-tools .diag-ai-cnt{font-size:12px;color:#6b7280}' +
+  '#diagStepBody .diag-ai-foot[hidden]{display:none}';
+async function _diagAiBrief() {
+  let cfg = null;
+  try { cfg = await _diagGetCfg(); } catch (_) {}
+  const p = (cfg && cfg.product) || {};
+  const names = Array.isArray(p.names) ? p.names.map(function (v) { return String(v || '').trim(); }).filter(Boolean) : [];
+  const productName = String(names[0] || p.name || '').trim();
+  let industry = '';
+  try {
+    const key = String((cfg && cfg.topicIndustry) || '');
+    if (key && typeof TopicTable !== 'undefined') { const pack = TopicTable.industry(key); industry = String((pack && pack.name) || ''); }
+  } catch (_) {}
+  if (!industry) industry = String(p.industry || p.category || '').trim();
+  const persona = String((cfg && cfg.persona && cfg.persona.text) || _diagState.persona || '').trim();
+  return { persona: persona, industry: industry, productName: productName };
+}
+function _diagAiUncheckAll(id) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  box.querySelectorAll('input[type=checkbox]').forEach(function (el) { el.checked = false; });
+}
 function diagStepSell(body) {
   if (!body) return;
   _diagSellState = { entries: [], loading: false, loaded: false, mode: '', editIndex: -1 };
@@ -1357,10 +1543,13 @@ function diagStepSell(body) {
     '#diagSellMethods .btn{display:block;width:100%;text-align:left;margin-top:8px;padding:12px}#diagSellMethods span{display:block;font-size:12px;color:#777;font-weight:400;margin-top:4px}' +
     '#diagSellDialog .diag-sell-modal-foot{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #eef1f5}' +
     '#diagSellDialog .diag-sell-modal-foot [hidden],#diagSellDialog .diag-sell-modal-foot button[hidden]{display:none}' +
+    DIAG_AI_STYLE +
     '</style>' + _diagCard(
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
     _diagStepTitle('产品卖点') +
-    '<button type="button" id="diagSellAdd" class="btn btn-primary" style="margin:0;" aria-haspopup="dialog" aria-expanded="false" aria-controls="diagSellDialog">新增卖点</button></div>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+    '<button type="button" id="diagSellAiGen" class="btn btn-outline" style="margin:0;" aria-haspopup="dialog" aria-expanded="false" aria-controls="diagSellAiPanel" title="按人设和行业出候选卖点，勾中的才写进来">🤖 AI 生成</button>' +
+    '<button type="button" id="diagSellAdd" class="btn btn-primary" style="margin:0;" aria-haspopup="dialog" aria-expanded="false" aria-controls="diagSellDialog">新增卖点</button></div></div>' +
     '<div id="diagSellSyncLine" style="margin:6px 0 8px;">' + _diagSyncLine('product', DIAG_SELL_EMPTY) + '</div>' +
     '<div>' +
       '<div id="diagSellStats" class="diag-sell-note"></div>' +
@@ -1386,6 +1575,14 @@ function diagStepSell(body) {
       '<div id="diagSellFormMsg" class="diag-sell-note" role="status"></div></div>' +
       '<div class="diag-sell-modal-foot"><button type="button" id="diagSellClose" class="btn btn-outline" aria-label="关闭卖点弹窗">关闭</button>' +
       '<button type="button" id="diagSellSubmit" class="btn btn-primary" hidden>保存</button></div></dialog>' +
+      '<dialog id="diagSellAiPanel" aria-labelledby="diagSellAiTitle"><div class="diag-sell-modal-head"><h3 id="diagSellAiTitle" tabindex="-1" style="font-size:15px;margin:0;">AI 生成卖点</h3>' +
+      '<button type="button" id="diagSellAiClose" class="btn btn-outline" aria-label="关闭 AI 生成卖点">关闭</button></div><div class="diag-sell-modal-body">' +
+      '<div class="diag-sell-note">AI 按「人设 + 行业 + 产品名称」出候选卖点。勾中的才写进卖点表，和已有卖点同标题不重复；只用人设里写明的东西，不编数字和效果。</div>' +
+      '<div id="diagSellAiMsg" role="status" class="diag-sell-note"></div><div id="diagSellAiList"></div>' +
+      '<div class="diag-ai-tools" id="diagSellAiTools" hidden><button type="button" class="lnk" id="diagSellAiAll">全选</button>' +
+      '<button type="button" class="lnk" id="diagSellAiNone">全不选</button><span class="diag-ai-cnt">已勾 <b id="diagSellAiCnt">0</b> 条</span></div>' +
+      '<div class="diag-sell-modal-foot"><button type="button" id="diagSellAiRun" class="btn btn-outline">重新生成</button>' +
+      '<button type="button" id="diagSellAiWrite" class="btn btn-primary" disabled>写入勾选的卖点</button></div></div></dialog>' +
     '</div>'
   );
   document.getElementById('diagSellFileBtn').onclick = function () {
@@ -1440,6 +1637,35 @@ function diagStepSell(body) {
     const rect = dialog.getBoundingClientRect();
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) diagSellDialog('');
   };
+  /* 🤖 AI 生成：候选先摊开、勾了才写 */
+  const aiPanel = document.getElementById('diagSellAiPanel');
+  document.getElementById('diagSellAiGen').onclick = diagSellAiOpen;
+  document.getElementById('diagSellAiClose').onclick = function () { if (!_diagState.busy) diagSellAiClose(); };
+  document.getElementById('diagSellAiRun').onclick = diagSellAiRun;
+  document.getElementById('diagSellAiWrite').onclick = diagSellAiWrite;
+  document.getElementById('diagSellAiAll').onclick = function () {
+    (_diagSellAi.items || []).forEach(function (x) { x.pick = true; });
+    diagSellAiPaint();
+  };
+  document.getElementById('diagSellAiNone').onclick = function () {
+    (_diagSellAi.items || []).forEach(function (x) { x.pick = false; });
+    diagSellAiPaint();
+  };
+  document.getElementById('diagSellAiList').onchange = function (e) {
+    const cb = e.target && e.target.closest ? e.target.closest('input[data-ai-i]') : null;
+    if (!cb) return;
+    const it = _diagSellAi.items[Number(cb.dataset.aiI)];
+    if (it) it.pick = !!cb.checked;
+    diagSellAiCount();
+  };
+  if (aiPanel) {
+    aiPanel.oncancel = function (e) { e.preventDefault(); if (!_diagState.busy) diagSellAiClose(); };
+    aiPanel.onclick = function (e) {
+      if (e.target !== aiPanel || _diagState.busy) return;
+      const rect = aiPanel.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) diagSellAiClose();
+    };
+  }
   _diagSellFileName();
   diagProdPrefill();
 }
@@ -1611,12 +1837,225 @@ async function diagProdPrefill(listOnly) {
   }
 }
 
+/* ── 写稿禁忌（从「设置」搬进来）：写案例正文时读这份清单 ── */
+var DIAG_TABOO_DEFAULT = [
+  '不保证长高',
+  '不保证体质达标、体测满分',
+  '不说“几节课包会”',
+  '不说“一个班固定几个人”，改说“小班”“人不多”',
+  '不说“比别家强”，不贬低同行',
+  '不替家长下医疗判断',
+];
+var DIAG_CASE_STYLE_OPTS = [
+  ['auto', '自动轮换（每篇换一种，避开最近 3 篇用过的 · 推荐）'],
+  ['report', '课后汇报（今天练了什么 → 孩子状态 → 一个孩子的变化 → 卖点）'],
+  ['single', '单动作拆解（只讲一个动作：卡在哪 → 怎么带 → 今天做到什么）'],
+  ['qa', '家长问答（先抛一个问题，用今天的画面回答）'],
+  ['diary', '现场日记（按时间顺序记，现场感最足）'],
+  ['contrast', '前后对比（只讲同一段画面里的前后变化）'],
+  ['quote', '家长口吻转述（引一句家长的原话，我接住，再落到今天的孩子）'],
+  ['checklist', '报班前三条提醒（不汇报今天，讲选课先看三件事，每件配一个画面）'],
+  ['reverse', '结果倒叙（先甩今天谁做到了什么，再回头讲怎么带上来的）'],
+  ['roll', '挨个孩子一句（一人一句小细节，穿插我的旁白）'],
+  ['myth', '常见误区纠错（很多家长以为……其实……，用画面证明）'],
+  ['detail', '两三个画面两个细节（不铺全班，只挑两三段说细节）'],
+];
+var _diagTabooAi = { items: [] };
+function _diagCaseStyleOk(v) {
+  return DIAG_CASE_STYLE_OPTS.some(function (o) { return o[0] === v; });
+}
+function diagStepTaboo(body) {
+  if (!body) return;
+  _diagTabooAi = { items: [] };
+  body.innerHTML = '<style>' +
+    '#diagStepBody .diag-taboo-note{font-size:12px;color:#777;line-height:1.7;margin:5px 0;overflow-wrap:anywhere}' +
+    '#diagStepBody #diagTabooTa{width:100%;box-sizing:border-box;font-size:13px;line-height:1.9;padding:9px 10px;border:1px solid #dfe6f0;border-radius:8px;resize:vertical}' +
+    '#diagStepBody .diag-taboo-ai{display:none;border:1px dashed #c7d2fe;background:#f8faff;border-radius:10px;padding:10px 12px;margin:8px 0}' +
+    '#diagStepBody .diag-taboo-ai.on{display:block}' +
+    '#diagStepBody .diag-taboo-ai-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:2px}' +
+    '#diagStepBody .diag-taboo-ai-head b{font-size:13px}' +
+    '#diagStepBody .diag-taboo-ai-head .diag-ai-cnt{font-size:12px;color:#6b7280}' +
+    '#diagStepBody .diag-taboo-ai-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}' +
+    DIAG_AI_STYLE +
+    '</style>' + _diagCard(
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
+      _diagStepTitle('写稿禁忌') +
+      '<button type="button" id="diagTabooAiBtn" class="btn btn-outline" style="margin:0;" title="按人设和行业出候选禁忌，勾中的才加进清单">🤖 AI 生成</button></div>' +
+    '<div class="diag-taboo-note">写案例正文时按这份清单生成：清单里写了的话会自动改写。删掉哪条＝允许写哪条；一条不留＝不做禁忌。</div>' +
+    '<div class="diag-taboo-ai" id="diagTabooAiBox">' +
+      '<div class="diag-taboo-ai-head"><b>AI 候选（勾中的才加进清单）</b>' +
+      '<span><button type="button" class="lnk" id="diagTabooAiAll">全选</button> <button type="button" class="lnk" id="diagTabooAiNone">全不选</button> <span class="diag-ai-cnt">已勾 <b id="diagTabooAiCnt">0</b> 条</span></span></div>' +
+      '<div id="diagTabooAiList"></div>' +
+      '<div id="diagTabooAiMsg" class="diag-taboo-note" role="status"></div>' +
+      '<div class="diag-taboo-ai-foot"><button type="button" id="diagTabooAiRun" class="btn btn-outline">重新生成</button>' +
+      '<button type="button" id="diagTabooAiWrite" class="btn btn-primary" disabled>加入勾选的</button></div></div>' +
+    '<label for="diagTabooTa" style="display:block;font-size:13px;font-weight:600;margin:10px 0 3px;">不能说的话（一行一条）</label>' +
+    '<textarea id="diagTabooTa" rows="8" aria-label="写稿禁忌清单"></textarea>' +
+    '<div class="diag-taboo-note">删掉哪条＝允许写哪条；全删空＝不做禁忌。</div>' +
+    '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:10px 0;font-size:13px;"><input type="checkbox" id="diagTabooKid" style="width:auto;margin:0;">给孩子起个小名（更亲切）；不勾就写“有个孩子”，全篇不起名</label>' +
+    '<label for="diagTabooStyle" style="display:block;font-size:13px;font-weight:600;margin:0 0 3px;">默认写法</label>' +
+    '<select id="diagTabooStyle" style="width:100%;box-sizing:border-box;">' + DIAG_CASE_STYLE_OPTS.map(function (o) { return '<option value="' + o[0] + '">' + _dEsc(o[1]) + '</option>'; }).join('') + '</select>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;">' +
+      '<button type="button" id="diagTabooSave" class="btn btn-primary">保存</button>' +
+      '<button type="button" id="diagTabooReset" class="btn btn-outline">恢复默认</button>' +
+      '<span id="diagTabooMsg" class="diag-taboo-note" role="status"></span></div>'
+  );
+  document.getElementById('diagTabooAiBtn').onclick = function () {
+    if (_diagState.busy) return;
+    const box = document.getElementById('diagTabooAiBox');
+    if (box) box.classList.add('on');
+    diagTabooAiRun();
+  };
+  document.getElementById('diagTabooAiRun').onclick = function () { if (!_diagState.busy) diagTabooAiRun(); };
+  document.getElementById('diagTabooAiWrite').onclick = diagTabooAiWrite;
+  document.getElementById('diagTabooAiAll').onclick = function () {
+    (_diagTabooAi.items || []).forEach(function (x) { x.pick = true; });
+    diagTabooAiPaint();
+  };
+  document.getElementById('diagTabooAiNone').onclick = function () {
+    (_diagTabooAi.items || []).forEach(function (x) { x.pick = false; });
+    diagTabooAiPaint();
+  };
+  document.getElementById('diagTabooAiList').onchange = function (e) {
+    const cb = e.target && e.target.closest ? e.target.closest('input[data-taboo-ai]') : null;
+    if (!cb) return;
+    const it = _diagTabooAi.items[Number(cb.dataset.tabooAi)];
+    if (it) it.pick = !!cb.checked;
+    diagTabooAiCount();
+  };
+  document.getElementById('diagTabooReset').onclick = function () {
+    if (_diagState.busy) return;
+    document.getElementById('diagTabooTa').value = DIAG_TABOO_DEFAULT.join('\n');
+    diagTabooMessage('已恢复默认清单，点「保存」才生效。');
+  };
+  document.getElementById('diagTabooSave').onclick = diagTabooSave;
+  diagTabooLoad();
+}
+async function diagTabooLoad() {
+  const ta = document.getElementById('diagTabooTa'); if (!ta) return;
+  try {
+    const cfg = await _diagGetCfg(); const p = (cfg && cfg.product) || {};
+    if (document.getElementById('diagTabooTa') !== ta) return;
+    const list = Array.isArray(p.tabooList)
+      ? p.tabooList.map(function (x) { return String(x || '').trim(); }).filter(Boolean)
+      : DIAG_TABOO_DEFAULT;
+    ta.value = list.join('\n');
+    const kid = document.getElementById('diagTabooKid'); if (kid) kid.checked = p.kidNickname !== false;
+    const sel = document.getElementById('diagTabooStyle');
+    if (sel) sel.value = (p.caseRotate === false && _diagCaseStyleOk(p.caseStyle)) ? p.caseStyle : 'auto';
+    _diagState.tabooSaved = Array.isArray(p.tabooList);
+    _diagPaintNav();
+  } catch (e) {
+    diagTabooMessage('读取失败：' + (e.message || e) + '。刷新页面重试。', true);
+  }
+}
+async function diagTabooSave() {
+  if (_diagState.busy) return;
+  const ta = document.getElementById('diagTabooTa');
+  const list = String((ta && ta.value) || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 20);
+  const kid = !!(document.getElementById('diagTabooKid') || {}).checked;
+  const style = (document.getElementById('diagTabooStyle') || {}).value || 'auto';
+  _diagState.busy = 'taboo-save'; diagTabooLock();
+  diagTabooMessage('正在保存…');
+  try {
+    const cfg = await _diagGetCfg();
+    cfg.product = cfg.product || {};
+    cfg.product.tabooList = list;
+    cfg.product.kidNickname = kid;
+    if (style === 'auto') cfg.product.caseRotate = true;
+    else { cfg.product.caseRotate = false; if (_diagCaseStyleOk(style)) cfg.product.caseStyle = style; }
+    await _diagSaveCfg(cfg);
+    _diagState.tabooSaved = true;
+    diagTabooMessage(list.length ? '✅ 已保存（' + list.length + ' 条禁忌）' : '✅ 已保存（没设禁忌）');
+    _diagPaintNav();
+  } catch (e) {
+    diagTabooMessage('保存失败：' + (e.message || e) + '。清单还在，可重试。', true);
+  } finally {
+    _diagState.busy = ''; diagTabooLock();
+  }
+}
+function diagTabooMessage(text, error) {
+  const el = document.getElementById('diagTabooMsg');
+  if (el) { el.textContent = text; el.style.color = error ? '#c62828' : '#0a7b5a'; }
+}
+function diagTabooAiMessage(text, error) {
+  const el = document.getElementById('diagTabooAiMsg');
+  if (el) { el.textContent = text; el.style.color = error ? '#c62828' : '#555'; }
+}
+function diagTabooAiPaint() {
+  const box = document.getElementById('diagTabooAiList'); if (!box) return;
+  box.innerHTML = (_diagTabooAi.items || []).map(function (it, i) {
+    return '<label class="diag-ai-row"><input type="checkbox" data-taboo-ai="' + i + '"' + (it.pick ? ' checked' : '') + '>' +
+      '<span class="diag-ai-t" style="font-weight:500;">' + _dEsc(it.text) + '</span></label>';
+  }).join('');
+  diagTabooAiCount();
+}
+function diagTabooAiCount() {
+  const n = (_diagTabooAi.items || []).filter(function (x) { return x.pick; }).length;
+  const el = document.getElementById('diagTabooAiCnt'); if (el) el.textContent = String(n);
+  const btn = document.getElementById('diagTabooAiWrite');
+  if (btn) btn.disabled = !n || !!_diagState.busy;
+}
+async function diagTabooAiRun() {
+  if (_diagState.busy) return;
+  const brief = await _diagAiBrief();
+  if (!brief.persona && !brief.industry && !brief.productName) {
+    diagTabooAiMessage('人设、行业都还是空的——先去「人设」页生成一份再来。', true);
+    return;
+  }
+  _diagState.busy = 'taboo-ai'; diagTabooLock();
+  _diagTabooAi.items = [];
+  diagTabooAiPaint();
+  diagTabooAiMessage('正在按人设和行业生成候选禁忌…');
+  try {
+    const ta = document.getElementById('diagTabooTa');
+    const existing = String((ta && ta.value) || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    const r = await _diagSay('aiTabooBuild', {
+      persona: brief.persona,
+      industry: [brief.industry, brief.productName].filter(Boolean).join(' · '),
+      existing: existing,
+    });
+    if (!r || !r.ok || !Array.isArray(r.taboos) || !r.taboos.length) throw new Error((r && r.error) || 'AI 未返回禁忌');
+    const have = {}; existing.forEach(function (x) { have[x] = 1; });
+    const items = r.taboos.map(function (x) { return { text: String(x || '').trim(), pick: false }; }).filter(function (x) { return x.text && !have[x.text]; });
+    if (!items.length) throw new Error('候选和清单里现有的都重复了');
+    _diagTabooAi.items = items;
+    diagTabooAiPaint();
+    diagTabooAiMessage('生成了 ' + items.length + ' 条；勾选后点「加入勾选的」，再点「保存」。');
+  } catch (e) {
+    diagTabooAiMessage('生成失败：' + (e.message || e) + '。可稍后重试。', true);
+  } finally {
+    _diagState.busy = ''; diagTabooLock(); diagTabooAiCount();
+  }
+}
+function diagTabooAiWrite() {
+  if (_diagState.busy) return;
+  const picked = (_diagTabooAi.items || []).filter(function (x) { return x.pick; });
+  if (!picked.length) { diagTabooAiMessage('先勾选要加的禁忌。', true); return; }
+  const ta = document.getElementById('diagTabooTa'); if (!ta) return;
+  const cur = String(ta.value || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+  const have = {}; cur.forEach(function (x) { have[x] = 1; });
+  let added = 0;
+  picked.forEach(function (x) { if (!have[x.text]) { cur.push(x.text); have[x.text] = 1; added++; } });
+  ta.value = cur.slice(0, 20).join('\n');
+  _diagTabooAi.items = [];
+  diagTabooAiPaint();
+  const box = document.getElementById('diagTabooAiBox'); if (box) box.classList.remove('on');
+  diagTabooMessage(added ? '已加入 ' + added + ' 条；点「保存」才生效。' : '这些已经在清单里了。');
+}
+function diagTabooLock() {
+  if (_diagStep !== 8) return;
+  document.querySelectorAll('#diagBody button, #diagStepBody input, #diagStepBody textarea, #diagStepBody select').forEach(function (el) { el.disabled = !!_diagState.busy; });
+  if (!_diagState.busy) diagTabooAiCount();
+}
+
 /* ── 知识库 ── */
 function diagStepKb(body) {
   if (!body) return;
-  body.innerHTML = '<style>#diagStepBody .diag-kb-note{font-size:12px;color:#777;line-height:1.7;margin:5px 0;overflow-wrap:anywhere}#diagStepBody .diag-kb-full{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.7}#diagStepBody .diag-kb-edit input:not([type=checkbox]),#diagStepBody .diag-kb-edit textarea{width:100%;box-sizing:border-box;margin:4px 0 8px}#diagKList{overflow-x:auto;border:1px solid #e7eaf0;border-radius:10px}#diagKList table{width:100%;min-width:620px;table-layout:fixed;border-collapse:collapse;font-size:12px}#diagKList th,#diagKList td{box-sizing:border-box;padding:11px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #e7eaf0}#diagKList thead{background:#f5f7fa;color:#667085}#diagKList tbody:last-child tr:last-child td{border-bottom:0}#diagKList .diag-kb-row:hover{background:#fafbfe}#diagKList .diag-kb-actions{display:flex;gap:6px;flex-wrap:wrap}#diagKList .diag-kb-actions .btn{min-height:28px;padding:4px 8px}#diagKList .diag-kb-detail{background:#f8fafd}#diagKList .diag-kb-status{display:inline-block;padding:3px 7px;border-radius:5px;background:#e7f6ef;color:#087451;white-space:nowrap}#diagKList .diag-kb-status.off{background:#f0f1f4;color:#727885}#diagKAddPanel [hidden],#diagKAddPanel:not([open]),#diagKEditPanel [hidden],#diagKEditPanel:not([open]){display:none}#diagKAddPanel,#diagKEditPanel{box-sizing:border-box;width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 48px);margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;background:#fff;color:#333;border:1px solid #dfe6f0;border-radius:14px;box-shadow:0 20px 70px rgba(15,23,42,.25)}#diagKAddPanel::backdrop,#diagKEditPanel::backdrop{background:rgba(15,23,42,.42)}#diagKAddPanel .diag-kb-modal-head,#diagKEditPanel .diag-kb-modal-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid #e7eaf0;background:#fff}#diagKAddPanel .diag-kb-modal-content,#diagKEditPanel .diag-kb-modal-content{padding:16px 20px 20px}#diagKEditPanel .diag-kb-modal-foot{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #eef1f5}#diagKEditPanel .diag-kb-modal-content>label{display:block;font-weight:600;font-size:12px;color:#4b5563;margin:10px 0 3px}#diagKEditPanel .diag-kb-modal-content>input:not([type=checkbox]),#diagKEditPanel .diag-kb-modal-content>textarea{display:block;width:100%;box-sizing:border-box;margin:0;padding:7px 9px;border:1px solid #dfe6f0;border-radius:8px;font-size:13px;font-family:inherit}#diagStepBody .diag-kb-pick{position:relative;display:inline-flex;flex:none}#diagStepBody .diag-kb-pick #diagKBackupBtn{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0}#diagStepBody .diag-kb-pick #diagKBkMenuBtn{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;padding:7px 9px}#diagKBkPop{position:absolute;right:0;top:36px;z-index:40;min-width:210px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 10px 26px rgba(16,24,40,.14);padding:8px;text-align:left}#diagKBkPop .btn{display:block;width:100%;text-align:left;margin:0 0 6px;font-size:12px;padding:8px 10px}#diagKBkPop .btn:last-child{margin-bottom:0}#diagKBkPop .diag-kb-pop-hint{font-size:11px;color:#98a2b3;line-height:1.6;margin:2px 0 8px}#diagKMethods .btn{display:block;width:100%;text-align:left;margin-top:8px;padding:12px}#diagKMethods .btn span{display:block;margin-top:4px;font-size:12px;color:#777;font-weight:400}#diagStepBody .diag-kb-img-prev{max-width:180px;max-height:130px;border:1px solid #e7eaf0;border-radius:6px;display:block;margin:2px 0 6px}#diagStepBody .diag-kb-img-wrap[hidden]{display:none}</style>' +
+  body.innerHTML = '<style>#diagStepBody .diag-kb-note{font-size:12px;color:#777;line-height:1.7;margin:5px 0;overflow-wrap:anywhere}#diagStepBody .diag-kb-full{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.7}#diagStepBody .diag-kb-edit input:not([type=checkbox]),#diagStepBody .diag-kb-edit textarea{width:100%;box-sizing:border-box;margin:4px 0 8px}#diagKList{overflow-x:auto;border:1px solid #e7eaf0;border-radius:10px}#diagKList table{width:100%;min-width:620px;table-layout:fixed;border-collapse:collapse;font-size:12px}#diagKList th,#diagKList td{box-sizing:border-box;padding:11px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #e7eaf0}#diagKList thead{background:#f5f7fa;color:#667085}#diagKList tbody:last-child tr:last-child td{border-bottom:0}#diagKList .diag-kb-row:hover{background:#fafbfe}#diagKList .diag-kb-actions{display:flex;gap:6px;flex-wrap:wrap}#diagKList .diag-kb-actions .btn{min-height:28px;padding:4px 8px}#diagKList .diag-kb-detail{background:#f8fafd}#diagKList .diag-kb-status{display:inline-block;padding:3px 7px;border-radius:5px;background:#e7f6ef;color:#087451;white-space:nowrap}#diagKList .diag-kb-status.off{background:#f0f1f4;color:#727885}#diagKAddPanel [hidden],#diagKAddPanel:not([open]),#diagKEditPanel [hidden],#diagKEditPanel:not([open]){display:none}#diagKAddPanel,#diagKEditPanel{box-sizing:border-box;width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 48px);margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;background:#fff;color:#333;border:1px solid #dfe6f0;border-radius:14px;box-shadow:0 20px 70px rgba(15,23,42,.25)}#diagKAddPanel::backdrop,#diagKEditPanel::backdrop{background:rgba(15,23,42,.42)}#diagKAddPanel .diag-kb-modal-head,#diagKEditPanel .diag-kb-modal-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid #e7eaf0;background:#fff}#diagKAddPanel .diag-kb-modal-content,#diagKEditPanel .diag-kb-modal-content{padding:16px 20px 20px}#diagKEditPanel .diag-kb-modal-foot{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #eef1f5}#diagKEditPanel .diag-kb-modal-content>label{display:block;font-weight:600;font-size:12px;color:#4b5563;margin:10px 0 3px}#diagKEditPanel .diag-kb-modal-content>input:not([type=checkbox]),#diagKEditPanel .diag-kb-modal-content>textarea{display:block;width:100%;box-sizing:border-box;margin:0;padding:7px 9px;border:1px solid #dfe6f0;border-radius:8px;font-size:13px;font-family:inherit}#diagStepBody .diag-kb-pick{position:relative;display:inline-flex;flex:none}#diagStepBody .diag-kb-pick #diagKBackupBtn{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0}#diagStepBody .diag-kb-pick #diagKBkMenuBtn{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;padding:7px 9px}#diagKBkPop{position:absolute;right:0;top:36px;z-index:40;min-width:210px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 10px 26px rgba(16,24,40,.14);padding:8px;text-align:left}#diagKBkPop .btn{display:block;width:100%;text-align:left;margin:0 0 6px;font-size:12px;padding:8px 10px}#diagKBkPop .btn:last-child{margin-bottom:0}#diagKBkPop .diag-kb-pop-hint{font-size:11px;color:#98a2b3;line-height:1.6;margin:2px 0 8px}#diagKMethods .btn{display:block;width:100%;text-align:left;margin-top:8px;padding:12px}#diagKMethods .btn span{display:block;margin-top:4px;font-size:12px;color:#777;font-weight:400}#diagStepBody .diag-kb-img-prev{max-width:180px;max-height:130px;border:1px solid #e7eaf0;border-radius:6px;display:block;margin:2px 0 6px}#diagStepBody .diag-kb-img-wrap[hidden]{display:none}#diagKAiPanel [hidden],#diagKAiPanel:not([open]){display:none}#diagKAiPanel{box-sizing:border-box;width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 48px);margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;background:#fff;color:#333;border:1px solid #dfe6f0;border-radius:14px;box-shadow:0 20px 70px rgba(15,23,42,.25)}#diagKAiPanel::backdrop{background:rgba(15,23,42,.42)}#diagKAiPanel .diag-kb-modal-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid #e7eaf0;background:#fff}#diagKAiPanel .diag-kb-modal-content{padding:16px 20px 20px}' + DIAG_AI_STYLE + '</style>' +
     _diagCard('<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
       _diagStepTitle('知识库') + '<div style="display:flex;gap:8px;align-items:center;">' +
+      '<button type="button" id="diagKAiBtn" class="btn btn-outline" style="margin:0;" aria-haspopup="dialog" aria-expanded="false" aria-controls="diagKAiPanel" title="按人设和行业出候选知识，勾中的才入库">🤖 AI 生成</button>' +
       '<button type="button" id="diagKAddBtn" class="btn btn-primary" style="margin:0;" aria-expanded="false" aria-controls="diagKAddPanel">新增知识</button>' +
       '<span class="diag-kb-pick">' +
         '<button type="button" id="diagKBackupBtn" class="btn btn-outline" style="margin:0;" title="点一下直接导出本产品的备份文件（问卷、人设、卖点、知识库、规划；不含 AI Key）">📦 备份</button>' +
@@ -1646,6 +2085,15 @@ function diagStepKb(body) {
       _dBtn('diagKFileBtn', '选择文件（可多选）', '', 'btn-outline') + '<input type="file" id="diagKFile" multiple accept=".docx,.xlsx,.json,.txt,.md,.markdown,.csv,.log,.text,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json,text/plain,text/markdown,text/csv" style="display:none;">' +
       _dBtn('diagKFileImport', '开始导入所选文件') + '<div id="diagKFileName" class="diag-kb-note"></div><div id="diagKFMsg" role="status" class="diag-kb-note"></div></div>' +
       '</div></dialog>' +
+      '<dialog id="diagKAiPanel" aria-labelledby="diagKAiTitle"><div class="diag-kb-modal-head"><h3 id="diagKAiTitle" tabindex="-1" style="font-size:15px;margin:0;">AI 生成知识</h3>' +
+      '<button type="button" id="diagKAiClose" class="btn btn-outline" aria-label="关闭 AI 生成知识">关闭</button></div><div class="diag-kb-modal-content">' +
+      '<div class="diag-kb-note">AI 按「人设 + 行业」出候选知识（带分类和检索词）。勾中的才入库，和已有标题不重复；只用人设里写明的东西，不编数字和案例。</div>' +
+      '<div id="diagKAiMsg" role="status" class="diag-kb-note"></div><div id="diagKAiList"></div>' +
+      '<div class="diag-ai-tools" id="diagKAiTools" hidden><button type="button" class="lnk" id="diagKAiAll">全选</button>' +
+      '<button type="button" class="lnk" id="diagKAiNone">全不选</button><span class="diag-ai-cnt">已勾 <b id="diagKAiCnt">0</b> 条</span></div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #eef1f5;">' +
+      '<button type="button" id="diagKAiRun" class="btn btn-outline">重新生成</button>' +
+      '<button type="button" id="diagKAiWrite" class="btn btn-primary" disabled>写入勾选的知识</button></div></div></dialog>' +
       '<div id="diagKSyncLine">' + _diagSyncLine('knowledge', '') + '</div>' +
       '<div id="diagKStats" class="diag-kb-note">正在读取…</div>' +
       '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;"><input id="diagKSearch" type="search" aria-label="搜索知识库" placeholder="搜索标题、内容、分类或标签" style="flex:1;min-width:140px;box-sizing:border-box;" value="' + _dEsc(_diagState.kbSearch) + '">' +
@@ -1764,6 +2212,33 @@ function diagStepKb(body) {
   body.querySelector('#diagKFilterStatus').onchange = function (e) { _diagState.kbFilterStatus = e.target.value; diagKbRenderList(); };
   body.querySelector('#diagKBatchCat').onclick = function () { if (!_diagState.busy) diagKbBatchCategorize(); };
   body.querySelector('#diagKRefresh').onclick = function () { if (!_diagState.busy && !_diagState.kbLoading) diagKbRefresh(); };
+  /* 🤖 AI 生成：候选先摊开、勾了才入库 */
+  body.querySelector('#diagKAiBtn').onclick = function () { if (!_diagState.busy && !_diagState.kbLoading) diagKbAiOpen(); };
+  body.querySelector('#diagKAiClose').onclick = function () { if (!_diagState.busy) diagKbAiClose(); };
+  body.querySelector('#diagKAiRun').onclick = function () { if (!_diagState.busy) diagKbAiRun(); };
+  body.querySelector('#diagKAiWrite').onclick = function () { if (!_diagState.busy) diagKbAiWrite(); };
+  body.querySelector('#diagKAiAll').onclick = function () {
+    (_diagKbAi.items || []).forEach(function (x) { x.pick = true; });
+    diagKbAiPaint();
+  };
+  body.querySelector('#diagKAiNone').onclick = function () {
+    (_diagKbAi.items || []).forEach(function (x) { x.pick = false; });
+    diagKbAiPaint();
+  };
+  body.querySelector('#diagKAiList').onchange = function (e) {
+    const cb = e.target && e.target.closest ? e.target.closest('input[data-kb-ai-i]') : null;
+    if (!cb) return;
+    const it = _diagKbAi.items[Number(cb.dataset.kbAiI)];
+    if (it) it.pick = !!cb.checked;
+    diagKbAiCount();
+  };
+  const kbAiPanel = body.querySelector('#diagKAiPanel');
+  kbAiPanel.oncancel = function (e) { e.preventDefault(); if (!_diagState.busy) diagKbAiClose(); };
+  kbAiPanel.onclick = function (e) {
+    if (e.target !== kbAiPanel || _diagState.busy) return;
+    const rect = kbAiPanel.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) diagKbAiClose();
+  };
   /* ★ KB 输入实时校验：标题 / 正文 / 分类 / 标签 oninput 切红框 + 字数提示 + 默认警示 */
   const editInputs = ['diagKEditTitleIn', 'diagKEditContent', 'diagKEditCat', 'diagKEditTags'];
   editInputs.forEach(function (id) {
@@ -1798,6 +2273,106 @@ function diagKbAddView(mode, focus) {
   }
 }
 /* 备份下拉：开合都收口在这一处（点外面也关） */
+var _diagKbAi = { items: [] };
+function diagKbAiOpen() {
+  const panel = document.getElementById('diagKAiPanel'); if (!panel) return;
+  _diagKbAi.items = [];
+  diagKbAiPaint();
+  diagKbAiMessage('');
+  const btn = document.getElementById('diagKAiBtn');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+  if (!panel.open) panel.showModal();
+  diagKbAiRun();
+}
+function diagKbAiClose() {
+  const panel = document.getElementById('diagKAiPanel');
+  if (panel && panel.open) panel.close();
+  const btn = document.getElementById('diagKAiBtn');
+  if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.focus(); }
+}
+function diagKbAiMessage(text, error) {
+  const el = document.getElementById('diagKAiMsg');
+  if (el) { el.textContent = text; el.style.color = error ? '#c62828' : '#555'; }
+}
+function diagKbAiPaint() {
+  const box = document.getElementById('diagKAiList'); if (!box) return;
+  const items = _diagKbAi.items || [];
+  box.innerHTML = items.map(function (it, i) {
+    return '<label class="diag-ai-row"><input type="checkbox" data-kb-ai-i="' + i + '"' + (it.pick ? ' checked' : '') + '>' +
+      '<span><span class="diag-ai-t">' + _dEsc(it.title) + '</span>' + (it.category ? '<span class="diag-ai-tag">' + _dEsc(it.category) + '</span>' : '') +
+      '<div class="diag-ai-c">' + _dEsc(it.content) + '</div>' +
+      (it.tags && it.tags.length ? '<div class="diag-ai-c" style="color:#98a2b3;margin-top:2px;">标签：' + _dEsc(it.tags.join('、')) + '</div>' : '') +
+      '</span></label>';
+  }).join('');
+  const tools = document.getElementById('diagKAiTools');
+  if (tools) tools.hidden = !items.length;
+  diagKbAiCount();
+}
+function diagKbAiCount() {
+  const n = (_diagKbAi.items || []).filter(function (x) { return x.pick; }).length;
+  const el = document.getElementById('diagKAiCnt'); if (el) el.textContent = String(n);
+  const btn = document.getElementById('diagKAiWrite');
+  if (btn) btn.disabled = !n || !!_diagState.busy;
+}
+async function diagKbAiRun() {
+  if (_diagState.busy || _diagState.kbLoading) return;
+  const brief = await _diagAiBrief();
+  const profile = [
+    brief.persona ? '【人设】\n' + brief.persona : '',
+    brief.industry ? '【行业】' + brief.industry : '',
+    brief.productName ? '【产品/服务】' + brief.productName : '',
+  ].filter(Boolean).join('\n\n');
+  if (!profile) { diagKbAiMessage('人设、行业、产品名都还是空的——先填一样，AI 才有东西可写。', true); return; }
+  _diagState.busy = 'kb-ai'; _diagKbLock();
+  _diagKbAi.items = [];
+  diagKbAiPaint();
+  diagKbAiMessage('正在按人设和行业生成候选知识…');
+  try {
+    const have = {};
+    (_diagState.kbEntries || []).forEach(function (e) { have[String(e.title || '').trim()] = 1; });
+    const r = await _diagSay('aiKbBuild', { mode: 'suggest', profile: profile, existing: Object.keys(have) });
+    if (!r || !r.ok || !Array.isArray(r.entries) || !r.entries.length) throw new Error((r && r.error) || 'AI 未返回知识');
+    const items = r.entries.map(function (e) {
+      return {
+        title: String((e && e.title) || '').trim(),
+        category: String((e && e.category) || '通用').trim(),
+        content: String((e && e.content) || '').trim(),
+        tags: Array.isArray(e && e.tags) ? e.tags.map(function (t) { return String(t || '').trim(); }).filter(Boolean).slice(0, 6) : [],
+        pick: false,
+      };
+    }).filter(function (e) { return e.title && e.content && !have[e.title]; });
+    if (!items.length) throw new Error('候选和已有知识标题都重复了，先换个方向再试');
+    _diagKbAi.items = items;
+    diagKbAiPaint();
+    diagKbAiMessage('生成了 ' + items.length + ' 条候选；勾选后点「写入勾选的知识」。');
+  } catch (e) {
+    diagKbAiMessage('生成失败：' + (e.message || e) + '。可稍后重试。', true);
+  } finally {
+    _diagState.busy = ''; _diagKbLock(); diagKbAiCount();
+  }
+}
+async function diagKbAiWrite() {
+  if (_diagState.busy || !(_diagKbAi.items || []).length) return;
+  const picked = _diagKbAi.items.filter(function (x) { return x.pick; });
+  if (!picked.length) { diagKbAiMessage('先勾选要入库的知识。', true); return; }
+  _diagState.busy = 'kb-ai-save'; _diagKbLock();
+  diagKbAiMessage('正在写入勾选的 ' + picked.length + ' 条…');
+  try {
+    const r = await _diagSay('aiKbSave', { entries: picked.map(function (x) { return { title: x.title, category: x.category, content: x.content, tags: x.tags }; }) });
+    if (!r || !r.ok) throw new Error((r && r.error) || '写入失败');
+    const summary = '已写入：新增 ' + (Number(r.added) || 0) + ' 条，更新 ' + (Number(r.updated) || 0) + ' 条，跳过 ' + (Number(r.skipped) || 0) + ' 条。';
+    _diagKbRecord('AI 生成知识', summary);
+    _diagKbAi.items = [];
+    diagKbAiPaint();
+    diagKbAiClose();
+    await diagKbRefresh();
+    _diagKbMessage('diagKListMsg', summary);
+  } catch (e) {
+    diagKbAiMessage('写入失败：' + (e.message || e) + '。候选还在，可重试。', true);
+  } finally {
+    _diagState.busy = ''; _diagKbLock(); diagKbAiCount();
+  }
+}
 function _diagKbPop(pop, open) {
   if (!pop) return;
   pop.hidden = !open;
@@ -1977,6 +2552,7 @@ function _diagBkBuild(cfg, stored, entries) {
     persona: (cfg && cfg.persona) || null,
     scriptStyle: (cfg && cfg.scriptStyle) || null,
     product: (cfg && cfg.product) || null,
+    topicIndustry: (cfg && cfg.topicIndustry) || '',
     knowledgeBase: Array.isArray(entries) ? entries : [],
     notePlan: (stored && stored.note_plan) || null,
     deepReport: (stored && stored.deep_report) || null,
@@ -2007,7 +2583,7 @@ function _diagBkDigest(b) {
 function _diagBkAny(b) {
   const acc = b.account || {};
   return !!((b.diagnosis && (((b.diagnosis.answers || []).length) || b.diagnosis.profile)) || (b.persona && b.persona.text) ||
-    b.product || b.scriptStyle || b.notePlan || b.deepReport || (b.knowledgeBase || []).length || (acc.myCity && acc.myCity.city));
+    b.product || b.scriptStyle || b.notePlan || b.deepReport || b.topicIndustry || (b.knowledgeBase || []).length || (acc.myCity && acc.myCity.city));
 }
 /** 写回账号资料：合并只补本机没有的资料，覆盖整份替换；知识库仍走 saveKnowledgeBase（合并按标题 / 覆盖整库） */
 async function _diagBkApply(bundle, mode) {
@@ -2026,6 +2602,7 @@ async function _diagBkApply(bundle, mode) {
   take('产品卖点', bundle.product, !!(cfg.product && (((cfg.product.sellPoints || []).length) || cfg.product.name)), function () { cfg.product = bundle.product; });
   take('话术风格', bundle.scriptStyle, !!(cfg.scriptStyle && Object.keys(cfg.scriptStyle).length), function () { cfg.scriptStyle = bundle.scriptStyle; });
   take('同城城市', (acc.myCity && acc.myCity.city) ? acc.myCity : null, !!(cfg.myCity && cfg.myCity.city), function () { cfg.myCity = acc.myCity; });
+  take('行业选题表', bundle.topicIndustry || null, !!cfg.topicIndustry, function () { cfg.topicIndustry = bundle.topicIndustry; });
   take('我的账号名', acc.myAccountNames, !!(Array.isArray(cfg.myAccountNames) && cfg.myAccountNames.length), function () { cfg.myAccountNames = acc.myAccountNames; });
   take('内容规划', bundle.notePlan, !!stored.note_plan, function () { write.note_plan = bundle.notePlan; });
   take('评估报告', bundle.deepReport, !!stored.deep_report, function () { write.deep_report = bundle.deepReport; });
@@ -2043,7 +2620,8 @@ async function _diagBkReloadState() {
   const r = await Promise.all([_diagGetCfg(), chrome.storage.local.get(['note_plan', 'deep_report'])]);
   const cfg = r[0], stored = r[1];
   _diagState.diagnosis = cfg.diagnosis || null;
-  _diagState.baseSavedAt = _diagBaseSavedAtOf(cfg);
+  _diagState.baseCfg = { myAccountNames: cfg.myAccountNames || [], myCity: cfg.myCity || null };
+  _diagState.baseSavedAt = Number(cfg.baseSavedAt || 0);
   _diagState.persona = (cfg.persona && cfg.persona.text) || _diagState.persona;
   _diagState.notePlan = stored.note_plan || null;
   _diagState.report = stored.deep_report || null;
@@ -2051,7 +2629,6 @@ async function _diagBkReloadState() {
     _diagState.profile = _diagState.diagnosis.profile || null;
     _diagState.userBio = _diagState.diagnosis.bio == null ? null : String(_diagState.diagnosis.bio);
     _diagState.unifiedAnswers = Array.isArray(_diagState.diagnosis.answers) ? _diagState.diagnosis.answers : [];
-    _diagState.accountType = _diagState.diagnosis.accountType || '';
   }
   _diagState.quizDirty = false;
 }
@@ -2666,14 +3243,6 @@ function _diagLinesHtml(embed) {
   const st = _ntCfgSt();
   const ns = _diagState.noteStyle || {};
   const mixTop = NotePlan.stageTopLines(_ntStageKey(), null, 12);
-  const shapeCell = function (target, sh, hasCustom) {
-    return '<div style="display:flex;align-items:center;gap:8px;">' +
-      '<span style="flex:none;font-size:11px;font-weight:700;color:#8a93a6;">铺垫 <b id="shb_' + target + '" style="font-size:12.5px;color:#1f2329;">' + sh.build + '%</b></span>' +
-      '<input type="range" min="0" max="100" step="5" value="' + sh.build + '" class="ntShapeDrag" data-target="' + target + '" style="flex:1;accent-color:var(--c-brand);">' +
-      '<span style="flex:none;font-size:11px;font-weight:700;color:var(--c-brand-text);">广告 <b id="shs_' + target + '" style="font-size:12.5px;color:var(--c-brand-text);">' + sh.sell + '%</b></span>' +
-      (hasCustom ? '<button type="button" class="btn btn-sm ntShapeReset" data-target="' + target + '" style="padding:1px 6px;font-size:10px;flex:none;" title="恢复默认——这条线不再覆盖，跟阶段那套走">↺</button>' : '') +
-    '</div>';
-  };
   const wordsCell = function (target, wd) {
     return '<div style="display:flex;gap:4px;flex-wrap:wrap;">' +
       NotePlan.WORDS.map(function (w) {
@@ -2703,8 +3272,6 @@ function _diagLinesHtml(embed) {
   const toneCard = function (t) {
     if (!t) return '';
     const mix = mixTop.filter(function (r) { return r.type === t.key; })[0];
-    const custom = (ns.lines || {})[t.key] || null;
-    const sh = (custom && NotePlan.normShape(custom.shape)) || NotePlan.talkShape(_ntTalkAdvice().talk);
     const wd = NotePlan.wordsOf(NotePlan.wordsBaseOf(t.key, '', ns)) || NotePlan.wordsOf(NotePlan.WORDS_DEFAULT);
     const kinds = NotePlan.kindsOfType(t.key) || [];
     const open = !!st.kindsOpen[t.key];
@@ -2718,21 +3285,15 @@ function _diagLinesHtml(embed) {
         (kinds.length ? '<button type="button" class="npar-filter ntToneFold" data-t="' + t.key + '" style="padding:2px 9px;font-size:10.5px;' + (open ? 'border-color:#6d28d9;background:#f5f0ff;color:#6d28d9;' : '') + '">' + (open ? '▾' : '▸') + ' ' + kinds.length + ' 种写法</button>' : '') +
       '</div>' +
       '<div class="ntWhat" style="margin-top:3px;">' + esc(t.what || '') + '</div>' +
-      '<div style="margin-top:8px;">' + shapeCell('t:' + t.key, sh, !!custom) + '</div>' +
       '<div style="margin-top:8px;display:flex;gap:8px;align-items:flex-start;">' +
         '<span style="flex:none;font-size:11px;font-weight:700;color:#8a93a6;padding-top:3px;">🖋 字数</span>' +
         '<div style="flex:1;">' + wordsCell('t:' + t.key, wd) + '</div></div>' +
       (open ? '<div style="margin-top:8px;background:#fafbfd;border-radius:8px;padding:2px 10px;">' + kindRowsHtml(t) + '</div>' : '') +
     '</div>';
   };
-  const ad = _ntTalkAdvice();
-  const talkLine =
-    '<div style="margin-top:10px;padding:8px 10px;background:#fafbfc;border-radius:8px;font-size:11px;color:#6b7280;line-height:1.8;">' +
-    '🎚 <b style="color:#374151;">广告占比跟账号阶段走</b>：冷启动期一成 · 成长期两三成 · 成熟期五成——这篇现在按「<b style="color:#374151;">' + esc(_ntStageName()) + '</b>」走「<b style="color:#374151;">' + esc(ad.talk.name) + '</b>」' +
-    '。哪种基调想不一样，拖那条卡的条；就一篇的临时拨在 ④ 挑稿页。</div>';
   const head = embed ? '' :
     '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><b style="font-size:12.5px;color:#1f2329;">📄 内容基调 · 热点 / 热梗 / 情绪 / 感悟</b>' +
-    '<span class="qhelp" tabindex="0" data-tip="' + _dEsc('全系统内容基调就 4 种：热点 / 热梗 / 情绪 / 感悟。一张卡一条基调＝账号默认：铺垫/广告拖主行那根条（每种写法全跟主行走，只单独拨字数）；广告占比跟阶段话术走。引流起笔挑「料」（料挂在对应基调上），写法跟着料自动配。发笔记 ③④⑤ 全按这里走。') + '">?</span>' +
+    '<span class="qhelp" tabindex="0" data-tip="' + _dEsc('全系统内容基调就 4 种：热点 / 热梗 / 情绪 / 感悟。一张卡一条基调＝账号默认，卡上只拨这一条写多长（每种写法还可以单独拨字数）。引流起笔挑「料」（料挂在对应基调上），写法跟着料自动配。发笔记 ③④⑤ 全按这里走。') + '">?</span>' +
     '<span style="flex:1;"></span>' +
     '<button type="button" class="btn btn-sm" id="diagLinesToggle">' + (st.linesOpen ? '收起' : '展开看') + '</button></div>';
   const errLine = st.err ? '<div style="font-size:11px;color:#c62828;margin-top:4px;">' + _dEsc(st.err) + '</div>' : '';
@@ -2740,8 +3301,7 @@ function _diagLinesHtml(embed) {
   if (!embed && !st.linesOpen) return '<div style="margin-top:10px;">' + head + errLine + '</div>';
   return '<div style="margin-top:' + (embed ? '0' : '10px') + ';">' + head + errLine +
     TONE_ORDER.map(function (k) { return toneCard(NotePlan.typeOf(k)); }).join('') +
-    toneCard(NotePlan.typeOf('howto')) +
-    talkLine + '</div>';
+    toneCard(NotePlan.typeOf('howto')) + '</div>';
 }
 /** 账号默认覆盖的唯一写法：entry 里没内容就把这一格整条删掉（删掉＝回退到上一级默认） */
 async function _diagStylePatch(target, entry) {

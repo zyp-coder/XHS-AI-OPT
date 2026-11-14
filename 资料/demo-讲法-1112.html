@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>案例正文讲法 · 怎么用（真界面）</title>
+<style>
+  :root { --ink:#20242b; --ink2:#555c66; --ink3:#8a929e; --line:#e6e8ec; --brand:#c0453f; --soft:#fdf2f2; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px 22px 60px; background:#f6f7f9; color:var(--ink);
+         font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; }
+  .wrap { max-width:1120px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  .sub { font-size:13px; color:var(--ink3); margin:0 0 22px; line-height:1.8; }
+  .step { font-size:13px; color:var(--ink2); background:#fff; border:1px solid var(--line);
+          border-radius:10px; padding:10px 14px; margin:0 0 22px; line-height:2; }
+  .step b { color:var(--brand); }
+  .shot { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin:0 0 26px; }
+  .shot img { width:100%; display:block; border-radius:8px; }
+  .cap { font-size:13px; font-weight:700; margin:0 0 10px; color:var(--ink); }
+  .cap span { font-weight:400; color:var(--ink3); margin-left:8px; }
+  .marks { display:grid; grid-template-columns:1fr 1fr; gap:8px 22px; margin-top:12px; }
+  .m { display:flex; gap:8px; font-size:12.5px; line-height:1.85; color:var(--ink2); }
+  .n { flex:none; width:18px; height:18px; border-radius:50%; background:var(--soft);
+       color:var(--brand); font-size:11px; font-weight:700; display:flex; align-items:center;
+       justify-content:center; margin-top:3px; }
+  .m b { color:var(--ink); }
+  .note { font-size:12px; color:var(--ink3); line-height:1.9; margin:6px 0 0; }
+  .holder { position:relative; }
+  .pin { position:absolute; width:21px; height:21px; border-radius:50%; background:var(--brand);
+         color:#fff; font-size:11px; font-weight:700; font-style:normal; display:flex;
+         align-items:center; justify-content:center; box-shadow:0 0 0 3px rgba(192,69,63,.18); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>案例正文 11 种讲法 —— 怎么用</h1>
+  <p class="sub">下面两张是产品里的真界面（截图时用的是演示号真跑出来的稿子）。带红圈的那几处，就是这次新加的东西。</p>
+
+  <div class="step">
+    <b>走一遍：</b>发笔记 → 案例（挑素材）→ 出稿 → 这一屏「② 改正文」<br>
+    <b>想换讲法：</b>正文右上角点「↻ 换一版」，它自己换一种讲法重写，不用你选<br>
+    <b>想指定：</b>写法下拉里挑一种 → 点「↻ 按这个写法重写」<br>
+    <b>想固定 / 改默认：</b>设置 → 写稿禁忌 → 默认写法（现在是「自动轮换」）
+  </div>
+
+  <div class="shot">
+    <p class="cap">① 出稿屏（改正文）<span>写法下拉、这稿实际用的讲法、换一版、正文里的人设</span></p>
+    <div class="holder">
+      <img src="demo-讲法-1112-出稿屏.png" alt="出稿屏真界面">
+      <i class="pin" style="left:11.4%;top:22.3%;">1</i>
+      <i class="pin" style="left:9.2%;top:25.1%;">2</i>
+      <i class="pin" style="left:58.2%;top:36.6%;">3</i>
+      <i class="pin" style="left:8.4%;top:44.5%;">4</i>
+    </div>
+    <div class="marks">
+      <div class="m"><span class="n">1</span><span><b>写法下拉</b>：11 种讲法都在这，选一种点右边「↻ 按这个写法重写」，标题＋三段一起重写。</span></div>
+      <div class="m"><span class="n">2</span><span><b>下拉下面那行小字</b>：「这篇用的是「家长口吻转述」讲法」——这是这稿<b>实际</b>用的，不是下拉里选着好看的。</span></div>
+      <div class="m"><span class="n">3</span><span><b>内容块右上「↻ 换一版」</b>：一键换一种讲法重写，自动避开最近 3 篇用过的骨架和原话。</span></div>
+      <div class="m"><span class="n">4</span><span><b>人设没丢</b>：第一句是家长原话，第二句「我带体能八年，先看的不是敢不敢」还是我在说——不是整篇转成家长口吻。</span></div>
+    </div>
+    <p class="note">这一篇是真跑出来的：标题「先看动作，再上强度」，正文 178 字约 43 秒，结尾收在句号上、不停在半句。</p>
+  </div>
+
+  <div class="shot">
+    <p class="cap">② 设置 → 写稿禁忌 → 默认写法<span>默认「自动轮换」，也可以固定一种</span></p>
+    <div class="holder">
+      <img src="demo-讲法-1112-设置页.png" alt="设置页真界面">
+      <i class="pin" style="left:14.9%;top:18.5%;">5</i>
+      <i class="pin" style="left:14.9%;top:73.9%;">6</i>
+    </div>
+    <div class="marks">
+      <div class="m"><span class="n">5</span><span><b>自动轮换（推荐）</b>：每新建一篇自动换一种讲法，避开最近 3 篇用过的，不会篇篇一个模子。</span></div>
+      <div class="m"><span class="n">6</span><span><b>想固定一种</b>：在这选死（比如一直「家长口吻转述」）再点下面「保存」；出稿那屏照样能临时换，不动这里。</span></div>
+    </div>
+    <p class="note">这页下面还是原来的「不能说的话」清单和「给孩子起小名」，这次没动。</p>
+  </div>
+
+  <p class="note">注：截图里的稿子和素材，是演示号上真跑一条「家长口吻转述」出来的结果，不是手画的。</p>
+</div>
+</body>
+</html>

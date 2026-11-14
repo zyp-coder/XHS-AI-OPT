@@ -1,21 +1,23 @@
 /**
- * account-guard.js — 🛡 账号安全（行为层加固）单一真源
+ * account-guard.js — 🛡 账号安全（行为层）
  *
- * 口径＝《资料/账号行为层加固设计.md》（2026-10-11 老板已圈）：平台认的是「干活的节奏像机器」，
- * 这层管「一天动多少 / 什么时候动」，与「拟人化与频率」页（管每步停多久）各管各的。
+ * **2026-11-06 单脑搬家**：以前这层既管「账」又管「闸」——公网叫干活、机器还能回「我不干」。
+ * 现在闸全搬去公网（server/exec-guard.mjs）：静默期 / 起床延迟 / 每日额度 / 发布前后缓冲
+ * 都由公网一个人算、一个人派。**这份文件只剩三件事**：
+ *   ① 记今天实际干了多少（open/like/save/comment/follow/dm/post），随回执交给公网；
+ *   ② 三档参数表（给设置页看，真正的上限以公网为准）；
+ *   ③ 体检卡（警告/限流降一档、处罚落保守）—— 这是人看的记录，不是闸。
  *
- *   ① 总挡位三档（保守/谨慎/正常）× 日波动 0.6~1.0（凌晨定死，当天不再变）
- *   ② 三条硬规矩：静默期 21:00–09:00（09:00 后随机 0~40 分钟起床）/ 每周单休（随机抽 1 天，当周固定可换）/ 干歇节拍（每小时最多动 30 分钟）
- *   ③ 两条缓冲：发笔记前 15 分钟只浏览、发布后 30 分钟全停、发笔记当天其他动作打折（保守 5 折 / 谨慎 7.5 折 / 正常不打折）；采集收口
- *   ④ 体检卡：记警告/限流降一级、处罚直落保守、已在保守再记只提醒、恢复手动
+ * 唯一还留在本地的一道门：**发布这一条链是机器自己的闹钟起的**（不是公网派单），
+ * 夜里不许发，见 publishWall()。别的动作一律不再由本机拦。
  *
- * 存储键（随租户切换的键在 tenant.js 里；发布侧 np_pub_guard 跟发布队列一样是全局的）：
- *   account_guard  { level, restWeek, restDay }            挡位 + 本周休息日
+ * 存储键（发布侧 np_pub_guard 跟发布队列一样是全局的）：
+ *   account_guard  { level }                              挡位
  *   guard_daily    { date, wave, wakeDelayMin, used{}, beatH, beatMin, beatLast }   当日账本
  *   account_health [ { t, kind, note, at, before, after, floor } ]                  体检卡历史
  *   np_pub_guard   { leadUntil, busySince, postUntil, defers{} }   发布前/后缓冲 + 顺延账（background 发布链写，这里读）
  *                  leadUntil＝下一位子的到点时刻（发布前 15 分钟＝它前面那个窗口）；defers＝{行key:{to,reason}}
- *   guard_once     { at, until, reason }    「手点开跑」一次性放行票（放单休/静默期/起床延迟；额度、干歇、发布占线照挡）
+ *   guard_once     { at, until, reason }    「手点开跑」一次性放行票（放静默期/起床延迟；额度、发布占线照挡）
  *
  * 注意：本文件被 background.js（importScripts）、popup.html / settings.html（经典 <script>）共用，
  *       只写顶层 const，不要碰裸 window（后台 SW 会整体不启动）。
@@ -37,13 +39,12 @@ const AccountGuard = (() => {
     open: '打开 / 浏览笔记', like: '点赞', save: '收藏', comment: '评论 + 回复',
     follow: '关注', dm: '私信', post: '发笔记',
   };
-  const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];   // JS getDay(): 0=周日
 
-  const QUIET_FROM_H = 21, QUIET_TO_H = 9;      // 静默期 21:00–09:00（固定）
-  const WAKE_MAX_MIN = 40;                       // 09:00 后再随机等 0~40 分钟起床
-  const BURST_MIN_PER_HOUR = 30;                 // 干歇节拍：每小时最多自动动 30 分钟
-  const POST_LEAD_MIN = 15;                      // 发布前 15 分钟只浏览
-  const POST_HOLD_MIN = 30;                      // 发布后 30 分钟不跑其他
+  const QUIET_FROM_H = 21, QUIET_TO_H = 9;      // 静默期 21:00–09:00（只剩发布这条道还在本地用）
+  const WAKE_MAX_MIN = 40;                       // 起床延迟（公网抽，这里只留常量给设置页显示）
+  const BURST_MIN_PER_HOUR = 30;                 // 干歇已取消；常量留着是给设置页读，不再判
+  const POST_LEAD_MIN = 15;                      // 发布前 15 分钟（公网判）
+  const POST_HOLD_MIN = 15;                      // 发布后 15 分钟（公网判）
   const POSTDAY_FACTOR = { '保守': 0.5, '谨慎': 0.75, '正常': 1 };   // 发笔记当天其他动作打折
   const BUSY_STALE_MS = 60 * 60000;              // 发布 busy 标记超 60 分钟当残留（SW 被掐断）忽略
   const ONCE_MAX_MIN = 180;                      // 「手点开跑」放行票最长 3 小时，超时自动作废
@@ -60,17 +61,10 @@ const AccountGuard = (() => {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   function _todayKey(nowMs) { return _dstr(new Date(nowMs || Date.now())); }
-  /* 本周（周一起算）的周一日期，做「当周固定」的分界 */
-  function _weekKey(nowMs) {
-    const d = new Date(nowMs || Date.now());
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    d.setHours(0, 0, 0, 0);
-    return _dstr(d);
-  }
   function _at(d, h, m) { const x = new Date(d); x.setHours(h, m || 0, 0, 0); return x.getTime(); }
   function _inQuiet(nowMs) { const h = new Date(nowMs || Date.now()).getHours(); return h >= QUIET_FROM_H || h < QUIET_TO_H; }
   /* 「手点开跑」一次性放行（2026-10-26 老板定）：只放静默期与 09:00 后那段起床延迟，
-     单休 / 发布占线 / 日额度 / 干歇节拍 / 发布前 15 分钟一概照旧。票由手本机收到手点单时记、跑完收回。 */
+     发布占线 / 日额度 / 发布前 15 分钟一概照旧。票由手本机收到手点单时记、跑完收回。 */
   function _onceOk(once, nowMs) { return !!(once && Number(once.until) > (nowMs || Date.now())); }
 
   /* 写操作串行化（同一上下文内；跨上下文极小概率的读改写竞争可以容忍——封顶少算不超发太多） */
@@ -87,36 +81,17 @@ const AccountGuard = (() => {
        一次性跟着升，免得规则变了、号还停在旧默认上；`levelManual` 是手动切过挡位的标记。 */
     let level = LEVELS.some(l => l.name === o.level) ? o.level : '谨慎';
     if (!o.level || (o.level === '保守' && !o.levelManual)) level = '谨慎';
-    const rd = parseInt(o.restDay, 10);
-    return { level, levelManual: !!o.levelManual, restWeek: String(o.restWeek || ''), restDay: (rd >= 0 && rd <= 6) ? rd : -1 };
-  }
-  /* 抽本周休息日：只从「今天起、到本周日为止」里挑（避免抽到已经过去的日子、这周白歇） */
-  function _drawRestDay(nowMs) {
-    const today = new Date(nowMs || Date.now()).getDay();
-    const cands = [today];
-    for (let i = 1; i < 7; i++) { const dow = (today + i) % 7; cands.push(dow); if (dow === 0) break; }
-    return cands[Math.floor(Math.random() * cands.length)];
+    return { level, levelManual: !!o.levelManual };
   }
 
-  async function getCfg(nowMs) {
-    const now = nowMs || Date.now();
-    const cfg = _normCfg(await _get(K.CFG));
-    const wk = _weekKey(now);
-    if (cfg.restWeek !== wk || cfg.restDay < 0) {
-      cfg.restWeek = wk;
-      cfg.restDay = _drawRestDay(now);
-      await _set({ [K.CFG]: cfg });
-    }
-    return cfg;
+  async function getCfg() {
+    return _normCfg(await _get(K.CFG));
   }
   async function saveCfg(patch) {
     const cur = _normCfg(await _get(K.CFG));
     const next = Object.assign({}, cur, patch || {});
     if (next.level && !LEVELS.some(l => l.name === next.level)) next.level = cur.level;
     if (patch && 'level' in patch && patch.level !== cur.level) next.levelManual = true;   // 手动切过挡位就不再跟着默认走
-    const rd = parseInt(next.restDay, 10);
-    if (!(rd >= 0 && rd <= 6)) next.restDay = cur.restDay;
-    if (patch && ('restDay' in patch || 'level' in patch)) next.restWeek = _weekKey();
     await _set({ [K.CFG]: next });
     return next;
   }
@@ -167,35 +142,25 @@ const AccountGuard = (() => {
   }
 
   /* ─── 判定 ─── */
-  function _restToday(cfg, nowMs) { return cfg.restDay >= 0 && cfg.restDay === new Date(nowMs).getDay(); }
   function _beforeWake(daily, nowMs) {
     const d = new Date(nowMs);
     const wake = _at(d, QUIET_TO_H, 0) + daily.wakeDelayMin * 60000;
     return nowMs >= _at(d, QUIET_TO_H, 0) && nowMs < wake;
   }
-  /* 每天都会挡的墙（休息日 / 静默期 / 起床前 / 发布占线 / 发布后缓冲）→ {code,text,at?} | null
-     at＝预计恢复时刻（发布后缓冲＝postUntil；占线＝结束时间未知，给"尽快复查"）
-     once＝「手点了这一轮」的放行票：单休、静默期、起床延迟都放（老板定了：手点说要跑就跑）；
-           发布占线与发布后缓冲照挡（那是平台那边正在动，不是排期问题） */
-  function _wall(cfg, daily, pub, nowMs, once) {
-    const keyed = _onceOk(once, nowMs);
-    if (!keyed && _restToday(cfg, nowMs)) return { code: 'rest', text: '今天是本周的单休日——全停一天（想换日子：设置 → 🛡 账号安全）' };
-    if (!keyed) {
-      if (_inQuiet(nowMs)) return { code: 'quiet', text: '静默期（21:00–09:00）不跑——顺延到 09:00 后' };
-      if (_beforeWake(daily, nowMs)) return { code: 'quiet', text: '还没到起床时间（09:00 后随机等 0~40 分钟）——稍后再来' };
-    }
-    if (pub.busySince && nowMs - pub.busySince < BUSY_STALE_MS) return { code: 'hold', text: '正在发笔记这一趟——其他自动化先让路', at: nowMs };
-    if (pub.postUntil > nowMs) return { code: 'hold', text: '刚发完笔记——30 分钟内不跑其他自动化', at: pub.postUntil };
+  /* 2026-11-06 单脑搬家：这些闸全在公网（server/exec-guard.mjs）。
+     本机不再挡任何动作——公网叫你干，你就干。函数留着是让四十来处调用点不用改。 */
+  function _wall() { return null; }
+  function _lead() { return null; }
+  function _burstHit() { return false; }
+
+  /* 唯一还留本地的一道门：本机自己按闹钟起的活（到点发笔记、AI客服轮询）不是公网派的单，
+     夜里不许动——不然公网管不到它。公网派来的单不由这里拦。 */
+  async function publishWall(nowMs) {
+    const now = nowMs || Date.now();
+    if (_inQuiet(now)) return { code: 'quiet', text: '静默期（21:00–09:00）不动——顺延到 09:00 后' };
     return null;
   }
-  /* 发布前 15 分钟「只浏览不动手」：leadUntil 存的是下一位子的到点时刻，窗口＝它前面的 15 分钟 */
-  function _lead(pub, nowMs) {
-    return (pub.leadUntil > nowMs && nowMs >= pub.leadUntil - POST_LEAD_MIN * 60000)
-      ? { code: 'hold', text: '马上要发笔记——发布前 15 分钟只浏览不动手' } : null;
-  }
-  function _burstHit(daily, nowMs) {
-    return daily.beatH === new Date(nowMs).getHours() && daily.beatMin >= BURST_MIN_PER_HOUR;
-  }
+  const localWall = publishWall;
 
   /* 当天这个动作的实际上限：挡位 × 日波动 ×（发笔记当天其他动作打折） */
   function capOf(kind, cfg, daily) {
@@ -213,24 +178,15 @@ const AccountGuard = (() => {
     const cfg = await getCfg(now), daily = await getDaily(now), pub = await _getPub();
     return _check(kind, n, cfg, daily, pub, now, await _get(K.ONCE));
   }
-  function _check(kind, n, cfg, daily, pub, now, once) {
+  /* 只回数，不判行不行：能不能跑由公网决定（单脑搬家 2026-11-06） */
+  function _check(kind, n, cfg, daily) {
     const cap = capOf(kind, cfg, daily);
     const used = daily.used[kind] || 0;
-    const base = { used, cap, level: cfg.level, wave: daily.wave };
-    const wall = _wall(cfg, daily, pub, now, once);
-    if (wall) return Object.assign({ ok: false }, wall, base);
-    // 发布前 15 分钟「只浏览不动手」：open（含收藏/点赞？不——浏览指开页看，动手都不行）与 post 不拦
-    if (kind !== 'post' && kind !== 'open') {
-      const lead = _lead(pub, now);
-      if (lead) return Object.assign({ ok: false }, lead, base);
-    }
-    if (_burstHit(daily, now)) return Object.assign({ ok: false, code: 'burst', text: '这一小时已经动够 30 分钟了——歇到下一个小时' }, base);
-    if (used + n > cap) return Object.assign({ ok: false, code: 'cap', text: '今天「' + (KIND_NAMES[kind] || kind) + '」的额度用完了（' + used + ' / ' + cap + '）——明天再来' }, base);
-    return Object.assign({ ok: true }, base);
+    return { ok: true, used, cap, level: cfg.level, wave: daily.wave };
   }
 
   /* 发布链自查：不拿「发布占线 / 发布后缓冲 / 发布前留空」拦自己（那三把是拦其他动作的）；
-     静默 / 单休 / 起床 / 干歇 / 额度照查——给到点那趟在 busy 挂着时逐行自查用 */
+     静默 / 起床 / 干歇 / 额度照查——给到点那趟在 busy 挂着时逐行自查用 */
   async function decideSelf(kind, n, nowMs) {
     if (KINDS.indexOf(kind) < 0) kind = 'open';
     n = Math.max(1, parseInt(n, 10) || 1);
@@ -281,7 +237,7 @@ const AccountGuard = (() => {
     });
   }
 
-  /* 下一次「可以动手」的时刻：墙上挡 → 顺延到下一个工作日 09:00（跨休息日）；节拍到顶 → 下一个整点 */
+  /* 下一次「可以动手」的时刻：墙上挡 → 顺延到明天 09:00；节拍到顶 → 下一个整点 */
   async function nextAllowedAt(kind, nowMs) {
     const now = nowMs || Date.now();
     const cfg = await getCfg(now), daily = await getDaily(now), pub = await _getPub();
@@ -298,12 +254,11 @@ const AccountGuard = (() => {
     return null;   // 现在就能动
   }
 
-  /* 下一个「工作日 09:00」（跳过休息日/今晚静默；wake 随机只影响当天） */
+  /* 下一个「能动手的 09:00」（今晚静默跳过；wake 随机只影响当天） */
   function nextRunAt(nowMs, cfg, daily) {
     const now = nowMs || Date.now();
     for (let i = 0; i < 10; i++) {
       const d = new Date(now); d.setDate(d.getDate() + i);
-      if (cfg.restDay >= 0 && cfg.restDay === d.getDay()) continue;
       const s = _at(d, QUIET_TO_H, 0);
       if (i === 0) {
         const wake = s + daily.wakeDelayMin * 60000;
@@ -317,7 +272,7 @@ const AccountGuard = (() => {
   }
 
   /* ─── 发布链的三把缓冲（background 写、大家读） ─── */
-  /* 顺延账：{ [行key]: { to, reason } } —— 到点的行撞静默/单休/额度尽头时写；跑到了就清 */
+  /* 顺延账：{ [行key]: { to, reason } } —— 到点的行撞静默/额度尽头时写；跑到了就清 */
   async function _defers() { return (await _getPub()).defers; }
   /** 写若干行的顺延；keepKeys 给定时顺手清掉已不存在的行（线被删 / 篇被撤） */
   async function _deferMany(entries, keepKeys) {
@@ -340,7 +295,7 @@ const AccountGuard = (() => {
     patch: _setPub,
     /* 发布这趟开始：占线（其他自动化先让路） */
     async start() { await _setPub({ busySince: Date.now(), leadUntil: 0 }); },
-    /* 这趟跑完：published=true 时加 30 分钟全停缓冲 */
+    /* 这趟跑完：published=true 时加 15 分钟全停缓冲 */
     async end(published) {
       const patch = { busySince: 0 };
       if (published) patch.postUntil = Date.now() + POST_HOLD_MIN * 60000;
@@ -348,7 +303,7 @@ const AccountGuard = (() => {
     },
     /* 排下一篇到点时写：leadUntil＝那个到点时刻（发布前 15 分钟＝它前面的窗口）；0=今天没有待发的了 */
     async lead(untilMs) { await _setPub({ leadUntil: Number(untilMs) || 0 }); },
-    /* 顺延账（发布队列到点撞静默/休息日/额度尽头时写） */
+    /* 顺延账（发布队列到点撞静默/额度尽头时写） */
     defers: _defers, deferMany: _deferMany, clearDefer: _clearDefer,
   };
 
@@ -409,6 +364,14 @@ const AccountGuard = (() => {
     return _onceOk(once, nowMs) ? once : null;
   }
 
+  /* 只回今天各类动作的累计次数：随回执带给公网，公网拿它记"今天点了几个赞 / 评了几条" */
+  async function usedCounts(nowMs) {
+    const daily = await getDaily(nowMs || Date.now());
+    const out = {};
+    for (const k of KINDS) out[k] = daily.used[k] || 0;
+    return out;
+  }
+
   /* ─── 汇总快照（弹窗小标 / 设置页 / 队列页读它） ─── */
   async function status(nowMs) {
     const now = nowMs || Date.now();
@@ -420,7 +383,6 @@ const AccountGuard = (() => {
       level: cfg.level,
       wave: daily.wave,
       rows: KINDS.map(k => ({ kind: k, name: KIND_NAMES[k], used: daily.used[k] || 0, cap: capOf(k, cfg, daily) })),
-      rest: { day: cfg.restDay, name: WEEKDAYS[cfg.restDay] || '', today: _restToday(cfg, now), week: cfg.restWeek },
       quiet: { from: '09:00', to: '21:00', inQuiet: _inQuiet(now), beforeWake: _beforeWake(daily, now), wakeDelayMin: daily.wakeDelayMin },
       burst: { h: new Date(now).getHours(), min: (daily.beatH === new Date(now).getHours() ? daily.beatMin : 0), max: BURST_MIN_PER_HOUR },
       blocked: wall,
@@ -431,18 +393,18 @@ const AccountGuard = (() => {
   }
 
   return {
-    LEVELS, KINDS, KIND_NAMES, WEEKDAYS,
+    LEVELS, KINDS, KIND_NAMES,
     QUIET_FROM_H, QUIET_TO_H, WAKE_MAX_MIN, BURST_MIN_PER_HOUR, POST_LEAD_MIN, POST_HOLD_MIN, POSTDAY_FACTOR,
     KEYS: K,
     getCfg, saveCfg, getDaily, capOf,
     decide, decideSelf, blockAllReason, spend, spendSelf, nextAllowedAt, nextRunAt,
+    usedCounts,
+    publishWall, localWall,
     openOnce, clearOnce, getOnce,
     pub,
     record, recover, healthList: _healthList,
     status,
     inQuiet: _inQuiet,
-    isRestToday: async (nowMs) => _restToday(await getCfg(nowMs), nowMs || Date.now()),
-    _drawRestDay,
   };
 })();
 

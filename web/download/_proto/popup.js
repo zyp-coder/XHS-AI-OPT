@@ -66,7 +66,7 @@ async function getTargetTab() {
 
 let pageData = null;
 let kbImages = []; // 知识库匹配的图片
-/* 🧠 每篇的「笔记层结论」：先挖后评第一步的产物（大V/竞对认人、刚不刚起来、值不值得露面）
+/* 🧠 每篇的「笔记层结论」：先挖后评第一步的产物（大V/竞对认人、这篇有没有话题、值不值得露面）
    同一篇只判一次；广播给机器人、写进本篇记录都读它 */
 let _noteReview = null;
 let _noteReviewFor = '';
@@ -979,10 +979,10 @@ function openSettingsTab(tab) {
   catch (_) { chrome.runtime.openOptionsPage(); }
 }
 // 弹窗里的设置 iframe：首次进入才挂 src（免得每次开弹窗都白跑一遍设置页），之后直接换页
-let _setTab = 'tenant';    // 当前停在设置的哪一页（下次进设置还回这里）
+let _setTab = 'guard';    // 当前停在设置的哪一页（下次进设置还回这里）
 let _setReady = false;
 function settingsFrameGo(tab) {
-  _setTab = tab || 'tenant';
+  _setTab = tab || 'guard';
   const f = document.getElementById('settingsFrame');
   if (!f) return;
   if (!f.getAttribute('src')) {
@@ -1033,8 +1033,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   document.getElementById('refreshBtn')?.addEventListener('click', refreshData);
   document.getElementById('rescanBtn')?.addEventListener('click', refreshData);
-  // ★ 首次设置：还没配 AI Key → 直接在 popup 内嵌两步面板（备份恢复 / 配置 AI），验证后在本人主页检测到缺 Key 即展示
-  ensureFirstSetup();
   // 一级导航（获客 / 线索 / 发笔记 / 诊断&配置）+ 获客二级（工作台 / 队列 / 笔记池 / 词池）
   document.getElementById('tabHuoke')?.addEventListener('click', () => switchMainTab(_huokeSub));
   document.getElementById('tabProspect')?.addEventListener('click', () => switchMainTab('prospect'));
@@ -1047,6 +1045,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('tabLeadCfg')?.addEventListener('click', () => switchMainTab('leadCfg'));
   // 获客的「设置」：拟人化与频率（挡位 / 灌水频率与去重 / 停留间隔 / 互动行为）
   document.getElementById('tabHuokeCfg')?.addEventListener('click', () => switchMainTab('huokeCfg'));
+  // 获客的「获客规划」：去哪儿找（词 · 排班 · 盯号 · 同城搜索）＋ 怎么评（笔记类型表 · 场景卡）
+  document.getElementById('tabPlan')?.addEventListener('click', () => switchMainTab('plan'));
+  // 工作台顶上那一行摘要 → 去队列页看完整清单
+  document.getElementById('bqMiniGo')?.addEventListener('click', (e) => { e.preventDefault(); switchMainTab('queue'); });
+  // 队列页脚注 → 回获客规划改排班和词
+  document.getElementById('qGoPlan')?.addEventListener('click', (e) => { e.preventDefault(); switchMainTab('plan'); });
   // 发笔记：点一级项落到「笔记档案」（这块的主页）；写稿 / 出图 / 出片都是它的衍生页，从档案里进
   document.getElementById('tabNotePublish')?.addEventListener('click', () => switchMainTab('noteArchive'));
   // 发笔记的二级：笔记规划（哪天发什么）+ 笔记档案（主入口）+ 工作台（发的动态）+ 素材 + 复盘
@@ -1125,10 +1129,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     await Promise.race([applyEditionToPopup(), new Promise((r) => setTimeout(r, 4000))]);
   } finally {
     const canHuoke = (typeof XhsEdition === 'undefined') || XhsEdition.has('autoWater');
-    switchMainTab(canHuoke ? 'comment' : 'noteArchive');
+    switchMainTab(canHuoke ? 'plan' : 'noteArchive');
   }
   // 初始化顶部租户切换器
-  initTenantSwitcher();
   initHeaderAccount();   // 顶栏账号胶囊：三盏平台灯 / 配对号 / 执行器 / 退出（2026-10-30 合并掉「⬇️ 执行器」那颗）
   // ★ 窗口形态分流：大窗 = 全部操作；小窗 = 只读状态卡
   if (MODE_BIG) {
@@ -1181,159 +1184,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   wbBootHidden();   // 第一屏画出来了——收首屏加载罩（罩子不在＝extension 副本，空转）
 });
 
-/* ─── 首次设置（内嵌在 popup）：验证后若缺 AI Key 直接展示；备份恢复 / 配置AI 分栏 ─── */
-/* 服务商 / 模型清单：lib/ai-providers.js 的 PROVIDER_CONFIG（与设置页、向导、后台共用一份） */
-function fsProviderOf(val, id) {
-  if (val === 'custom') return (document.getElementById(id)?.value || '').trim();
-  return (PROVIDER_CONFIG[val] && PROVIDER_CONFIG[val].baseUrl) || '';
-}
-function fsFillModel(prov, cur, selId) {
-  const sel = document.getElementById(selId); if (!sel) return;
-  sel.innerHTML = '';
-  const cfg = PROVIDER_CONFIG[prov];
-  if (!cfg || prov === 'custom') {
-    if (cur) { const o = new Option('当前：' + cur, cur, true, true); sel.appendChild(o); }
-    QUICK_MODELS.normal.forEach(m => sel.appendChild(new Option(m.label, m.value)));
-    return;
-  }
-  let has = !cur;
-  cfg.models.forEach(m => { if (m.value === cur) has = true; const o = new Option(m.label, m.value, false, m.value === cur); sel.appendChild(o); });
-  if (!has && cur) sel.insertBefore(new Option('当前：' + cur, cur, true, true), sel.firstChild);
-}
-function ensureFirstSetup() {
-  (async function () {
-    try {
-      const got = await readConfigPlain();
-      const ai = got.ai || {};
-      if (ai.apiKey || ai.fallbackApiKey) return; // 已配置 AI，不展示
-      if (document.getElementById('firstSetupPanel')) return;
-      const ROOT = document.createElement('div');
-      ROOT.id = 'firstSetupPanel';
-      ROOT.style.cssText = 'position:fixed;inset:0;z-index:99980;background:rgba(22,22,26,0.97);color:#fff;overflow:auto;padding:22px 24px;box-sizing:border-box;';
-      ROOT.innerHTML = `
-        <style>
-          .fs-col{background:#26262b;border:1px solid #33333a;border-radius:12px;padding:16px;}
-          .fs-col h3{font-size:14px;margin:0 0 4px;}
-          .fs-col .sub{font-size:12px;color:#a6a6b0;line-height:1.7;margin:0 0 12px;}
-          .fs-field{margin-bottom:12px;}
-          .fs-field label{display:block;font-size:12px;color:#a6a6b0;margin-bottom:5px;}
-          .fs-field select,.fs-field input[type=password],.fs-field input[type=text]{width:100%;background:#1a1a1f;border:1px solid #3a3a44;border-radius:8px;color:#fff;padding:8px 10px;font-size:13px;box-sizing:border-box;outline:none;}
-          .fs-field select:focus,.fs-field input:focus{border-color:#5b8dff;}
-          .fs-btn{width:100%;padding:10px;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;}
-          .fs-primary{background:#ff274b;color:#fff;}
-          .fs-import{background:transparent;border:1px dashed #5b8dff;color:#b9ceff;}
-          .fs-msg{font-size:12px;line-height:1.6;margin-top:10px;min-height:16px;color:#7bd88f;}
-          .fs-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:720px;margin:0 auto;}
-          @media(max-width:560px){.fs-grid{grid-template-columns:1fr;}}
-        </style>
-        <div style="max-width:720px;margin:0 auto;">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-            <span style="font-size:26px;">🎯</span><h2 style="margin:0;font-size:18px;">先完成首次设置，才能开干</h2>
-            <button id="fsClose" title="稍后再说" style="margin-left:auto;border:none;background:transparent;color:#aaa;font-size:18px;cursor:pointer;">✕</button>
-          </div>
-          <p style="font-size:12.5px;color:#a6a6b0;margin:0 0 16px;">两种方式任选一种：<b>新装填 AI</b>，<b>迁移从备份恢复</b>。选服务商即可自动带出地址和模型，不用手敲 URL。</p>
-          <div class="fs-grid">
-            <div class="fs-col">
-              <h3>🛡️ 从整机备份恢复</h3>
-              <p class="sub">导入之前「整机备份 / 恢复」导出的文件：所有产品 + 知识库 + 话术 + AI 配置一起还原（只想恢复某一个产品的资料，用「账号规划 → 知识库 → 📦 备份」）。</p>
-              <input type="file" id="fsRestoreFile" accept="application/json,.json" style="display:none;">
-              <label for="fsRestoreFile" id="fsRestoreBtn" class="fs-btn fs-import" style="display:block;text-align:center;cursor:pointer;">⬆ 选择备份文件导入</label>
-              <div class="fs-msg" id="fsRestoreMsg"></div>
-            </div>
-            <div class="fs-col">
-              <h3>配置 AI（日常对话 / 回复）</h3>
-              <p class="sub">选一个已注册的服务商，填它的 API Key。Key 只存在你本地浏览器。</p>
-              <div class="fs-field"><label>API 提供商</label><select id="fsProvider">
-                <option value="deepseek">DeepSeek</option>
-                <option value="ark">火山方舟 Coding Plan</option>
-                <option value="openai">OpenAI</option>
-                <option value="qwen">通义千问（阿里云）</option>
-                <option value="siliconflow">硅基流动 SiliconFlow</option>
-                <option value="qianfan">百度千帆 Qianfan</option>
-                <option value="gemini">Google Gemini（免费）</option>
-                <option value="openrouter">OpenRouter（免费路由）</option>
-                <option value="groq">Groq（免费快）</option>
-                <option value="zhipu">智谱 GLM（免费）</option>
-                <option value="custom">自定义（手动填写地址）</option>
-              </select></div>
-              <div class="fs-field" id="fsCustomUrlWrap" style="display:none;"><label>自定义 API Base URL</label><input type="text" id="fsCustomUrl" placeholder="https://your-api.com/v1"></div>
-              <div class="fs-field"><label>模型</label><select id="fsModel"><option value="" disabled selected>正在加载模型…</option></select></div>
-              <div class="fs-field"><label>API Key *</label><input type="password" id="fsApiKey" placeholder="sk-…" autocomplete="off" style="font-family:monospace;"></div>
-              <button class="fs-btn fs-primary" id="fsSave">保存并开始使用</button>
-              <div class="fs-msg" id="fsMsg"></div>
-            </div>
-          </div>
-        </div>`;
-      document.body.appendChild(ROOT);
-
-      const $ = (s) => ROOT.querySelector('#' + s);
-      const msg = (el, txt, ok) => { if (!el) return; el.style.color = ok === false ? '#ffb3c1' : ok === true ? '#7bd88f' : '#d3d3dc'; el.textContent = txt; };
-      $('fsClose').onclick = () => ROOT.remove();
-      // 提供商 → 模型联动
-      const syncProv = () => {
-        const p = $('fsProvider').value;
-        const pcfg = PROVIDER_CONFIG[p];
-        $('fsCustomUrlWrap').style.display = p === 'custom' ? '' : 'none';
-        if (pcfg && p !== 'custom') $('fsCustomUrl').value = pcfg.baseUrl || '';
-        fsFillModel(p, $('fsModel').value, 'fsModel');
-      };
-      $('fsProvider').addEventListener('change', syncProv);
-      syncProv();
-      // 从备份恢复
-      $('fsRestoreBtn').onclick = () => $('fsRestoreFile').click();
-      $('fsRestoreFile').onchange = async () => {
-        const f = $('fsRestoreFile').files && $('fsRestoreFile').files[0];
-        if (!f) return;
-        const m = $('fsRestoreMsg'); msg(m, '读取备份文件…', false);
-        let text = await f.text();
-        if (CryptoBox.isFileEnvelope(text)) {
-          const pw = await CryptoBox.askPassword({
-            title: '输入备份口令',
-            hint: '这个备份是加密文件，请输入导出时设置的口令。',
-            okText: '解密导入',
-          });
-          if (!pw.ok) { $('fsRestoreFile').value = ''; return msg(m, '', false); }
-          msg(m, '解密中…', false);
-          try { text = await CryptoBox.decryptFile(text, pw.password); }
-          catch (err) { $('fsRestoreFile').value = ''; return msg(m, '❌ ' + ((err && err.message) || err), false); }
-        }
-        let backup = null;
-        try { backup = JSON.parse(text); } catch (_) { return msg(m, '❌ 文件不是合法的 JSON 备份', false); }
-        if (!backup || !backup.tenants || !backup.data) return msg(m, '❌ 不是有效的备份文件（缺 tenants/data）', false);
-        msg(m, '合并导入中…', false);
-        let r = null;
-        try { r = await chrome.runtime.sendMessage({ action: 'importAllData', data: { backup } }); } catch (e) { r = null; }
-        if (!r || !r.ok) return msg(m, '❌ 导入失败：' + ((r && r.error) || '后台未响应'), false);
-        await chrome.storage.local.set({ wizard_done: Date.now() });
-        const cfg = (await readConfigPlain()).ai || {};
-        msg(m, '✅ 已导入 ' + (r.importedTenants || 0) + ' 个产品。' + ((cfg.apiKey || cfg.fallbackApiKey) ? 'AI 配置已就绪！' : '备份里没 AI Key，请在右侧填写。'), true);
-        $('fsRestoreFile').value = '';
-        if (cfg.apiKey || cfg.fallbackApiKey) setTimeout(() => ROOT.remove(), 900);
-      };
-      // 保存 AI
-      $('fsSave').onclick = async () => {
-        const key = $('fsApiKey').value.trim();
-        const m = $('fsMsg');
-        const p = $('fsProvider').value;
-        if (p === 'custom' && !/^https?:\/\//i.test($('fsCustomUrl').value.trim())) return msg(m, '请填正确的自定义 API 地址（以 http:// 开头），或改选服务商', false);
-        if (!key) return msg(m, '请填写 API Key', false);
-        // 服务商域名授权要在点击手势里、读写配置之前要（火山方舟没写进 manifest host_permissions）
-        const granted = await ensureProviderHostGranted(p);
-        const cfg = await readConfigPlain();
-        cfg.ai = cfg.ai || {};
-        cfg.ai.apiKey = key;
-        cfg.ai.apiBaseUrl = fsProviderOf(p, 'fsCustomUrl') || 'https://api.deepseek.com/v1';
-        cfg.ai.model = $('fsModel').value.trim() || 'deepseek-v4-flash';
-        await writeConfigPlain(cfg);
-        msg(m, granted ? '✅ 已保存，AI 已就绪！'
-                       : '⚠️ 已保存，但该服务商域名的访问授权没拿到——调用会被浏览器拦下，请再点一次「保存」并在弹窗里选「允许」', granted);
-        if (granted) setTimeout(() => ROOT.remove(), 700);
-        try { if (typeof applyEditionToPopup === 'function') applyEditionToPopup(); } catch (_) {}
-      };
-    } catch (e) { console.error('[首次设置] 面板初始化失败:', e); }
-    })();
-}
-
 /* ─── 主功能 Tab 切换：评论助手 / 队列 / 笔记池 / 用户清单(+AI客服) ─── */
 let _chatFollowLoaded = false;
 let _prospectListLoaded = false;
@@ -1346,7 +1196,7 @@ let _selectedIds = new Set();  // 用户清单多选：勾选删除
 let _outboundCollapsed = true; // 消息桶：我方触达分组默认折叠
 let _syncInFlight = false;     // 通知同步防重入
 const NOTIF_SYNC_CAP = 150;     // 单次同步新增上限（降为150，控制单次抓取体量以免动作过于集中）
-let _huokeSub = 'comment';      // 获客分组下最后停留的子页（队列 / 工作台 / 笔记池 / 设置）
+let _huokeSub = 'plan';      // 获客分组下最后停留的子页（队列 / 工作台 / 笔记池 / 设置）
 let _wbPlat = 'xhs';            // 工作台看哪边：xhs＝评论助手 / dy＝抖音线索（只切看哪边，配置不跟着切）
 /* ── 页头渐变带（demo 外壳）：当前页名 ＋ 一句这页干啥的 ──
    页名从左侧栏当前选中的导航项现取（一级，有二级就缀上二级）；那一句在下面这张表里维护，
@@ -1363,7 +1213,8 @@ const PAGE_HERO = {
   tabNoteWork: '发布跑到哪一步，谁卡住了要你接手',
   tabNoteBench: '切原片、整理成素材——切片台和素材库都在这一页',
   tabNoteReview: '回看哪类内容发得好',
-  tabQueue: '这一轮搜什么词、跑哪些号，排着一条条做',
+  tabPlan: '去哪儿找、怎么评——词和排班、笔记类型表都在这一页',
+  tabQueue: '今天跑什么、跑到哪：正在跑、还没跑、跑完了',
   tabCommentAssistant: '当前笔记的评论分析、商机、一键回复',
   tabPool: '搜到的笔记都在这，标着跑到哪一步',
   tabHuokeCfg: '一天跑多少、隔多久、动作有多慢',
@@ -1376,13 +1227,10 @@ const PAGE_HERO = {
   go3: '立住你是谁，含 AI 说话风格',
   go4: '卖点清单，可从问卷重新提炼',
   go5: '存你的资料，随时备份和导入',
-  'stab:tenant': '一个产品一套资料，新建、改名、删除',
-  'stab:ai': '用哪家的 AI，每种活分别用哪个',
   'stab:guard': '一天做多少、几点停、哪天歇、账号体检',
   'stab:delays': '跑多少、多久不重复、每一步停多久',
   'stab:logs': '运行次数与 AI 用量',
   'stab:theme': '整套配色，预设或自定义主色',
-  'stab:backup': '所有产品＋运行数据加密导出导入',
 };
 function pageHeroSync() {
   const nm = document.getElementById('phName'), sb = document.getElementById('phSub');
@@ -1457,6 +1305,7 @@ function switchMainTab(name, arg) {
   const tabNoteB = $('tabNoteBench');
   const tabDiag = $('tabDiagnose');
   const tabQueue = $('tabQueue');
+  const tabPlan = $('tabPlan');
   const tabPool = $('tabPool');
   const tabHuokeCfg = $('tabHuokeCfg');
   const tabHuoke = $('tabHuoke');
@@ -1480,6 +1329,7 @@ function switchMainTab(name, arg) {
   const dc = $('diagnoseContent');
   const src2 = $('drainContent');
   const dqc = $('drainQueueContent');
+  const dpc = $('drainPlanContent');
   const fmc = $('filmContent');
   const cqb = $('cqBar');   // 💬 评论条队列顶栏：只属于「工作台」页
   const wbpb = $('wbPlatBar');   // 工作台的平台页签（小红书 / 抖音 / 视频号占位）：也只属于「工作台」页
@@ -1488,14 +1338,14 @@ function switchMainTab(name, arg) {
   // 内容面板按 .content 泛收：别逐个列 id —— 内嵌 iframe 的宿主漏在清单外过一轮，切走后旧页会赖在屏上
   const _hideAll = () => {
     document.querySelectorAll('.content').forEach(x => { x.style.display = 'none'; });
-    [cqb, wbpb, leadTabs, diagSubTabs, noteTabs, setTabs].forEach(x => { if (x) x.style.display = 'none'; });
+    [cqb, wbpb, leadTabs, diagSubTabs, noteTabs, setTabs, $('benchQueueMini')].forEach(x => { if (x) x.style.display = 'none'; });
   };
   const _markTop = (on) => {
-    [tabComment, tabNote, tabDiag, tabQueue, tabPool, tabHuokeCfg, tabHuoke, tabProspect, tabSettings].forEach(t => { if (t) t.classList.remove('active'); });
+    [tabComment, tabNote, tabDiag, tabPlan, tabQueue, tabPool, tabHuokeCfg, tabHuoke, tabProspect, tabSettings].forEach(t => { if (t) t.classList.remove('active'); });
     if (on) on.classList.add('active');
   };
   const _markSub = (on) => {
-    [tabComment, tabQueue, tabPool, tabHuokeCfg].forEach(t => { if (t) t.classList.remove('active'); });
+    [tabComment, tabPlan, tabQueue, tabPool, tabHuokeCfg].forEach(t => { if (t) t.classList.remove('active'); });
     if (on) on.classList.add('active');
   };
   // 发笔记的二级＝（笔记规划 / 笔记档案 / 工作台 / 素材 / 复盘）；写稿 / 出图 / 出片都是从档案衍生的站内页，二级栏一律停在「笔记档案」那一档上。
@@ -1507,7 +1357,7 @@ function switchMainTab(name, arg) {
   };
   // 获客分组只剩「工作台」一个子页时（无灌水的版本 = ① 基础版）：整条二级栏隐藏，避免空条；
   // 这里的三个 tab 都要活查询——applyEditionToPopup 把二级页 remove 掉之后，init 时抓的 const 还是真值
-  const _showSub = () => { if (subTabs) subTabs.style.display = ($('tabQueue') || $('tabPool') || $('tabHuokeCfg')) ? '' : 'none'; };
+  const _showSub = () => { if (subTabs) subTabs.style.display = ($('tabPlan') || $('tabQueue') || $('tabPool') || $('tabHuokeCfg')) ? '' : 'none'; };
   const _hideSub = () => { if (subTabs) subTabs.style.display = 'none'; };
   // 线索页：通知 / 消息 / 任务配置 / 设置是四条二级线；页内胶囊只切「通知来自哪个渠道」
   const _showLead = (subId) => {
@@ -1700,8 +1550,8 @@ function switchMainTab(name, arg) {
   }
   if (name === 'taskCfg') {
     // 旧名（任务配置已并成队列页右上角「⚙️ 批量」）：切过去并停在批量那一屏
-    if (dqc) dqc._qTab = 'bulk';
-    switchMainTab('queue');
+    if (dpc) dpc._qTab = 'bulk';
+    switchMainTab('plan');
     return;
   }
   if (name === 'scenarioDrain') {
@@ -1710,6 +1560,14 @@ function switchMainTab(name, arg) {
     _markTop(tabHuoke); _showSub(); _markSub(tabPool); _hideAll(); if (src2) src2.style.display = '';
     _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
     if (src2) wbLazyThen(function () { renderScenarioDrain(src2); });
+    return;
+  }
+  if (name === 'plan') {
+    // 获客规划：配置那一半——去哪儿找（词 · 排班 · 盯号 · 同城搜索）＋ 怎么评（笔记类型表 · 场景卡）
+    _huokeSub = 'plan';
+    _markTop(tabHuoke); _showSub(); _markSub(tabPlan); _hideAll(); if (dpc) dpc.style.display = 'flex';
+    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
+    if (dpc) wbLazyThen(function () { renderDrainPlan(dpc); });
     return;
   }
   if (name === 'queue') {
@@ -1765,11 +1623,15 @@ function wbPlatGo(plat) {
     _setPanelLeftVisible(false);
     _setProspectCleanMode(true);
     if (cb) cb.style.display = 'none';
+    const mini = document.getElementById('benchQueueMini');
+    if (mini) mini.style.display = 'none';
     wbDyLeadsPaint(dcp);
     return;
   }
   if (dcp) dcp.style.display = 'none';
   if (mc) mc.style.display = '';
+  const mini = document.getElementById('benchQueueMini');
+  if (mini) mini.style.display = '';
   _setPanelLeftVisible(true); _setToolbarMode('comment'); _setProspectCleanMode(false);
   renderCqBar();   // 💬 回到小红书这页：把本条商机的进度条按现场重新拉起来（切走时 _hideAll 已收起）
   try { if (typeof window.renderBenchQueueBar === 'function') window.renderBenchQueueBar(); } catch (_) {}
@@ -32565,7 +32427,6 @@ function wireAccountGuardWatcher() {
         _acctVerifiedInSession = true;
         const b = document.getElementById('accountLockBanner'); if (b) b.remove();
         const msg = document.getElementById('acctPopVerifyMsg'); if (msg) msg.textContent = '';
-        if (typeof ensureFirstSetup === 'function') ensureFirstSetup(); // 验证通过且缺 AI → 直接在 popup 展示首次设置
         if (typeof applyAccountBindToPopup === 'function') applyAccountBindToPopup();
       }
     });
@@ -32589,7 +32450,6 @@ async function verifyAccountNow() {
   await new Promise(res => setTimeout(res, wait));
   if (r && r.ok) {
     _acctVerifiedInSession = true;
-    if (typeof ensureFirstSetup === 'function') ensureFirstSetup(); // 验证通过且缺 AI → 直接在 popup 展示首次设置
     if (msg) { msg.textContent = '✅ 验证通过，已解锁'; msg.style.color = '#7bd88f'; }
     if (btn) { btn.dataset.loading = '0'; btn.disabled = false; btn.innerHTML = '✓ 已通过'; }
     setTimeout(() => {
@@ -32613,62 +32473,7 @@ async function applyEditionToPopup() {
 }
 
 /* ─── 租户切换器（顶部下拉框）─── */
-let _tenantWatchWired = false;
-async function initTenantSwitcher() {
-  const sel = document.getElementById('tenantSwitcher');
-  if (!sel) return;
-  if (sel.dataset.locked === '1') return; // 版本限制已锁定，不再填充租户列表
-  try {
-    const resp = await chrome.runtime.sendMessage({ action: 'listTenants' });
-    const tenants = (resp && resp.tenants) || [];
-    const currentId = resp && resp.currentId;
-    sel.innerHTML = '';
-    tenants.forEach(t => {
-      const opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = t.name;
-      if (t.id === currentId) opt.selected = true;
-      sel.appendChild(opt);
-    });
-    sel.dataset.current = currentId || '';
-  } catch (e) {
-    console.warn('[租户] 加载列表失败:', e);
-  }
-  sel.onchange = async () => {
-    const id = sel.value;
-    if (!id || id === sel.dataset.current) return;
-    sel.disabled = true;
-    addLog('🏢 正在切换租户…', 'info');
-    try {
-      const r = await chrome.runtime.sendMessage({ action: 'switchTenant', data: { id } });
-      if (r && r.ok !== false) {
-        // 切换后整个数据集都变了，直接重载弹窗最干净（重跑 startup + 左侧面板）
-        location.reload();
-      } else {
-        throw new Error(r && r.error || '切换失败');
-      }
-    } catch (e) {
-      addLog('❌ 切换租户失败：' + (e.message || e), 'error');
-      sel.value = sel.dataset.current || '';
-      sel.disabled = false;
-    }
-  };
-  // 顶栏这个下拉是切换产品的唯一入口 → 在设置页（iframe 里）新建/改名/删除后要跟着刷新，
-  // 否则刚建好的产品在下拉里选不到。
-  if (!_tenantWatchWired) {
-    _tenantWatchWired = true;
-    try {
-      chrome.storage.onChanged.addListener((changes, area) => {
-        if (area !== 'local' || !changes['tenants']) return;
-        if (sel.dataset.locked === '1') return;
-        initTenantSwitcher();
-      });
-    } catch (_) {}
-  }
-}
 
-// ★ 驱动网页上那条红色状态栏（内容脚本在小红书页里），让它反映 AI 分析/已完成
-//   这些发生在 popup/background、内容脚本本身不知道的阶段。
 async function _setTabStatusBar(text) {
   try {
     const t = await getTargetTab();
@@ -32702,8 +32507,8 @@ async function _restorePopupFocus() {
 
 /* 🧠 先挖后评第一步：笔记层结论。
    —— 大V/竞对只认「👤 盯的账号」名单（按主页 id，认不上再按昵称），认上就整篇改口径；
-   —— 「刚起来」只认发布时间＋赞＋评论三条，发布时间读不到就不判，不猜；
-   —— 值不值得露面交给 AI；AI 没回来就保留玩法原样，但绝不判「抢首评」。 */
+   —— 这篇有没有话题交给 AI（看标题＋正文＋评论区状态）：没话题的普通笔记整篇跳过；
+   —— AI 没回来就判不出话题：不在笔记下评论，评论区的人照回/照收。 */
 async function ensureNoteReview(meta) {
   const nid = (meta && meta.noteId) || _scanCurNoteId || '';
   if (_noteReview && nid && _noteReviewFor === nid) return _noteReview;
@@ -32716,7 +32521,6 @@ async function ensureNoteReview(meta) {
     verdict: '', reason: '', block: '',
     strategy: '', strategyFrom: '', noteType: '',
     noteTypes: [], mainType: '', typeMode: '', typeAct: '', typeStore: '', typeCollect: null,
-    fresh: false, freshWhy: '', hours: null,
     meta: null, fallback: true, at: Date.now(),
   };
   _noteReview = rv; _noteReviewFor = nid;   // 先挂上：重入时不重复烧 AI
@@ -32729,9 +32533,6 @@ async function ensureNoteReview(meta) {
     commentsCount: (meta && meta.commentsCount != null) ? meta.commentsCount : null,
   };
   rv.meta = nm;
-  let fresh = { fresh: false, why: '发布时间没读到', hours: null };
-  try { fresh = drainJudgeFresh(nm, cfg); } catch (_) {}
-  rv.fresh = !!fresh.fresh; rv.freshWhy = fresh.why || ''; rv.hours = fresh.hours;
   let matched = null;
   try { matched = drainMatchWatchAccount(cfg, rv.authorUid, rv.authorName); } catch (_) {}
   if (matched) {
@@ -32741,7 +32542,6 @@ async function ensureNoteReview(meta) {
     addLog('👤 这篇作者在「盯的账号」名单里（' + (matched.label || rv.authorName || '？') + '），整篇改按'
       + (matched.scenario === 'rival' ? '「同行／竞对 · 只蹲人不评论」' : '「大V · 借势」') + '处理', 'warn');
   }
-  addLog('🔎 笔记层先判：' + (fresh.known ? (fresh.fresh ? fresh.why : ('不算刚起来——' + fresh.why)) : '发布时间没读到，不判新'), 'info');
   if (rv.matched === 'rival') {
     rv.verdict = 'none'; rv.reason = '竞对笔记：只蹲人不评论'; rv.fallback = false;
     return rv;
@@ -32778,7 +32578,7 @@ async function ensureNoteReview(meta) {
     if (rv.typeMode) {
       addLog('📝 判成「' + (rv.mainType || '普通帖') + (rv.noteTypes.length > 1 ? '（同时中 ' + rv.noteTypes.length + ' 类）' : '')
         + '」：' + (rv.typeMode === 'rate' ? ('动作 ' + (rv.typeAct || 'note') + ' · 提店 ' + (rv.typeStore || 'none') + ' · ' + (rv.typeCollect !== false ? '收人' : '不收人'))
-          : (rv.typeMode === 'silent' ? '不留言 · 只收人' : '完全不碰')) + '（类型表）', 'info');
+          : (rv.typeMode === 'silent' ? '不留言 · 只收人' : (rv.typeMode === 'ignore' ? '没话题 · 整篇跳过' : '完全不碰'))) + '（类型表）', 'info');
     }
     /* 2026-11-10：AI 觉得这篇该按另一套口径跑 → 整篇换（回谁、提店台阶、同城都跟着走）。
        次数仍算搜它的那个玩法（服务端按 cmd 记），这里只换这一篇怎么跑。 */
@@ -32794,11 +32594,11 @@ async function ensureNoteReview(meta) {
       rv.strategy = _picked || '';
     }
     rv.fallback = false;
-    addLog('🧠 笔记结论：' + ({ grab: '值得抢首评', worth: '可以评一句', none: '不值得评', blocked: '不适合露面' }[rv.verdict] || rv.verdict)
+    addLog('🧠 笔记结论：' + ({ grab: '有话题 · 去抢第一条', worth: '有话题 · 评一句', none: '有话题 · 我们不接', ignore: '没话题 · 整篇跳过', blocked: '不适合露面' }[rv.verdict] || rv.verdict)
       + (rv.reason ? '（' + rv.reason + '）' : ''), rv.verdict === 'blocked' ? 'warn' : 'success');
   } else {
     rv.reason = (resp && resp.error) || 'AI 笔记判断没回来';
-    addLog('⚠️ 笔记层判断没成：' + rv.reason + ' → 这篇按玩法原样处理，不抢首评', 'warn');
+    addLog('⚠️ 笔记层判断没成：' + rv.reason + ' → 这篇不在笔记下评论，评论区的人照回/照收', 'warn');
   }
   return rv;
 }
@@ -32996,9 +32796,9 @@ async function startup() {
   // 🏷 话题采集：笔记正文里的 #话题 入池（供「关键词维护 · 话题」一键转搜索词）
   try { if (window.NoteTags) window.NoteTags.recordFromPage(pageData); } catch (_) {}
 
-  // 🧠 先挖后评第一步：不管评论多少（0 条也要判），先把「这篇值不值得露面」判出来
+  // 🧠 先挖后评第一步：不管评论多少（0 条也要判），先把「这篇有没有话题」判出来
   if (!result || !result.comments || result.comments.length === 0) {
-    setStatus('<span class="loading-spinner"></span> 这条还没评论，先判笔记值不值得抢首评…', '');
+    setStatus('<span class="loading-spinner"></span> 这条还没评论，先判这篇有没有话题…', '');
     try { await ensureNoteReview(pageData); } catch (e) { addLog('⚠️ 笔记层判断异常：' + (e.message || e), 'warn'); }
     await _finishTabStatusBar();
     setStatus('⚠️ 未找到评论，请确认在笔记页面', 'error');
@@ -36459,7 +36259,7 @@ function todayRender(snap) {
         const menu = document.getElementById('hdrTodayMenu');
         if (menu) menu.style.display = 'none';
         if (el.getAttribute('data-qact') === 'cfg') {
-          try { if (typeof switchMainTab === 'function') switchMainTab('queue'); } catch (_) {}
+          try { if (typeof switchMainTab === 'function') switchMainTab('plan'); } catch (_) {}
           return;
         }
         todayStartQueue();

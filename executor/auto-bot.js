@@ -49,6 +49,98 @@
     return hit;
   }
 
+  /* ── 这一趟的名单（2026-11-14）────────────────────────────────
+     搜索一出名单就把整批笔记铺到工作台，不再等一篇篇打开才长出来。
+     只写本机 chrome.storage.local['drain_run_plan']；执行器随播报捎给公网
+     （exec-shell.benchSnap），公网按这份名单画表、状态跟着跑动变。
+     状态：wait 排队中 / run 正在看 / skip 跳过（why 一句原因）/ done 看完 / err 没跑成 */
+  var RUN_PLAN_KEY = 'drain_run_plan';
+  var _planMem = null, _planTimer = null;
+  function _planTm() {
+    var d = new Date();
+    var h = d.getHours(), mi = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi;
+  }
+  function _planSave() {
+    if (!_planMem) return;
+    if (_planTimer) return;
+    _planTimer = setTimeout(function () {
+      _planTimer = null;
+      if (!_planMem) return;
+      var p = _planMem;
+      p.at = Date.now();
+      try {
+        var r = chrome.storage.local.set({ drain_run_plan: p });
+        if (r && typeof r.catch === 'function') r.catch(function () {});
+      } catch (_) {}
+    }, 60);
+  }
+  /* 从搜索列表里抽「noteId / 标题」——名单按 DOM 里看到的顺序排 */
+  function _planItemsFrom(els) {
+    var out = [];
+    (els || []).forEach(function (el) {
+      try {
+        var tEl = el.querySelector('.note-title');
+        out.push({ id: String(el.dataset.noteId || ''), t: (tEl ? tEl.textContent.trim() : '').slice(0, 60) });
+      } catch (_) {}
+    });
+    return out;
+  }
+  function _planBegin(info, items) {
+    info = info || {};
+    _planMem = {
+      at: Date.now(), live: true, done: false, why: '',
+      k: String(info.k || ''), label: String(info.label || info.k || ''), scenario: String(info.scenario || ''),
+      seq: Number(info.seq) || 0, total: 0, notes: [],
+    };
+    _planAppend(items);
+    _planSave();
+  }
+  function _planAppend(items) {
+    if (!_planMem) return false;
+    var have = {}, added = 0;
+    _planMem.notes.forEach(function (n) {
+      if (n.id) have['i:' + n.id] = 1;
+      if (n.t) have['t:' + n.t] = 1;
+    });
+    (items || []).forEach(function (x) {
+      var id = String((x && x.id) || ''), t = String((x && x.t) || '').slice(0, 60);
+      var key = id ? ('i:' + id) : (t ? ('t:' + t) : '');
+      if (!key || have[key]) return;
+      have[key] = 1;
+      _planMem.notes.push({ i: _planMem.notes.length + 1, id: id, t: t, st: 'wait', why: '', c: 0, s: 0, cc: -1, dec: '', tm: '' });
+      added++;
+    });
+    if (added) { _planMem.total = _planMem.notes.length; _planSave(); }
+    return added > 0;
+  }
+  function _planNote(id, title, patch) {
+    if (!_planMem) return;
+    var t = String(title || '').slice(0, 60), n = null;
+    for (var i = 0; i < _planMem.notes.length; i++) {
+      var x = _planMem.notes[i];
+      if ((id && x.id === id) || (!id && t && x.t === t)) { n = x; break; }
+    }
+    if (!n) {
+      n = { i: _planMem.notes.length + 1, id: String(id || ''), t: t, st: 'wait', why: '', c: 0, s: 0, cc: -1, dec: '', tm: '' };
+      _planMem.notes.push(n);
+      _planMem.total = _planMem.notes.length;
+    }
+    Object.keys(patch || {}).forEach(function (k) { if (patch[k] != null) n[k] = patch[k]; });
+    _planSave();
+  }
+  function _planEnd(why) {
+    if (!_planMem) return;
+    _planMem.live = false; _planMem.done = true;
+    if (why) _planMem.why = String(why).slice(0, 80);
+    _planMem.notes.forEach(function (n) {
+      if (n.st === 'run') n.st = 'done';
+      else if (n.st === 'wait') { n.st = 'skip'; n.why = '这趟没轮到'; }
+    });
+    _planSave();
+  }
+  function _planClear(info) { _planBegin(info || {}, []); }
+
   /* ─── 事件驱动的等待函数（MutationObserver） ─── */
 
   /**
@@ -648,6 +740,8 @@
       };
       self._curKw = item.k;              // 💬 评论条队列的实时进度要带上"这一项是哪个词 × 哪个类型"
       self._curScenario = item.scenario;
+      self._curSeq = seq;
+      self._curLabel = item.label || item.k;
       window.__acqCurScenario = item.scenario || '';   // 这一格是哪个玩法：回评论区那句要跟着它
       /* 拆行后 seq 是「第几次搜索」；同一个词的热门会连着出现三次（点赞/评论/收藏最多） */
       var cardLine = card + (item.passLabel ? ' · ' + item.passLabel : '');
@@ -661,9 +755,12 @@
       // 🎵 抖音那一趟：搜词 → 捞作品 → 进评论找问价的人（见 _runDouyinItem）
       if (item.plat === 'dy') return await self._runDouyinItem(item, seq);
 
+      /* 这一趟开工：先把名单那本账清成「正在搜」，搜出结果再整批铺上去 */
+      _planClear({ k: item.k, label: item.label, scenario: item.scenario, seq: seq });
       var notes = await self._doSearchRound(item);
       if (!notes) {
         var qe = self._qErr || { kind: 'hold', msg: '搜索没出结果' };
+        _planEnd(qe.msg);
         /* 词被停用 / 属地没填：重试没用，直接标红等人工改配置；其余当可重试的失败 */
         if (qe.kind === 'drop') {
           botLog('🔴 这一项跑不了，标红等你处理：' + qe.msg, 'warn');
@@ -679,8 +776,10 @@
 
       /* 🛡 账号安全拦下：换一项也没用，整队停（队列页顶部会说清原因） */
       if (self._guardStop) {
+        _planEnd('账号安全拦下');
         return { stop: true, global: true, why: '🛡 账号安全拦下，下次接着跑' };
       }
+      _planEnd();
       /* 这一格该干的干完了：记完成、等公网派下一行 */
       await drainQueueFinish(item, {
         foundN: self._stats.found,
@@ -1033,14 +1132,18 @@
       }
       var notes = $$('#noteList .note-item');
       if (notes.length === 0) {
+        _planEnd('笔记列表为空');
         botLog('⚠️ 笔记列表为空，结束本轮', 'warn');
         return false;
       }
+      /* 名单开局就整批铺上来：先铺这一屏，翻屏拿到下一批再追上去 */
+      _planBegin({ k: self._curKw, label: self._curLabel, scenario: self._curScenario, seq: self._curSeq }, _planItemsFrom(notes));
 
       while (screenGuard++ < SCREEN_MAX) {
         await self._checkStop();
         if (self._guardStop) break;   // 🛡 总账拦下 → 整轮收队，上层记欠账（额度已删，只留兜底）
         notes = $$('#noteList .note-item');
+        _planAppend(_planItemsFrom(notes));
         // 按 noteId 挑第一篇“本轮未处理过”的笔记（逐屏推进后整列由 popup 重渲染，仍按 noteId 去重跳过）
         var note = null, nid = '', num = 0;
         for (var k = 0; k < notes.length; k++) {
@@ -1062,21 +1165,23 @@
           var titleEl = note.querySelector('.note-title');
           noteTitle = titleEl ? titleEl.textContent.trim().slice(0, 30) : ('#' + num);
           var openBtn = note.querySelector('.btn-open-note');
-          if (!openBtn) { _skipNotes++; botLog('⏭ 笔记 "' + noteTitle + '" 没有打开按钮，跳过', 'info'); continue; }
+          if (!openBtn) { _skipNotes++; _planNote(nid, noteTitle, { st: 'skip', why: '没有打开按钮', tm: _planTm() }); botLog('⏭ 笔记 "' + noteTitle + '" 没有打开按钮，跳过', 'info'); continue; }
           var _tk = self._noteTitleKey(titleEl ? titleEl.textContent : '');
           if (isTop) {
             /* TOP：已灌过 / 队列跑过都不当跳过理由，交给下面的活水判断 */
-            if (!topNames.length) { _skipNotes++; continue; }
+            if (!topNames.length) { _skipNotes++; _planNote(nid, noteTitle, { st: 'skip', why: '没配我的小红书昵称', tm: _planTm() }); continue; }
             var _twKey = nid || ('t:' + (_tk || noteTitle));
             var _twLast = Number(topLog[_twKey]) || 0;
             if (_twLast && (Date.now() - _twLast) < TOP_REWATER_MS) {
               _skipNotes++;
+              _planNote(nid, noteTitle, { st: 'skip', why: '6 小时内补过', tm: _planTm() });
               botLog('⏭ 笔记 "' + noteTitle + '" 6 小时内补过评论，先不动', 'info');
               continue;
             }
             /* 名次按这一趟一路数下来（num 只是本屏第几张，翻屏会从 1 重数） */
             if (_seenNotes > TOP_MAX_POS) {
               _skipNotes++;
+              _planNote(nid, noteTitle, { st: 'skip', why: '排名太靠后', tm: _planTm() });
               botLog('⏭ 笔记 "' + noteTitle + '" 排在搜索第 ' + _seenNotes + ' 位（前 ' + TOP_MAX_POS + ' 名外），补了也没人看见', 'info');
               continue;
             }
@@ -1084,6 +1189,7 @@
             // 已灌水 → 跳过（与列表徽标「全部未灌过」口径同源）
             if (openBtn.dataset.watered === 'true') {
               _skipNotes++;
+              _planNote(nid, noteTitle, { st: 'skip', why: '已灌水', tm: _planTm() });
               botLog('⏭ 笔记 "' + noteTitle + '" 已灌水，跳过', 'info');
               continue;
             }
@@ -1091,6 +1197,7 @@
             var qBtn = note.querySelector('.note-q');
             if (qBtn && qBtn.dataset.qdone === 'true') {
               _skipNotes++;
+              _planNote(nid, noteTitle, { st: 'skip', why: '队列跑过', tm: _planTm() });
               botLog('⏭ 笔记 "' + noteTitle + '" 队列里已跑过，跳过', 'info');
               continue;
             }
@@ -1099,6 +1206,7 @@
             if (await self._openDayHas(_odKey)) {
               _skipNotes++;
               self._skipOpenedToday++;
+              _planNote(nid, noteTitle, { st: 'skip', why: '今天开过', tm: _planTm() });
               botLog('⏭ 笔记 "' + noteTitle + '" 今天已经开过，不重开', 'info');
               continue;
             }
@@ -1107,11 +1215,13 @@
              光按 noteId 去重挡不住（按标题点开会把已经评过的那篇再开一遍） */
           if (_tk && handledTitles[_tk]) {
             _skipNotes++;
+            _planNote(nid, noteTitle, { st: 'skip', why: '这趟已开过', tm: _planTm() });
             botLog('⏭ 笔记 "' + noteTitle + '" 这一趟已经开过（翻屏后名单重排），跳过', 'info');
             continue;
           }
           if (_tk) handledTitles[_tk] = true;
           _triesThisRun++;
+          _planNote(nid, noteTitle, { st: 'run', tm: _planTm() });
           botLog('📄 打开笔记 "' + noteTitle + '" (这一趟第 ' + _triesThisRun + ' 篇 · 本屏 ' + num + '/' + notes.length + ')', 'info');
           self._cqNoteIdx = num; self._cqNoteTotal = notes.length;
           await self._cqLive({ kw: self._curKw, scenario: self._curScenario, title: noteTitle, idx: num, total: notes.length });
@@ -1122,6 +1232,7 @@
           if (!openOk) {
             if (self._guardStop) break;   // 🛡 总账拦下 → 收队（压根没离开列表，不用回退）
             // ★ 方案A下列表与页面实时一致，单篇打开失败多属偶发（页面瞬时态）→ 直接返回列表、跳过本篇继续
+            _planNote(nid, noteTitle, { st: 'err', why: '打不开', tm: _planTm() });
             await self._goBackToList();
             continue;
           }
@@ -1139,6 +1250,7 @@
             try { mc = (typeof drainReadMyCommentFromTab === 'function') ? await drainReadMyCommentFromTab(self.waterTabId, topNames) : null; } catch (_) { mc = null; }
             if (!mc || !mc.checked) {
               _skipNotes++;
+              _planNote(nid, noteTitle, { st: 'skip', why: '活水没查成', tm: _planTm() });
               botLog('  ⚠️ 活水没查成（页面没回话），这篇这次不补，下一圈再看', 'warn');
               await self._goBackToList();
               continue;
@@ -1151,6 +1263,7 @@
             botLog('  💧 活水：' + _where + ' → ' + (_alive ? '还在前排，这篇不补' : (mc.found ? '掉出前排，补一条' : '还没占位，补一条')), _alive ? 'info' : 'warn');
             if (_alive) {
               _skipNotes++;
+              _planNote(nid, noteTitle, { st: 'done', dec: '不评：我的评论还在前排', why: '还在前排', tm: _planTm() });
               await self._goBackToList();
               continue;
             }
@@ -1159,6 +1272,7 @@
           // ===== 等 AI 分析并逐个发送 =====
           var wRes = await self._waterCurrentNote(noteTitle, isTop ? null : note, nid);
           var sentCount = wRes ? wRes.count : 0;
+          _planNote(nid, noteTitle, { st: 'done', c: sentCount, tm: _planTm() });
           if (isTop && sentCount > 0) {
             /* 这一篇补过了：6 小时内不再补（记在 drain_top_water，重启也不忘） */
             try { await self._topWaterMark(_twKey); topLog[_twKey] = Date.now(); } catch (_) {}
@@ -1182,6 +1296,7 @@
           await self._goBackToList();
           botLog('  ✅ 笔记 "' + noteTitle + '" 处理完毕', 'success');
         } catch (e) {
+          _planNote(nid, noteTitle, { st: 'err', why: '出错', tm: _planTm() });
           botLog('  ⚠️ 处理笔记 "' + (noteTitle || ('#' + num)) + '" 出错：' + (e && e.message ? e.message : e) + '，跳到下一篇', 'warn');
           try { await self._goBackToList(); } catch (_) {}
         }
@@ -1189,6 +1304,7 @@
 
       /* 这一搜扫到的每一篇都是「已灌水 / 队列已跑过」→ 队列行要写「都评过了」，别装作没找到 */
       self._allSkipped = (_seenNotes > 0 && _skipNotes === _seenNotes);
+      _planEnd();
       botLog('📊 所有笔记处理完成！', 'success');
       return true;
     },
@@ -1230,10 +1346,13 @@
       } catch (_) {}
       botLog(statText || '📊 趋势库为空（本轮搜索未产生采样，需重新搜索）', 'info');
       if (picked.length === 0) {
+        _planEnd('这轮没挑到增长中的笔记');
         botLog('⏭ 本轮没有符合条件的增长中笔记（需≥2次采样且点赞在涨；灌水达上限/冷却中的不挑）', 'info');
         return true;
       }
       botLog('🎯 本轮挑选 ' + picked.length + ' 篇增长中笔记：' + picked.map(function (p) { return String(p.title || p.noteId || '').slice(0, 10); }).join('、'), 'success');
+      _planBegin({ k: self._curKw, label: self._curLabel, scenario: self._curScenario, seq: self._curSeq },
+        picked.map(function (p) { return { id: p.noteId || '', t: String(p.title || '').slice(0, 60) }; }));
 
       // 逐篇打开（追涨复核：无视已灌水标记）→ 等 AI → 发送 → 返回
       for (var pi = 0; pi < picked.length; pi++) {
@@ -1246,6 +1365,7 @@
         if (!payload.title) payload.title = note.title;
         if (!payload.url) payload.url = note.url;
         var title = String(payload.title || nid).slice(0, 30);
+        _planNote(nid, title, { st: 'run', tm: _planTm() });
         botLog('📄 打开增长笔记 "' + title + '" (' + (pi + 1) + '/' + picked.length + ')', 'info');
         self._cqNoteIdx = pi + 1; self._cqNoteTotal = picked.length;
         await self._cqLive({ kw: self._curKw, scenario: self._curScenario, title: title, idx: pi + 1, total: picked.length });
@@ -1254,10 +1374,12 @@
           var openOk = await self._openNote(payload, { force: true });
           if (!openOk) {
             if (self._guardStop) break;   // 🛡 总账拦下 → 收队（压根没离开列表，不用回退）
+            _planNote(nid, title, { st: 'err', why: '打不开', tm: _planTm() });
             await self._goBackToList();
           } else {
             var wRes = await self._waterCurrentNote(title, null, nid);
             var sent = wRes ? wRes.count : 0;
+            _planNote(nid, title, { st: 'done', c: sent, tm: _planTm() });
             if (sent > 0) {
               await _awDailyBump(sent); // ★ 只记账：今天发了多少条（不再设每日上限）
               self._stats.comments += sent; // ★ 队列项汇总：这一项评论了几条
@@ -1275,10 +1397,12 @@
             await self._goBackToList();
           }
         } catch (enote) {
+          _planNote(nid, title, { st: 'err', why: '出错', tm: _planTm() });
           botLog('  ⚠️ 处理笔记 "' + title + '" 出错：' + (enote && enote.message ? enote.message : enote) + '，跳到下一篇', 'warn');
           try { await self._goBackToList(); } catch (_) {}
         }
       }
+      _planEnd();
       return true;
     },
 
@@ -2006,6 +2130,10 @@
           snap.reason = reason || '';
           snap.sent = res.count || 0;
           snap.result = res.reason || '';
+          _planNote(snap.noteId || noteId, snap.title || noteTitle, {
+            st: 'done', c: snap.sent, cc: snap.totalComments,
+            dec: snap.decide || '', why: String(snap.reason || '').slice(0, 60), tm: _planTm(),
+          });
           botLog('  🖊 本篇决定：' + snap.decide + (snap.reason ? '（原因：' + snap.reason + '）' : ''), snap.sent > 0 ? 'success' : 'info');
           try { chrome.runtime.sendMessage({ type: 'ex.notesnap', snap: snap }); } catch (_) {}
           return res;
@@ -2013,7 +2141,7 @@
       }
 
       // 🧠 先挖后评（2026-11-08）：不再先评笔记再挖。先等这一篇的「商机挖掘＋笔记结论」回来，
-      //   再按结论决定 抢首评 / 评一句 / 回评论区 / 只收人 / 跳过（见下方 decide）。
+      //   再按结论决定 抢第一条 / 评一句 / 回评论区 / 只收人 / 跳过（见下方 decide）。
       botLog('  ⏳ 先等这一篇的商机挖掘＋笔记结论（约 15~90 秒）...期间页面保持轻微划动（防后台节流），AI 完成后自动停止', 'info');
       var nudgeStopped = false;
       var nudgeTimer = setInterval(function () {
@@ -2094,8 +2222,8 @@
       /* ── 先挖后评：收 popup 带回来的「笔记层结论」，再决定这一篇怎么做 ──
          ① 作者在「👤 盯的账号」名单里（按主页 id 认，认不上再看昵称）→ 整篇改按大V / 竞对口径，
             不管这篇是从哪个玩法搜出来的；
-         ② 「刚起来」只认发布时间＋赞＋评论三条（发布时间读不到就不判），
-         ③ AI 判值不值得露面；AI 没回来就保留玩法原样，但绝不判抢首评；
+         ② AI 只判这篇有没有话题：没话题的普通笔记整篇跳过（不评也不收人），
+         ③ AI 没回来就判不出话题：不在笔记下评论，评论区的人照回/照收；
          ④ 玩法里配的评论策略是上限：只能更保守，不能越过它。 */
       var review = null;
       try {
@@ -2118,13 +2246,13 @@
         planEff = Object.assign({}, planEff || {}, {
           mode: _typeMode === 'rate' ? (review.typeAct || 'note') : (_typeMode === 'silent' ? 'people' : ''),
           store: (_typeMode === 'rate' && review.typeStore) ? review.typeStore : ((planEff && planEff.store) || 'none'),
-          collect: _typeMode === 'block' ? false : (review.typeCollect !== false),
+          collect: (_typeMode === 'block' || _typeMode === 'ignore') ? false : (review.typeCollect !== false),
         });
         botLog('  📝 按笔记类型表跑：' + (review.mainType || '普通帖')
           + (_typeMode === 'rate' ? ('｜' + ({ note: '只评笔记', both: '评笔记＋回评论区', reply: '只回评论区', people: '只收人' }[planEff.mode] || planEff.mode)
             + '｜提店「' + ({ none: '不提', identity: '只提身份', case: '讲案例', store: '可报店名' }[planEff.store] || planEff.store) + '」'
             + '｜' + (planEff.collect ? '收人' : '不收人'))
-            : (_typeMode === 'silent' ? '｜不留言 · 只收人' : '｜完全不碰')), 'info');
+            : (_typeMode === 'silent' ? '｜不留言 · 只收人' : (_typeMode === 'ignore' ? '｜没话题 · 整篇跳过' : '｜完全不碰'))), 'info');
       }
       self._noteScenario = scEff;
       self._noteReview = review;
@@ -2141,14 +2269,12 @@
 
       var sendBtns = (sendWait === 'sendbtn') ? $$('#mainContent .send-btn:not(.watered)') : [];
       var hasProsp = !!(sendBtns && sendBtns.length);
-      var fresh = !!(review && review.fresh);
       var fallback = !review || review.fallback !== false;
       var dec = null;
       try {
         dec = drainDecideNote({
           matched: (review && review.matched) || '',
           verdict: (review && review.verdict) || '',
-          fresh: fresh,
           mode: planEff ? planEff.mode : '',
           typeMode: _typeMode,
           hasProspects: hasProsp,
@@ -2158,14 +2284,14 @@
         });
       } catch (_) {}
       if (!dec) {
-        var _allowNote = planEff ? (planEff.mode === 'note' || planEff.mode === 'both') : (pbEff ? pbEff.send !== 'none' : true);
-        dec = { action: _allowNote ? 'comment' : (hasProsp ? 'collect' : 'skip'), text: _allowNote ? '按原玩法评一句' : '只收人', reason: '结论没算出来，按玩法原样处理' };
+        dec = hasProsp
+          ? { action: 'collect', text: '只收人', reason: '结论没算出来，不在笔记下评论' }
+          : { action: 'skip', text: '跳过', reason: '结论没算出来，不在笔记下评论' };
       }
       var reviewText = review
         ? ('作者=' + ((review.matched === 'highv') ? '大V' : (review.matched === 'rival' ? '竞对' : '普通'))
-          + ' · ' + (review.fresh ? '刚起来' : '不算刚起来')
-          + ' · ' + ({ grab: '值得抢首评', worth: '可以评一句', none: '不值得评', blocked: '不适合露面' }[review.verdict] || (review.verdict || '结论没回来')))
-        : '没有笔记结论（按玩法原样）';
+          + ' · ' + ({ grab: '有话题·抢第一条', worth: '有话题·评一句', none: '有话题·我们不接', ignore: '没话题·整篇跳过', blocked: '不适合露面' }[review.verdict] || (review.verdict || '结论没回来')))
+        : '没有笔记结论（这篇不评笔记）';
       snap.noteReview = {
         matched: (review && review.matched) || '',
         strategy: (review && review.strategy) || '',
@@ -2176,8 +2302,6 @@
         typeAct: (review && review.typeAct) || '',
         typeStore: (review && review.typeStore) || '',
         verdict: (review && review.verdict) || '',
-        fresh: fresh,
-        freshWhy: (review && review.freshWhy) || '',
         reason: (review && review.reason) || '',
         fallback: fallback,
         action: dec.action,
@@ -2187,7 +2311,7 @@
       botLog('  🧠 笔记结论：' + reviewText, 'info');
       botLog('  🧭 本篇怎么做：' + dec.text + (dec.reason ? '（' + dec.reason + '）' : ''), 'info');
 
-      /* ── 评笔记：抢首评 / 评一句 / 大V借势（同一入口，按结论只发一次）── */
+      /* ── 评笔记：抢第一条 / 评一句 / 大V借势（同一入口，按结论只发一次）── */
       if (dec.action === 'grab' || dec.action === 'comment') {
         if (pbEff) botLog('  ' + pbEff.icon + ' 跑法「' + pbEff.name + '」：' + pbEff.tip, 'info');
         var ncRes = await self._postNoteComment(noteTitle, noteId, pbEff, {

@@ -443,7 +443,7 @@
   const runtime = {
     id: 'demo-page',
     lastError: undefined,
-    getManifest: () => ({ version: '0.0.0-demo', name: '小红书助手（试用 demo）' }),
+    getManifest: () => ({ version: '0.0.0-demo', name: '客满来（试用 demo）' }),
     getURL: (p) => new URL(String(p || ''), location.href).toString(),
     sendMessage(msg, cb) {
       const action = (msg && msg.action) || '(无 action)';

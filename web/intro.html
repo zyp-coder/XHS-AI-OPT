@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>这套打法是怎么来的 · 客满来</title>
+<style>
+  :root{
+    --brand:#E8413C; --brand-deep:#C9322D; --brand-soft:#FDEDEA;
+    --ink:#241F1C; --ink2:#6E635C; --ink3:#9C8F87;
+    --line:#E9E0DA; --bg:#FBF7F4; --card:#FFFDFB;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--ink);
+    font:15px/1.85 ui-sans-serif,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  a{color:var(--brand-deep)}
+  .wrap{max-width:900px;margin:0 auto;padding:0 22px}
+
+  header{position:sticky;top:0;z-index:20;background:rgba(251,247,244,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  header .wrap{display:flex;align-items:center;gap:12px;height:58px}
+  .logo{font-weight:800;font-size:17px}
+  .logo em{font-style:normal;color:var(--brand)}
+  header .back{margin-left:auto;font-size:13px;color:var(--ink2);text-decoration:none}
+  header .back:hover{color:var(--brand-deep)}
+
+  .head{padding:52px 0 26px;border-bottom:1px solid var(--line)}
+  .head .kicker{font-size:12.5px;font-weight:700;color:var(--brand-deep);letter-spacing:1px;margin-bottom:10px}
+  .head h1{font-size:34px;line-height:1.4;font-weight:800;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--brand)}
+  .head p{margin-top:14px;font-size:14.5px;color:var(--ink2);line-height:1.95;max-width:720px}
+  .head p b{color:var(--ink)}
+
+  section{padding:38px 0 8px}
+  .no{font-size:12px;font-weight:800;color:var(--brand);letter-spacing:1.5px;margin-bottom:6px}
+  h2{font-size:23px;font-weight:800;line-height:1.5;margin-bottom:12px}
+  h2 em{font-style:normal;color:var(--brand)}
+  h3{font-size:16px;font-weight:800;margin:22px 0 6px}
+  p{color:var(--ink2);line-height:1.95;margin-bottom:10px}
+  p b,li b{color:var(--ink)}
+  ul{margin:8px 0 12px 0;padding-left:0;list-style:none}
+  li{position:relative;padding-left:16px;margin:6px 0;color:var(--ink2);line-height:1.85}
+  li::before{content:"·";position:absolute;left:2px;color:var(--brand);font-weight:800}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 8px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px}
+  .stat .n{font-size:26px;font-weight:800;color:var(--brand-deep);line-height:1.2}
+  .stat .n small{font-size:13px;font-weight:700}
+  .stat .l{font-size:12px;color:var(--ink3);margin-top:5px;line-height:1.6}
+
+  .quote{border-left:4px solid var(--brand);background:var(--brand-soft);border-radius:0 10px 10px 0;padding:14px 18px;margin:18px 0;font-size:14px;color:var(--ink);line-height:1.9}
+  .quote b{color:var(--brand-deep)}
+
+  .pain{display:grid;gap:12px;margin:16px 0}
+  .pain .row{display:grid;grid-template-columns:56px 1fr;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .pain .tag{font-size:20px;font-weight:800;color:var(--brand);line-height:1.2}
+  .pain .t{font-size:15.5px;font-weight:800;margin-bottom:4px}
+  .pain p{font-size:13.5px;margin-bottom:4px}
+  .pain .res{font-size:12.5px;color:var(--brand-deep);font-weight:700}
+
+  /* 打法对比 */
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+  .cmp{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px}
+  .cmp.old{background:#faf8f6}
+  .cmp.new{border-color:#F0C3BE;background:linear-gradient(180deg,#fff,var(--brand-soft))}
+  .cmp .t{font-size:15px;font-weight:800;margin-bottom:8px}
+  .cmp .t span{font-size:11px;font-weight:700;color:var(--ink3);margin-left:6px}
+  .cmp.new .t span{color:var(--brand-deep)}
+  .cmp p{font-size:13px;line-height:1.85;margin-bottom:6px}
+  .doors{font-size:30px;font-weight:800;color:var(--brand);letter-spacing:1px;line-height:1.2;margin:8px 0 2px}
+  .doors small{font-size:12px;color:var(--ink3);font-weight:400;letter-spacing:0}
+
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:16px 0}
+  .flow .st{flex:1 1 150px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px 13px;font-size:12.5px;line-height:1.7}
+  .flow .st b{display:block;font-size:13.5px;margin-bottom:3px}
+  .flow .st em{font-style:normal;color:var(--ink3);font-size:11.5px}
+  .flow .ar{align-self:center;color:var(--brand);font-weight:800}
+
+  .three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+  .three .c{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px}
+  .three .c .nn{font-size:12px;font-weight:800;color:var(--brand);margin-bottom:5px}
+  .three .c h4{font-size:15.5px;font-weight:800;margin-bottom:3px}
+  .three .c .r{font-size:11.5px;color:var(--brand-deep);font-weight:700;margin-bottom:7px}
+  .three .c p{font-size:12.5px;line-height:1.8;margin:0}
+
+  .table{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:16px 0}
+  .table .tr{display:grid;grid-template-columns:110px 1fr;border-bottom:1px dashed var(--line)}
+  .table .tr:last-child{border-bottom:none}
+  .table .k{background:#FFF8F5;font-weight:700;font-size:12.5px;padding:11px 14px;color:var(--ink)}
+  .table .v{font-size:12.5px;padding:11px 14px;color:var(--ink2);line-height:1.75}
+
+  .money{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+  .m{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px}
+  .m.you{border-color:#F0C3BE;background:linear-gradient(180deg,#fff,var(--brand-soft))}
+  .m .t{font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:6px}
+  .m .big{font-size:30px;font-weight:800;color:var(--ink);line-height:1.2}
+  .m.you .big{color:var(--brand-deep)}
+  .m .big small{font-size:13px;font-weight:700}
+  .m p{font-size:12.5px;line-height:1.8;margin-top:6px;margin-bottom:0}
+  .ratio{text-align:center;font-size:13px;color:var(--ink2);margin:10px 0 0}
+  .ratio b{font-size:22px;color:var(--brand);margin:0 4px}
+
+  .end{margin:44px 0 60px;background:linear-gradient(135deg,#fff,var(--brand-soft));border:1px solid #F0C3BE;border-radius:16px;padding:26px 28px}
+  .end h2{font-size:21px;margin-bottom:8px}
+  .end p{font-size:13.5px}
+  .end .fine{font-size:12px;color:var(--ink3);margin-top:12px;margin-bottom:0;line-height:1.8}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:none;border-radius:10px;padding:11px 20px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none;background:var(--brand);color:#fff;box-shadow:0 3px 10px rgba(232,65,60,.25);margin-top:12px}
+  .btn:hover{background:var(--brand-deep)}
+  .pbtn{border:1px solid #F0C3BE;background:#fff;color:var(--brand-deep);border-radius:9px;padding:8px 14px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;margin-top:10px}
+  .pbtn:hover{background:var(--brand-soft)}
+  .pbtn::after{content:" →"}
+
+  /* 预览弹窗 */
+  .modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px}
+  .modal[hidden]{display:none}
+  .modal .mask{position:absolute;inset:0;background:rgba(28,22,19,.72)}
+  .sheet{position:relative;z-index:1;background:#fff;border-radius:16px;width:min(430px,94vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.35)}
+  .mbar{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);background:#FFFDFB}
+  .mbar b{font-size:13.5px}
+  .mbar .x{margin-left:auto;border:none;background:transparent;font-size:18px;line-height:1;cursor:pointer;color:var(--ink2);padding:2px 6px}
+  .mbody{overflow:auto;background:#fff}
+
+  /* 图文预览 */
+  .np-img{position:relative;background:#0f0d0c}
+  .np-img img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
+  .np-img .ar{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:none;background:rgba(0,0,0,.42);color:#fff;font-size:16px;cursor:pointer}
+  .np-img .ar.prev{left:10px}
+  .np-img .ar.next{right:10px}
+  .np-img .dots{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:5px}
+  .np-img .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55)}
+  .np-img .dots i.on{background:#fff}
+  .np-img .cnt{position:absolute;top:10px;right:12px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;border-radius:999px;padding:2px 9px}
+  .np-txt{padding:14px 16px 18px}
+  .np-user{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);margin-bottom:9px}
+  .np-user .ava{width:26px;height:26px;border-radius:50%;background:var(--brand-soft);color:var(--brand-deep);font-weight:800;font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+  .np-user .fu{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--brand-deep);border:1px solid #F0C3BE;border-radius:999px;padding:2px 10px}
+  .np-txt h3{font-size:16.5px;font-weight:800;line-height:1.5;margin-bottom:8px}
+  .np-txt p{font-size:13px;line-height:1.9;color:var(--ink)}
+  .np-txt .tags{margin-top:10px;font-size:12.5px;color:#2b6cb0;line-height:1.9}
+  .np-note{padding:7px 14px 9px;background:#FFF8F5;border-top:1px dashed var(--line);font-size:11px;color:var(--ink3)}
+
+  /* 视频预览 */
+  .film-wrap{background:#141110;padding:12px;display:flex;justify-content:center}
+  .film-stage{position:relative;width:100%;max-width:330px;aspect-ratio:9/16;background:#000;border-radius:12px;overflow:hidden}
+  .film-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
+  .film-stage img.on{opacity:1}
+  .film-stage .cap{position:absolute;left:10px;right:10px;bottom:38px;text-align:center;color:#fff;font-size:13px;line-height:1.7;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  .film-stage .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border:none;background:rgba(0,0,0,.22);cursor:pointer}
+  .film-stage .play span{width:58px;height:58px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.85)}
+  .film-stage .prog{position:absolute;left:10px;right:10px;bottom:16px;height:3px;background:rgba(255,255,255,.28);border-radius:3px;overflow:hidden}
+  .film-stage .prog i{display:block;height:100%;width:0;background:var(--brand)}
+  .film-meta{padding:11px 16px 13px;font-size:12px;color:var(--ink2);line-height:1.75}
+  .film-meta b{color:var(--ink);font-size:13px}
+
+  @media (max-width:760px){
+    .head h1{font-size:27px}
+    .stats{grid-template-columns:1fr}
+    .compare,.money{grid-template-columns:1fr}
+    .three{grid-template-columns:1fr}
+    .flow .ar{display:none}
+    .table .tr{grid-template-columns:92px 1fr}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="logo">客满<em>来</em></div>
+    <a class="back" href="account.html">← 回首页</a>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="head">
+    <div class="kicker">完整介绍</div>
+    <h1>先给大企业做了十几年用户增长，<br>再拿自己的号<em>从零跑了一遍</em>。</h1>
+    <p>这套东西不是想出来的，是一步一步跑出来的：先是我自己在小红书上的号，<b>15 天拉了 1000+ 个真人加进微信</b>，没投广告；跑通之后，把它做成一套门店自己也能用的工具。这一页讲清楚：为什么做、怎么跑、系统有哪几块、一年花多少钱。</p>
+  </div>
+
+  <!-- 01 我是谁 -->
+  <section>
+    <div class="no">01 · 我是谁</div>
+    <h2>张宇鹏：14 年 IT 与数据，后半程转做<em>用户增长</em></h2>
+    <p>需求产品出身，先做 ERP 实施，再做数据和架构，后来带技术团队做落地交付；这几年接上用户增长，在自己号上真跑过一遍。现在把这套做成工具，交给门店自己用。</p>
+    <div class="stats">
+      <div class="stat"><div class="n">14 <small>年</small></div><div class="l">IT 与数据：大数据架构、数据治理、客户 360</div></div>
+      <div class="stat"><div class="n">6 <small>年</small></div><div class="l">带技术团队，最多 15+ 人，负责落地交付</div></div>
+      <div class="stat"><div class="n">15 <small>天</small></div><div class="l">自己号上拉 1000+ 真人加微信，没投广告</div></div>
+    </div>
+    <p><b>做过的行业：</b>制造业、快消品、建材、电力 · 公用。美赞臣从零搭过公司级数据平台；主导过 5 次数据治理规划、7 次技术选型。业务和技术两头都干过——业务要什么、技术怎么落，不用转述。</p>
+  </section>
+
+  <!-- 02 这事怎么来的 -->
+  <section>
+    <div class="no">02 · 这事怎么来的</div>
+    <h2>方法在企业里验证过，<em>又在自己号上跑通了</em></h2>
+    <p>这十几年给大企业做的，一直是用户的经营增长。里面管用的做法，我提炼成一套方法、做成了这套系统——接下来，拿一个行业从头再走一遍。</p>
+    <ul>
+      <li>给企业做数据服务那几年，看见小红书上的流量有多大。</li>
+      <li>先做人群画像：这行的人搜什么、在谁的评论区说话、因为哪句话下决定。</li>
+      <li>再做了个工具：去别人的评论区接话，把本来要买别家东西的人接过来，不群发、不刷屏。</li>
+      <li>拿自己的微信小程序先试：房贷计算器，免费帮人算月供；人就是这样一个个加进来的。</li>
+    </ul>
+    <div class="quote"><b>小红书 2026 年 5 月官方披露：</b>4 亿月活 · 每天 8 亿次搜索 · 2 亿人每月在问「买什么好」。加进微信的 1000+ 个都是真人，不是点赞、不是浏览量。</div>
+  </section>
+
+  <!-- 03 痛点 -->
+  <section>
+    <div class="no">03 · 先说这行为什么一直没走完这一步</div>
+    <h2>发笔记、等流量，<em>三个痛点一直没解决</em></h2>
+    <p>以前做小红书只有这一条路。可要不要做、怎么做、真做起来卡在哪——三个都卡在同一个地方。</p>
+    <div class="pain">
+      <div class="row">
+        <div class="tag">量</div>
+        <div>
+          <div class="t">量是花钱买的，一停就没</div>
+          <p>笔记没量就去投流。投来的是全国流量，落到你所在的那一片，其实没几个人真看得见。</p>
+          <div class="res">钱一停量就停，也说不清换回几个真客户</div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="tag">人</div>
+        <div>
+          <div class="t">笔记发了，没人记住你</div>
+          <p>笔记发了不少，客户划过去只记得这家在卖什么；你是谁、店叫什么、有什么本事，一样没记住。</p>
+          <div class="res">钱花在让人看见，没花在让人记住</div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="tag">价</div>
+        <div>
+          <div class="t">看完就去比价</div>
+          <p>客户看完你的，转头再去看别家；心里没记住你的品牌、人设和优势，能比的只剩价格。</p>
+          <div class="res">比完价就走，前面拉来的人全白拉</div>
+        </div>
+      </div>
+    </div>
+    <div class="quote">最要命的是：钱花了、人也来了，最后都成了同行的客户——<b>你出钱，替同行做了嫁衣</b>。不是没做，是这三处连着的：没人记住你，就只能比价。断在哪，后面三个功能就补哪。</div>
+  </section>
+
+  <!-- 04 换打法 -->
+  <section>
+    <div class="no">04 · 换个打法</div>
+    <h2>不买流量，<em>只借流量</em></h2>
+    <p>老打法：发一篇笔记，等它的流量涨。我们的打法：去几十篇已经有流量的笔记下面，每篇留一条评论，把人接进来。</p>
+    <div class="compare">
+      <div class="cmp old">
+        <div class="t">老打法<span>一个门</span></div>
+        <div class="doors">入口 ×1</div>
+        <p>你发的那一篇，一天最多发一两篇；发出去就干等平台给量，不投不保证，投了也说不清值不值。</p>
+        <p>刷到的人本来就少，刷到的大多还在比价。</p>
+      </div>
+      <div class="cmp new">
+        <div class="t">我们的打法<span>几十个门</span></div>
+        <div class="doors">入口 ×几十</div>
+        <p>几十篇别人的、已经有流量的笔记，每篇下面都有你一条评论：大V下面补专业，咨询帖下面先答疑，同城的提一句本地做过。</p>
+        <p>一天能占几十个评论区，门里的流量已经在那儿。</p>
+      </div>
+    </div>
+    <div class="flow">
+      <div class="st"><b>别人的热帖</b><em>已经有流量</em></div>
+      <div class="ar">→</div>
+      <div class="st"><b>你的一条评论</b><em>说得对、不刷屏</em></div>
+      <div class="ar">→</div>
+      <div class="st"><b>点进你的主页</b><em>知识 + 案例</em></div>
+      <div class="ar">→</div>
+      <div class="st"><b>问价</b><em>AI 客服照话术谈</em></div>
+    </div>
+    <p>老打法同一段时间只有一个门。你这边几十个门同时开着——几十条评论就是几十次曝光。人顺着评论进主页，知识和案例把人立住，剩下的交给 AI 客服。</p>
+  </section>
+
+  <!-- 05 三块 -->
+  <section>
+    <div class="no">05 · 系统就三块</div>
+    <h2>捞顾客 → 立人设 → <em>跟顾客</em></h2>
+    <p>三块串成一条链，底子是账号：这个号是谁、卖什么、怎么说话，一次定好，三块都照它说。</p>
+    <div class="three">
+      <div class="c"><div class="nn">01</div><h4>评论区获客</h4><div class="r">捞顾客</div><p>正在问的人、已经在看同行的、同城的、大V 评论区的——挑对的人说对的话，不群发、不刷屏，留底。</p></div>
+      <div class="c"><div class="nn">02</div><h4>发笔记</h4><div class="r">立人设</div><p>知识笔记讲这行怎么选、怎么避坑；案例笔记一条视频讲一件事；主页门面跟着一起立住。</p></div>
+      <div class="c"><div class="nn">03</div><h4>AI客服</h4><div class="r">跟顾客</div><p>评论、赞藏、关注、私信都接住；问价不急着报，先问情况、讲价值，再递下一步。</p></div>
+    </div>
+    <div class="table">
+      <div class="tr"><div class="k">底子 · 管账号</div><div class="v">人设、卖点、知识库、规划四件一次定好，三块都照它说。</div></div>
+      <div class="tr"><div class="k">另外三样</div><div class="v">多产品切换；数据都存在你自己电脑上；发送间隔和停留时间自己设。</div></div>
+    </div>
+  </section>
+
+  <!-- 06 捞顾客 -->
+  <section>
+    <div class="no">06 · 第一块</div>
+    <h2>捞顾客：去别人的热帖下<em>接人</em></h2>
+    <p>先配一张表，评论照着说。一个行业先配 10～20 个场景，一个场景再分 2～4 种情况；每种情况存 2～3 句现成说法。场景配得越多，能接的话越多——认情况、照表改写，不自由发挥；表里没有的，宁可不说。</p>
+    <div class="table">
+      <div class="tr"><div class="k">场景表</div><div class="v">一行一个场景，首评、回评共用一张；跑出来没收录的再补。</div></div>
+      <div class="tr"><div class="k">硬闸</div><div class="v">公开评论不报价、不留联系方式；同一条笔记下不反复说；同行、外地、纯闲聊不提店；近 3 天说过的人不重复。</div></div>
+      <div class="tr"><div class="k">五种聊法</div><div class="v">上升帖抢前排 · TOP 占深度 · 同城拉近乎 · 求助帖给方案 · 大V 帖补干货。</div></div>
+    </div>
+  </section>
+
+  <!-- 07 发笔记 -->
+  <section>
+    <div class="no">07 · 第二块</div>
+    <h2>发笔记：两类内容，<em>两条产线</em></h2>
+    <p>知识靠知识库，案例靠一段视频。两条都不用你动笔；口气、卖点、哪些话不说，都照号里的底子。</p>
+    <div class="compare">
+      <div class="cmp">
+        <div class="t">知识 · 图文<span>它自己写</span></div>
+        <p>行业知识库 → 对比 / 清单 / 问答里出题 → 正文配图一起写 → 进发布队列。</p>
+        <p>讲的是：怎么挑、什么价算合理、哪几个坑最常见。</p>
+        <button class="pbtn" type="button" data-open="note">看整篇图文</button>
+      </div>
+      <div class="cmp">
+        <div class="t">案例 · 视频<span>你只给原片</span></div>
+        <p>整条原片（手机拍的，不用先剪）→ AI 按画面切段 → 素材库存着 → 挑段配讲解，文案它写。</p>
+        <p>讲的是：哪家店、原来什么样、难处卡在哪、换了做法之后成了什么样。</p>
+        <button class="pbtn" type="button" data-open="film">看这条视频</button>
+      </div>
+    </div>
+    <p>两条线做完都进发布队列，到日子自己发；发到哪个号、什么时候发，一页都摊着，没成的能重来。发出去以后，评论区有人问，交给评论区获客；私信那头，AI 客服照你的话术接。</p>
+  </section>
+
+  <!-- 08 跟顾客 -->
+  <section>
+    <div class="no">08 · 第三块</div>
+    <h2>跟顾客：<em>问价那一下</em>决定成交</h2>
+    <p>客服只会报价，它替你讲价值。客户问多少钱，它不急着给数字：照你在话术库里写好的那条，先问清情况，把品牌、人设、优势和做过的案例摆出来，再递下一步。</p>
+    <div class="table">
+      <div class="tr"><div class="k">话术库</div><div class="v">就是它的销售手册：你写一条，它照这条谈；「多少钱 / 贵 / 和 xx 比」这类话，都落进同一条比价话术。</div></div>
+      <div class="tr"><div class="k">要你过目</div><div class="v">价格这条先设成草拟，你点一下确认才发。</div></div>
+      <div class="tr"><div class="k">建议怎么写</div><div class="v">先问清 → 讲贵在哪 → 给一张「怎么比」的清单 → 递下一步。</div></div>
+    </div>
+  </section>
+
+  <!-- 09 算账（id="price"：帮助说明里的「看价格」直接落到这一节） -->
+  <section id="price">
+    <div class="no">09 · 再算一笔账</div>
+    <h2>一年 ¥6,468，<em>回来一单就够</em></h2>
+    <p>不跟你说「便宜」，按你店里的账算。四个版本按月付，下面这笔账按全功能版 539 算：一边是这笔活本来要花多少钱，一边按 ROI 算，一单回来多少。</p>
+    <div class="money">
+      <div class="m">
+        <div class="t">招一个运营</div>
+        <div class="big">¥4.8 <small>万 / 年</small></div>
+        <p>4000 一个月是往低了算的，社保、培训、人走了再招都没算。而且这活本来就不止客服：写笔记、发笔记、去评论区接人、回私信。</p>
+      </div>
+      <div class="m you">
+        <div class="t">用这套系统（539 档）</div>
+        <div class="big">¥6,468 <small>/ 年</small></div>
+        <p>发笔记、评论区接人、私信回访一条链跑；你不在，它也照跑。</p>
+      </div>
+    </div>
+    <p class="ratio">同一件活，一年差 <b>7 倍多</b>。</p>
+    <div class="money" style="margin-top:14px">
+      <div class="m">
+        <div class="t">全屋装修一单（举例）</div>
+        <div class="big">签 25 <small>万，毛利 5 万</small></div>
+        <p>毛利按 20% 保守估；单值、毛利按你这行的实际填。</p>
+      </div>
+      <div class="m you">
+        <div class="t">就算一年只接一单</div>
+        <div class="big">还剩 <small>¥</small>4.35 <small>万</small></div>
+        <p>一年 ¥6,468，扣掉还剩 4.35 万；再多接的单，都是纯赚。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 收尾 -->
+  <section>
+    <div class="no">10 · 想先跑一遍</div>
+    <h2>你出场景，<em>我出人</em></h2>
+    <p>这一套想跟着一个行业真跑一遍：挑一个决策单价高、客户会反复来问的行当（建材、装修、母婴、教培），一个行业、一座城、一类客人，从选题到成交整条链走完；跑通了再复制，按年付。</p>
+    <div class="end">
+      <h2>想先从你这行跑一遍？</h2>
+      <p>加我微信，备注「小红书」。先把你这行的场景摊开看看，合适就一起跑。</p>
+      <p class="fine">效果因人而异。号登录在你自己电脑上，客户名单也在你机器里；哪天不用了，号和数据都带得走。</p>
+      <a class="btn" href="account.html#auth">回首页，领号试用 →</a>
+    </div>
+  </section>
+
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="mask" data-close></div>
+  <div class="sheet">
+    <div class="mbar"><b id="mTitle"></b><button class="x" type="button" data-close aria-label="关闭">✕</button></div>
+    <div class="mbody" id="mBody"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var modal = document.getElementById('modal');
+  var mTitle = document.getElementById('mTitle');
+  var mBody = document.getElementById('mBody');
+  var filmTimer = null, filmIdx = 0;
+
+  var NOTE = {
+    title: '坐姿纠正半年，孩子怎么还驼？',
+    text: '孩子驼背，很多家长第一反应是盯坐姿，买矫正带，天天喊挺胸。这个做法不够。前两周一个五年级孩子的妈妈来找我，说坐姿纠正半年了，还是驼。我让他背对墙站直，后脑贴墙。不到一分钟，肩膀就塌下来了。不是故意坐歪，是后背那两片肌肉撑不住。含胸驼背常见的来源有三个。一是久坐、书包重，胸前紧、后背弱。二是视力不好，头往前伸。三是核心力量不够，站一会儿就往下塌。',
+    imgs: ['assets/note-preview/know-1.jpg', 'assets/note-preview/know-2.jpg', 'assets/note-preview/know-3.jpg']
+  };
+
+  function noteHtml() {
+    return '<div class="np-img" id="npImg">'
+      + '<img id="npPic" src="' + NOTE.imgs[0] + '" alt="图文配图">'
+      + '<button class="ar prev" type="button" id="npPrev" aria-label="上一张">‹</button>'
+      + '<button class="ar next" type="button" id="npNext" aria-label="下一张">›</button>'
+      + '<span class="cnt" id="npCnt">1 / 3</span>'
+      + '<span class="dots" id="npDots"><i class="on"></i><i></i><i></i></span>'
+      + '</div>'
+      + '<div class="np-txt">'
+      + '<div class="np-user"><span class="ava">小来</span>小来 · 少儿体能<span class="fu">关注</span></div>'
+      + '<h3>' + NOTE.title + '</h3>'
+      + '<p>' + NOTE.text + '</p>'
+      + '<p class="tags">#少儿体能 #坐姿 #体态</p>'
+      + '</div>'
+      + '<div class="np-note">图文笔记预览 · 配图为素材库实拍；正式发布时按你的行业知识库重写。</div>';
+  }
+
+  function bindNote() {
+    var i = 0;
+    var pic = document.getElementById('npPic');
+    var cnt = document.getElementById('npCnt');
+    var dots = document.getElementById('npDots').children;
+    function show(n) {
+      i = (n + NOTE.imgs.length) % NOTE.imgs.length;
+      pic.src = NOTE.imgs[i];
+      cnt.textContent = (i + 1) + ' / ' + NOTE.imgs.length;
+      for (var k = 0; k < dots.length; k++) dots[k].className = k === i ? 'on' : '';
+    }
+    document.getElementById('npPrev').onclick = function () { show(i - 1); };
+    document.getElementById('npNext').onclick = function () { show(i + 1); };
+  }
+
+  function filmHtml() {
+    return '<div class="film-wrap"><div class="film-stage" id="filmStage">'
+      + '<img src="assets/note-preview/film-1.jpg" alt="视频画面 1" class="on">'
+      + '<img src="assets/note-preview/film-2.jpg" alt="视频画面 2">'
+      + '<img src="assets/note-preview/film-3.jpg" alt="视频画面 3">'
+      + '<img src="assets/note-preview/film-4.jpg" alt="视频画面 4">'
+      + '<div class="cap" id="filmCap"></div>'
+      + '<button class="play" type="button" id="filmPlay" aria-label="播放"><span>▶</span></button>'
+      + '<span class="prog"><i id="filmProg"></i></span>'
+      + '</div></div>'
+      + '<div class="film-meta"><b>今天纠正一个孩子的落地动作</b><br>12 秒 · 4 段 · 挑段配讲解，字幕跟着念</div>'
+      + '<div class="np-note">案例视频预览：用的是真原片切出来的 4 段；正式成片在系统里连着播，带配音和字幕。</div>';
+  }
+
+  function stopFilm() {
+    if (filmTimer) { clearInterval(filmTimer); filmTimer = null; }
+  }
+
+  function bindFilm() {
+    var imgs = document.querySelectorAll('#filmStage img');
+    var cap = document.getElementById('filmCap');
+    var prog = document.getElementById('filmProg');
+    var play = document.getElementById('filmPlay');
+    var caps = ['', '我让他先屈膝、脚掌先着地，再试一次。', '', ''];
+    filmIdx = 0;
+    function show(n) {
+      filmIdx = n % imgs.length;
+      for (var k = 0; k < imgs.length; k++) imgs[k].className = k === filmIdx ? 'on' : '';
+      cap.textContent = caps[filmIdx] || ('第 ' + (filmIdx + 1) + ' 段');
+      prog.style.width = ((filmIdx + 1) / imgs.length * 100) + '%';
+    }
+    show(0);
+    play.onclick = function () {
+      play.style.display = 'none';
+      stopFilm();
+      filmTimer = setInterval(function () {
+        if (filmIdx >= imgs.length - 1) {
+          stopFilm();
+          prog.style.width = '100%';
+          setTimeout(function () {
+            filmIdx = 0; show(0); prog.style.width = '0';
+            play.style.display = '';
+          }, 700);
+          return;
+        }
+        show(filmIdx + 1);
+      }, 1600);
+    };
+  }
+
+  function open(kind) {
+    stopFilm();
+    mBody.innerHTML = '';
+    if (kind === 'note') {
+      mTitle.textContent = '图文笔记 · 效果预览';
+      mBody.innerHTML = noteHtml();
+      bindNote();
+    } else {
+      mTitle.textContent = '案例视频 · 效果预览';
+      mBody.innerHTML = filmHtml();
+      bindFilm();
+    }
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  function close() {
+    stopFilm();
+    modal.hidden = true;
+    mBody.innerHTML = '';
+    document.body.style.overflow = '';
+  }
+
+  document.querySelectorAll('[data-open]').forEach(function (b) {
+    b.addEventListener('click', function () { open(b.dataset.open); });
+  });
+  modal.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', close);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.hidden) close();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案例封面 · 剪映那种夸张版（同一组字）</title>
+<style>
+  :root{
+    --ink:#1f2328; --ink2:#5b6470; --ink3:#8a929e;
+    --line:#e7e9ee; --brand:#ff3b2f; --yellow:#ffd400; --bg:#f2f3f5;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);}
+  .wrap{max-width:1200px;margin:0 auto;padding:26px 20px 64px;}
+  h1{font-size:20px;margin:0 0 4px;}
+  .sub{font-size:12.5px;color:var(--ink2);line-height:1.85;margin:0 0 18px;}
+  .sub b{color:var(--ink);}
+
+  .src{background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:14px 18px;margin-bottom:16px;}
+  .src .lab{font-size:11.5px;font-weight:700;color:#c0271d;letter-spacing:.5px;margin-bottom:6px;}
+  .src p{margin:0;font-size:13px;line-height:1.95;color:#3a4149;}
+  .src .fixed{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12.5px;color:#3a4149;}
+  .src .fixed b{color:#c0271d;}
+  .src .from{font-size:11px;color:var(--ink3);margin-top:8px;}
+
+  .bar{display:flex;flex-wrap:wrap;gap:22px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 16px;margin-bottom:20px;}
+  .bar .grp{display:flex;align-items:center;gap:8px;}
+  .bar .lab{font-size:12px;font-weight:700;color:var(--ink2);}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:inherit;color:var(--ink2);}
+  .chip.on{border-color:var(--brand);background:#fff1ef;color:#c0271d;font-weight:700;box-shadow:0 0 0 1px var(--brand);}
+
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 20px;}
+  @media (max-width:940px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  @media (max-width:580px){.grid{grid-template-columns:1fr;}}
+  .grid.only{grid-template-columns:minmax(0,460px);justify-content:center;}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px;transition:box-shadow .18s,transform .18s;}
+  .card:hover{box-shadow:0 14px 34px rgba(15,23,42,.14);transform:translateY(-2px);}
+  .frame{position:relative;overflow:hidden;border-radius:9px;cursor:zoom-in;container-type:inline-size;background:#111;
+    font-family:"Microsoft YaHei","PingFang SC","HarmonyOS Sans SC",sans-serif;}
+  .ratio-34 .frame{aspect-ratio:3/4;}
+  .ratio-916 .frame{aspect-ratio:9/16;max-width:76%;margin:0 auto;}
+  .ph{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.3) contrast(1.08);}
+  .vig{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 42%,rgba(0,0,0,0) 34%,rgba(0,0,0,.58) 100%);}
+
+  /* 通用：黑描边粗字 */
+  .ol{text-shadow:
+    -.62cqw -.62cqw 0 #101010, .62cqw -.62cqw 0 #101010,
+    -.62cqw .62cqw 0 #101010, .62cqw .62cqw 0 #101010,
+    -.62cqw 0 0 #101010, .62cqw 0 0 #101010,
+    0 -.62cqw 0 #101010, 0 .62cqw 0 #101010,
+    0 1.4cqw 0 rgba(0,0,0,.55);}
+
+  /* ① 综艺爆炸贴纸 */
+  .f-1 .badge{position:absolute;left:0;top:6.4cqw;background:var(--yellow);color:#141414;font-size:3.3cqw;font-weight:900;letter-spacing:.2cqw;
+    padding:1.4cqw 3.2cqw 1.4cqw 5cqw;transform:skewX(-9deg);box-shadow:0 1.1cqw 0 rgba(0,0,0,.45);}
+  .f-1 .stamp{position:absolute;right:2.4cqw;top:5cqw;width:27cqw;height:27cqw;display:grid;place-items:center;transform:rotate(13deg);}
+  .f-1 .stamp i{position:absolute;inset:0;background:var(--brand);clip-path:polygon(50% 0,60% 13%,76% 4%,82% 21%,98% 24%,91% 40%,100% 52%,88% 63%,94% 80%,78% 81%,76% 98%,61% 89%,50% 100%,39% 89%,24% 98%,22% 81%,6% 80%,12% 63%,0 52%,9% 40%,2% 24%,18% 21%,24% 4%,40% 13%);}
+  .f-1 .stamp b{position:relative;color:#fff;font-size:4.3cqw;line-height:1.1;font-weight:900;text-align:center;text-shadow:0 .5cqw 0 rgba(0,0,0,.35);}
+  .f-1 .big{position:absolute;left:0;right:0;bottom:22cqw;text-align:center;transform:rotate(-3deg);}
+  .f-1 .big .l1{color:#fff;font-size:10.6cqw;line-height:1.12;font-weight:900;letter-spacing:-.2cqw;}
+  .f-1 .big .l2{color:var(--yellow);font-size:12.8cqw;line-height:1.1;font-weight:900;letter-spacing:-.3cqw;margin-top:1.4cqw;}
+  .f-1 .subbar{position:absolute;left:0;right:0;bottom:5.4cqw;text-align:center;}
+  .f-1 .subbar span{display:inline-block;background:#fff;color:#141414;font-size:3.9cqw;font-weight:900;padding:1.5cqw 3.4cqw;transform:skewX(-8deg);box-shadow:0 1cqw 0 rgba(0,0,0,.4);}
+
+  /* ② 斜切黄条 */
+  .f-2 .top{position:absolute;left:5.4cqw;top:11cqw;color:#fff;font-size:9.4cqw;font-weight:900;letter-spacing:-.15cqw;transform:rotate(-2deg);}
+  .f-2 .ribbon{position:absolute;left:-12%;right:-12%;top:41%;transform:rotate(-7deg);background:var(--yellow);
+    border-top:.9cqw solid #111;border-bottom:.9cqw solid #111;box-shadow:0 1.8cqw 0 rgba(0,0,0,.35);padding:2.4cqw 0;text-align:center;}
+  .f-2 .ribbon b{color:#111;font-size:14.6cqw;line-height:1;font-weight:900;letter-spacing:-.3cqw;}
+  .f-2 .ribbon i{position:absolute;left:4cqw;top:1.4cqw;font-style:normal;font-size:3.2cqw;font-weight:900;color:#c0271d;letter-spacing:.3cqw;}
+  .f-2 .subbar{position:absolute;left:0;right:0;bottom:12cqw;text-align:center;}
+  .f-2 .subbar span{display:inline-block;background:#111;color:#fff;font-size:4.2cqw;font-weight:800;padding:1.6cqw 3.6cqw;transform:rotate(2deg);box-shadow:0 1cqw 0 rgba(255,212,0,.9);}
+
+  /* ③ 巨字压脸 */
+  .f-3 .dark{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.82) 0%,rgba(0,0,0,.45) 52%,rgba(0,0,0,.18) 100%);}
+  .f-3 .huge{position:absolute;left:5.6cqw;top:50%;transform:translateY(-50%) rotate(-2deg);}
+  .f-3 .huge div{color:#fff;font-size:12.2cqw;line-height:1.18;font-weight:900;letter-spacing:-.4cqw;}
+  .f-3 .huge div + div{margin-top:1.2cqw;}
+  .f-3 .huge .hl{color:#fff;display:inline-block;background:var(--brand);padding:0 1.4cqw;transform:skewX(-6deg);box-shadow:.8cqw .8cqw 0 #111;}
+  .f-3 .huge .y{color:var(--yellow);}
+  .f-3 .subbar{position:absolute;left:5.6cqw;bottom:8cqw;color:#fff;font-size:4.2cqw;font-weight:800;}
+  .f-3 .subbar::before{content:"";display:inline-block;width:6.4cqw;height:.9cqw;background:var(--yellow);margin-right:2cqw;vertical-align:middle;transform:translateY(-.6cqw);}
+  .f-3 .top{position:absolute;left:0;top:0;background:var(--yellow);color:#111;font-size:3.2cqw;font-weight:900;padding:1.3cqw 3.4cqw;letter-spacing:.2cqw;}
+
+  /* ④ 弹幕气泡 */
+  .f-4 .dan{position:absolute;display:inline-block;background:#fff;color:#15181d;font-size:3.7cqw;font-weight:800;padding:1.4cqw 2.8cqw;border-radius:999px;
+    box-shadow:0 1cqw 2.6cqw rgba(0,0,0,.4);white-space:nowrap;}
+  .f-4 .d1{left:5cqw;top:7cqw;transform:rotate(-4deg);}
+  .f-4 .d2{right:4cqw;top:17cqw;transform:rotate(3deg);background:var(--yellow);}
+  .f-4 .d3{left:8cqw;top:27cqw;transform:rotate(-2deg);background:#111;color:#fff;}
+  .f-4 .arrow{position:absolute;right:8cqw;top:44cqw;font-size:12cqw;transform:rotate(18deg);filter:drop-shadow(0 .8cqw 1.2cqw rgba(0,0,0,.5));}
+  .f-4 .tt{position:absolute;left:0;right:0;bottom:13cqw;text-align:center;transform:rotate(-2deg);}
+  .f-4 .tt .a{display:block;color:#fff;font-size:9.2cqw;font-weight:900;letter-spacing:-.1cqw;}
+  .f-4 .tt .b{display:inline-block;margin-top:.8cqw;background:var(--yellow);color:#111;font-size:12.4cqw;line-height:1.05;font-weight:900;padding:0 2cqw;transform:skewX(-7deg);box-shadow:1cqw 1cqw 0 #111;}
+  .f-4 .subbar{position:absolute;left:0;right:0;bottom:6.2cqw;text-align:center;color:#fff;font-size:3.9cqw;font-weight:800;}
+
+  /* ⑤ 印章 + 价签 */
+  .f-5 .seal{position:absolute;left:4.4cqw;top:5.4cqw;width:25cqw;height:25cqw;border-radius:50%;border:.9cqw solid var(--brand);display:grid;place-items:center;transform:rotate(-13deg);
+    background:rgba(255,255,255,.92);box-shadow:inset 0 0 0 .7cqw rgba(255,59,47,.55);}
+  .f-5 .seal b{color:var(--brand);font-size:5.4cqw;line-height:1;font-weight:900;letter-spacing:.2cqw;text-align:center;}
+  .f-5 .seal b span{display:block;font-size:3.1cqw;letter-spacing:.5cqw;margin-top:1cqw;}
+  .f-5 .price{position:absolute;left:0;right:8cqw;top:38%;transform:rotate(-4deg);background:var(--yellow);border:.8cqw solid #111;border-left:none;
+    padding:2.6cqw 3.4cqw 2.8cqw 6cqw;box-shadow:0 1.6cqw 0 rgba(0,0,0,.4);}
+  .f-5 .price span{display:block;color:#111;font-size:5.2cqw;font-weight:900;line-height:1.1;}
+  .f-5 .price b{display:block;color:#c0271d;font-size:11.4cqw;font-weight:900;line-height:1.1;letter-spacing:-.3cqw;margin-top:.6cqw;}
+  .f-5 .vbar{position:absolute;right:0;top:0;bottom:0;width:9.6cqw;background:var(--brand);display:flex;align-items:center;justify-content:center;
+    writing-mode:vertical-rl;text-orientation:upright;color:#fff;font-size:4.6cqw;font-weight:900;letter-spacing:.6cqw;}
+  .f-5 .subbar{position:absolute;left:0;right:9.6cqw;bottom:6cqw;text-align:center;}
+  .f-5 .subbar span{display:inline-block;background:#fff;color:#111;font-size:3.9cqw;font-weight:900;padding:1.3cqw 3cqw;box-shadow:0 .9cqw 0 rgba(0,0,0,.4);}
+
+  /* ⑥ 左右对比 */
+  .f-6{display:flex;flex-direction:column;background:#fff;}
+  .f-6 .half{position:relative;flex:1;overflow:hidden;}
+  .f-6 .half .ph{filter:saturate(.55) contrast(.95);}
+  .f-6 .h2 .ph{filter:saturate(1.3) contrast(1.08);}
+  .f-6 .h1{border-bottom:.9cqw solid #fff;}
+  .f-6 .mk{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) rotate(-8deg);width:14cqw;height:14cqw;border-radius:50%;
+    display:grid;place-items:center;font-size:9.4cqw;font-weight:900;line-height:1;color:#fff;}
+  .f-6 .mk.no{background:rgba(30,30,30,.82);border:.8cqw solid #fff;}
+  .f-6 .mk.yes{background:#20b15a;border:.8cqw solid #fff;transform:translate(-50%,-50%) rotate(6deg);}
+  .f-6 .cap{position:absolute;left:0;top:0;font-size:3.3cqw;font-weight:900;padding:1.2cqw 2.6cqw;color:#fff;background:rgba(0,0,0,.62);}
+  .f-6 .h2 .cap{background:#20b15a;}
+  .f-6 .tt{position:absolute;left:0;right:0;bottom:0;padding:6cqw 4cqw 4.2cqw;background:linear-gradient(0deg,rgba(0,0,0,.94) 40%,rgba(0,0,0,0) 100%);text-align:center;z-index:2;}
+  .f-6 .tt .a{color:#fff;font-size:6.4cqw;font-weight:900;line-height:1.1;}
+  .f-6 .tt .b{color:var(--yellow);font-size:8.4cqw;font-weight:900;line-height:1.08;}
+  .f-6 .subbar{display:inline-block;margin-top:1.4cqw;background:rgba(255,255,255,.95);color:#111;font-size:3.1cqw;font-weight:900;padding:1.2cqw 2.8cqw;border-radius:999px;}
+
+  .meta{padding:10px 4px 0;}
+  .meta b{display:block;font-size:12.8px;margin-bottom:2px;}
+  .meta span{display:block;font-size:11.5px;color:var(--ink2);line-height:1.65;}
+  .meta .cnt{color:var(--ink3);font-size:10.5px;margin-top:4px;}
+
+  .modal{position:fixed;inset:0;background:rgba(12,15,20,.82);display:none;align-items:center;justify-content:center;padding:22px;z-index:50;overflow:auto;}
+  .modal.on{display:flex;}
+  .modal .big{width:min(86vw,430px);}
+  .modal .big .frame{border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.5);}
+  .modal .info{margin-top:12px;color:#fff;font-size:12.5px;line-height:1.8;text-align:center;}
+  .modal .info b{font-size:14px;}
+  .modal .close{position:absolute;right:22px;top:16px;background:rgba(255,255,255,.14);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:18px;cursor:pointer;}
+
+  .foot{margin-top:26px;font-size:11.5px;color:var(--ink3);line-height:1.95;border-top:1px dashed var(--line);padding-top:14px;}
+  .foot b{color:var(--ink2);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>案例封面 · 剪映那种夸张版（同一组字）</h1>
+  <p class="sub">字还是那组字，只把版式往夸张里做：超大描边字、斜贴色条、爆炸贴纸、弹幕、印章、左右对比。要的就是刷到时会「停一下」的那种。<b>主标题 ≤14 字、副标题 ≤18 字</b>照样卡着。</p>
+
+  <div class="src">
+    <div class="lab">这篇的正文（封面字从这一段里长出来）</div>
+    <p>大家好，我是老周，在光谷带儿童体能八年了，这就是我们的场馆。今天这节课练平衡木、跨栏和跳软箱。小宇一上平衡台就往下看，走两步就回头找我，我先让他扶着，第三趟他自己走了两步；软箱那边果果蹲着看了半天，我蹲下来指了个落点，她自己蹦了上去。附近的朋友来看看，体能馆在光谷。</p>
+    <div class="fixed">6 张封面用的都是这一组字 —— 主：<b>最后一步，我没伸手</b>（9 字）　副：<b>他自己站上了软箱</b>（9 字）</div>
+    <div class="from">来源：体适能演示号 · 材料包「干活的事 / 场馆现场 / 我本人」</div>
+  </div>
+
+  <div class="bar">
+    <div class="grp"><span class="lab">画幅</span>
+      <button class="chip on" data-ratio="34">3:4 · 发笔记封面</button>
+      <button class="chip" data-ratio="916">9:16 · 片头封面卡</button>
+    </div>
+    <div class="grp"><span class="lab">点封面可放大看</span></div>
+  </div>
+
+  <div class="grid ratio-34" id="grid"></div>
+
+  <div class="foot">
+    <b>六套各是什么路子：</b>① 综艺爆炸：黄红撞色＋爆炸贴纸＋超粗描边；② 斜切黄条：一条黄带斜着横切，黑字压上去；③ 巨字压脸：字占半张，红块压住关键词；④ 弹幕气泡：像评论区飘出来三句话；⑤ 印章价签：红印章＋黄价签＋右侧竖条；⑥ 左右对比：左边扶着打✕、右边没伸手打✓。<br>
+    <b>说明：</b>这才是剪映封面模板那一路；上一版六套干净排法留在 <b>案例封面-样式-demo-1113.html</b>，可以对照着看。<br>
+    <b>下一版：</b>你圈 2～3 套（可以混着要），我就把它们做进「做封面 / 片头卡」。
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <button class="close" id="mclose">✕</button>
+  <div>
+    <div class="big" id="mframe"></div>
+    <div class="info" id="minfo"></div>
+  </div>
+</div>
+
+<script>
+const IMG = '../输出/体适能素材-1109/图片_图文备用/';
+const T = { t1: '最后一步，', t2: '我没伸手', sub: '他自己站上了软箱' };
+function u(f){ return 'url(\'' + IMG + encodeURIComponent(f) + '\')'; }
+function ph(f){ return '<div class="ph" style="background-image:' + u(f) + '"></div>'; }
+
+const STYLES = [
+  {
+    key: '1',
+    name: '① 综艺爆炸',
+    why: '黄红撞色、爆炸贴纸、白黄两层超粗描边字；最像剪映热门模板，隔屏也能读。',
+    html: function(){
+      return ph('干活的事_04_孩子跳软箱.jpg') + '<div class="vig"></div>' +
+        '<span class="badge">第 3 趟 · 实拍</span>' +
+        '<span class="stamp"><i></i><b>家长<br>必看</b></span>' +
+        '<div class="big"><div class="l1 ol">' + T.t1 + '</div><div class="l2 ol">' + T.t2 + '</div></div>' +
+        '<div class="subbar"><span>👉 ' + T.sub + '</span></div>';
+    }
+  },
+  {
+    key: '2',
+    name: '② 斜切黄条',
+    why: '一条黄带斜着横切画面，黑字压上去、上下还留白字；动感最强，像综艺花字。',
+    html: function(){
+      return ph('干活的事_01_扶单脚站.jpg') + '<div class="vig"></div>' +
+        '<div class="top ol">' + T.t1 + '</div>' +
+        '<div class="ribbon"><b>' + T.t2 + '</b></div>' +
+        '<div class="subbar"><span>' + T.sub + '</span></div>';
+    }
+  },
+  {
+    key: '3',
+    name: '③ 巨字压脸',
+    why: '字大到占半张，关键词垫红块、当印章盖上去；最有冲击力，适合当系列固定款。',
+    html: function(){
+      return ph('我本人_01_正面.jpg') + '<div class="dark"></div>' +
+        '<span class="top">光谷 · 儿童体能</span>' +
+        '<div class="huge"><div class="ol">' + T.t1 + '</div><div class="y ol">我<span class="hl">没伸手</span></div></div>' +
+        '<div class="subbar">' + T.sub + '</div>';
+    }
+  },
+  {
+    key: '4',
+    name: '④ 弹幕气泡',
+    why: '三句大白话像弹幕飘在图上，底下一块黄字收口；像评论区截图，最不广告。',
+    html: function(){
+      return ph('干活的事_02_蹲下讲动作.jpg') + '<div class="vig"></div>' +
+        '<span class="dan d1">我一次都没扶</span>' +
+        '<span class="dan d2">手一直收着</span>' +
+        '<span class="dan d3">第 3 趟他自己上的</span>' +
+        '<div class="tt"><span class="a ol">' + T.t1 + '</span><span class="b">' + T.t2 + '</span></div>' +
+        '<div class="subbar">' + T.sub + '</div>';
+    }
+  },
+  {
+    key: '5',
+    name: '⑤ 印章 + 价签',
+    why: '红印章写「亲测有效」，黄价签写大字，右边竖条收副标；像老店门口贴的那张。',
+    html: function(){
+      return ph('干活的事_04_孩子跳软箱.jpg') + '<div class="vig"></div>' +
+        '<span class="seal"><b>亲测<span>有效</span></b></span>' +
+        '<div class="price"><span>' + T.t1 + '</span><b>' + T.t2 + '</b></div>' +
+        '<div class="vbar">现场实拍 · 光谷</div>' +
+        '<div class="subbar"><span>' + T.sub + '</span></div>';
+    }
+  },
+  {
+    key: '6',
+    name: '⑥ 左右对比',
+    why: '上一半「扶着」打✕、下一半「没伸手」打✓；对比最直白，家长一眼看懂。',
+    html: function(){
+      return '<div class="half h1">' + ph('干活的事_01_扶单脚站.jpg') +
+        '<span class="cap">以前 · 一直扶着</span><span class="mk no">✕</span></div>' +
+        '<div class="half h2">' + ph('干活的事_04_孩子跳软箱.jpg') +
+        '<span class="cap">这次 · 我站在旁边</span><span class="mk yes">✓</span></div>' +
+        '<div class="tt"><div class="a ol">' + T.t1 + '</div><div class="b ol">' + T.t2 + '</div>' +
+        '<div class="subbar">' + T.sub + '</div></div>';
+    }
+  }
+];
+
+let ratio = '34';
+let only = 0;
+(function(){
+  String(location.hash || '').replace(/^#/, '').split('&').forEach(function(kv){
+    const p = kv.split('=');
+    if (p[0] === 'ratio' && ['34','916'].includes(p[1])) ratio = p[1];
+    if (p[0] === 'only' && /^[1-6]$/.test(p[1])) only = Number(p[1]);
+  });
+})();
+
+const grid = document.getElementById('grid');
+function frameHTML(s){
+  return '<div class="frame f-' + s.key + '">' + s.html() + '</div>';
+}
+function render(){
+  grid.className = 'grid ratio-' + ratio + (only ? ' only' : '');
+  const list = only ? [STYLES[only - 1]] : STYLES;
+  grid.innerHTML = list.map(function(s, i){
+    return '<article class="card" data-i="' + (only ? only - 1 : i) + '">' + frameHTML(s) +
+      '<div class="meta"><b>' + s.name + '</b><span>' + s.why + '</span>' +
+      '<div class="cnt">主 ' + (T.t1.length + T.t2.length) + ' / 14 字 · 副 ' + T.sub.length + ' / 18 字</div></div></article>';
+  }).join('');
+}
+render();
+document.querySelectorAll('[data-ratio]').forEach(function(x){ x.classList.toggle('on', x.dataset.ratio === ratio); });
+
+document.querySelectorAll('[data-ratio]').forEach(function(b){
+  b.addEventListener('click', function(){
+    ratio = b.dataset.ratio;
+    document.querySelectorAll('[data-ratio]').forEach(function(x){ x.classList.toggle('on', x === b); });
+    render(); updateModal();
+  });
+});
+
+let cur = -1;
+const modal = document.getElementById('modal');
+const mframe = document.getElementById('mframe');
+const minfo = document.getElementById('minfo');
+grid.addEventListener('click', function(e){
+  const card = e.target.closest('.card');
+  if (!card) return;
+  cur = Number(card.dataset.i);
+  updateModal();
+  modal.classList.add('on');
+});
+function updateModal(){
+  if (cur < 0) return;
+  const s = STYLES[cur];
+  mframe.className = 'big ratio-' + ratio;
+  mframe.innerHTML = frameHTML(s);
+  minfo.innerHTML = '<b>' + s.name + '</b><br>' + s.why + '<br>主 9 / 14 字 · 副 9 / 18 字';
+}
+document.getElementById('mclose').addEventListener('click', function(){ modal.classList.remove('on'); cur = -1; });
+modal.addEventListener('click', function(e){ if (e.target === modal) { modal.classList.remove('on'); cur = -1; } });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { modal.classList.remove('on'); cur = -1; } });
+</script>
+</body>
+</html>

@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客满来 · 系统逻辑介绍</title>
+<style>
+  :root{
+    --ink:#241F1C;
+    --sub:#6E635C;
+    --line:#E9E0DA;
+    --brand:#E8413C;
+    --brand-deep:#C9322D;
+    --paper:#FBF7F4;
+    --pink:#FDEDEA;
+    --orange:#FDF1E7;
+    --green:#EDF6EF;
+    --blue:#EDF2FB;
+    --yellow:#FBF4E4;
+    --violet:#F1EEF9;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(900px 520px at 88% -10%, #FFE6DF 0%, rgba(255,230,223,0) 62%),
+      radial-gradient(760px 460px at -8% 108%, #EFE7DB 0%, rgba(239,231,219,0) 60%),
+      var(--paper);
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  .deck{
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    padding:clamp(20px,3.2vh,40px) clamp(24px,4vw,72px) clamp(16px,2.6vh,32px);
+  }
+
+  /* 页头 */
+  .top{
+    display:flex;align-items:center;justify-content:space-between;
+    flex:0 0 auto;
+  }
+  .brand{
+    display:flex;align-items:center;gap:10px;
+    font-size:14px;font-weight:600;letter-spacing:.02em;color:var(--ink);
+  }
+  .brand .dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--brand);
+    box-shadow:0 0 0 5px rgba(232,65,60,.12);
+  }
+  .brand .sep{color:var(--line);font-weight:400;}
+  .brand .muted{font-weight:400;color:var(--sub);}
+  .pager{
+    font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;
+    display:flex;align-items:baseline;gap:4px;
+  }
+  .pager #pageNow{color:var(--ink);font-weight:700;font-size:16px;}
+  .pager .slash{color:var(--line);}
+
+  /* 舞台 */
+  .stage{
+    position:relative;
+    flex:1 1 auto;
+    min-height:0;
+  }
+  .slide{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;justify-content:center;
+    opacity:0;transform:translateY(26px) scale(.995);
+    transition:opacity .55s cubic-bezier(.22,.8,.24,1),transform .55s cubic-bezier(.22,.8,.24,1);
+    pointer-events:none;
+  }
+  .slide.active{
+    opacity:1;transform:none;pointer-events:auto;
+  }
+  .slide .rv{
+    opacity:0;transform:translateY(16px);
+    transition:opacity .6s cubic-bezier(.22,.8,.24,1),transform .6s cubic-bezier(.22,.8,.24,1);
+    transition-delay:var(--d,0s);
+  }
+  .slide.active .rv{opacity:1;transform:none;}
+
+  /* 通用排布 */
+  .split{
+    display:grid;
+    grid-template-columns:minmax(280px,34%) minmax(0,66%);
+    gap:clamp(28px,4vw,72px);
+    align-items:center;
+    height:100%;
+  }
+  .lead .kicker{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:12px;font-weight:700;letter-spacing:.14em;
+    color:var(--brand);text-transform:uppercase;
+    margin-bottom:18px;
+  }
+  .lead .kicker::before{
+    content:"";width:22px;height:2px;background:var(--brand);border-radius:2px;
+  }
+  .lead h1{
+    font-size:clamp(30px,3.5vw,52px);
+    line-height:1.2;
+    letter-spacing:-.01em;
+    font-weight:800;
+  }
+  .lead .sub{
+    margin-top:18px;
+    font-size:clamp(14px,1.15vw,17px);
+    line-height:1.85;
+    color:var(--sub);
+    max-width:30em;
+  }
+  .lead .rule{
+    width:46px;height:4px;border-radius:4px;background:var(--brand);
+    margin-top:24px;
+  }
+  .foot-note{
+    margin-top:22px;
+    font-size:12.5px;line-height:1.7;color:var(--sub);
+  }
+
+  /* 第 1 屏 */
+  .cover{height:100%;display:flex;flex-direction:column;justify-content:center;}
+  .cover .eyebrow{
+    font-size:13px;font-weight:700;letter-spacing:.2em;color:var(--brand);
+    margin-bottom:22px;
+  }
+  .cover h1{
+    font-size:clamp(38px,5vw,74px);
+    line-height:1.12;letter-spacing:-.02em;font-weight:800;
+    max-width:15em;
+  }
+  .cover h1 em{font-style:normal;color:var(--brand);}
+  .cover .sub{
+    margin-top:20px;font-size:clamp(15px,1.3vw,19px);line-height:1.8;color:var(--sub);
+  }
+  .trio{
+    display:grid;grid-template-columns:repeat(3,1fr);
+    gap:clamp(12px,1.6vw,22px);
+    margin-top:clamp(26px,4vh,48px);
+  }
+  .trio .card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:clamp(18px,2vw,28px);
+    box-shadow:0 18px 40px -28px rgba(52,34,24,.35);
+    transition:transform .45s ease,box-shadow .45s ease;
+  }
+  .trio .card:hover{transform:translateY(-4px);box-shadow:0 26px 52px -30px rgba(52,34,24,.45);}
+  .trio .no{
+    font-size:12px;font-weight:800;color:var(--brand);
+    letter-spacing:.1em;
+  }
+  .trio h3{font-size:clamp(17px,1.5vw,22px);margin-top:10px;font-weight:800;}
+  .trio p{font-size:clamp(13px,1vw,15px);line-height:1.8;color:var(--sub);margin-top:8px;}
+  .trio .accent{height:4px;width:34px;border-radius:4px;margin-top:18px;}
+
+  /* 第 2 屏 分工 */
+  .roles{display:flex;flex-direction:column;gap:12px;}
+  .role{
+    display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;
+    background:#fff;border:1px solid var(--line);border-radius:16px;
+    padding:clamp(14px,1.6vw,20px) clamp(16px,1.8vw,24px);
+    position:relative;
+    box-shadow:0 14px 34px -30px rgba(52,34,24,.4);
+  }
+  .role .badge{
+    width:46px;height:46px;border-radius:14px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:800;letter-spacing:.04em;
+    flex:0 0 auto;
+  }
+  .role h3{font-size:clamp(16px,1.3vw,20px);font-weight:800;}
+  .role p{font-size:clamp(12.5px,.98vw,14.5px);line-height:1.7;color:var(--sub);margin-top:4px;}
+  .role .tag{
+    position:absolute;right:18px;top:18px;
+    font-size:11px;font-weight:700;color:var(--sub);
+    background:var(--paper);border:1px solid var(--line);
+    padding:3px 9px;border-radius:999px;
+  }
+  .role.cloud{border-color:#F4C9C6;background:linear-gradient(180deg,#FFF9F8,#fff);}
+  .role.cloud .badge{background:var(--pink);color:var(--brand);}
+  .role.hand .badge{background:var(--blue);color:#3B62A8;}
+  .role.web .badge{background:var(--green);color:#2F7A4B;}
+
+  /* 流程 */
+  .flow{
+    display:grid;
+    grid-template-columns:repeat(6,1fr);
+    gap:0;
+    align-items:start;
+    margin-top:8px;
+  }
+  .step{position:relative;padding-right:10px;}
+  .step .dot{
+    width:42px;height:42px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:12.5px;font-weight:800;
+    background:#fff;border:1.5px solid var(--line);color:var(--sub);
+    position:relative;z-index:1;
+    transition:all .5s ease;
+    transition-delay:var(--d,0s);
+  }
+  .step h4{
+    margin-top:14px;font-size:clamp(13px,1.05vw,16px);font-weight:800;
+    white-space:nowrap;
+  }
+  .step p{
+    margin-top:7px;font-size:clamp(11px,.82vw,12.8px);line-height:1.7;color:var(--sub);
+    padding-right:6px;
+  }
+  .step::after{
+    content:"";position:absolute;top:21px;left:42px;right:0;
+    height:1.5px;background:var(--line);
+  }
+  .step:last-child::after{display:none;}
+  .slide.active .step .dot{
+    background:var(--brand);border-color:var(--brand);color:#fff;
+    box-shadow:0 0 0 7px rgba(232,65,60,.10);
+  }
+  .flow.drain .step .dot{border-radius:12px;}
+  .flow.drain .slide.active .step .dot{background:#E07A2E;border-color:#E07A2E;box-shadow:0 0 0 7px rgba(224,122,46,.12);}
+
+  /* 全宽流程屏 */
+  .wide{
+    height:100%;
+    display:flex;flex-direction:column;justify-content:center;
+    gap:clamp(24px,3.6vh,42px);
+  }
+  .wide .lead{max-width:none;}
+  .wide .lead h1{font-size:clamp(30px,3.2vw,48px);}
+  .wide .lead .sub{max-width:54em;}
+  .wide .flow{margin-top:2px;}
+
+  /* 养号比例 */
+  .habit{display:flex;flex-direction:column;gap:clamp(18px,3vh,30px);}
+  .bar-row{display:grid;grid-template-columns:110px 1fr 54px;gap:16px;align-items:center;}
+  .bar-row .lab{font-size:clamp(13px,1vw,15px);font-weight:700;}
+  .bar-row .track{
+    height:16px;border-radius:999px;background:#fff;border:1px solid var(--line);
+    overflow:hidden;
+  }
+  .bar-row .fill{
+    display:block;
+    height:100%;border-radius:999px;
+  }
+  .bar-row .pct{
+    font-size:clamp(14px,1.2vw,18px);font-weight:800;font-variant-numeric:tabular-nums;
+    text-align:right;color:var(--ink);
+  }
+  .bar-row .pct small{font-size:11px;font-weight:600;color:var(--sub);margin-left:1px;}
+
+  /* 账号卡 */
+  .acct{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  .acct .a{
+    background:#fff;border:1px solid var(--line);border-radius:16px;
+    padding:clamp(16px,1.7vw,22px);
+  }
+  .acct .a .tag{
+    display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;
+    padding:4px 9px;border-radius:999px;margin-bottom:12px;
+  }
+  .acct .a h3{font-size:clamp(15px,1.2vw,18px);font-weight:800;}
+  .acct .a p{font-size:clamp(12px,.9vw,13.5px);line-height:1.75;color:var(--sub);margin-top:6px;}
+  .acct .a:nth-child(1) .tag{background:var(--violet);color:#5E4B94;}
+  .acct .a:nth-child(2) .tag{background:var(--yellow);color:#8A6A1F;}
+  .acct .a:nth-child(3) .tag{background:var(--pink);color:var(--brand);}
+
+  /* 兜底卡 */
+  .safety{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  .safety .s{
+    background:#fff;border:1px solid var(--line);border-radius:14px;
+    padding:clamp(14px,1.4vw,18px);
+    transition:border-color .3s ease,transform .3s ease;
+  }
+  .safety .s:hover{border-color:#F0BDB9;transform:translateY(-2px);}
+  .safety .s h4{font-size:clamp(13.5px,1.05vw,15.5px);font-weight:800;display:flex;align-items:center;gap:8px;}
+  .safety .s h4::before{
+    content:"";width:7px;height:7px;border-radius:50%;background:var(--brand);
+    flex:0 0 auto;
+  }
+  .safety .s p{font-size:clamp(11.5px,.85vw,13px);line-height:1.7;color:var(--sub);margin-top:6px;padding-left:15px;}
+
+  /* 钱与边界 */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2vw,26px);}
+  .panel{
+    background:#fff;border:1px solid var(--line);border-radius:18px;
+    padding:clamp(18px,2vw,28px);
+  }
+  .panel .cap{
+    font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--brand);
+    margin-bottom:14px;
+  }
+  .panel ul{list-style:none;display:flex;flex-direction:column;gap:12px;}
+  .panel li{
+    font-size:clamp(13px,1vw,15px);line-height:1.7;color:var(--ink);
+    padding-left:18px;position:relative;
+  }
+  .panel li::before{
+    content:"";position:absolute;left:0;top:.65em;
+    width:6px;height:6px;border-radius:50%;background:#D9CEC7;
+  }
+  .panel li b{font-weight:800;}
+  .panel.no li::before{background:#E9B4B1;}
+
+  /* 底部 */
+  .bottom{
+    flex:0 0 auto;
+    display:flex;align-items:center;justify-content:space-between;
+    gap:20px;
+    padding-top:clamp(10px,1.6vh,18px);
+  }
+  .dots{display:flex;align-items:center;gap:8px;}
+  .dots button{
+    width:8px;height:8px;border-radius:999px;border:0;padding:0;
+    background:#DCD2CB;cursor:pointer;transition:all .35s ease;
+  }
+  .dots button.on{width:28px;background:var(--brand);}
+  .dots button:focus-visible{outline:2px solid var(--brand);outline-offset:3px;}
+  .nav{display:flex;align-items:center;gap:14px;}
+  .hint{font-size:12px;color:var(--sub);letter-spacing:.02em;}
+  .next{
+    display:inline-flex;align-items:center;gap:8px;
+    background:var(--brand);color:#fff;border:0;border-radius:999px;
+    padding:9px 18px;font-size:13.5px;font-weight:700;cursor:pointer;
+    font-family:inherit;
+    transition:background .25s ease,transform .25s ease;
+  }
+  .next:hover{background:var(--brand-deep);transform:translateX(2px);}
+  .next:focus-visible{outline:2px solid var(--brand);outline-offset:3px;}
+  .note{
+    font-size:11px;color:#A99E96;white-space:nowrap;
+  }
+
+  @media (max-width:900px){
+    body{overflow:auto;}
+    .deck{height:auto;min-height:100%;}
+    .stage{min-height:78vh;}
+    .split{grid-template-columns:1fr;gap:24px;height:auto;}
+    .flow{grid-template-columns:repeat(3,1fr);row-gap:22px;}
+    .step::after{display:none;}
+    .trio,.acct,.safety,.two-col{grid-template-columns:1fr;}
+    .cover h1{font-size:clamp(30px,8vw,46px);}
+    .bottom{flex-wrap:wrap;justify-content:flex-start;}
+    .note{white-space:normal;order:3;width:100%;}
+    .nav{margin-left:auto;}
+  }
+  @media (max-width:600px){
+    .flow{grid-template-columns:repeat(2,1fr);}
+    .hint{display:none;}
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+  <header class="top">
+    <div class="brand"><span class="dot"></span>客满来 <span class="sep">·</span> <span class="muted">系统逻辑介绍</span></div>
+    <div class="pager"><span id="pageNow">01</span><span class="slash">/</span><span id="pageAll">08</span></div>
+  </header>
+
+  <main class="stage" id="stage">
+
+    <!-- 1 -->
+    <section class="slide active" aria-hidden="false">
+      <div class="cover">
+        <div class="eyebrow rv" style="--d:.05s">它替这家店，干三件事</div>
+        <h1 class="rv" style="--d:.12s">发笔记、找客人、养号，<br><em>一套东西连着做。</em></h1>
+        <p class="sub rv" style="--d:.2s">不是三个工具拼在一起，是一条线：先把号养成真人的样子，再持续发内容，顺着内容找到真正可能进店的人。</p>
+        <div class="trio">
+          <div class="card rv" style="--d:.3s">
+            <div class="no">01</div>
+            <h3>发笔记</h3>
+            <p>从今天讲什么，到写、到配图、到发出去，一条线跑完。</p>
+            <div class="accent" style="background:#E8413C"></div>
+          </div>
+          <div class="card rv" style="--d:.4s">
+            <div class="no">02</div>
+            <h3>找客人</h3>
+            <p>去人多的笔记底下，找到真正可能进店的人，说一句像人的话。</p>
+            <div class="accent" style="background:#E07A2E"></div>
+          </div>
+          <div class="card rv" style="--d:.5s">
+            <div class="no">03</div>
+            <h3>养号</h3>
+            <p>先让号看起来像个真人在用，再谈发内容和找客人。</p>
+            <div class="accent" style="background:#2F7A4B"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="slide" aria-hidden="true">
+      <div class="split">
+        <div class="lead">
+          <div class="kicker rv" style="--d:.05s">怎么分工</div>
+          <h1 class="rv" style="--d:.12s">脑子只有一个，<br>手在你电脑上。</h1>
+          <p class="sub rv" style="--d:.2s">网页、云端、你电脑上的助手，三块各管一摊。拿主意的始终只有云端那一处，别的地方只负责听和做。</p>
+          <div class="rule rv" style="--d:.26s"></div>
+          <p class="foot-note rv" style="--d:.32s">你关了网页，排好的活照样跑；回来一开，进度和结果都在。</p>
+        </div>
+        <div class="roles">
+          <div class="role web rv" style="--d:.24s">
+            <div class="badge">网页</div>
+            <div>
+              <h3>你看得见、点得着的那一页</h3>
+              <p>看今天跑到哪、改配置、点开始、翻记录。你只跟它打交道。</p>
+            </div>
+            <span class="tag">看和点</span>
+          </div>
+          <div class="role cloud rv" style="--d:.34s">
+            <div class="badge">云端</div>
+            <div>
+              <h3>拿主意的那一处</h3>
+              <p>排今天干什么、按哪个号的口径说话、先做谁后做谁。所有号都听它一个。</p>
+            </div>
+            <span class="tag">发号施令</span>
+          </div>
+          <div class="role hand rv" style="--d:.44s">
+            <div class="badge">助手</div>
+            <div>
+              <h3>装在你电脑上的那只手</h3>
+              <p>开页面、点按钮、真发出去，干完回来报一声。它不自己拿主意。</p>
+            </div>
+            <span class="tag">只动手</span>
+          </div>
+          <p class="foot-note rv" style="--d:.52s">这三块分开，是为了让号在你自己电脑上登录、用你自己的网络，动作看起来就是本人在做。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="slide" aria-hidden="true">
+      <div class="wide">
+        <div class="lead">
+          <div class="kicker rv" style="--d:.05s">第一条线 · 发笔记</div>
+          <h1 class="rv" style="--d:.12s">一篇笔记，<br>六步走完。</h1>
+          <p class="sub rv" style="--d:.2s">从选题到回执，中间不用你盯。写完、配好图，剩下的排队和发布交给它。</p>
+          <div class="rule rv" style="--d:.26s"></div>
+          <p class="foot-note rv" style="--d:.32s">想自己写也行：任何一步停下来改，改完接着往下走。</p>
+        </div>
+        <div class="flow">
+          <div class="step rv" style="--d:.22s">
+            <div class="dot">01</div>
+            <h4>选题</h4>
+            <p>今天讲什么，按你这行的题来。</p>
+          </div>
+          <div class="step rv" style="--d:.3s">
+            <div class="dot">02</div>
+            <h4>出稿</h4>
+            <p>按你的人设和行业口径写。</p>
+          </div>
+          <div class="step rv" style="--d:.38s">
+            <div class="dot">03</div>
+            <h4>配图</h4>
+            <p>一张图配一句画面提示。</p>
+          </div>
+          <div class="step rv" style="--d:.46s">
+            <div class="dot">04</div>
+            <h4>排队</h4>
+            <p>排到哪天、几点，到点才动。</p>
+          </div>
+          <div class="step rv" style="--d:.54s">
+            <div class="dot">05</div>
+            <h4>去发</h4>
+            <p>在你电脑上真开页面、真发。</p>
+          </div>
+          <div class="step rv" style="--d:.62s">
+            <div class="dot">06</div>
+            <h4>回执</h4>
+            <p>发没发成，回来报一声。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="slide" aria-hidden="true">
+      <div class="wide">
+        <div class="lead">
+          <div class="kicker rv" style="--d:.05s">第二条线 · 找客人</div>
+          <h1 class="rv" style="--d:.12s">找客人，<br>也是六步。</h1>
+          <p class="sub rv" style="--d:.2s">先排好搜什么、盯谁、几点跑；跑起来就是找、看、说句话、引到店，最后把说过什么记下来。</p>
+          <div class="rule rv" style="--d:.26s"></div>
+          <p class="foot-note rv" style="--d:.32s">不硬推：先看这篇在聊什么，再决定说不说话。</p>
+        </div>
+        <div class="flow drain">
+          <div class="step rv" style="--d:.22s">
+            <div class="dot">01</div>
+            <h4>排词排班</h4>
+            <p>搜什么词、盯谁、几点跑。</p>
+          </div>
+          <div class="step rv" style="--d:.3s">
+            <div class="dot">02</div>
+            <h4>搜</h4>
+            <p>一轮只搜一类，不撒网。</p>
+          </div>
+          <div class="step rv" style="--d:.38s">
+            <div class="dot">03</div>
+            <h4>看</h4>
+            <p>先读笔记和评论，再动。</p>
+          </div>
+          <div class="step rv" style="--d:.46s">
+            <div class="dot">04</div>
+            <h4>说句话</h4>
+            <p>评论和回评，像人一样说。</p>
+          </div>
+          <div class="step rv" style="--d:.54s">
+            <div class="dot">05</div>
+            <h4>引到店</h4>
+            <p>该提的时候提一句，不硬塞。</p>
+          </div>
+          <div class="step rv" style="--d:.62s">
+            <div class="dot">06</div>
+            <h4>留记录</h4>
+            <p>谁说过什么，一页能翻。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section class="slide" aria-hidden="true">
+      <div class="split">
+        <div class="lead">
+          <div class="kicker rv" style="--d:.05s">第三条线 · 养号</div>
+          <h1 class="rv" style="--d:.12s">先像个真人，<br>再谈别的。</h1>
+          <p class="sub rv" style="--d:.2s">每轮从首页开始刷十几二十条，快的快、慢的慢，不是每条都看完。号的日常足迹先像人，后面的内容才有人信。</p>
+          <div class="rule rv" style="--d:.26s"></div>
+          <p class="foot-note rv" style="--d:.32s">这一段不产出内容，但它是发笔记和找客人的地基。</p>
+        </div>
+        <div class="habit">
+          <div class="bar-row rv" style="--d:.22s">
+            <span class="lab">一进就划走</span>
+            <span class="track"><span class="fill" style="width:25%;background:#D8CEC7"></span></span>
+            <span class="pct">25<small>%</small></span>
+          </div>
+          <div class="bar-row rv" style="--d:.32s">
+            <span class="lab">看完再走</span>
+            <span class="track"><span class="fill" style="width:15%;background:#8FB79B"></span></span>
+            <span class="pct">15<small>%</small></span>
+          </div>
+          <div class="bar-row rv" style="--d:.42s">
+            <span class="lab">正常看一会儿</span>
+            <span class="track"><span class="fill" style="width:60%;background:#2F7A4B"></span></span>
+            <span class="pct">60<small>%</small></span>
+          </div>
+          <p class="foot-note rv" style="--d:.78s">比例不是死数，是让每轮的节奏有快有慢；具体多久、看多少，可以按号调。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 -->
+    <section class="slide" aria-hidden="true">
+      <div class="split">
+        <div class="lead">
+          <div class="kicker rv" style="--d:.05s">账号与底子</div>
+          <h1 class="rv" style="--d:.12s">每个号，<br>有自己的底子。</h1>
+          <p class="sub rv" style="--d:.2s">同一个产品，开几个号，各说各的话。行业、人设、说话风格一次铺好，后面发什么、怎么回，都按这个号的底子来。</p>
+          <div class="rule rv" style="--d:.26s"></div>
+          <p class="foot-note rv" style="--d:.32s">小红书、抖音、视频号各绑各的号；绑不上就不硬发。</p>
+        </div>
+        <div>
+          <div class="acct">
+            <div class="a rv" style="--d:.22s">
+              <span class="tag">先看看</span>
+              <h3>演示号</h3>
+              <p>看整套流程长什么样。自动动作不真跑，不会动到真账号。</p>
+            </div>
+            <div class="a rv" style="--d:.32s">
+              <span class="tag">试用 30 天</span>
+              <h3>试用号</h3>
+              <p>功能全开，先按自己的行业跑一遍，看合不合手。</p>
+            </div>
+            <div class="a rv" style="--d:.42s">
+              <span class="tag">按套餐</span>
+              <h3>付费号</h3>
+              <p>能真发、真找、真回。开哪个平台、跑多少，按套餐来。</p>
+            </div>
+          </div>
+          <div class="panel rv" style="--d:.54s;margin-top:14px">
+            <div class="cap">底子是什么</div>
+            <ul>
+              <li><b>你是谁：</b>这行的身份、说话口吻、哪些话不说。</li>
+              <li><b>卖什么：</b>产品、卖点、能接住什么样的客人。</li>
+              <li><b>怎么讲：</b>常用的题、评论和私信的说法，都从这里取。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 -->
+    <section class="slide" aria-hidden="true">
+      <div class="split">
+        <div class="lead">
+          <div class="kicker rv" style="--d:.05s">出错怎么办</div>
+          <h1 class="rv" style="--d:.12s">出岔子，<br>它先兜住。</h1>
+          <p class="sub rv" style="--d:.2s">掉登录、卡住、重复、版本太旧，这些都不是让你去猜。它先停手、先报一声，能自己补的自己补。</p>
+          <div class="rule rv" style="--d:.26s"></div>
+          <p class="foot-note rv" style="--d:.32s">实在拿不准，就停下来等人接手，不硬着头皮往下点。</p>
+        </div>
+        <div class="safety">
+          <div class="s rv" style="--d:.22s">
+            <h4>登录过期</h4>
+            <p>顶栏亮红标，能自动补的自己补；补不了就提醒你重新登。</p>
+          </div>
+          <div class="s rv" style="--d:.3s">
+            <h4>卡住了</h4>
+            <p>等太久就判作废，下一轮重新派，不一直挂在“正在跑”。</p>
+          </div>
+          <div class="s rv" style="--d:.38s">
+            <h4>重复跑</h4>
+            <p>干过的不再干；靠回执对账，避免同一篇发两次。</p>
+          </div>
+          <div class="s rv" style="--d:.46s">
+            <h4>版本太旧</h4>
+            <p>先不派活，提示你更新；更新完再接着跑。</p>
+          </div>
+          <div class="s rv" style="--d:.54s">
+            <h4>想停</h4>
+            <p>点“停这一趟”，手上这件做完就停，不半路扔下。</p>
+          </div>
+          <div class="s rv" style="--d:.62s">
+            <h4>拿不准</h4>
+            <p>停下来挂个提示，等人看一眼再动，不自作主张。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 -->
+    <section class="slide" aria-hidden="true">
+      <div class="split">
+        <div class="lead">
+          <div class="kicker rv" style="--d:.05s">钱和边界</div>
+          <h1 class="rv" style="--d:.12s">钱和边界，<br>先讲清楚。</h1>
+          <p class="sub rv" style="--d:.2s">花多少钱、哪些不做，先说在前头。AI 用量、图钱和文字钱分开记账；它是个持续干活的工具，不是保证爆款的机器。</p>
+          <div class="rule rv" style="--d:.26s"></div>
+        </div>
+        <div class="two-col">
+          <div class="panel rv" style="--d:.24s">
+            <div class="cap">钱</div>
+            <ul>
+              <li><b>用量看得见：</b>AI 文字、AI 图分开记账，用多少一目了然。</li>
+              <li><b>一篇几毛：</b>一篇图文的主要花费在图上，大约几毛钱。</li>
+              <li><b>按套餐开：</b>能做什么按套餐来，用量另外记账。</li>
+            </ul>
+          </div>
+          <div class="panel no rv" style="--d:.36s">
+            <div class="cap">不做</div>
+            <ul>
+              <li><b>不替你登录：</b>不碰你的密码，登录还是你自己来。</li>
+              <li><b>不刷量：</b>不买粉、不刷赞，只做真实的动作。</li>
+              <li><b>不保证爆款：</b>保证按你的口径持续干，结果看内容本身。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bottom">
+    <div class="dots" id="dots" role="tablist" aria-label="翻屏"></div>
+    <div class="note">示意页 · 界面部分为示意图，真实样子以系统为准</div>
+    <div class="nav">
+      <span class="hint">← → 或空格翻屏</span>
+      <button class="next" id="nextBtn" type="button">下一屏 <span aria-hidden="true">→</span></button>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var dotsBox = document.getElementById('dots');
+  var now = document.getElementById('pageNow');
+  var all = document.getElementById('pageAll');
+  var nextBtn = document.getElementById('nextBtn');
+  var stage = document.getElementById('stage');
+  var idx = 0;
+
+  all.textContent = String(slides.length).padStart(2,'0');
+
+  slides.forEach(function(s, i){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-label','第 ' + (i+1) + ' 屏');
+    b.addEventListener('click', function(){ go(i); });
+    dotsBox.appendChild(b);
+
+    s.addEventListener('click', function(e){
+      if (e.target.closest('button, a, input, select, textarea')) return;
+      if (i === idx) go(idx + 1);
+    });
+  });
+  var dots = Array.prototype.slice.call(dotsBox.children);
+
+  function paint(){
+    slides.forEach(function(s, i){
+      s.classList.toggle('active', i === idx);
+      s.setAttribute('aria-hidden', i === idx ? 'false' : 'true');
+    });
+    dots.forEach(function(d, i){
+      d.classList.toggle('on', i === idx);
+      d.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+    });
+    now.textContent = String(idx + 1).padStart(2,'0');
+    nextBtn.innerHTML = idx === slides.length - 1
+      ? '回到第一屏 <span aria-hidden="true">↺</span>'
+      : '下一屏 <span aria-hidden="true">→</span>';
+  }
+
+  function go(n){
+    if (n < 0) n = 0;
+    if (n > slides.length - 1) n = slides.length - 1;
+    if (n === idx) return;
+    idx = n;
+    paint();
+  }
+
+  function next(){ go(idx === slides.length - 1 ? 0 : idx + 1); }
+  function prev(){ go(idx === 0 ? slides.length - 1 : idx - 1); }
+
+  nextBtn.addEventListener('click', next);
+
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' || e.key === 'ArrowDown') {
+      e.preventDefault(); next();
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || e.key === 'ArrowUp') {
+      e.preventDefault(); prev();
+    } else if (e.key === 'Home') {
+      e.preventDefault(); go(0);
+    } else if (e.key === 'End') {
+      e.preventDefault(); go(slides.length - 1);
+    }
+  });
+
+  var sx = null, sy = null;
+  stage.addEventListener('touchstart', function(e){
+    if (!e.touches.length) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, {passive:true});
+  stage.addEventListener('touchend', function(e){
+    if (sx === null || !e.changedTouches.length) return;
+    var dx = e.changedTouches[0].clientX - sx;
+    var dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) next(); else prev();
+    }
+    sx = sy = null;
+  }, {passive:true});
+
+  var fromHash = parseInt((location.hash || '').replace('#',''), 10);
+  if (fromHash >= 1 && fromHash <= slides.length) idx = fromHash - 1;
+
+  paint();
+})();
+</script>
+</body>
+</html>

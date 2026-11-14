@@ -58,3 +58,13 @@ tmp/remote-cmd-proof/.profile-play/
 tmp/remote-cmd-proof/.profile-proof/
 .tmpcheck/
 资料/视频/AI雕兄口播稿/成片/
+
+# ── 本机存档清理（2026-11-15）：改前备份、编辑器碎屑、可再生大件不进仓库 ──
+*.bak
+*.bak-*
+*.orig
+*.lf
+*.strip
+vibe_images/
+web/download/_rollback/
+输出/体适能素材-*/

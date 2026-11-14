@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案例封面 · 6 版勾人写法（样例 11-13）</title>
+<style>
+  :root{
+    --ink:#1f2328; --ink2:#5b6470; --ink3:#8a929e;
+    --line:#e7e9ee; --brand:#e0554f; --brand-d:#b23b3b; --tint:#fdf2f2;
+    --bg:#f4f5f7;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 20px 64px;}
+  h1{font-size:20px;margin:0 0 4px;}
+  .sub{font-size:12.5px;color:var(--ink2);line-height:1.85;margin:0 0 18px;}
+  .sub b{color:var(--ink);}
+
+  /* 源稿 */
+  .src{background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:14px 18px;margin-bottom:16px;}
+  .src .lab{font-size:11.5px;font-weight:700;color:var(--brand-d);letter-spacing:.5px;margin-bottom:6px;}
+  .src p{margin:0;font-size:13px;line-height:1.95;color:#3a4149;}
+  .src .from{font-size:11px;color:var(--ink3);margin-top:8px;}
+
+  /* 工具条 */
+  .bar{display:flex;flex-wrap:wrap;gap:22px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 16px;margin-bottom:20px;}
+  .bar .grp{display:flex;align-items:center;gap:8px;}
+  .bar .lab{font-size:12px;font-weight:700;color:var(--ink2);}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:inherit;color:var(--ink2);}
+  .chip.on{border-color:var(--brand);background:var(--tint);color:var(--brand-d);font-weight:700;box-shadow:0 0 0 1px var(--brand);}
+
+  /* 封面网格 */
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 20px;}
+  @media (max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  @media (max-width:560px){.grid{grid-template-columns:1fr;}}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px;transition:box-shadow .18s,transform .18s;}
+  .card:hover{box-shadow:0 14px 34px rgba(15,23,42,.12);transform:translateY(-2px);}
+  .frame{position:relative;overflow:hidden;border-radius:9px;cursor:zoom-in;container-type:inline-size;background:#0d0f12;}
+  .ratio-34 .frame{aspect-ratio:3/4;}
+  .ratio-916 .frame{aspect-ratio:9/16;max-width:78%;margin:0 auto;}
+  .ph{position:absolute;inset:0;background-size:cover;background-position:center;transform:scale(1.02);}
+  .scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(0,0,0,0) 32%,rgba(0,0,0,.10) 58%,rgba(0,0,0,.62) 100%);}
+  .tt{position:absolute;left:0;right:0;}
+
+  /* 版式一：大字压中 */
+  .lay-big .tt{top:50%;transform:translateY(-46%);padding:0 8cqw;}
+  .lay-big .tt::before{content:"";position:absolute;left:-100cqw;right:-100cqw;top:50%;transform:translateY(-50%);height:calc(100% + 12cqw);background:rgba(9,12,16,.46);z-index:-1;}
+  .lay-big h3{margin:0;color:#fff;font-size:9.6cqw;line-height:1.28;font-weight:900;letter-spacing:.5px;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.4);}
+  .lay-big p{margin:2.6cqw 0 0;color:#fff;font-size:4.6cqw;line-height:1.5;text-align:center;font-weight:700;opacity:.96;}
+
+  /* 版式二：左上竖排 */
+  .lay-side .tt{top:5cqw;left:5cqw;right:auto;bottom:auto;padding:2.4cqw 2cqw;background:rgba(9,12,16,.44);border-radius:1.2cqw;}
+  .lay-side h3{margin:0;display:flex;flex-direction:row-reverse;gap:.5cqw;}
+  .lay-side h3 span{writing-mode:vertical-rl;text-orientation:upright;color:#fff;font-size:5.2cqw;line-height:1.3;font-weight:900;letter-spacing:.2cqw;text-shadow:0 1px 6px rgba(0,0,0,.45);}
+  .lay-side .vsub{position:absolute;left:5cqw;bottom:5cqw;max-width:78cqw;margin:0;color:#fff;font-size:3.8cqw;font-weight:700;line-height:1.5;background:rgba(9,12,16,.44);padding:1.6cqw 2.4cqw;border-radius:1cqw;}
+
+  /* 版式三：底部白条 */
+  .lay-band .tt{left:0;right:0;bottom:0;background:rgba(255,255,255,.96);padding:4.6cqw 5cqw 5cqw;}
+  .lay-band h3{margin:0;color:#14181f;font-size:8.2cqw;line-height:1.25;font-weight:900;}
+  .lay-band p{margin:1.8cqw 0 0;color:#4a515a;font-size:4.3cqw;line-height:1.45;font-weight:700;}
+  .lay-band .tt::after{content:"";display:block;width:10cqw;height:1.1cqw;background:var(--brand);border-radius:2px;margin-top:3cqw;}
+
+  .tag{position:absolute;right:3.4cqw;top:3.4cqw;background:rgba(9,12,16,.62);color:#fff;font-size:3.2cqw;padding:1cqw 2.4cqw;border-radius:999px;letter-spacing:.3px;}
+
+  .meta{padding:10px 4px 0;}
+  .meta b{display:block;font-size:12.8px;margin-bottom:2px;}
+  .meta span{display:block;font-size:11.5px;color:var(--ink2);line-height:1.65;}
+  .meta .cnt{color:var(--ink3);font-size:10.5px;margin-top:4px;}
+
+  /* 放大看 */
+  .modal{position:fixed;inset:0;background:rgba(12,15,20,.78);display:none;align-items:center;justify-content:center;padding:22px;z-index:50;}
+  .modal.on{display:flex;}
+  .modal .big{width:min(88vw,440px);}
+  .modal .big .frame{border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.5);}
+  .modal .info{margin-top:12px;color:#fff;font-size:12.5px;line-height:1.8;text-align:center;}
+  .modal .info b{font-size:14px;}
+  .modal .close{position:absolute;right:22px;top:16px;background:rgba(255,255,255,.14);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:18px;cursor:pointer;}
+
+  .foot{margin-top:26px;font-size:11.5px;color:var(--ink3);line-height:1.9;border-top:1px dashed var(--line);padding-top:14px;}
+  .foot b{color:var(--ink2);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>案例封面 · 6 版勾人写法</h1>
+  <p class="sub">用体适能号那篇真稿试的：<b>主标题＋副标题都是真字</b>，底是素材库的真照片。每版换一种「让人想点」的套路，先看哪版对味，再定往系统里做哪几版。文字都卡在现在的线上：<b>主标题 ≤14 字、副标题 ≤18 字</b>，超了系统会截断。</p>
+
+  <div class="src">
+    <div class="lab">这篇的正文（封面字都从这一段里长出来）</div>
+    <p>大家好，我是老周，在光谷带儿童体能八年了，这就是我们的场馆。今天这节课练平衡木、跨栏和跳软箱。小宇一上平衡台就往下看，走两步就回头找我，我先让他扶着，第三趟他自己走了两步；软箱那边果果蹲着看了半天，我蹲下来指了个落点，她自己蹦了上去。附近的朋友来看看，体能馆在光谷。</p>
+    <div class="from">来源：体适能演示号 · 材料包「干活的事 / 场馆现场 / 我本人」</div>
+  </div>
+
+  <div class="bar">
+    <div class="grp"><span class="lab">版式</span>
+      <button class="chip on" data-lay="big">大字压中</button>
+      <button class="chip" data-lay="side">左上竖排</button>
+      <button class="chip" data-lay="band">底部白条</button>
+    </div>
+    <div class="grp"><span class="lab">画幅</span>
+      <button class="chip on" data-ratio="34">3:4 · 发笔记封面</button>
+      <button class="chip" data-ratio="916">9:16 · 片头封面卡</button>
+    </div>
+  </div>
+
+  <div class="grid ratio-34" id="grid"></div>
+
+  <div class="foot">
+    <b>说明：</b>「大字压中」＝现在系统在用的那张卡；「左上竖排」「底部白条」是照热门封面常出现的两种排法。<br>
+    <b>下一版：</b>你圈定 2～3 种套路，我就把它们做进「做封面 / 片头卡」，以后 AI 按套路出标题和副标题，不用每次手改。
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <button class="close" id="mclose">✕</button>
+  <div>
+    <div class="big" id="mframe"></div>
+    <div class="info" id="minfo"></div>
+  </div>
+</div>
+
+<script>
+const IMG = '../输出/体适能素材-1109/图片_图文备用/';
+const COVERS = [
+  {
+    tag: '痛点问句',
+    name: '① 痛点问句',
+    why: '家长刷到先对号入座：我家也这样 → 想点进来看怎么办',
+    title: '孩子一站平衡木就往回缩？',
+    sub: '不是胆小，是这一步没走对',
+    img: '干活的事_01_扶单脚站.jpg',
+  },
+  {
+    tag: '反差悬念',
+    name: '② 反差悬念',
+    why: '先甩结果不给过程，想看他到底怎么做到的',
+    title: '上周还不敢跳，今天自己上去了',
+    sub: '我全程站在旁边没伸手',
+    img: '干活的事_04_孩子跳软箱.jpg',
+  },
+  {
+    tag: '数字清单',
+    name: '③ 数字清单',
+    why: '承诺一份能带走的干货，收藏率最高的那种',
+    title: '报体能班前，先看这3件事',
+    sub: '教练不会主动跟你讲',
+    img: '我本人_01_正面.jpg',
+  },
+  {
+    tag: '家长原话',
+    name: '④ 家长原话',
+    why: '一句真话顶十句广告，像从评论区抄来的',
+    title: '“他在家连沙发都不敢跳”',
+    sub: '今天他自己站上了平衡台',
+    img: '干活的事_02_蹲下讲动作.jpg',
+  },
+  {
+    tag: '结果倒叙',
+    name: '⑤ 结果倒叙',
+    why: '反常识的结论先上，别人才肯停下来看第二眼',
+    title: '这节课我一次没扶',
+    sub: '她自己走完了平衡木',
+    img: '我本人_02_侧面摆平衡木.jpg',
+  },
+  {
+    tag: '反常识误区',
+    name: '⑥ 反常识误区',
+    why: '跟大多数人的做法相反，容易引发评论和转发',
+    title: '体能课不是越早上量越好',
+    sub: '先把这三个动作走对',
+    img: '场馆现场_02_器械.jpg',
+  },
+];
+
+let lay = 'big';
+let ratio = '34';
+/* 地址后加 #lay=side&ratio=916 可直接看某一种排法，方便截图对版 */
+(function(){
+  const m = String(location.hash || '').replace(/^#/, '').split('&');
+  m.forEach(function(kv){
+    const p = kv.split('=');
+    if (p[0] === 'lay' && ['big','side','band'].includes(p[1])) lay = p[1];
+    if (p[0] === 'ratio' && ['34','916'].includes(p[1])) ratio = p[1];
+  });
+})();
+
+const grid = document.getElementById('grid');
+/* 竖排：一行最多 9 个字，超了往左再起一列（第 2 列排在第 1 列左边，读起来才顺） */
+function vcols(s){
+  const out = [];
+  let rest = String(s);
+  while (rest.length > 9){
+    let cut = -1;
+    for (let i = 6; i <= 11 && i < rest.length; i++){
+      if (/[，。！？；、]/.test(rest[i - 1])) { cut = i; break; }
+    }
+    if (cut < 0) cut = 9;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+function frameHTML(c){
+  const tt = lay === 'side'
+    ? '<div class="tt"><h3>' + vcols(c.title).map(function(x){ return '<span>' + x + '</span>'; }).join('') + '</h3></div><p class="vsub">' + c.sub + '</p>'
+    : '<div class="tt"><h3>' + c.title + '</h3><p>' + c.sub + '</p></div>';
+  return '<div class="frame lay-' + lay + '">' +
+    '<div class="ph" style="background-image:url(\'' + IMG + encodeURIComponent(c.img) + '\')"></div>' +
+    '<div class="scrim"></div>' +
+    '<span class="tag">' + c.tag + '</span>' + tt +
+    '</div>';
+}
+function render(){
+  grid.className = 'grid ratio-' + ratio;
+  grid.innerHTML = COVERS.map(function(c, i){
+    return '<article class="card" data-i="' + i + '">' + frameHTML(c) +
+      '<div class="meta"><b>' + c.name + '</b><span>' + c.why + '</span>' +
+      '<div class="cnt">主 ' + c.title.length + ' / 14 字 · 副 ' + c.sub.length + ' / 18 字</div></div></article>';
+  }).join('');
+}
+render();
+document.querySelectorAll('[data-lay]').forEach(function(x){ x.classList.toggle('on', x.dataset.lay === lay); });
+document.querySelectorAll('[data-ratio]').forEach(function(x){ x.classList.toggle('on', x.dataset.ratio === ratio); });
+
+document.querySelectorAll('[data-lay]').forEach(function(b){
+  b.addEventListener('click', function(){
+    lay = b.dataset.lay;
+    document.querySelectorAll('[data-lay]').forEach(function(x){ x.classList.toggle('on', x === b); });
+    render(); updateModal();
+  });
+});
+document.querySelectorAll('[data-ratio]').forEach(function(b){
+  b.addEventListener('click', function(){
+    ratio = b.dataset.ratio;
+    document.querySelectorAll('[data-ratio]').forEach(function(x){ x.classList.toggle('on', x === b); });
+    render(); updateModal();
+  });
+});
+
+/* 放大看 */
+let cur = -1;
+const modal = document.getElementById('modal');
+const mframe = document.getElementById('mframe');
+const minfo = document.getElementById('minfo');
+grid.addEventListener('click', function(e){
+  const card = e.target.closest('.card');
+  if (!card) return;
+  cur = Number(card.dataset.i);
+  updateModal();
+  modal.classList.add('on');
+});
+function updateModal(){
+  if (cur < 0) return;
+  const c = COVERS[cur];
+  mframe.className = 'big ratio-' + ratio;
+  mframe.innerHTML = frameHTML(c);
+  minfo.innerHTML = '<b>' + c.name + '</b><br>' + c.why + '<br>主 ' + c.title.length + ' / 14 字 · 副 ' + c.sub.length + ' / 18 字';
+}
+document.getElementById('mclose').addEventListener('click', function(){ modal.classList.remove('on'); cur = -1; });
+modal.addEventListener('click', function(e){ if (e.target === modal) { modal.classList.remove('on'); cur = -1; } });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { modal.classList.remove('on'); cur = -1; } });
+</script>
+</body>
+</html>

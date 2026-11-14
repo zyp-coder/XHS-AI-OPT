@@ -546,7 +546,7 @@ window.AutoWaterApp = (function () {
             ' title="' + (note.watered ? '该笔记已灌水' : '打开笔记并在右侧加载评论') + '">' +
             (note.watered ? '✅ 已灌水' : '🔗 打开') +
           '</button>' +
-          '<button class="btn btn-sm btn-del-note" title="从这份搜索结果里删掉这一篇（只动列表：笔记池、灌水记录都不动）">🗑</button>' +
+          '<button class="btn btn-sm btn-del-note" title="从这份搜索结果里删掉这一篇（只动列表：复盘、灌水记录都不动）">🗑</button>' +
         '</div>';
 
       // 🔗 打开笔记按钮

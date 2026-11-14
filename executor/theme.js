@@ -4,8 +4,7 @@
  * 怎么工作：
  *   ① ui.css 里的 --c-brand 一组只是「theme.js 没来得及上色时的兜底」；这里按「当前主题」把同一批变量写到 <html> 的内联样式上。
  *      内联样式优先级最高 ⇒ 任何页面都不用改样式表就能换色，样式表里也不该再出现写死的品牌 hex。
- *   ② 主题值存在 chrome.storage.local 的 ui_theme（在 lib/tenant.js 的 TENANT_SCOPED_KEYS 里：
- *      跟着产品/租户切换，也进加密备份——将来抖音那条线切一套预设就是换个租户）。
+ *   ② 主题值存在 chrome.storage.local 的 ui_theme（本机保存，在设置页「界面主题」里改）。
  *   ③ 同一份值再往 localStorage 镜像一份：那边读是同步的，首帧就能上正确颜色，不然会先闪一下默认黑。
  *   ④ 监听 storage.onChanged：在设置页换了色，已经开着的弹窗 / 字效编辑器 / 内嵌 iframe 立刻跟着变，不用重开。
  *

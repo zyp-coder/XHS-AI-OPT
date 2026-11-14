@@ -887,7 +887,8 @@ def run():
     print('Artifacts:', out, flush=True)
     errors = []
     with sync_playwright() as p:
-        context = p.chromium.launch_persistent_context(str(out / 'profile'), channel='msedge', headless=False, accept_downloads=True, viewport={'width': 1180, 'height': 1000}, args=[f'--disable-extensions-except={ROOT / "extension"}', f'--load-extension={ROOT / "extension"}'])
+        # 默认弹真窗口（要看得到机器人点的页）；带 --headless 就不占桌面，CI 式自测用这条
+        context = p.chromium.launch_persistent_context(str(out / 'profile'), channel='msedge', headless=('--headless' in sys.argv), accept_downloads=True, viewport={'width': 1180, 'height': 1000}, args=[f'--disable-extensions-except={ROOT / "extension"}', f'--load-extension={ROOT / "extension"}'])
         try:
             worker = context.service_workers[0] if context.service_workers else context.wait_for_event('serviceworker')
             eid = worker.url.split('/')[2]
@@ -2041,7 +2042,7 @@ def run():
             expect(page.locator('#npWizBody')).to_contain_text('共 %d 条' % len(kb_rows))
             expect(page.locator('#npWizBody')).to_contain_text('1~3 条，讲透不贪多')
             expect(page.locator('#npWizBody')).to_contain_text('未点选素材测试条')
-            assert page.locator('#npWizBody details.fdet').count() == 0, '产品卖点折叠区已撤——出稿时 AI 自动挑 1~2 个带进正文'
+            assert page.locator('#npWizBody details.fdet').count() == 0, '产品卖点折叠区已撤'
             assert page.locator('#npWizBody .np-spk').count() == 0, 'K 线挑知识页不再摆卖点勾选'
             kb_wrap_style = page.evaluate('''() => {
                 const cb = document.querySelector('#npWizBody .np-kbk');
@@ -2050,7 +2051,7 @@ def run():
                 return el ? (el.getAttribute('style') || '') : null;
             }''')
             assert kb_wrap_style is not None and 'max-height' not in kb_wrap_style, '挑知识清单放开：不该再套滚动框：%s' % kb_wrap_style
-            check(page, '知识线 ①＝「挑知识」当主角：抬头📚这篇讲哪条知识报「共 N 条」、清单放开不套滚动；产品卖点折叠区已撤（出稿时 AI 从卖点里自动挑 1~2 个带进正文）')
+            check(page, '知识线 ①＝「挑知识」当主角：抬头📚这篇讲哪条知识报「共 N 条」、清单放开不套滚动；产品卖点折叠区已撤')
             # 挑一条知识：勾它即记进本次选择、「下一步」当场放行——点下去直接出稿（二十九改撤了「定话题」站），
             # 「上一步」4 回 0 回挑知识站；✕ 拿掉重新禁上、再挑回来
             # 三十六改（老板 2026-10-10 拍板）：清单按 8 类收成堆——进门全收着，点开哪类看哪类
@@ -2072,12 +2073,14 @@ def run():
             expect(page.locator('#npWizBody')).to_contain_text('改稿', timeout=25000)   # 撤站后：挑了知识直接出稿（站名已不带 ①~⑨）
             assert page.evaluate('() => _npWiz.step') == 4, '挑完知识 → 直接到 ⑤ 改稿（「定话题」站已撤）'
             page.wait_for_function('() => _npWiz && _npWiz.draft && _npWiz.draft.content', timeout=25000)   # 等成稿落地（按钮复位才点得动「上一步」）
-            # ③ K 线撤了挑卖点（老板 2026-10-10 拍板）：出稿请求把全部候选交给 AI 自己挑 1~2 个轻带——
-            #    提示词 user 里带【候选卖点】段（含卖点库的「先试再选」）；界面上不再摆勾选（上一条 check 已验）
+            # ③ K 线出稿请求不再带卖点/产品（11-05 改）：只保留「正文只讲内容本身、结尾不引导」这类规矩
             _hit3 = [r for r in STATE['requests']
-                     if any('【候选卖点（挑 1~2 个最贴这篇的自然轻带；都不合适就不带）】' in (m.get('content') or '')
+                     if any('【知识库参考】' in (m.get('content') or '')
                             for m in r.get('messages', []))]
-            assert _hit3 and '先试再选' in json.dumps(_hit3[-1], ensure_ascii=False), 'K 线出稿请求该把卖点候选交给 AI（含卖点库的「先试再选」）'
+            assert _hit3, 'K 线出稿请求该带上【知识库参考】'
+            _sys3 = _hit3[-1]['messages'][0]['content']
+            assert '候选卖点' not in json.dumps(_hit3[-1], ensure_ascii=False), '正文提示词不再把卖点候选交进来'
+            assert '讲知识就只讲知识' in _sys3 and '结尾不要引导' in _sys3, '正文只讲内容本身、结尾不引导'
             page.locator('.np-wiz-prev').click()   # k 线「上一步」＝4 回 0（不是 step-- 落到不存在的 1 站）
             expect(page.locator('#npWizBody')).to_contain_text('📚 这篇讲哪条知识', timeout=10000)
             assert page.evaluate('() => _npWiz.step') == 0
@@ -2357,7 +2360,7 @@ def run():
             items2b = ((doc0.get('shots') or {}).get('items')) or []
             assert nd2b and nd2b['status'] == '草稿' and len(items2b) == 3, (nd2b or {}).get('imgDocs')
             check(page, '引流行·🖼 图文卡走通：同一套 18 台挑稿 → 挑一篇 → 改稿 → 「🖋 拆分镜，标成「代发」」＝不切页、原地进写稿 ⑤「🖋 分镜确认」（进门自动切出一版 3 屏、整组提示词一条＋三张空格＋封面格，落档 imgDocs；断句站已去掉）')
-            # 🚶 老路放行：六卡之前的老笔记（dir='old'）点开＝原六步向导，一切照旧
+            # 🚶 老路放行：六卡之前的老笔记（dir='old'）点开＝同一套向导（① 卖点已藏，条上从 ② 人群起）
             worker.evaluate('''async (data) => {
                 const d = await chrome.storage.local.get("np_notes");
                 const list = (d.np_notes || []);
@@ -2370,13 +2373,14 @@ def run():
             expect(row_old.locator('.npar-next')).to_have_text('✏️ 编辑')
             row_old.locator('.npar-next').click()
             expect(page.locator('#npWizBody')).to_be_visible(timeout=15000)
-            expect(page.locator('#npWizBody .np-spk').first).to_be_visible(timeout=15000)   # ① 的卖点拉回来（顺带把这一发等完，后面计数不受它干扰）
+            page.wait_for_function('() => _npWiz && _npWiz.step === 1', timeout=15000)   # ① 卖点站已藏：点开直接落到 ② 人群
             # ④ 挑稿（四十五改）＝先用「🔀 内容类型（五条线）」换线，进页自动把这条线底下的几种写法各写一篇，点中哪篇挑哪篇；
-            #   📐 篇幅配比与 🖋 字数的账号默认挂在 ③ 挑稿页「📄 内容基调」那几张卡上，这里只剩 🎚 广告占比 / 🖋 字数两个「就改这一条」的旋钮
+            #   🖋 字数的账号默认挂在 ③ 挑稿页「📄 内容基调」那几张卡上，这里只剩 🖋 字数一个「就改这一条」的旋钮
             stepbar = page.locator('#npSteps').inner_text()
-            for lab in ('卖点', '人群', '话题', '挑稿', '改稿', '发稿'):
-                assert lab in stepbar, f'六步条缺「{lab}」：{stepbar}'
-            check(page, '🚶 老路篇（六卡之前的老笔记）照旧放行：点开＝原六步向导（卖点/人群/话题/挑稿/改稿/发稿），不动新流程')
+            for lab in ('人群', '话题', '挑稿', '改稿', '发稿'):
+                assert lab in stepbar, f'五步条缺「{lab}」：{stepbar}'
+            assert '卖点' not in stepbar, '① 卖点站已藏，步骤条不该再有它：%s' % stepbar
+            check(page, '🚶 老路篇（六卡之前的老笔记）照旧放行：点开＝五步向导（人群/话题/挑稿/改稿/发稿）；① 卖点站已藏（点开直接落到 ② 人群）')
             # 底子：③ 里 AI 按题判的那条线（情绪线），没有排产项；先清干净，进 ④ 才是确定行为
             var_before = len(STATE['requests'])   # ★ 先记基线：这一渲染就会自动烧那发 AI
             page.evaluate('''() => { _npWiz.step = 3; _npWiz.planItem = null; _npWiz.write = null;
@@ -2397,7 +2401,7 @@ def run():
             for _kn in ('不敢承认的情绪', '处境对号入座', '替你说出口', '生活切片', '一句能被转发的话'):
                 assert page.locator('#npWizBody .npPhone', has_text=_kn).count() == 1, f'每种写法各出一篇：{_kn}'
             expect(page.locator('#npWizBody')).to_contain_text('● 情绪')   # 当前那条线点亮（AI 按题判的那条）
-            expect(page.locator('#npWizBody')).to_contain_text('配比 90/10')   # 这条线没被账号默认单独定过 → 按话术档「轻带一句」切 90/10
+            assert '配比 ' not in page.locator('#npWizBody').inner_text(), '配比/广告占比已随卖点撤出 ④'
             expect(page.locator('#npWizBody')).to_contain_text('字数 300-500 字')  # 情绪线建议短档（③ 内容基调那张表里没改过它）
             assert page.locator('#npWizBody .npWriteRestore').count() == 0, '跟底子一致＝没换过，不给「回默认」'
             assert '调子' not in page.locator('#npWizBody').inner_text(), '调子已退市：④ 通篇不该再出现「调子」'
@@ -2415,45 +2419,39 @@ def run():
             assert '必须走过的节拍' in var_sys, '这批也要带上这条线的节拍'
             assert '第一优先级：正文**怎么讲**按这一类' in var_sys, '怎么讲、占多少字都由这一类（这种写法）说话'
             assert '调子' not in var_sys, '批量提示词里不该再有调子口径：' + var_sys[:300]
-            assert '篇幅配比（按整篇正文字数算）' in var_sys, '📐 配比要钉进这一批'
+            assert '篇幅配比（按整篇正文字数算）' not in var_sys, '正文提示词已撤配比（11-05：正文不带引导目的）'
             assert '只有写法在变' in var_sys and '每篇都要能独立发出去' in var_sys, var_sys[:800]
             assert '每篇字数控制在 300-500' in var_sys, '字数档跟着这条线／这种写法走'
             assert '按这档的中值收口' in var_sys, '分批之后要写明别每篇顶上限（否则一批写不动、被截断）'
-            assert '卖货话术比例＝轻带一句' in var_sys, '话术比例跟账号默认（③ 内容基调那一档）'
+            assert '卖货话术比例' not in var_sys, '话术比例已从正文提示词撤出'
             assert '"variants"' in var_sys, '输出契约：一次回一批'
             assert '【本次选题】先别急着发笔记' in var_user, var_user[:400]
             assert '【本条线底下的写法：一种一篇】' in var_user and 'kind=hidden' in var_user and 'kind=quote' in var_user, var_user[:600]
             expect(page.locator('#npWizBody')).to_contain_text('样稿·替你说出口')   # 卡片副标＝这篇的标题（一种写法一篇）
-            check(page, '📄 发笔记 ④ 挑稿：🔀 内容类型五条线都能切 + 页脚常驻「🔀 重写这批」；进页自动把这条线底下的几种写法各出一篇（并排摆成几台手机）（短档 5 篇一批、长档 2 篇一批；提示词钉死「同题＋只有写法在变＋线节拍＋📐 配比＋🖋 字数＋按中值收口」，调子已退市）')
-            # 🎚 这一条：一行摘要 + 折起来的「就改这一条」（📐 配比在这里只读预览，改它要去 ③ 挑稿页「📄 内容基调」那几张卡）
-            assert page.locator('#npWizBody .npStyleTalk').count() == 0 and page.locator('#npWizBody .npStyleWords').count() == 0, '旋钮折着呢：没展开不该铺出话术档/字数档'
+            check(page, '📄 发笔记 ④ 挑稿：🔀 内容类型五条线都能切 + 页脚常驻「🔀 重写这批」；进页自动把这条线底下的几种写法各出一篇（并排摆成几台手机）（短档 5 篇一批、长档 2 篇一批；提示词钉死「同题＋只有写法在变＋线节拍＋🖋 字数＋按中值收口」，配比/话术已撤，调子已退市）')
+            # 🖋 这一条：一行摘要 + 折起来的「就改这一条」（只剩字数一个旋钮；账号默认去 ③ 挑稿页「📄 内容基调」改）
+            assert page.locator('#npWizBody .npStyleTalk').count() == 0 and page.locator('#npWizBody .npStyleWords').count() == 0, '旋钮折着呢：没展开不该铺出字数档'
             expect(page.locator('#npWizBody')).to_contain_text('🎚 这一条')
-            expect(page.locator('#npWizBody')).to_contain_text('配比 90/10 · 广告占比 轻带一句 · 字数 300-500 字')
+            expect(page.locator('#npWizBody')).to_contain_text('字数 300-500 字')
             assert page.locator('#npWizBody .qhelp[data-tip*="账号默认在 ③ 挑稿页「📄 内容基调」"]').count() == 1, '那句指路收在问号气泡里，不铺成长句'
             page.locator('#npWizBody .npStyleToggle').click()
             expect(page.locator('#npWizBody .npStyleToggle')).to_contain_text('收起', timeout=10000)
-            assert page.locator('#npWizBody .npStyleTalk').count() == 4, '展开后四档卖货话术比例都在'
+            assert page.locator('#npWizBody .npStyleTalk').count() == 0, '卖货话术旋钮已随卖点撤掉'
             assert page.locator('#npWizBody .npStyleWords').count() == 3, '展开后三档字数都在'
-            expect(page.locator('#npWizBody')).to_contain_text('📐 篇幅配比')          # 只读预览条（跟着话术比例与字数重切）
-            expect(page.locator('#npWizBody')).to_contain_text('（铺垫 / 广告 各占多少字，账号默认在 ③ 挑稿页「📄 内容基调」）')
-            expect(page.locator('#npWizBody')).to_contain_text('当前：轻带一句（约占正文 1 成）（跟账号阶段建议的「轻带一句」）')
+            assert '📐' not in page.locator('#npWizBody').inner_text(), '📐 篇幅配比旋钮已撤'
             expect(page.locator('#npWizBody')).to_contain_text('当前：短（300-500 字）（跟这条线／写法建议的）')
             assert page.locator('#npWizBody .npStyleRestore').count() == 0, '没改过就不该有「回到跟账号默认」'
             assert page.locator('#npWizBody .npStylePickRaw, #npWizBody .npStyleSub, #npWizBody .npStyleRatio').count() == 0, '调子卡／主副调子／混合比例整套控件已退市'
-            # 改这一条的话术比例与字数：只影响这一条（账号默认不动），且只提示重写，不自动再烧一发
-            page.locator('#npWizBody .npStyleTalk[data-talk="none"]').click()
-            assert page.evaluate('() => _npWiz.noteStyle.sellTalk') == 'none'
-            assert worker.evaluate('async () => (((await Storage.getConfig()).noteStyle || {}).sellTalk)') in (None, 'light'), '④ 里改话术比例不许写账号默认（新三签 UI 不再单独存 sellTalk，缺省即轻带一句）'
+            # 改这一条的字数：只影响这一条（账号默认不动），且只提示重写，不自动再烧一发
             page.locator('#npWizBody .npStyleWords[data-words="long"]').click()
             assert page.evaluate('() => _npWiz.noteStyle.words') == 'long'
             assert worker.evaluate('async () => !((await Storage.getConfig()).noteStyle || {}).words') is True, '④ 里改字数不许写账号默认（账号字数挂在 ③ 内容基调那张表的这条线／这个写法上）'
-            expect(page.locator('#npWizBody')).to_contain_text('配比 100/0')      # 「不提产品」把广告段归 0，整篇全给铺垫
             expect(page.locator('#npWizBody')).to_contain_text('（这条改过）')
-            expect(page.locator('#npWizBody')).to_contain_text('↺ 这两个回到跟账号默认')
-            expect(page.locator('#npWizBody')).to_contain_text('⚠️ 这批还是按「配比 90/10 · 话术 轻带一句 · 字数 short」写的')
-            assert len(STATE['requests']) == var_before + 1, '话术比例/字数改了只提示，不许自动重烧这批'
+            expect(page.locator('#npWizBody')).to_contain_text('↺ 字数回到跟账号默认')
+            expect(page.locator('#npWizBody')).to_contain_text('⚠️ 这批还是按「字数 short」写的')
+            assert len(STATE['requests']) == var_before + 1, '字数改了只提示，不许自动重烧这批'
             assert page.locator('#npWizBody .npVarPick').count() == 5, '没点重写就还是原来那五篇（样稿留着，钱不乱花）'
-            check(page, '📄 ④「就改这一条」＝🎚 广告占比 + 🖋 字数（📐 配比只读预览）：改了只标「这批还是按旧口径写的」，不自动重烧、也不写账号默认')
+            check(page, '📄 ④「就改这一条」＝只剩 🖋 字数：改了只标「这批还是按旧口径写的」，不自动重烧、也不写账号默认；配比/广告占比已随卖点撤掉')
             # 真按新口径重出：字数已换长档 → 2 篇一批，情绪线 5 种写法＝3 批
             page.locator('.np-wiz-again').click()
             page.wait_for_function('() => _npVariantsBusy === true', timeout=5000)
@@ -2461,15 +2459,15 @@ def run():
             _vreq = [r for r in STATE['requests'][var_before:] if '同题写一批' in r['messages'][0]['content']]
             assert len(_vreq) == 4, ('进页 1 批（短档 5 篇）+ 重烧 3 批（长档 2 篇一批），实际 %d 批：%s'
                 % (len(_vreq), [re.findall(r'kind=([a-z]+)', r['messages'][1]['content']) for r in _vreq]))
-            assert '卖货话术比例＝不提产品' in STATE['requests'][-1]['messages'][0]['content'], '重烧要按刚改的话术比例'
+            assert '卖货话术比例' not in STATE['requests'][-1]['messages'][0]['content'], '重烧的正文提示词也不带话术比例'
             assert '每篇字数控制在 800-1500' in STATE['requests'][-1]['messages'][0]['content'], '重烧要按刚改的字数档'
             assert '这批还是按「' not in page.locator('#npWizBody').inner_text(), '重烧后这批就是新的了，提示该消失'
-            # ↺ 这两个回到跟账号默认：清空这一条的两个旋钮，账号默认仍不动，也不自动重烧
+            # ↺ 字数回到跟账号默认：清空这一条的旋钮，账号默认仍不动，也不自动重烧
             page.locator('#npWizBody .npStyleRestore').click()
-            assert page.evaluate('() => JSON.stringify(_npWiz.noteStyle)') == '{}', '回默认＝这条不再自己定话术/字数'
-            assert worker.evaluate('async () => (((await Storage.getConfig()).noteStyle || {}).sellTalk)') in (None, 'light'), '↺ 回默认也不许写账号默认（缺省即轻带一句）'
-            expect(page.locator('#npWizBody')).to_contain_text('配比 90/10 · 广告占比 轻带一句 · 字数 300-500 字')
-            expect(page.locator('#npWizBody')).to_contain_text('⚠️ 这批还是按「配比 100/0 · 话术 不提产品 · 字数 long」写的')
+            assert page.evaluate('() => JSON.stringify(_npWiz.noteStyle)') == '{}', '回默认＝这条不再自己定字数'
+            assert worker.evaluate('async () => (((await Storage.getConfig()).noteStyle || {}).sellTalk)') in (None, 'light'), '↺ 回默认也不许写账号默认'
+            expect(page.locator('#npWizBody')).to_contain_text('字数 300-500 字')
+            expect(page.locator('#npWizBody')).to_contain_text('⚠️ 这批还是按「字数 long」写的')
             assert len(STATE['requests']) == var_before + 4, '↺ 回默认也不自动重烧这批'
             # 换一条线＝上一批作废重出（别的线的写法不能混进来）
             page.locator('#npWizBody .npWriteType[data-type="meme"]').click()
@@ -2500,8 +2498,9 @@ def run():
             assert bool(page.evaluate('() => !!_npWiz.arId')), '挑中即当场进档案（草稿），关掉弹窗不丢'
             stepbar5 = page.locator('#npWizBody').inner_text()
             assert '情绪 · 处境对号入座（这条换过）' in stepbar5, stepbar5[:400]
-            assert '📐 90/10' in stepbar5 and '广告占比 轻带一句' in stepbar5 and '300-500' in stepbar5, stepbar5[:400]
-            assert '占比／字数这条改过' not in stepbar5, '两个旋钮已 ↺ 回账号默认，⑤ 那行不该再标改过'
+            assert '🖋 字数 300-500 字' in stepbar5, stepbar5[:400]
+            assert '📐' not in stepbar5 and '广告占比' not in stepbar5, '⑤ 那行不再报配比/广告占比'
+            assert '字数这条改过' not in stepbar5, '字数旋钮已 ↺ 回账号默认，⑤ 那行不该再标改过'
             assert '✏️ 换内容类型和写法' in stepbar5, '⑤ 要给一点就回 ④ 的入口'
             assert '调子' not in stepbar5, '⑤ 那行不再有调子口径'
             # ⑤ 默认「逐句」摆（点某一句→只改那一句），切「✍️ 全文手改」才出 textarea
@@ -2511,7 +2510,7 @@ def run():
             assert page.locator('#npResult').input_value().startswith('【处境对号入座】')
             page.locator('#npWizBody .np-draft-mode').click()   # 回逐句，后面用例仍按默认那面看
             expect(page.locator('#npTags span')).to_have_count(2)
-            check(page, '📄 ④ 折叠的「就改这一条」＝🎚 话术比例/🖋 字数（改了指望「🔀 重写这批」，不自动烧 AI、也不写账号默认；↺ 那两个旋钮能一键跟回账号默认）；🔀 换内容类型＝作废重出一批；点中一篇＝定死线×写法并带稿进 ⑤（不重新生成）；⑤ 那行标出本条线·写法/📐 配比/话术/字数')
+            check(page, '📄 ④ 折叠的「就改这一条」＝只剩 🖋 字数（改了指望「🔀 重写这批」，不自动烧 AI、也不写账号默认；↺ 能一键跟回账号默认）；🔀 换内容类型＝作废重出一批；点中一篇＝定死线×写法并带稿进 ⑤（不重新生成）；⑤ 那行标出本条线·写法/字数')
             # ④ 的前进路只有一条：点中哪台就走哪篇（「先不挑 · 让 AI 写一篇」已撤）
             page.evaluate('''() => { _npWiz.step = 3; return npWizRender(document.getElementById('notePublishContent')); }''')
             expect(page.locator('#npWizBody')).to_contain_text('④ 挑稿', timeout=10000)
@@ -2531,13 +2530,15 @@ def run():
             assert len(STATE['requests']) == reqs_noline, '没定线这一页不能自己打 AI'
             check(page, '④ 没底子（没线）时不烧 AI、只让挑一条线；定了线后每台样稿都带「就用这篇 →」＝没有死路（「先不挑 · 让 AI 写一篇」已撤）')
             page.screenshot(path=str(out / 'notepublish-style-step.png'), full_page=True)
-            # 回到 ①（后面还要在 ① 的素材清单上点勾）
-            page.evaluate('''() => { _npWiz.step = 0; return npWizRender(document.getElementById('notePublishContent')); }''')
-            # 老路篇（dir='old'）的 ① 是老式一屏「卖点 + 素材清单」，没有知识线那三个签——清单直接摆着；
-            # 知识篇（dir='k'）才默认落「📚 按规划发」，要先切「🗂 自己选」
-            if page.evaluate('() => _npWiz && _npWiz.dir') == 'k':
-                kb_show_list(page)
-            expect(page.locator('#npWizBody .np-kbk')).to_have_count(len(kb_rows), timeout=10000)   # ① 清单摆出来（三十六改：按类收着，只认数不认可见）
+            # ① 卖点站已藏：老路篇点开直接落到 ②；知识篇的 ① 照旧（清单收在「🗂 自己选」）
+            # 后面要在知识清单上点勾，这里新开一篇知识图文来走 ①
+            page.locator('#tabNotePublish').click()
+            page.locator('.npar-new').click()
+            expect(page.locator('#dirModal.open')).to_be_visible()
+            page.locator('#dirBox [data-direff="k|图文"]').click()
+            expect(page.locator('#npWizBody')).to_be_visible(timeout=15000)
+            kb_show_list(page)
+            expect(page.locator('#npWizBody .np-kbk')).to_have_count(len(kb_rows), timeout=15000)   # ① 清单摆出来（三十六改：按类收着，只认数不认可见）
             # ⑨ 规划接进发笔记：③ 选话题那一步要能摆出「📚 按规划发」的下一篇
             assert page.evaluate('''() => {
                 _npPlanCache = { stage: 'cold', stageName: '冷启动期', items: [
@@ -2558,7 +2559,8 @@ def run():
                 const h = npPlanCardHtml();
                 return h.includes('📅 每周固定：周四 每周一拍（感悟）') && h.includes('📅 周四 · 每周一拍');
             }'''), '③ 的「按规划发」要显示一周固定位与这一篇的栏目/星期'
-            # 撤档位：都卖——成稿只按「这一类 · 这种写法」写：节拍、📐 篇幅配比、🖋 字数都从这一块下来（调子已退市）
+            # 撤档位：都卖——成稿只按「这一类 · 这种写法」写：节拍、戒条、类样本、🖋 字数都从这一块下来（调子已退市）；
+            #   11-05 起正文提示词再撤配比 / 卖货话术 / 阶段目标 / 产品卖点——讲知识就只讲知识
             base_req = {'topic': '怎样先体验', 'productName': '体验工具', 'sellPoint': '先试再选', 'planStage': 'cold', 'kbList': []}
             plan_item = {'no': 1, 'title': '怎样先体验', 'type': 'howto', 'kind': 'calc', 'goal': '用真实对比立懂行', 'scope': 'related', 'credential': '做这行 5 年'}
             send(page, 'aiRewriteNote', dict(base_req, planItem=plan_item))
@@ -2569,21 +2571,18 @@ def run():
             assert '这一篇是「知识·干货 · 算账对比」' in draft_system, '类型块要报出这一类 + 这种写法：' + draft_system[:400]
             assert '第一优先级：正文**怎么讲**按这一类' in draft_system, '成稿要写明「怎么讲」以这一类为准'
             assert '必须走过的节拍' in draft_system, '成稿要按这一类的节拍走'
-            assert '这一类在这一轮是要干嘛：用真实对比立懂行' in draft_system, '成稿要按这一类的目标落'
-            assert '卖货话术的比例＝轻带一句（约占正文 1 成）' in draft_system, '成稿要按卖货话术比例写（没设过＝账号默认那一档）'
-            assert '产品名[体验工具]在正文里自然出现一次即可' in draft_system, '都卖：任何一篇都允许自然出现一次产品名'
-            assert '这篇的价值核心是卖点【先试再选】' in draft_system, '都卖：卖点仍是全篇的价值核心'
-            assert '它在正文里什么时候出现、占多少篇幅，按上面【这一篇】的篇幅配比来' in draft_system, '卖点的位置与篇幅交给这一类（这种写法）的配比管'
+            assert '这一类在这一轮是要干嘛' not in draft_system, '阶段/内容目标已从正文提示词撤出'
+            assert '卖货话术' not in draft_system, '卖货话术已从正文提示词撤出'
+            assert '篇幅配比' not in draft_system, '篇幅配比已从正文提示词撤出'
+            assert '产品名[' not in draft_system and '价值核心是卖点' not in draft_system, '产品名/卖点已从正文提示词撤出'
+            assert '讲知识就只讲知识' in draft_system, '正文只讲内容本身：讲知识就只讲知识'
+            assert '结尾不要引导' in draft_system, '结尾不写看主页 / 私信我这类引导'
             assert '这是「账号人设」' in draft_system and '知识库参考' in draft_system, '人设与知识库口径不受影响'
-            # 📐 配比：这条线（知识·干货）没被账号默认单独定过 → 按话术档「轻带一句」切 90/10（字数＝写法「算账对比」的长档，中值 1150）
-            assert '篇幅配比（按整篇正文字数算）' in draft_system, '成稿要把这条线／这种写法的篇幅配比带进去'
-            assert '铺垫 ≈ 90%（约 1040 字）' in draft_system, '配比里的字数估算跟着字数档走（长档中值 1150）：' + draft_system[:600]
-            assert '本条产品篇幅按「轻带一句」走（约占正文 10%）' in draft_system, '没有账号默认覆盖时按话术档改口'
             assert '这一类的戒条（违反＝写错了这一类）' in draft_system, '成稿要带上这一类的戒条'
             assert '字数：这篇写 800-1500 字（长档' in draft_system, '成稿要按字数档写（没设过＝③ 内容基调里这条线/这个写法建议的）'
             (ROOT / 'tmp').mkdir(exist_ok=True)
             (ROOT / 'tmp' / 'tone-system.txt').write_text(draft_system, encoding='utf-8')
-            check(page, '发笔记按规划写稿：撤掉档位闸门（都卖），成稿带类型/具体写法/这一类要干嘛 + 这一类的节拍、📐 篇幅配比与 🖋 字数（调子已退市）')
+            check(page, '发笔记按规划写稿：成稿带类型/具体写法 + 这一类的节拍、戒条与 🖋 字数；配比/卖货话术/阶段目标/产品卖点已撤（讲知识就只讲知识）')
             # 📅 栏目那篇：成稿要守住"这是本账号长期栏目里的一篇，别串成别的栏目"
             send(page, 'aiRewriteNote', dict(base_req, planItem={'no': 1, 'title': '怎样先体验', 'type': 'tale', 'kind': 'scene',
                                                                  'scope': 'related', 'credential': '做这行 5 年', 'col': '每周一拍', 'day': 4}))
@@ -2591,29 +2590,24 @@ def run():
             assert '★ 本篇是本账号长期栏目「每周一拍」的一篇（每周周四发）' in col_draft, col_draft[:500]
             assert '内容要一直贴着这个名字与该栏目的那一类写法走，别串成别的栏目。' in col_draft, col_draft[:500]
             check(page, '📅 栏目篇成稿守住长期栏目定位（提示词点名「本账号长期栏目「X」（每周周四发）」）')
-            # 这条改了话术比例/字数时，payload 里带 noteStyle：成稿与话题都按这条写，账号默认（config）不动
+            # 这条改了话术比例/字数时，payload 里带 noteStyle：字数照用；卖货话术已不进正文提示词（账号默认不动）
             send(page, 'aiRewriteNote', dict(base_req, planItem=plan_item, noteStyle={'sellTalk': 'strong', 'words': 'long'}))
             draft_strong = STATE['requests'][-1]['messages'][0]['content']
-            assert '卖货话术的比例＝主打推荐（约占正文 5 成）' in draft_strong, draft_strong[:400]
-            assert '是这篇的主角' in draft_strong, draft_strong[:400]
-            assert '广告 ≈ 50%（约 580 字）' in draft_strong and '本条产品篇幅按「主打推荐」走（约占正文 50%）' in draft_strong, '比例一放大，配比那句话也要跟着改口'
-            assert '产品出现在哪一步、占多少篇幅，按上面【这一篇】的篇幅配比来' in draft_strong, '产品位置与篇幅仍交给这一类（这种写法）的配比管'
+            assert '卖货话术' not in draft_strong and '篇幅配比' not in draft_strong, draft_strong[:500]
+            assert '产品名[' not in draft_strong and '主打推荐' not in draft_strong, 'payload 里的卖货话术不许再进正文提示词'
             assert '字数：这篇写 800-1500 字（长档' in draft_strong, '这条点了长档就按长档写'
             send(page, 'aiRewriteNote', dict(base_req, planItem=plan_item, noteStyle={'sellTalk': 'none'}))
             draft_none = STATE['requests'][-1]['messages'][0]['content']
-            assert '卖货话术的比例＝不提产品（这篇不卖）' in draft_none, draft_none[:400]
-            assert '正文不出现产品名[体验工具]' in draft_none, draft_none[:400]
-            assert '广告 ≈ 0%（不出现）' in draft_none and '设为不出现产品' in draft_none, '不提产品：配比里产品段归 0，节拍里提产品的动作全跳过'
-            assert '产品名[体验工具]在正文里自然出现一次即可' not in draft_none, '不提产品就不该再要求产品名露面'
+            assert '卖货话术' not in draft_none and '产品名[' not in draft_none and '不提产品' not in draft_none, 'payload 里的卖货话术不许再进正文提示词'
+            assert '讲知识就只讲知识' in draft_none, '正文只讲内容本身'
             assert worker.evaluate('async () => (((await Storage.getConfig()).noteStyle || {}).sellTalk)') in (None, 'light'), '这条的话术比例不许动账号默认（缺省即轻带一句）'
-            check(page, '🎚 卖货话术比例随 payload 进成稿提示词：主打推荐/不提产品各按各写，配比里的产品段跟着改口，账号默认不动')
-            # 🖋 字数也随 payload 进成稿：这条要写短就按短档写，配比里的字数估算跟着缩，账号默认不动
+            check(page, '🎚 卖货话术比例不再进成稿提示词（11-05：正文不带引导目的）：payload 带主打推荐/不提产品都不改正文口径，账号默认不动')
+            # 🖋 字数也随 payload 进成稿：这条要写短就按短档写，账号默认不动
             send(page, 'aiRewriteNote', dict(base_req, planItem=plan_item, noteStyle={'words': 'short'}))
             draft_short = STATE['requests'][-1]['messages'][0]['content']
             assert '字数：这篇写 300-500 字（短档' in draft_short, draft_short[:400]
-            assert '铺垫 ≈ 90%（约 360 字）' in draft_short, '配比里的字数估算要跟着字数档走：' + draft_short[:600]
             assert worker.evaluate('async () => !((await Storage.getConfig()).noteStyle || {}).words') is True, '这条的字数不许动账号默认（账号字数挂在 ③ 内容基调里这条线／这个写法上）'
-            check(page, '🖋 字数随 payload 进成稿提示词：写到短档，配比里的字数估算跟着变，账号默认不动')
+            check(page, '🖋 字数随 payload 进成稿提示词：写到短档，账号默认不动')
             # 话题那一发同样按这条的话术比例与五条线出选题
             send(page, 'aiGenerateTopics', {'noteStyle': {'sellTalk': 'none'}, 'sellPoints': [{'point': '体验工具'}], 'people': [{'name': '准备提前还房贷的上班族'}], 'kbList': []})
             assert '卖货话术比例＝不提产品' in STATE['requests'][-1]['messages'][0]['content'], '不提产品时话题别出种草/测评向'

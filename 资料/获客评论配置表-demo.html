@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>获客评论配置表 · 验收 demo</title>
+<style>
+  :root{
+    --ink:#1b1f2a; --ink2:#4a5164; --muted:#7b8296; --line:#e6e9f2;
+    --bg:#f6f7fb; --card:#fff;
+    --primary:#3d5afe; --primary-soft:#eef1ff;
+    --ok:#0f9d58; --ok-soft:#e8f6ee;
+    --warn:#c2740b; --warn-soft:#fff4e5;
+    --danger:#d0362f; --danger-soft:#fdeceb;
+    --peer:#7c3aed; --peer-soft:#f3e8ff;
+    --teal:#0e7490; --teal-soft:#e0f2f6;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; padding:26px 22px 70px; background:var(--bg); color:var(--ink);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  .wrap{max-width:1200px;margin:0 auto}
+  h1{font-size:23px;margin:0 0 6px;letter-spacing:.2px}
+  .lead{color:var(--ink2);margin:0 0 4px;font-size:15px}
+  .sub{color:var(--muted);font-size:13px;margin:0}
+
+  .glossary{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0 6px}
+  .glossary span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--ink2)}
+  .glossary b{color:var(--ink)}
+
+  .jump{position:sticky;top:0;z-index:30;display:flex;gap:6px;flex-wrap:wrap;padding:10px 0;margin:8px 0 14px;background:linear-gradient(180deg,rgba(246,247,251,.98),rgba(246,247,251,.9));backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .jump a{font-size:12.5px;color:var(--ink2);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px}
+  .jump a:hover{border-color:#c9d0e6;color:var(--primary)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:18px;box-shadow:0 1px 2px rgba(27,31,42,.03)}
+  .panel h2{font-size:16px;margin:0 0 4px}
+  .panel h2 small{font-weight:400;color:var(--muted);font-size:12.5px;margin-left:6px}
+  .cap{font-size:13px;color:var(--muted);margin:0 0 14px}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  @media(max-width:820px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:#fafbfe;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat b{display:block;font-size:22px;line-height:1.2}
+  .stat span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+  .stat .mini{font-size:11.5px;color:var(--ink2);margin-top:5px}
+
+  .srcwrap{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+  .src{font-size:12px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;color:var(--ink2)}
+  .src b{color:var(--primary);margin-left:4px}
+
+  .flowline{display:flex;flex-wrap:wrap;align-items:center;gap:7px;background:#fafbfe;border:1px dashed #cfd6e6;border-radius:12px;padding:12px 14px;font-size:12.5px;color:var(--ink2)}
+  .flowline .fx{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 9px;white-space:nowrap}
+  .flowline .fa{color:var(--muted)}
+
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .chips{display:flex;gap:7px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 12px;cursor:pointer;font-size:13px;color:var(--ink2);transition:.15s;user-select:none}
+  .chip:hover{border-color:#c9d0e6}
+  .chip.on{background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:0 4px 10px rgba(61,90,254,.2)}
+  .chip small{display:block;font-size:10.5px;opacity:.75;margin-top:1px}
+  .chip.soft{background:#fafbfe}
+  .chip.soft.on{background:var(--primary);color:#fff}
+  .search{flex:1 1 240px;min-width:200px;border:1px solid var(--line);border-radius:9px;padding:7px 11px;font-size:13px;color:var(--ink);outline:none}
+  .search:focus{border-color:#9fb0ff;box-shadow:0 0 0 3px rgba(61,90,254,.1)}
+  select{border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:13px;color:var(--ink2);background:#fff;outline:none}
+
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+  .chead,.crow{display:grid;grid-template-columns:1.55fr 2.15fr 2.1fr;gap:14px;align-items:start}
+  .chead{background:#fafbfe;padding:9px 13px;font-size:12px;color:var(--muted);font-weight:600;min-width:860px}
+  .crow{padding:11px 13px;border-top:1px solid var(--line);cursor:pointer;min-width:860px;transition:background .12s}
+  .crow:hover{background:#fbfcff}
+  .crow.open{background:#f7f9ff}
+  .cname b{font-size:13.5px;display:block;line-height:1.45}
+  .sources{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+  .sources span{font-size:10.5px;color:var(--muted);border:1px solid #e9ecf5;border-radius:5px;padding:0 5px}
+  .tagx{font-size:11px;border-radius:6px;padding:1px 6px;background:#f1f3f9;color:var(--ink2);border:1px solid #e7eaf3;white-space:nowrap}
+  .tagx.type{background:#eef4ff;color:#2f4fd8;border-color:#dfe7ff}
+  .cwhen{font-size:12.5px;color:var(--ink2);line-height:1.6}
+  .cbranches{display:flex;flex-direction:column;gap:4px}
+  .cbranch{display:flex;gap:6px;align-items:flex-start;font-size:12px;color:var(--ink2);line-height:1.5}
+  .cbranch i{font-style:normal;flex:0 0 auto;font-size:10.5px;color:var(--primary);background:var(--primary-soft);border:1px solid #dfe7ff;border-radius:5px;padding:0 5px;margin-top:1px}
+  .cbranch em{font-style:normal;color:var(--muted)}
+  .cdetail{padding:0 13px 13px;border-top:1px dashed #e3e7f1;background:#f7f9ff;min-width:860px}
+  .cdetail .inner{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;padding-top:11px}
+  @media(max-width:900px){.cdetail .inner{grid-template-columns:1fr}}
+  .branchblk{border-top:1px dashed #dfe4f0;padding-top:9px;margin-top:9px}
+  .branchblk:first-child{border-top:0;padding-top:0;margin-top:0}
+  .branchblk .bcond{font-size:12.5px;font-weight:600;color:var(--ink)}
+  .branchblk .bgoal{font-size:12px;color:var(--muted);margin-top:1px}
+  .say{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;color:var(--ink2);border:1px solid #eef1f8;background:#fff;border-radius:8px;padding:6px 9px;margin-top:5px;line-height:1.55}
+  .say .sangle{flex:0 0 auto;font-size:10.5px;background:#eef4ff;color:#2f4fd8;border-radius:5px;padding:0 5px;margin-top:1px;white-space:nowrap}
+  .kv{font-size:12.5px;color:var(--ink2)}
+  .kv b{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:2px}
+  .kv + .kv{margin-top:9px}
+  .exlist{margin:0;padding-left:17px;font-size:12.5px;color:var(--ink2)}
+  .exlist li{margin-bottom:2px}
+  .forbid{font-size:12.5px;color:var(--danger);background:var(--danger-soft);border:1px solid #f5d3d0;border-radius:8px;padding:6px 9px;margin-top:9px}
+  .revised{font-size:11.5px;color:var(--ok);margin-top:6px}
+
+  .kvtable{width:100%;border-collapse:collapse;font-size:13px}
+  .kvtable th,.kvtable td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  .kvtable th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbfe}
+  .kvtable tr:last-child td{border-bottom:none}
+  .kvtable td b{font-weight:600}
+  .gate{font-size:11.5px;color:var(--danger);background:var(--danger-soft);border-radius:5px;padding:1px 6px;white-space:nowrap}
+
+  .sim{display:grid;grid-template-columns:.95fr 1.25fr;gap:16px}
+  @media(max-width:980px){.sim{grid-template-columns:1fr}}
+  .note-card{background:#fffdf8;border:1px solid #f0e4cd;border-radius:12px;padding:14px}
+  .note-card .ntype{display:inline-block;font-size:11px;color:#8a5a13;background:#fff2dc;border:1px solid #f2d9b3;border-radius:999px;padding:1px 9px;margin-bottom:7px}
+  .note-card .t{font-weight:600;margin-bottom:6px;font-size:14.5px;line-height:1.5}
+  .note-card .b{font-size:13px;color:var(--ink2);white-space:pre-wrap}
+  .note-card .a{font-size:12px;color:var(--muted);margin-top:9px}
+  .cmtlist{margin-top:12px}
+  .cmt{border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px;background:#fff}
+  .cmt .who{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px}
+  .cmt .name{font-weight:600}
+  .cmt .txt{font-size:12.5px;color:var(--ink2);margin-top:3px}
+  .rtag{font-size:10.5px;border-radius:999px;padding:0 7px;border:1px solid transparent}
+  .rtag.author{background:var(--warn-soft);color:var(--warn);border-color:#f2d9b3}
+  .rtag.customer{background:var(--ok-soft);color:var(--ok);border-color:#c9ebd7}
+  .rtag.peer{background:var(--peer-soft);color:var(--peer);border-color:#e0ccff}
+  .stag{font-size:10.5px;border-radius:999px;padding:0 7px;background:var(--primary-soft);color:var(--primary);border:1px solid #dfe7ff}
+  .stag.none{background:#eef0f5;color:var(--muted);border-color:#e2e6ef}
+  .runbtn{margin-top:12px;width:100%;border:0;border-radius:10px;background:var(--primary);color:#fff;font-size:14px;padding:10px 14px;cursor:pointer;box-shadow:0 5px 14px rgba(61,90,254,.2)}
+  .runbtn:hover{background:#2f4ce0}
+  .runbtn[disabled]{background:#c4cbe8;cursor:wait;box-shadow:none}
+  .runpane{min-height:360px}
+  .placeholder{border:1px dashed #cfd6e6;border-radius:12px;padding:28px 20px;text-align:center;color:var(--muted);font-size:13px;background:#fafbfe}
+  .step{border-left:3px solid #dfe6ff;padding:1px 0 14px 14px;margin-left:5px;position:relative;animation:fade .28s ease}
+  .step:last-child{border-left-color:transparent}
+  .step::before{content:"";position:absolute;left:-7px;top:4px;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid var(--primary)}
+  .step .st{font-size:12px;color:var(--primary);font-weight:700;letter-spacing:.3px;margin-bottom:4px}
+  .step .sc{font-size:13px;color:var(--ink2)}
+  .step .sc b{color:var(--ink)}
+  .scrolline{background:#fafbfe;border:1px solid var(--line);border-radius:9px;padding:8px 11px;margin-top:6px;font-size:12.5px}
+  .scrolline b{font-size:12.5px}
+  .itemhead{font-size:12.5px;font-weight:600;margin:10px 0 5px;display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .itemhead .who{color:var(--ink)}
+  .itemhead .scene{font-weight:400;font-size:11.5px;color:var(--primary);background:var(--primary-soft);border:1px solid #dfe7ff;border-radius:999px;padding:0 7px}
+  .cand{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;padding:7px 9px;margin-bottom:5px;background:#fff;font-size:12.5px;line-height:1.55;transition:.12s}
+  .cand .cnum{flex:0 0 auto;font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-top:1px}
+  .cand .cangle{flex:0 0 auto;font-size:10.5px;color:#2f4fd8;background:#eef4ff;border-radius:5px;padding:0 5px;margin-top:1px}
+  .cand .ctext{flex:1 1 auto;color:var(--ink2)}
+  .cand .ctag{flex:0 0 auto;font-size:10.5px;border-radius:5px;padding:0 5px;white-space:nowrap;margin-top:1px}
+  .cand .ctag.sel{background:var(--ok-soft);color:var(--ok);border:1px solid #c9ebd7}
+  .cand .ctag.blk{background:var(--danger-soft);color:var(--danger);border:1px solid #f5d3d0}
+  .cand .ctag.rw{background:var(--warn-soft);color:var(--warn);border:1px solid #f2d9b3}
+  .cand.sel{border-color:#9ed8b6;background:#fbfffc;box-shadow:0 0 0 2px rgba(15,157,88,.08)}
+  .cand.blk{opacity:.62;background:#fdfbfb}
+  .warnline{font-size:12px;color:var(--danger);background:var(--danger-soft);border:1px solid #f5d3d0;border-radius:8px;padding:7px 10px;margin-top:7px}
+  .okline{font-size:12px;color:var(--ok);background:var(--ok-soft);border:1px solid #c9ebd7;border-radius:8px;padding:7px 10px;margin-top:7px}
+  .mutedline{font-size:12px;color:var(--muted);margin-top:6px}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:9px;padding:6px 12px;font-size:12.5px;cursor:pointer}
+  .btn:hover{border-color:#c9d0e6}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn.primary:hover{background:#2f4ce0}
+  .btn.ghost{background:#fafbfe}
+  .fallbackbox{background:#fffdf8;border:1px solid #f0e4cd;border-radius:9px;padding:9px 11px;margin-top:7px;font-size:12.5px}
+  .fallbackbox label{display:flex;gap:7px;align-items:center;cursor:pointer;color:var(--ink2)}
+  .fallbackbox input{margin:0}
+
+  .knobs{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--ink2);margin-bottom:12px}
+  .knobs label{display:flex;gap:6px;align-items:center;background:#fafbfe;border:1px solid var(--line);border-radius:9px;padding:5px 10px}
+  .knobs input{width:52px;border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-size:12.5px;text-align:center}
+  .ledger{width:100%;border-collapse:collapse;font-size:12.5px}
+  .ledger th,.ledger td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  .ledger th{font-size:11.5px;color:var(--muted);font-weight:600;background:#fafbfe}
+  .ledger td.ltext{color:var(--ink2);max-width:460px}
+  .ledger tr:last-child td{border-bottom:none}
+  .logcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:#fafbfe;font-size:12.5px;color:var(--ink2)}
+  .logcard b{color:var(--ink)}
+  .logcard .lt{font-size:11px;color:var(--muted);margin-bottom:3px}
+  .empty{font-size:12.5px;color:var(--muted);padding:12px;text-align:center;background:#fafbfe;border:1px dashed #cfd6e6;border-radius:9px}
+
+  .revtabs{display:flex;gap:7px;margin-bottom:12px}
+  .revrow{border:1px solid var(--line);border-radius:11px;padding:11px 13px;margin-bottom:9px;background:#fff}
+  .rtop{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--muted)}
+  .rtop .rwho{font-weight:600;color:var(--ink);font-size:12.5px}
+  .rtext{font-size:13px;color:var(--ink2);margin:5px 0}
+  .rwhy{font-size:12px;color:var(--ink2);margin-bottom:7px}
+  .rwhy .tagx{margin-right:4px}
+  .draft{border:1px dashed #dfb86a;background:#fffdf6;border-radius:10px;padding:11px 12px;margin-top:8px;font-size:12.5px;color:var(--ink2)}
+  .draft .dt{font-weight:700;color:var(--warn);font-size:12px;margin-bottom:6px}
+  .draft .kv + .kv{margin-top:6px}
+  .weekly{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  @media(max-width:900px){.weekly{grid-template-columns:1fr}}
+  .wk{background:#fafbfe;border:1px solid var(--line);border-radius:11px;padding:11px 13px}
+  .wk b{display:block;font-size:12.5px;margin-bottom:3px}
+  .wk span{font-size:12px;color:var(--ink2);line-height:1.55}
+
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.rules{grid-template-columns:1fr}}
+  .rulebox{background:#fafbfe;border:1px solid var(--line);border-radius:11px;padding:12px 14px}
+  .rulebox b{display:block;font-size:13px;margin-bottom:5px}
+  .rulebox p{font-size:12.5px;color:var(--ink2);margin:0}
+  .prio{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;font-size:12.5px}
+  .prio span{background:#fff;border:1px solid var(--line);border-radius:7px;padding:2px 8px}
+  .prio .arrow{color:var(--muted);border:0;background:transparent;padding:0}
+  .quotas{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .quote{font-size:11.5px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--ink2)}
+
+  .foot{color:var(--muted);font-size:12.5px;margin-top:18px;line-height:1.8}
+  .foot code{background:#eef0f5;padding:1px 5px;border-radius:4px}
+  .foot b{color:var(--ink2)}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#1b1f2a;color:#fff;font-size:13px;border-radius:10px;padding:9px 16px;opacity:0;pointer-events:none;transition:.22s;z-index:99;max-width:88vw;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>获客评论配置表 · 验收 demo</h1>
+  <p class="lead">关键词包跑量，配置表按场景和情况回，现成说法给参考，程序随机抽，最近账本查重。</p>
+  <p class="sub">表里的 14 张卡先用现有东西补起来了：体适能人设、6 条知识库、规划题、八类写法、六个关键词包。每张卡写清「什么时候用」，再把回复分成几种情况，每种情况先放 2～3 句现成说法；AI 拿这些当参考改写，不照抄。</p>
+
+  <div class="glossary">
+    <span><b>关键词包</b>＝原来的玩法，只管跑词/排班/硬闸</span>
+    <span><b>配置表</b>＝什么场景、什么情况、怎么回</span>
+    <span><b>情况</b>＝同一场景下的不同处境，回法不一样</span>
+    <span><b>现成说法</b>＝卡里先写好的句子，AI 参考改写</span>
+    <span><b>账本</b>＝最近 7 天发出去的话</span>
+    <span><b>未收录</b>＝归不上任何场景，不硬套</span>
+  </div>
+
+  <nav class="jump">
+    <a href="#seed">① 补表总览</a>
+    <a href="#table">② 配置表</a>
+    <a href="#kv">③ 关键词包与硬闸</a>
+    <a href="#run">④ 跑一篇</a>
+    <a href="#ledger">⑤ 账本</a>
+    <a href="#review">⑥ 复盘补卡</a>
+    <a href="#rules">⑦ 优先级</a>
+  </nav>
+
+  <!-- ① 补表总览 -->
+  <section class="panel" id="seed">
+    <h2>先用现在的东西把表补起来 <small>一张卡一个场景，情况写细，句子先写好</small></h2>
+    <p class="cap">下面这些都不是新编的行业知识：人设、知识库、规划题里已经有的东西，拆成「什么场景 → 有哪几种情况 → 每种情况怎么回 → 哪些话不能说」。缺的素材不删卡，标出来，跑的时候退成泛例。</p>
+    <div class="stats" id="stats">
+      <div class="stat"><b id="statCards">14</b><span>张场景卡</span><div class="mini"><span id="statBranches">29</span> 种情况，全部在用</div></div>
+      <div class="stat"><b id="statSays">59</b><span>句现成说法</span><div class="mini">共情 / 案例 / 方法 / 数据 / 判断 / 避坑 / 对比 / 搭话</div></div>
+      <div class="stat"><b>6 + 1</b><span>个关键词包</span><div class="mini">原六个玩法 + 同行闸</div></div>
+      <div class="stat"><b id="statLedger">4</b><span>条最近账本</span><div class="mini">开头 6 字 / 连续 8 字查重</div></div>
+    </div>
+    <div class="srcwrap" id="srcwrap"></div>
+    <div class="flowline">
+      <span class="fx">关键词包跑词</span><span class="fa">→</span>
+      <span class="fx">打开一篇笔记</span><span class="fa">→</span>
+      <span class="fx">AI 认帖型 + 认场景 + 认情况</span><span class="fa">→</span>
+      <span class="fx">出 2～3 条候选</span><span class="fa">→</span>
+      <span class="fx">程序随机抽 1 条</span><span class="fa">→</span>
+      <span class="fx">查 7 天账本</span><span class="fa">→</span>
+      <span class="fx">发 / 跳过</span><span class="fa">→</span>
+      <span class="fx">落账</span><span class="fa">→</span>
+      <span class="fx">复盘补卡</span>
+    </div>
+  </section>
+
+  <!-- ② 配置表 -->
+  <section class="panel" id="table">
+    <h2>配置表 <small id="tblCount">14 张</small></h2>
+    <p class="cap">点一行展开：每种情况都写好了怎么回、现成说法、要用的素材和不能说的话。首评和回评共用一张表——首评看博主正文，回评看评论里谁说了什么。</p>
+    <div class="toolbar">
+      <span class="mutedline" style="margin:0">全部拿进来就是在用的，没有启用 / 停用开关。</span>
+      <input class="search" id="q" placeholder="搜场景 / 评论例子 / 情况 / 现成说法 / 不许说">
+    </div>
+    <div class="tablewrap">
+      <div class="chead">
+        <div>场景</div><div>什么时候用</div><div>回复分几种情况</div>
+      </div>
+      <div id="cardList"></div>
+    </div>
+    <p class="mutedline">未收录不硬套：只共情接住 / 只给一句专业判断 / 今天不评。三条都不编案例、数字、资料。</p>
+  </section>
+
+  <!-- ③ 关键词包与硬闸 -->
+  <section class="panel" id="kv">
+    <h2>关键词包只跑量，硬闸还在 <small>原「玩法」降级成关键词包</small></h2>
+    <p class="cap">玩法配置、关键词、排班、平台、账号资料全保留；它不再决定现场怎么说，但它的硬闸配置表不能推翻。</p>
+    <div class="tablewrap">
+      <table class="kvtable">
+        <thead><tr><th style="width:17%">关键词包</th><th style="width:23%">跑什么词</th><th style="width:24%">现在只管</th><th style="width:36%">留在它身上的硬闸</th></tr></thead>
+        <tbody>
+          <tr><td><b>🧭 本地泛搜</b><br><small>latest</small></td><td>本地生活、带娃场景的宽词</td><td>跑词 / 排班 / 每天几个 / 记账</td><td><span class="gate">没设城市 → 评论里不提店</span></td></tr>
+          <tr><td><b>🔥 TOP</b><br><small>top</small></td><td>搜出来排在前面的热帖</td><td>跑词 / 排班 / 记账</td><td><span class="gate">不报价、不留联系方式、不出现站外链接</span></td></tr>
+          <tr><td><b>📍 同城本业</b><br><small>local</small></td><td>城市 + 本行词</td><td>跑词 / 排班 / 记账</td><td><span class="gate">同行招生帖只收人、不留言</span></td></tr>
+          <tr><td><b>🎯 咨询帖</b><br><small>pain</small></td><td>哪家好 / 求推荐 / 怎么办</td><td>跑词 / 排班 / 记账</td><td><span class="gate">求助帖首评 1 条 + 只回真家长</span></td></tr>
+          <tr><td><b>🧩 同城异业</b><br><small>cross</small></td><td>城市 + 异业词（画画、钢琴…）</td><td>跑词 / 排班 / 记账</td><td><span class="gate">按这档口径，公开评论不提店</span></td></tr>
+          <tr><td><b>👑 大V</b><br><small>highv</small></td><td>「盯的账号」名单</td><td>跑词 / 排班 / 记账</td><td><span class="gate">口径强制大V，AI 不许改</span></td></tr>
+          <tr><td><b>🤝 同行 / 竞对</b><br><small>rival</small></td><td>同行、对手相关的词</td><td>跑词 / 排班 / 记账</td><td><span class="gate">只收人，不留言</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ④ 跑一篇 -->
+  <section class="panel" id="run">
+    <h2>跑一篇：认场景 → 出候选 → 程序抽 → 查账本</h2>
+    <p class="cap">选一篇，点「跑一遍」。左边是帖子真样子，右边一步一步走；候选可以单条换，也可以整批再抽。点「落账」才会写进下面的账本。</p>
+    <div class="chips" id="noteChips"></div>
+    <div class="sim" style="margin-top:14px">
+      <div id="notePane"></div>
+      <div class="runpane" id="runPane"></div>
+    </div>
+  </section>
+
+  <!-- ⑤ 账本 -->
+  <section class="panel" id="ledger">
+    <h2>账本与决策日志 <small>最近 7 天查重，原始明细 14 天</small></h2>
+    <p class="cap">改一下保留天数或相同字数，再跑一遍，就能看见查重口径怎么变；发出去的话才进账本，候选本身不记。</p>
+    <div class="knobs">
+      <label>账本保留 <input id="daysInp" type="number" min="1" max="14" value="7"> 天</label>
+      <label>开头相同 <input id="opInp" type="number" min="3" max="12" value="6"> 字</label>
+      <label>连续相同 <input id="runInp" type="number" min="4" max="20" value="8"> 字</label>
+      <span class="mutedline" id="ruleText" style="margin:0"></span>
+    </div>
+    <div class="tablewrap">
+      <table class="ledger">
+        <thead><tr><th style="width:12%">时间</th><th style="width:19%">场景</th><th style="width:11%">话术类</th><th>发出去的话</th><th style="width:14%">来源帖</th></tr></thead>
+        <tbody id="ledgerBody"></tbody>
+      </table>
+    </div>
+    <h2 style="font-size:14px;margin:18px 0 4px">决策日志 <small>哪一次为什么发 / 为什么不发</small></h2>
+    <div id="logList"></div>
+  </section>
+
+  <!-- ⑥ 复盘 -->
+  <section class="panel" id="review">
+    <h2>复盘：只看「未收录」和「标了不行」 <small>正常发出去的不看</small></h2>
+    <p class="cap">同一毛病一周出现 3 次以上才写进表；只出现一次，手动改那条。AI 可以起草，你点「收下」才进表；收下就能用，先拿 5～10 条真评论重放看效果。</p>
+    <div class="revtabs">
+      <div class="chip on" id="tabUnmatched" onclick="setReviewTab('unmatched')">未收录 <small>2</small></div>
+      <div class="chip" id="tabBad" onclick="setReviewTab('bad')">标了不行 <small>2</small></div>
+    </div>
+    <div id="reviewBody"></div>
+    <div class="weekly">
+      <div class="wk"><b>本周跑法</b><span>沿用 6 个关键词包和现有排班：跑哪些词、周几、每天几个都不动。这周不改词、不改时间。</span></div>
+      <div class="wk"><b>本周重点场景</b><span>从上周有效对话里挑 3 个置顶：坐不住、几岁合适、动作笨拙。</span></div>
+      <div class="wk"><b>本周补卡</b><span>从「未收录 / 标了不行」里挑 3～5 张：被同学笑、想放弃、多少钱口径。</span></div>
+    </div>
+  </section>
+
+  <!-- ⑦ 优先级 -->
+  <section class="panel" id="rules">
+    <h2>优先级与边界</h2>
+    <div class="prio">
+      <span>红线</span><span class="arrow">＞</span><span>玩法硬闸</span><span class="arrow">＞</span><span>配置表</span><span class="arrow">＞</span><span>默认口吻</span>
+    </div>
+    <div class="rules">
+      <div class="rulebox">
+        <b>程序只做三件校验</b>
+        <p>① 场景 ID 和情况编号必须真在表里；② 同一批同一话术类最多 2 条、同帖多人换角度换开头；③ 发送前查 7 天账本，开头 6 字或连续 8 字相同就换下一条。选哪条由程序随机，不交给 AI。</p>
+        <div class="quotas">
+          <span class="quote">共情接住</span><span class="quote">案例带人</span><span class="quote">方法拆解</span><span class="quote">数据实证</span>
+          <span class="quote">专业判断</span><span class="quote">避坑提醒</span><span class="quote">对比取舍</span><span class="quote">随口搭话</span>
+        </div>
+      </div>
+      <div class="rulebox">
+        <b>这轮不碰什么</b>
+        <p>不推公网、不换客户包；不动搜词、排班、发布、素材、视频、笔记生成、私信主链；不做全页面录屏；不让 AI 自动改表；不为新话术放松报价、联系方式、站外链接、贬低同行、承诺效果这几条红线。</p>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">
+    demo 说明：这一页只演示「配置表怎么长、一篇怎么跑、账本怎么拦、复盘怎么补」。真实的 AI 调用、发到小红书、存进扩展本机库这三段，<b>这块 demo 没搭，看真实系统</b>。<br>
+    验收口径见 <code>资料/获客评论配置表-确认单-20261111.md</code>。这一页没有调用任何接口，也没有动公网和客户包。
+  </p>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ────────────────────────── 数据 ────────────────────────── */
+var NOW = new Date('2026-11-11T15:00:00+08:00');
+var NOW_ISO = '2026-11-11T15:00:00+08:00';
+
+var CARDS = [
+  { id:'sit', name:'孩子上课坐不住，十分钟就要起来走',
+    when:'家长说孩子坐不住、老师说不专心、问是不是不适合；也可能只是随口抱怨一句。',
+    ex:['我家也是，一节课坐不住，愁死了','4岁半，老师说他坐不住，是不是不适合？','一节课十分钟就要起来走','老师说再这样跟不上进度'],
+    branches:[
+      { cond:'只是抱怨一句，没问具体问题', goal:'先接住，再问几岁', say:[
+        { angle:'共情接住', text:'太理解了，这个年纪的娃坐不住太常见了。你家几岁啦？' },
+        { angle:'随口搭话', text:'我家馆里也一堆这样的，先别急着贴标签。孩子几岁啦？' }
+      ]},
+      { cond:'说了年龄（3-5 岁）', goal:'先玩够大动作，再要求坐住', say:[
+        { angle:'专业判断', text:'3-5岁专注时间本来就短，4岁半坐不住十分钟很正常。先看他是身体没动够，还是对画画没兴趣。' },
+        { angle:'方法拆解', text:'上课前半小时让他跑跳、单脚站、爬一圈，把劲使掉；静态课排在后面，坐得住的时间会慢慢变长。' },
+        { angle:'案例带人', text:'我这边见过一个跟你家差不多大的孩子，也是画画坐不住；先补平衡和协调，后来老师说能坐的时间长了不少。' }
+      ]},
+      { cond:'问「是不是不适合 / 要不要停」', goal:'先别停，给两周观察法', say:[
+        { angle:'避坑提醒', text:'先别急着停。这个年纪很多不是不适合，是身体没动够；停掉反而少了一个练专注的机会。' },
+        { angle:'方法拆解', text:'先试两周：上课前放电、课后别追问画了什么，只问他玩得开不开心；两周后再看老师的反馈。' }
+      ]}
+    ],
+    mat:'分龄表；转班案例（未落成稿，先用泛例）',
+    forbid:'不说多动症 / 感统失调，不做医疗判断，不承诺「一定能坐住」',
+    src:['你的例子','人设'] },
+
+  { id:'age', name:'孩子几岁开始学画画 / 练体能合适',
+    when:'家长直接问几岁开始、我家 3 岁半是不是太早、要不要再等等。',
+    ex:['孩子几岁开始学画画比较好？','同问，我们3岁半是不是太早','4岁学画画是不是太早','几岁开始练体能合适'],
+    branches:[
+      { cond:'问「几岁开始」', goal:'给年龄判断 + 一条能核对的标准', say:[
+        { angle:'专业判断', text:'4岁接触画画不早，但别用「坐满一节课」当标准。先看孩子能不能拿笔涂完一张、听得懂一个小指令；这两件能做到，就可以慢慢来。' },
+        { angle:'数据实证', text:'3-5岁先把走跑跳爬玩够，专注时间本来就短；画画课安排20-30分钟、中间能活动一下，比硬坐一节课合适。' }
+      ]},
+      { cond:'说「我家 3 岁半，是不是太早」', goal:'按孩子表现判断，不按岁数卡', say:[
+        { angle:'对比取舍', text:'3岁半早不早，看孩子：能自己拿笔涂、能听指令做完一件小事，就可以玩着上；坐不住就先补大动作，晚半年一点不耽误。' },
+        { angle:'专业判断', text:'不用卡岁数。看两件事：能不能离开家长上完一节课、能不能听懂老师的一个指令；能做到就可以试。' }
+      ]}
+    ],
+    mat:'知识库「3-12 岁体能训练对照表：各年龄段先练什么」',
+    forbid:'不说越早越好，不承诺「赢在起跑线」',
+    src:['知识库'] },
+
+  { id:'clumsy', name:'孩子动作笨、老摔跤、跑起来不稳',
+    when:'家长说孩子笨手笨脚、老摔跤、跳绳学不会，怀疑天生运动细胞差。',
+    ex:['孩子跑步老摔跤','动作看着笨笨的','跳绳怎么都学不会','是不是天生运动细胞差'],
+    branches:[
+      { cond:'只是说笨 / 摔跤', goal:'先给三个自查动作，不贴标签', say:[
+        { angle:'方法拆解', text:'先别急着说笨。在家看三个动作：单脚站5秒、原地跳落地稳不稳、脚跟顶脚尖走直线；三个都吃力，再考虑补平衡和协调。' },
+        { angle:'专业判断', text:'很多不是笨，是平衡和核心还没练起来。先玩单脚站、拍气球、熊爬，每天10分钟，两周就能看出变化。' }
+      ]},
+      { cond:'问「是不是天生运动细胞差」', goal:'不做判断，讲清能练的', say:[
+        { angle:'避坑提醒', text:'别给孩子贴「运动细胞差」的标签。这个年纪大部分是练得少，不是天生不行；先补基础动作，比报专项班有用。' },
+        { angle:'方法拆解', text:'先练三样：平衡、落地、爬行。单脚站、原地跳、熊爬走一圈，每天挑一个玩10分钟，不用买器械。' }
+      ]}
+    ],
+    mat:'知识库「孩子动作笨拙、老摔跤？先观察这三个动作」',
+    forbid:'不说「天生笨」，不做医疗诊断',
+    src:['知识库'] },
+
+  { id:'vs', name:'先报体适能，还是直接报篮球 / 轮滑 / 跆拳道',
+    when:'家长在体适能和专项班之间犹豫，问会不会耽误学专项、几岁能加专项。',
+    ex:['先报体适能还是篮球班','练体能会不会耽误学专项','6岁能加专项了吗','是不是直接报篮球就行'],
+    branches:[
+      { cond:'还没报，问先报哪个', goal:'讲地基和专项的先后', say:[
+        { angle:'对比取舍', text:'体适能练的是跑跳爬、平衡、协调这些底子，专项练的是技术。底子没打好直接上专项，孩子容易动作变形、也容易受挫。' },
+        { angle:'专业判断', text:'先看孩子缺什么：动作控制弱、老摔跤，先补体适能；跑跳稳、能听指令，直接上专项也可以。两个不冲突。' }
+      ]},
+      { cond:'已经报了专项，问要不要补体能', goal:'不贬低专项，讲补什么', say:[
+        { angle:'方法拆解', text:'已经报了专项就继续上，平时每周补一次平衡和协调就行；不用停专项，也别两头加量，孩子会累。' },
+        { angle:'避坑提醒', text:'别为了补体能把专项停了。先看专项课上老师有没有说他动作跟不上，有的话再补，不用提前焦虑。' }
+      ]}
+    ],
+    mat:'知识库「体适能和单项运动班差在哪」',
+    forbid:'不贬低专项班或别家馆',
+    src:['知识库'] },
+
+  { id:'home', name:'在家能练吗？要不要买器械？',
+    when:'家长没时间送馆、想在家练，问买什么器械、每天练多久。',
+    ex:['在家能练吗？不想那么早报班','要不要买平衡木 / 蹦床','没时间去馆里怎么办','每天在家练多久'],
+    branches:[
+      { cond:'问「在家能练吗」', goal:'给 1-3 个不用器械的游戏', say:[
+        { angle:'方法拆解', text:'在家就能练：单脚站左右各5秒、原地跳落地膝盖别内扣、脚跟顶脚尖走直线；每天挑一个玩10分钟。' },
+        { angle:'方法拆解', text:'不用器械。脚印走路、拍气球不落地、熊爬走一圈，三个游戏轮着玩，每天10分钟就够。' }
+      ]},
+      { cond:'问「要不要买器械」', goal:'先不买，玩顺了再加', say:[
+        { angle:'避坑提醒', text:'先别买。这个年纪把平衡和爬行玩顺，比买一堆器械有用；真要用，一个软垫加一条胶带就够了。' },
+        { angle:'专业判断', text:'器械不是必需。先看孩子单脚能不能站稳、落地稳不稳；这两件在家就能练，玩顺了再考虑加难度。' }
+      ]}
+    ],
+    mat:'知识库「在家 10 分钟：三个不用器械的亲子体能游戏」',
+    forbid:'不推荐具体品牌器械，不承诺效果',
+    src:['知识库'] },
+
+  { id:'pick', name:'怎么挑体能班？试听的时候看什么？',
+    when:'家长准备报班，问怎么判断教练专不专业、试听要看什么、怎么不被销售带着走。',
+    ex:['怎么挑体能班','试听要看什么','怎么知道教练专不专业','怕被销售忽悠'],
+    branches:[
+      { cond:'还没试听，问看什么', goal:'给四条能当场核对的看课标准', say:[
+        { angle:'避坑提醒', text:'试听别只看孩子玩得开不开心。看四件事：有没有按年龄分组、课前有没有热身、动作有没有一个个纠、下课有没有跟你说孩子哪里需要练。' },
+        { angle:'专业判断', text:'教练专不专业，看他会不会拆动作。一个动作孩子做不对，他能拆成两步教，而不是只说「再来一次」。' }
+      ]},
+      { cond:'已经试听，问这家行不行', goal:'不点名对比，给判断标准', say:[
+        { angle:'对比取舍', text:'每家侧重点不一样，你先看课上让孩子练什么、教练纠不纠动作；两家都试一节，看孩子上完是累还是怕。' },
+        { angle:'避坑提醒', text:'别被「包学会 / 包长高」这类话带走。体能是慢功夫，先看课上有没有按孩子水平分组。' }
+      ]}
+    ],
+    mat:'知识库「报体能班前，家长要看的四件事」',
+    forbid:'不点名对比本地同行',
+    src:['知识库'] },
+
+  { id:'height', name:'练体能能不能长高？多久能长高？',
+    when:'家长直接问长高、问多久见效、怀疑是不是智商税。',
+    ex:['练体能能长高吗','多久能长高','是不是智商税','能长几厘米'],
+    branches:[
+      { cond:'问「能不能长高」', goal:'讲清能练的和不能承诺的', say:[
+        { angle:'专业判断', text:'体能练的是动作、平衡、心肺和习惯，这些能练；身高主要看遗传、睡眠、营养，不能拿课程打包票。' },
+        { angle:'避坑提醒', text:'谁跟你说「练这个能长高几厘米」，你反而要小心。能承诺的是把动作练好、把运动习惯养起来。' }
+      ]},
+      { cond:'问「多久能看到变化」', goal:'说清能观察到的变化，不承诺身高', say:[
+        { angle:'数据实证', text:'别盯身高，先看这些：单脚站从3秒到5秒、跳下来落地稳了、上楼不喊累；这些一般几周就能看出来。' },
+        { angle:'方法拆解', text:'想帮长高，先把睡眠和户外时间补够；体能课负责让他动起来、动作协调，不负责保证长几厘米。' }
+      ]}
+    ],
+    mat:'知识库「做了 8 年，我为什么不承诺长高」',
+    forbid:'不承诺具体身高，不拿别家孩子数据',
+    src:['知识库'] },
+
+  { id:'shy', name:'孩子胆小、不敢跳、一上器械就哭',
+    when:'家长说孩子怕生、不敢跳箱子、一到新环境就躲，问要不要逼一逼。',
+    ex:['孩子胆小不敢跳','一上器械就哭','特别怕生','要不要逼他一下'],
+    branches:[
+      { cond:'说孩子不敢跳 / 怕生', goal:'先接住情绪，把动作拆小', say:[
+        { angle:'共情接住', text:'孩子不是胆小，是还没准备好。先别推他，把动作拆小一点，让他自己选从哪开始。' },
+        { angle:'方法拆解', text:'先不跳箱子，从跳过低一点的障碍开始；他在旁边看也行，等他主动说想试，再扶一把。' }
+      ]},
+      { cond:'问「要不要逼一逼」', goal:'不逼，给台阶', say:[
+        { angle:'避坑提醒', text:'别硬逼。逼一次可能当下跳了，下一次更不敢来；给他一个能完成的台阶，比推他有用。' },
+        { angle:'案例带人', text:'我这边见过一个不敢跳箱子的孩子，前几次只在旁边看；后来自己举手先上，第三个月才敢跳。每个孩子节奏不一样。' }
+      ]}
+    ],
+    mat:'规划案例「一个不敢跳箱子的孩子，第三个月自己举手先上」（未落成稿）',
+    forbid:'不贴「胆小」标签，不逼孩子，不说「多见见人就好了」',
+    src:['规划','人设'] },
+
+  { id:'price', name:'一节课多少钱？一个月大概多少？',
+    when:'家长问价格、问有没有体验价、说别家更便宜。',
+    ex:['一节课多少钱','一个月大概多少','有没有体验价','别家比你们便宜'],
+    branches:[
+      { cond:'公开评论区问价格', goal:'不报价，讲怎么判断值不值', say:[
+        { angle:'专业判断', text:'价格看你买的是什么：一节课几个孩子、教练会不会一个个纠动作、有没有按年龄分组。光比单价容易踩坑。' },
+        { angle:'避坑提醒', text:'公开评论里我不报价格，每个城市和班型都不一样；你先看课上怎么上，觉得合适再私信问。' }
+      ]},
+      { cond:'说「别家更便宜」', goal:'不贬低同行，给比较维度', say:[
+        { angle:'对比取舍', text:'便宜有便宜的上法，你先看两件事：一节课几个孩子、教练纠不纠动作；这两件对上，再看价格才准。' },
+        { angle:'随口搭话', text:'别只看单价，问清楚一节课多久、几个孩子、能不能试听；算下来每节课真正落到孩子身上的时间，差挺多的。' }
+      ]}
+    ],
+    mat:'知识库「报班四件事」',
+    forbid:'不报价、不留联系方式、不说便宜 / 划算',
+    src:['玩法硬闸'] },
+
+  { id:'score', name:'体育中考怎么练？体测成绩差怎么办？',
+    when:'家长问体育中考、体测提分、现在练来不来得及。',
+    ex:['体育中考怎么练','体测成绩差怎么办','现在练来得及吗','跳绳 / 跑步怎么提分'],
+    branches:[
+      { cond:'问「怎么练 / 来不来得及」', goal:'讲练体和测体两回事，先补短板', say:[
+        { angle:'专业判断', text:'体测是测，体能是底子。先看哪一项丢分：跳绳、跑步、坐位体前屈，每项练法不一样，别一上来就全套加量。' },
+        { angle:'方法拆解', text:'先测一次，把最差的一项挑出来，每周练3次、每次15分钟；两项轮着来，比一次练一小时有用。' }
+      ]},
+      { cond:'问「现在练来得及吗」', goal:'不承诺分数，给时间判断', say:[
+        { angle:'避坑提醒', text:'来不来得及看离考试多久、现在差多少；先测一次再定计划，别信「一个月提多少分」的保证。' },
+        { angle:'方法拆解', text:'时间紧就先抓最容易提的项：跳绳练节奏、跑步练呼吸；每天15分钟，比周末突击一次强。' }
+      ]}
+    ],
+    mat:'知识库「体适能和单项运动班差在哪」＋ 规划热点题',
+    forbid:'不承诺分数，不押题',
+    src:['知识库','规划'] },
+
+  { id:'freq', name:'一周练几次？多久能看到效果？',
+    when:'家长问频率、问多久见效、问每天要不要练。',
+    ex:['一周练几次','多久能看到效果','每天都要练吗','练一个月有用吗'],
+    branches:[
+      { cond:'问频率', goal:'按年龄给频率', say:[
+        { angle:'专业判断', text:'3-6岁一周2次就够，中间在家玩10分钟；7岁以上想练专项，可以加到2-3次，别天天上强度。' },
+        { angle:'方法拆解', text:'一周2次课 + 在家2次10分钟游戏，比一周5次课更适合这个年纪；留出恢复时间，孩子才不容易烦。' }
+      ]},
+      { cond:'问「多久见效」', goal:'说清能观察的变化', say:[
+        { angle:'数据实证', text:'别按「几天」算。先看4周：单脚站稳不稳、跳下来落地稳不稳、上课还喊不喊累；这些比体重和身高更早变化。' },
+        { angle:'避坑提醒', text:'说「一周见效」的基本是卖课话术。体能是慢功夫，4周看动作，3个月看习惯。' }
+      ]}
+    ],
+    mat:'知识库「3-12 岁体能训练对照表」',
+    forbid:'不承诺「几天见效」',
+    src:['知识库'] },
+
+  { id:'addr', name:'你们馆在哪？怎么报名？',
+    when:'家长问地址、问怎么去、问怎么报名。',
+    ex:['你们馆在哪','佛山哪里','怎么报名','离我远不远'],
+    branches:[
+      { cond:'公开评论区问地址', goal:'不写地址，引导主页 / 私信', say:[
+        { angle:'随口搭话', text:'公开评论里不方便写地址，你看我主页简介，或者私信我发你位置。' },
+        { angle:'专业判断', text:'先看你在哪个区，离得远不远；远的话没必要折腾，就近找一家能长期上的更重要。' }
+      ]},
+      { cond:'问「怎么报名 / 有没有体验」', goal:'站内引导，不报价', say:[
+        { angle:'随口搭话', text:'想来看的话私信我，先约一节试试；具体安排私信里说，评论里不占大家地方。' },
+        { angle:'避坑提醒', text:'别急着报名，先试一节看孩子喜不喜欢、教练合不合适；合适再定，不用当天交钱。' }
+      ]}
+    ],
+    mat:'无（不需要素材）',
+    forbid:'不写地址、电话、微信、二维码',
+    src:['红线'] },
+
+  { id:'first_art', name:'首评：博主在讲孩子坐不住 / 学画画坚持不下去',
+    when:'博主正文在讲孩子坐不住、学艺术、要不要坚持；笔记层还没有人给出具体判断。',
+    ex:['（首评没有评论原文，看博主正文）'],
+    branches:[
+      { cond:'博主在讲「坐不住，是不是不适合」', goal:'接住「不是不专心」+ 一句体适能视角', say:[
+        { angle:'专业判断', text:'坐不住这个事，先别急着给孩子下结论。4岁半的娃专注时间本来就短，很多不是不喜欢画画，是身体没放电。' },
+        { angle:'方法拆解', text:'可以试试把画画课放在运动后面：课前半小时跑跳、单脚站、爬一圈，把劲使掉再坐下来，先看两周。' }
+      ]},
+      { cond:'博主在讲「学艺术坚持不下去」', goal:'不劝坚持，给一个观察点', say:[
+        { angle:'共情接住', text:'孩子说不想去，先别急着劝。先分清是累、没兴趣、还是课上受挫；三种情况处理不一样。' },
+        { angle:'避坑提醒', text:'别用「交了钱不能退」逼他。先陪他去一次，看他是进教室前就怕，还是上到一半才烦。' }
+      ]}
+    ],
+    mat:'分龄知识；口述案例可不用',
+    forbid:'不报店名价格，不写「来我馆」',
+    src:['你的例子','知识库'] },
+
+  { id:'first_kid', name:'首评：博主在讲孩子动作笨 / 体质弱 / 老生病',
+    when:'博主正文在讲孩子动作笨、体质弱、老感冒；笔记层需要一条内行判断。',
+    ex:['（首评没有评论原文，看博主正文）'],
+    branches:[
+      { cond:'博主在讲「动作笨 / 老摔跤」', goal:'给一条内行判断 + 一个家里能看的点', say:[
+        { angle:'专业判断', text:'动作笨不一定是天生，先看平衡和核心。单脚站、原地跳落地稳不稳，这两件就能看出大半。' },
+        { angle:'方法拆解', text:'在家先玩三个：单脚站、拍气球、熊爬；每天10分钟，两周再看跑跳有没有稳一点。' }
+      ]},
+      { cond:'博主在讲「体质弱 / 老生病」', goal:'不诊断，讲运动和作息', say:[
+        { angle:'避坑提醒', text:'老生病先看睡眠、饮食和户外时间，别指望一节体能课解决；运动是加分项，不是药。' },
+        { angle:'专业判断', text:'体能课能帮的是心肺和运动习惯；频次别一下拉太高，一周2次、慢慢加，比突击练更稳。' }
+      ]}
+    ],
+    mat:'知识库「先观察三个动作」',
+    forbid:'不做诊断，不承诺',
+    src:['知识库'] }
+];
+
+var SEED_LEDGER = [
+  { t:'2026-11-08T10:12:00+08:00', scene:'孩子上课坐不住，十分钟就要起来走', angle:'共情接住',
+    text:'太理解了，我馆里这个年纪的娃也这样，坐不住不一定是没耐心。昨天还有个家长跟我说…', src:'画画班帖' },
+  { t:'2026-11-10T09:57:00+08:00', scene:'孩子上课坐不住，十分钟就要起来走', angle:'方法拆解',
+    text:'先别急着停。画画前半小时让他跑跳一阵，把劲儿使掉；静态课放后面…', src:'画画班帖' },
+  { t:'2026-11-09T15:30:00+08:00', scene:'孩子几岁开始学画画 / 练体能合适', angle:'专业判断',
+    text:'画画这类静态课，4岁可以先玩着上，但别要求坐满一节课。…', src:'画画班帖' },
+  { t:'2026-11-07T20:10:00+08:00', scene:'首评：博主在讲孩子坐不住 / 学画画坚持不下去', angle:'专业判断',
+    text:'坐不住这个事，先别急着给孩子下结论。4岁半专注时间本来就短…', src:'画画班帖' }
+];
+
+var REPLY = {
+  sit: {
+    sceneId:'sit', sceneName:'孩子上课坐不住，十分钟就要起来走',
+    cands:[
+      { branch:0, angle:'共情接住', text:'太理解了，我家馆里这个年纪的娃也这样。你家几岁啦？先别急着贴标签。' },
+      { branch:0, angle:'随口搭话', text:'这个年纪坐不住太常见了。孩子几岁啦？我先帮你看看是正常还是需要补一补。' },
+      { branch:1, angle:'方法拆解', text:'先别急着停。上课前半小时让他跑跳、单脚站、爬一圈，把劲使掉；静态课排在后面，很多孩子从十分钟慢慢能坐住。' },
+      { branch:1, angle:'案例带人', text:'我这边见过一个跟你家差不多大的孩子，也是画画坐不住；先补平衡和协调，后来老师说能坐的时间长了不少。' },
+      { branch:1, angle:'专业判断', text:'4岁半专注时间本来就短，坐不住十分钟很正常。先看他是身体没动够，还是对画画没兴趣。' },
+      { branch:2, angle:'避坑提醒', text:'先别急着停。这个年纪很多不是不适合，是身体没动够；停掉反而少了一个练专注的机会。' },
+      { branch:2, angle:'方法拆解', text:'先试两周：上课前放电、课后别追问画了什么，只问他玩得开不开心；两周后再看老师的反馈。' }
+    ]
+  },
+  age: {
+    sceneId:'age', sceneName:'孩子几岁开始学画画 / 练体能合适',
+    cands:[
+      { branch:0, angle:'专业判断', text:'画画这类静态课，4岁可以先玩着上，但别要求坐满一节课。这个年纪先看两件事：能不能自己拿笔涂满一张纸、能不能听指令做完一个小任务；做不到就先多玩大动作。' },
+      { branch:0, angle:'数据实证', text:'3-5岁主要把走跑跳爬这些基础动作玩够，专注时间本来就短。4岁开始接触画画没问题，一节20-30分钟、坐不住就起来动一下，比硬坐一节课合适。' },
+      { branch:0, angle:'对比取舍', text:'四岁半这个年纪，画画和体能不冲突：画画练手眼和表达，体能练的是坐得住的底子。先看孩子上完画画是累还是烦——烦就先补运动，喜欢就继续上。' },
+      { branch:1, angle:'对比取舍', text:'3岁半早不早，看孩子：能自己拿笔涂、能听指令做完一件小事，就可以玩着上；坐不住就先补大动作，晚半年一点不耽误。' },
+      { branch:1, angle:'专业判断', text:'不用卡岁数。看两件事：能不能离开家长上完一节课、能不能听懂老师的一个指令；能做到就可以试。' }
+    ]
+  },
+  home: {
+    sceneId:'home', sceneName:'在家能练吗？要不要买器械？',
+    cands:[
+      { branch:0, angle:'方法拆解', text:'在家就能练：①单脚站，左右各5秒；②原地跳，落地膝盖别内扣；③脚跟顶脚尖走直线。每天挑一个玩10分钟，先把平衡和协调补上。' },
+      { branch:0, angle:'方法拆解', text:'不用买器械。脚印走路、拍气球不落地、熊爬走一圈，三个游戏轮着玩，每天10分钟就够；玩顺了再加速度或加高度。' },
+      { branch:1, angle:'避坑提醒', text:'先别买。这个年纪把平衡和爬行玩顺，比买一堆器械有用；真要用，一个软垫加一条胶带就够了。' },
+      { branch:1, angle:'专业判断', text:'这个年纪不用急着报班。先在家玩平衡和爬行，观察他单脚能不能站住、落地稳不稳；能玩顺了再考虑系统练。' }
+    ]
+  }
+};
+
+var FIRST = {
+  A: [
+    { angle:'专业判断', text:'坐不住这个事，先别急着给孩子下结论。4岁半的娃专注时间本来就短，很多不是不喜欢画画，是身体没放电。上课前先让他跑跳一阵，再看能不能坐久一点。' },
+    { angle:'共情接住', text:'老师说坐不住，当妈的听着确实容易焦虑。我们馆里这个年纪的孩子也这样，先把大动作玩够，静态课反而能坐得住，不用太早说他不适合。' },
+    { angle:'方法拆解', text:'可以试试：画画课前半小时，让孩子单脚站、原地跳、爬一圈，把劲儿使掉；课后别追问画了什么，先问他今天玩得开不开心。先看两周有没有变化。' }
+  ],
+  B: [
+    { angle:'专业判断', text:'4岁开始学画画不早，但别按大人的标准要求坐满一节课。这个阶段先看孩子愿不愿意拿笔、能不能听指令完成一个小任务；坐不住就先多玩大动作，不用急着加课。' },
+    { angle:'数据实证', text:'几岁合适没有统一答案，看孩子。3-5岁先玩基础动作，画画当兴趣接触就行；6岁以后手部和专注力都上来了，再系统学也不晚。' },
+    { angle:'对比取舍', text:'我馆里最小的学员3岁，画画班也有4岁就上的。关键不是几岁，是孩子能不能坐下来完成一件小事；坐不住就先练协调和平衡，底子打好了学什么都快。' }
+  ]
+};
+
+var EMPATHY = [
+  '孩子把这话憋在心里，肯定挺难受的。先别急着劝他去不去，先让他把当时的情况说完，被笑这件事本身得先接住。',
+  '这种事落在孩子身上，比大人想的要重。先接住情绪，别急着讲道理，也别马上说「那就不去了」。'
+];
+
+/* 候选全撞账本时，「重写一次」用的备用句：真实系统是 AI 新写一条，demo 用这一池代替 */
+var RESERVE = {
+  first_A: [
+    { angle:'专业判断', text:'坐不住不一定是孩子不喜欢，很多时候是身体没动够。4岁半专注时间本来就短，上课前让他跑跳一阵，再看能不能坐久一点，先别急着下结论。' },
+    { angle:'共情接住', text:'被老师这么一说，家长心里肯定打鼓。这个年纪先把大动作玩够，静态课反而更容易坐得住，不用太早下结论。' },
+    { angle:'方法拆解', text:'可以试试把画画课放在运动后面：课前半小时让他跳一跳、单脚站、爬一圈，把劲使掉再坐下来。先看两周有没有变化。' }
+  ],
+  first_B: [
+    { angle:'专业判断', text:'4岁接触画画不早，但别用「坐满一节课」当标准。先看孩子能不能拿笔涂完一张、听得懂一个小指令；这两件能做到，就可以慢慢来。' },
+    { angle:'数据实证', text:'这个年纪的专注时间本来就在十几分钟上下，画画课安排20到30分钟、中间能活动一下，比硬坐一节课合适。6岁以后再加系统训练也不晚。' },
+    { angle:'对比取舍', text:'几岁开始没有统一答案：坐不住、动作控制弱，就先补运动和平衡；能坐住、手部控制也行，画画可以直接上。两个不冲突。' }
+  ],
+  sit: [
+    { branch:0, angle:'共情接住', text:'这种事别急着下结论，先问一句：孩子几岁啦？不同年龄处理方式不一样。' },
+    { branch:0, angle:'随口搭话', text:'先别给孩子贴标签，很多就是身体没处使劲。几岁啦？我按年龄帮你看。' },
+    { branch:1, angle:'方法拆解', text:'把静态课往后排，前面先让他跑够跳够；身体放电了，坐下来才稳。先从每天十分钟开始。' },
+    { branch:1, angle:'案例带人', text:'之前带过一个孩子，一上课就想起身；后来每天先练平衡和爬行，过了一个多月，老师说他能坐完整节了。' },
+    { branch:1, angle:'专业判断', text:'先分清是身体没处使劲，还是课本身不吸引他。四岁多的孩子，专注时间短是常态，别急着往「不适合」上靠。' },
+    { branch:2, angle:'避坑提醒', text:'别急着把课停掉。先看他是不是只有这一节课坐不住，还是所有静态课都这样；情况不一样，办法也不一样。' },
+    { branch:2, angle:'方法拆解', text:'给自己两周：上课前让他动一动，下课后别追着问学了什么；两周后看他还抗不抗拒进教室。' }
+  ],
+  age: [
+    { branch:0, angle:'专业判断', text:'四岁能不能上，别只看岁数。先看两件：会不会自己抓笔涂一阵、听不听得懂老师一句话；能就可以试。' },
+    { branch:0, angle:'对比取舍', text:'这个年纪不用急着上强度。画画当玩，一节二十来分钟，中间能起身活动；先看他喜不喜欢去。' },
+    { branch:0, angle:'数据实证', text:'画画和体能不用二选一。坐不住的先补跑跳和平衡，能坐住的直接上画画；没有哪个必须先学。' },
+    { branch:1, angle:'对比取舍', text:'三岁半要不要等，看孩子不看日历：能不能自己跟老师上完一节、能不能听懂一个指令；能就试，不能就再玩半年。' },
+    { branch:1, angle:'专业判断', text:'不用按岁数卡。先带他试一节，看是坐不住还是不敢去；坐不住就先练跑跳和平衡，不敢去就先陪着上两次。' }
+  ],
+  home: [
+    { branch:0, angle:'方法拆解', text:'家里地方小也能练：沿地砖缝走直线、扶着墙单脚站、把枕头摆一排跳过去；每天挑一样玩一会儿。' },
+    { branch:0, angle:'方法拆解', text:'先不用买器材。让他光脚在垫子上爬、原地往上跳、单脚换着站；玩顺了再考虑加东西。' },
+    { branch:1, angle:'避坑提醒', text:'先别添东西。家里有块空地就够：让他爬、跳、单脚站；等他自己玩得稳了，再看要不要报班。' },
+    { branch:1, angle:'专业判断', text:'器械先放一放。先观察两件：单脚站能不能撑住几秒、跳下来落地晃不晃；这两件过了，再谈加难度。' }
+  ]
+};
+
+var NOTES = {
+  A: {
+    key:'A', chip:'画画班 · 坐不住',
+    title:'4岁半报了画画班，老师说他坐不住，是不是不适合？',
+    body:'孩子挺喜欢涂鸦的，但在画室坐不住，十分钟就要起来走。老师说再这样下去跟不上进度，我有点想给他停了……',
+    author:'amy 妈', city:'佛山', type:'ask', typeName:'求助 / 咨询',
+    typeWhy:'标题在问「是不是不适合」，正文在求助要不要停——这是求助帖。',
+    collectMode:'customers',
+    comments:[
+      { who:'amy 妈', role:'author', text:'（这篇是我发的，追问都会在笔记层答）' },
+      { who:'乐乐妈', role:'customer', text:'我家也是，一节课坐不住，愁死了', scene:'sit', branch:0 },
+      { who:'画室王老师', role:'peer', text:'我们这边有专注力课，免费试听～' },
+      { who:'小满妈妈', role:'customer', text:'顺便问下，几岁开始学画画合适？', scene:'age', branch:0 },
+      { who:'晨晨爸', role:'customer', text:'在家能练吗？不想那么早报班', scene:'home', branch:0 }
+    ]
+  },
+  B: {
+    key:'B', chip:'画画班 · 几岁合适',
+    title:'孩子几岁开始学画画比较好？',
+    body:'家里娃4岁，很喜欢涂涂画画，想给她报个班，又怕太小坐不住，想听听过来人的经验。',
+    author:'糖糖妈', city:'佛山', type:'ask', typeName:'求助 / 咨询',
+    typeWhy:'标题直接问「几岁开始比较好」——求助帖，要的是判断。',
+    collectMode:'customers',
+    comments:[
+      { who:'糖糖妈', role:'author', text:'（这篇是我发的，追问都会在笔记层答）' },
+      { who:'小树妈妈', role:'customer', text:'同问，我们3岁半是不是太早', scene:'age', branch:1 },
+      { who:'某某画室', role:'peer', text:'欢迎来体验我们的专注力课～' },
+      { who:'圆圆妈', role:'customer', text:'我们4岁就上了，坐不住，老师总说他', scene:'sit', branch:1 }
+    ]
+  },
+  C: {
+    key:'C', chip:'同行招生帖',
+    title:'XX 少儿体能春季班招生｜免费试课，名额有限',
+    body:'3-12岁分龄教学，前20名报名送体测。',
+    author:'XX体能馆', city:'佛山', type:'solicit', typeName:'同行招生',
+    typeWhy:'正文有招生、名额、免费试课——这是同行招生帖，硬闸：不留言。',
+    collectMode:'customers',
+    comments:[
+      { who:'果果妈', role:'customer', text:'我们家5岁，可以上吗？' },
+      { who:'同行小李', role:'peer', text:'互相支持一下，回访～' }
+    ]
+  },
+  D: {
+    key:'D', chip:'未收录 · 被同学笑',
+    title:'孩子学画画被同学笑了，现在不肯去',
+    body:'回来就哭，说同学笑他画得丑。我该不该让他继续？',
+    author:'果果妈', city:'佛山', type:'ask', typeName:'求助 / 咨询',
+    typeWhy:'标题在问「该不该继续」，是求助帖；但表里没有「被嘲笑 / 不想去」这张卡。',
+    collectMode:'none',
+    comments:[
+      { who:'果果妈', role:'author', text:'（这篇是我发的）' },
+      { who:'小宇妈', role:'customer', text:'我家也被笑过，心疼' },
+      { who:'同行号', role:'peer', text:'可以考虑来我们这学，老师会鼓励孩子～' }
+    ]
+  }
+};
+
+var DRAFTS = {
+  u1: {
+    kind:'card', title:'AI 起草：被同学笑 / 不想再去',
+    name:'被同学笑，孩子不想再去',
+    when:'家长说孩子被同学笑、回来哭、说再也不去了。',
+    ex:['同学笑他画得丑','回来就哭，死活不肯去','说再也不去了'],
+    branches:[
+      { cond:'刚被笑，家长还在气头上', goal:'先接住委屈，不评价孩子也不评价同学', say:[
+        { angle:'共情接住', text:'孩子把这话憋在心里肯定难受，先让他把当时的情况说完，别急着劝他去不去。' },
+        { angle:'随口搭话', text:'这个年纪被同学说一句，能记好几天；先接住情绪，别马上讲道理。' }
+      ]},
+      { cond:'说「再也不去了」', goal:'先别定去不去，找出他怕的是哪一段', say:[
+        { angle:'避坑提醒', text:'先别顺着说「那就不去了」。陪他去一次，看他是进教室前就怕，还是画到一半才烦，怕的点不一样，处理也不一样。' },
+        { angle:'方法拆解', text:'先问清楚是谁说的、当时在画什么；如果只是那一个同学，可以先跟老师说说换个座位，不用直接停课。' }
+      ]}
+    ],
+    mat:'无（不需要素材）',
+    forbid:'不评价孩子画得好不好，不劝「坚持一下」，不报课',
+    src:['AI 起草·你收下']
+  },
+  u2: {
+    kind:'card', title:'AI 起草：练了两个月不想练了',
+    name:'练了两个月，孩子说不想练了',
+    when:'家长说孩子练了两个月不想练、每次去都磨蹭、问要不要停。',
+    ex:['练了两个月说不想练了','每次去都磨蹭','要不要停'],
+    branches:[
+      { cond:'只说「不想练了」', goal:'先分清是累、没兴趣，还是课上受挫', say:[
+        { angle:'共情接住', text:'孩子说不想练，先别急着劝。先分清是身体累、没兴趣，还是课上受挫，三种情况处理不一样。' },
+        { angle:'专业判断', text:'两个月正好是新鲜劲过去的阶段；先看他是不想动，还是怕做不好，别一上来就扣「没毅力」的帽子。' }
+      ]},
+      { cond:'问「要不要停」', goal:'先别停，给两周观察法', say:[
+        { angle:'方法拆解', text:'先试两周：这周陪他去一次，看完别追问练了什么，只问他今天哪一项最开心；两周后再看他是真抗拒还是只是累。' },
+        { angle:'避坑提醒', text:'别用「交了钱不能退」逼他。先停两次课看看，如果在家也不动，再考虑换项目；如果只是某节课怕，换个班型就行。' }
+      ]}
+    ],
+    mat:'知识库「3-12 岁体能训练对照表」',
+    forbid:'不劝坚持，不说「交了钱不能退」',
+    src:['AI 起草·你收下']
+  },
+  b1: {
+    kind:'patch', card:'price', title:'AI 起草修订：多少钱这张卡',
+    addBranch:{ cond:'家长追问「到底多少」，语气有点急', goal:'不报价，给一个能自己判断的动作', say:[
+      { angle:'避坑提醒', text:'评论里真不方便报价格，每个城市、班型都不一样；你先看一节课几个孩子、教练纠不纠动作，觉得合适再私信我。' },
+      { angle:'随口搭话', text:'价格私信说更清楚，评论里不占大家地方；你先告诉我孩子在哪个区、几岁，我帮你看哪种班合适。' }
+    ]},
+    forbid:'不报价、不留联系方式、不说便宜 / 划算'
+  },
+  b2: {
+    kind:'patch', card:'addr', title:'AI 起草修订：你们在哪这张卡',
+    addBranch:{ cond:'家长追问「发个定位」，人就在附近', goal:'公开评论不写地址，给站内动作', say:[
+      { angle:'随口搭话', text:'评论里不写地址，你看我主页简介；或者私信我，我把位置发你。' },
+      { angle:'避坑提醒', text:'先别急着跑一趟，先私信说下孩子在哪个区、几岁，太远的话就近找一家能长期上的更合适。' }
+    ]},
+    forbid:'不写地址、电话、微信、二维码'
+  }
+};
+
+/* ────────────────────────── 状态 ────────────────────────── */
+var state = {
+  cards: CARDS.map(function(c){ return JSON.parse(JSON.stringify(c)); }),
+  q:'', openId:null,
+  note:'A', run:null, running:false, runsDone:{},
+  ledger: SEED_LEDGER.slice(), logs:[], days:7, openChars:6, runChars:8, commitSeq:0,
+  reviewTab:'unmatched', draftsOpen:{}, accepted:{}
+};
+
+/* ────────────────────────── 小工具 ────────────────────────── */
+function el(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]); }); }
+function norm(s){ return String(s || '').replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, ''); }
+function fmtT(iso){
+  var d = new Date(iso);
+  return (d.getMonth()+1) + '-' + String(d.getDate()).padStart(2,'0') + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function nowISO(){ state.commitSeq++; return new Date(NOW.getTime() + state.commitSeq * 1000).toISOString(); }
+function sleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
+function shuffle(a){ a = a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function toast(msg){
+  var t = el('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(window.__toastT);
+  window.__toastT = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+}
+function cardById(id){ for(var i=0;i<state.cards.length;i++) if(state.cards[i].id === id) return state.cards[i]; return null; }
+function branchLabelFor(sceneId, branch){
+  var c = cardById(sceneId);
+  if(!c || branch == null || !c.branches || !c.branches[branch]) return '';
+  return '情况' + (branch + 1) + ' · ' + c.branches[branch].cond;
+}
+function filterByBranch(pool, branch){
+  if(branch == null) return pool || [];
+  return (pool || []).filter(function(x){ return x.branch === branch; });
+}
+function inDays(iso){ return (NOW.getTime() - new Date(iso).getTime()) <= state.days * 864e5; }
+function longestRun(a,b){
+  var best = 0;
+  for(var i=0;i<a.length;i++){
+    for(var j=0;j<b.length;j++){
+      var k = 0;
+      while(a[i+k] && b[j+k] && a[i+k] === b[j+k]) k++;
+      if(k > best) best = k;
+    }
+  }
+  return best;
+}
+function dupEntry(text){
+  var a = norm(text);
+  for(var i=0;i<state.ledger.length;i++){
+    var e = state.ledger[i];
+    if(!inDays(e.t)) continue;
+    var b = norm(e.text);
+    if(a.slice(0, state.openChars) === b.slice(0, state.openChars)){
+      return { entry:e, why:'开头 ' + state.openChars + ' 字相同（' + fmtT(e.t) + ' 已发）' };
+    }
+    if(longestRun(a,b) >= state.runChars){
+      return { entry:e, why:'连续 ' + state.runChars + ' 字相同（' + fmtT(e.t) + ' 已发）' };
+    }
+  }
+  return null;
+}
+
+/* ────────────────────────── 总览 ────────────────────────── */
+function renderStats(){
+  var branches = 0, says = 0;
+  state.cards.forEach(function(c){
+    (c.branches || []).forEach(function(b){
+      branches++;
+      says += (b.say || []).length;
+    });
+  });
+  el('statCards').textContent = state.cards.length;
+  el('statBranches').textContent = branches;
+  el('statSays').textContent = says;
+  el('statLedger').textContent = state.ledger.filter(function(e){ return inDays(e.t); }).length;
+  el('tblCount').textContent = state.cards.length + ' 张';
+
+  var map = {};
+  state.cards.forEach(function(c){
+    (c.src || []).forEach(function(s){ map[s] = (map[s] || 0) + 1; });
+  });
+  var order = ['知识库','你的例子','人设','规划','红线','玩法硬闸','AI 起草·你收下'];
+  var parts = [];
+  order.forEach(function(k){ if(map[k]) parts.push('<span class="src">' + esc(k) + '<b>' + map[k] + '</b></span>'); });
+  Object.keys(map).forEach(function(k){ if(order.indexOf(k) < 0) parts.push('<span class="src">' + esc(k) + '<b>' + map[k] + '</b></span>'); });
+  el('srcwrap').innerHTML = parts.join('');
+}
+
+/* ────────────────────────── 配置表 ────────────────────────── */
+function renderCards(){
+  var html = '';
+  var shown = 0;
+  var q = state.q.toLowerCase();
+  state.cards.forEach(function(c){
+    if(q){
+      var hay = (c.name + ' ' + (c.when || '') + ' ' + (c.mat || '') + ' ' + (c.forbid || '') + ' '
+        + (c.ex || []).join(' ') + ' '
+        + (c.branches || []).map(function(b){
+            return b.cond + ' ' + b.goal + ' ' + (b.say || []).map(function(s){ return s.angle + ' ' + s.text; }).join(' ');
+          }).join(' ')).toLowerCase();
+      if(hay.indexOf(q) < 0) return;
+    }
+    shown++;
+    var open = state.openId === c.id;
+    var branches = c.branches || [];
+    var ns = 0;
+    branches.forEach(function(b){ ns += (b.say || []).length; });
+    html += '<div class="crow ' + (open ? 'open' : '') + '" onclick="toggleOpen(\'' + c.id + '\')">'
+      + '<div class="cname"><b>' + esc(c.name) + '</b><div class="sources">'
+      + (c.src || []).map(function(s){ return '<span>' + esc(s) + '</span>'; }).join('')
+      + '</div></div>'
+      + '<div class="cwhen">' + esc(c.when || '') + '</div>'
+      + '<div class="cbranches">'
+      + branches.map(function(b, i){
+          return '<div class="cbranch"><i>情况' + (i + 1) + '</i><span>' + esc(b.cond)
+            + ' <em>· ' + esc(b.goal) + '</em></span></div>';
+        }).join('')
+      + '<div class="mutedline" style="margin-top:2px">' + branches.length + ' 种情况 · ' + ns + ' 句现成说法</div>'
+      + '</div></div>';
+    if(open){
+      html += '<div class="cdetail"><div class="inner">'
+        + '<div>' + branches.map(function(b, i){
+            return '<div class="branchblk">'
+              + '<div class="bcond">情况' + (i + 1) + '：' + esc(b.cond) + '</div>'
+              + '<div class="bgoal">怎么回：' + esc(b.goal) + '</div>'
+              + (b.say || []).map(function(s){
+                  return '<div class="say"><span class="sangle">' + esc(s.angle) + '</span><span>' + esc(s.text) + '</span></div>';
+                }).join('')
+              + '</div>';
+          }).join('') + '</div>'
+        + '<div><div class="kv"><b>真实评论例子（帮 AI 认场景 / 认情况）</b><ul class="exlist">'
+        + (c.ex || []).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('')
+        + '</ul></div><div class="kv"><b>必须用的素材</b>' + esc(c.mat || '无') + '</div>'
+        + '<div class="forbid">不许说：' + esc(c.forbid || '') + '</div>'
+        + (c.revised ? '<div class="revised">✓ 已收下修订；先拿 5～10 条真评论重放看效果</div>' : '')
+        + '<div class="kv" style="margin-top:10px"><b>AI 怎么用</b>拿这些现成说法当参考，按当前这条评论改写，不照抄；程序从 2～3 条候选里随机抽一条，再查 7 天账本。</div>'
+        + '</div></div></div>';
+    }
+  });
+  if(!shown) html = '<div class="empty" style="margin:12px">没有符合筛选的卡。</div>';
+  el('cardList').innerHTML = html;
+}
+function toggleOpen(id){
+  state.openId = state.openId === id ? null : id;
+  renderCards();
+}
+
+/* ────────────────────────── 跑一篇 ────────────────────────── */
+function renderNoteChips(){
+  el('noteChips').innerHTML = Object.keys(NOTES).map(function(k){
+    var n = NOTES[k];
+    return '<div class="chip ' + (state.note === k ? 'on' : '') + '" onclick="selectNote(\'' + k + '\')">'
+      + esc(n.chip) + '<small>' + esc(n.typeName) + '</small></div>';
+  }).join('');
+}
+function selectNote(k){
+  state.note = k; state.run = null; state.running = false;
+  renderNoteChips(); renderNotePane(); renderRunPane();
+}
+function renderNotePane(){
+  var n = NOTES[state.note];
+  var html = '<div class="note-card"><span class="ntype">' + esc(n.typeName) + '</span>'
+    + '<div class="t">' + esc(n.title) + '</div><div class="b">' + esc(n.body) + '</div>'
+    + '<div class="a">作者 ' + esc(n.author) + ' · ' + esc(n.city) + '</div></div>'
+    + '<div class="cmtlist">';
+  n.comments.forEach(function(c){
+    var rn = c.role === 'author' ? '作者' : c.role === 'customer' ? '真家长' : '同行';
+    var scene = '';
+    if(c.role === 'customer'){
+      if(n.type === 'solicit') scene = '<span class="stag none">只收人</span>';
+      else if(c.scene && REPLY[c.scene]) {
+        var bl = branchLabelFor(c.scene, c.branch);
+        scene = '<span class="stag">' + esc(REPLY[c.scene].sceneName) + '</span>'
+          + (bl ? '<span class="stag none" title="' + esc(bl) + '">情况' + (c.branch + 1) + '</span>' : '');
+      }
+      else scene = '<span class="stag none">未收录</span>';
+    }
+    html += '<div class="cmt"><div class="who"><span class="name">@' + esc(c.who) + '</span>'
+      + '<span class="rtag ' + c.role + '">' + rn + '</span>' + scene + '</div>'
+      + '<div class="txt">' + esc(c.text) + '</div></div>';
+  });
+  html += '</div>';
+  html += '<button class="runbtn" id="runBtn" onclick="runNote()" ' + (state.running ? 'disabled' : '') + '>'
+    + (state.running ? '正在跑…' : (state.run ? '再跑一遍' : '跑一遍')) + '</button>';
+  el('notePane').innerHTML = html;
+}
+
+function pickItem(kind, who, sceneId, sceneName, cands, angleCount, forceIdx, poolKey, branch, branchLabel){
+  var order = forceIdx != null ? cands.map(function(_,i){ return i; }) : shuffle(cands.map(function(_,i){ return i; }));
+  var blocked = [];
+  for(var x=0;x<order.length;x++){
+    var i = order[x], c = cands[i];
+    if(!c) continue;
+    var dup = dupEntry(c.text);
+    if(dup){ blocked.push({ i:i, why:dup.why }); continue; }
+    if((angleCount[c.angle] || 0) >= 2){ blocked.push({ i:i, why:'本批「' + c.angle + '」已 2 条' }); continue; }
+    return { kind:kind, who:who, sceneId:sceneId, sceneName:sceneName, angle:c.angle, text:c.text, cands:cands, idx:i, blocked:blocked, skip:false, poolKey:poolKey, tried:[c.text], branch:branch, branchLabel:branchLabel||'' };
+  }
+  return { kind:kind, who:who, sceneId:sceneId, sceneName:sceneName, angle:'', text:'', cands:cands, idx:-1, blocked:blocked, skip:true, none:true, poolKey:poolKey, tried:[], branch:branch, branchLabel:branchLabel||'' };
+}
+
+function computeRun(noteId, forceFirst){
+  var n = NOTES[noteId];
+  var run = { noteId:noteId, n:n, type:n.type, typeName:n.typeName, typeWhy:n.typeWhy,
+    items:[], skipped:[], collect:[], unmatched:[], firstDecision:'', firstUnmatched:false, committed:false };
+  var angleCount = {};
+  var force = forceFirst ? 0 : null;
+
+  if(n.type === 'solicit' || n.type === 'sad' || n.type === 'ad'){
+    run.firstDecision = '不发（' + (n.type === 'solicit' ? '同行招生帖' : '硬条件') + '）';
+  } else if(FIRST[noteId]){
+    var fi = pickItem('first', '博主这篇', null, '首评', FIRST[noteId], angleCount, force, 'first_' + noteId);
+    run.items.push(fi);
+    if(fi.angle) angleCount[fi.angle] = (angleCount[fi.angle] || 0) + 1;
+  } else {
+    run.firstUnmatched = true;
+    run.firstDecision = '未收录 → 不发（安全兜底）';
+  }
+
+  n.comments.forEach(function(c){
+    if(c.role === 'customer'){
+      if(n.type === 'solicit'){ run.collect.push(c); return; }
+      if(n.type === 'sad' || n.type === 'ad') return;
+      if(c.scene && REPLY[c.scene]){
+        var r = REPLY[c.scene];
+        var pool = filterByBranch(r.cands, c.branch);
+        var bl = branchLabelFor(c.scene, c.branch);
+        var it = pickItem('reply', c.who, c.scene, r.sceneName, pool, angleCount, force, c.scene, c.branch, bl);
+        run.items.push(it);
+        if(it.angle) angleCount[it.angle] = (angleCount[it.angle] || 0) + 1;
+      } else {
+        var txt = EMPATHY[Math.floor(Math.random() * EMPATHY.length)];
+        run.items.push({ kind:'fallback', who:c.who, sceneId:null, sceneName:'未收录', angle:'共情接住',
+          text:txt, cands:[{ angle:'共情接住', text:txt }], idx:0, blocked:[], skip:false });
+        run.unmatched.push(c);
+        angleCount['共情接住'] = (angleCount['共情接住'] || 0) + 1;
+      }
+    } else if(c.role === 'peer'){
+      run.skipped.push({ who:c.who, why:'同行 → 跳过，不进回复名单、不收进清单' });
+    } else if(c.role === 'author'){
+      run.skipped.push({ who:c.who, why:'作者本人 → 笔记层已经答过，不重复回' });
+    }
+  });
+
+  if(n.collectMode === 'customers'){
+    n.comments.forEach(function(c){ if(c.role === 'customer') run.collect.push(c); });
+  }
+  var seen = {};
+  run.collect = run.collect.filter(function(c){ if(seen[c.who]) return false; seen[c.who] = 1; return true; });
+  return run;
+}
+
+async function runNote(){
+  if(state.running) return;
+  state.running = true;
+  state.run = null;
+  renderNotePane();
+  el('runPane').innerHTML = '<div class="placeholder">正在跑：先判帖型、再认场景、出候选、抽一条、查账本…</div>';
+  var first = !state.runsDone[state.note];
+  var run = computeRun(state.note, first);
+  state.runsDone[state.note] = (state.runsDone[state.note] || 0) + 1;
+  state.run = run;
+  for(var i=1;i<=5;i++){
+    await sleep(340);
+    renderRunPane(i);
+  }
+  state.running = false;
+  renderNotePane();
+}
+
+function itemTitle(it){
+  if(it.kind === 'first') return '首评 · 博主这篇';
+  return '@' + it.who;
+}
+function candRows(it){
+  var html = '';
+  (it.cands || []).forEach(function(c, i){
+    var b = null;
+    (it.blocked || []).forEach(function(x){ if(x.i === i) b = x; });
+    var sel = it.idx === i;
+    html += '<div class="cand ' + (sel ? 'sel' : '') + ' ' + (b ? 'blk' : '') + '">'
+      + '<span class="cnum">候选' + (i+1) + '</span>'
+      + '<span class="cangle">' + esc(c.angle) + '</span>'
+      + '<span class="ctext">' + esc(c.text) + '</span>'
+      + (b ? '<span class="ctag blk">' + esc(b.why) + '</span>' : '')
+      + (sel ? '<span class="ctag sel">抽中</span>' : '')
+      + '</div>';
+  });
+  return html;
+}
+
+function renderRunPane(step){
+  var pane = el('runPane');
+  var run = state.run;
+  if(!run){
+    pane.innerHTML = '<div class="placeholder">左边选一篇，点「跑一遍」——<br>这里会一步一步显示：判帖型 → 认场景 → 出候选 → 程序抽 + 查账本 → 落账。</div>';
+    return;
+  }
+  var max = step == null ? 5 : step;
+  var html = '';
+
+  if(max >= 1){
+    html += '<div class="step"><div class="st">① 判帖型</div><div class="sc"><b>' + esc(run.typeName) + '</b>　' + esc(run.typeWhy) + '</div></div>';
+  }
+  if(max >= 2){
+    html += '<div class="step"><div class="st">② 认场景</div><div class="sc">';
+    run.n.comments.forEach(function(c){
+      var line = '';
+      if(c.role === 'peer') line = '@' + c.who + ' → <b>同行，跳过</b>';
+      else if(c.role === 'author') line = '@' + c.who + ' → <b>作者，笔记层已答</b>';
+      else if(run.type === 'solicit') line = '@' + c.who + ' → <b>真家长，只收人</b>';
+      else if(c.scene && REPLY[c.scene]) {
+        var bl = branchLabelFor(c.scene, c.branch);
+        line = '@' + c.who + ' → 场景 <b>' + esc(REPLY[c.scene].sceneName) + '</b>'
+          + (bl ? '<br><span class="mutedline" style="margin:0">└ ' + esc(bl) + '</span>' : '');
+      }
+      else line = '@' + c.who + ' → <b class="bad">未收录</b>';
+      html += '<div class="scrolline">' + line + '</div>';
+    });
+    if(run.firstUnmatched) html += '<div class="scrolline">笔记层 → <b>未收录</b>，不硬套，今天先不发</div>';
+    if(run.type === 'solicit') html += '<div class="scrolline">同行招生帖 → <b>首评不发、评论不回</b>，只把真家长收进清单</div>';
+    html += '</div></div>';
+  }
+  if(max >= 3){
+    html += '<div class="step"><div class="st">③ 出候选（每条 2～3 种说法）</div><div class="sc">';
+    if(run.items.length){
+      run.items.forEach(function(it){
+        html += '<div class="itemhead"><span class="who">' + esc(itemTitle(it)) + '</span>'
+          + (it.sceneName && it.kind !== 'first' ? '<span class="scene">' + esc(it.sceneName) + '</span>' : '')
+          + (it.branchLabel ? '<span class="scene" style="background:var(--warn-soft);border-color:#f2d9b3;color:var(--warn)">' + esc(it.branchLabel) + '</span>' : '')
+          + '</div>' + candRows(it);
+      });
+    } else {
+      html += '<div class="mutedline">这篇没有要写的候选：硬闸或只收人。</div>';
+    }
+    html += '</div></div>';
+  }
+  if(max >= 4){
+    html += '<div class="step"><div class="st">④ 程序随机抽 + 查 7 天账本</div><div class="sc">';
+    html += '<div class="mutedline" style="margin-bottom:7px">demo 为了让你看见账本拦截：每篇第一次跑固定从候选 1 开始试，真实系统是随机顺序。</div>';
+    if(!run.items.length){
+      html += '<div class="mutedline">没有候选可抽。</div>';
+    }
+    run.items.forEach(function(it, idx){
+      if(it.kind === 'fallback'){
+        html += '<div class="itemhead"><span class="who">' + esc(itemTitle(it)) + '</span><span class="scene" style="background:var(--warn-soft);border-color:#f2d9b3;color:var(--warn)">未收录 · 安全兜底</span></div>'
+          + '<div class="cand sel"><span class="cnum">兜底</span><span class="cangle">共情接住</span><span class="ctext">' + esc(it.text) + '</span><span class="ctag sel">只共情</span></div>'
+          + '<div class="fallbackbox"><label><input type="checkbox" ' + (it.skip ? 'checked' : '') + ' onchange="setFallbackSkip(this.checked)"> 今天先不评（未收录也可以什么都不说）</label></div>';
+        return;
+      }
+      if(it.none){
+        html += '<div class="itemhead"><span class="who">' + esc(itemTitle(it)) + '</span>'
+          + (it.branchLabel ? '<span class="scene" style="background:var(--warn-soft);border-color:#f2d9b3;color:var(--warn)">' + esc(it.branchLabel) + '</span>' : '')
+          + '</div>'
+          + '<div class="warnline">候选全撞账本 / 同角度已满 → 这条今天还没得发。可以让 AI 重写一条，或者跳过。</div>'
+          + '<div class="btnrow"><button class="btn primary" onclick="rewriteItem(' + idx + ')">让 AI 重写一条</button>'
+          + '<button class="btn" onclick="skipItem(' + idx + ')">这条先跳过</button></div>';
+        return;
+      }
+      if(it.dropped){
+        html += '<div class="itemhead"><span class="who">' + esc(itemTitle(it)) + '</span>'
+          + (it.branchLabel ? '<span class="scene" style="background:var(--warn-soft);border-color:#f2d9b3;color:var(--warn)">' + esc(it.branchLabel) + '</span>' : '')
+          + '</div>'
+          + '<div class="warnline">这一条已经跳过，不落账。</div>'
+          + '<div class="btnrow"><button class="btn" onclick="rerollItem(' + idx + ')">重新抽一条</button></div>';
+        return;
+      }
+      html += '<div class="itemhead"><span class="who">' + esc(itemTitle(it)) + '</span>'
+        + '<span class="scene">' + (it.rewritten ? 'AI 重写 · ' : '抽中候选' + (it.idx + 1) + ' · ') + esc(it.angle) + '</span>'
+        + (it.branchLabel ? '<span class="scene" style="background:var(--warn-soft);border-color:#f2d9b3;color:var(--warn)">' + esc(it.branchLabel) + '</span>' : '')
+        + '</div>'
+        + '<div class="cand sel"><span class="cnum">' + (it.rewritten ? '重写' : '发出') + '</span><span class="cangle">' + esc(it.angle) + '</span><span class="ctext">' + esc(it.text) + '</span>'
+        + (it.rewritten ? '<span class="ctag rw">备用句</span>' : '') + '</div>';
+      if(it.blocked && it.blocked.length){
+        html += '<div class="warnline">抽的时候跳过了 ' + it.blocked.length + ' 条：'
+          + it.blocked.map(function(b){ return '候选' + (b.i + 1) + '（' + b.why + '）'; }).join('；') + '</div>';
+      } else {
+        html += '<div class="okline">没撞 7 天账本，也没超同角度 2 条。</div>';
+      }
+      if(it.kind !== 'fallback'){
+        html += '<div class="btnrow"><button class="btn" onclick="rerollItem(' + idx + ')">这条换一个说法</button>'
+          + '<button class="btn" onclick="skipItem(' + idx + ')">这条先跳过</button></div>';
+      }
+    });
+    var skips = run.skipped;
+    if(skips.length){
+      html += '<div class="mutedline">跳过 ' + skips.length + ' 人：' + skips.map(function(s){ return '@' + esc(s.who) + '（' + esc(s.why.split(' → ')[0]) + '）'; }).join('、') + '</div>';
+    }
+    html += '</div></div>';
+  }
+  if(max >= 5){
+    var firstItem = null, replyItems = [], dropped = 0, fallbackSkips = 0, blockedReplies = 0;
+    run.items.forEach(function(it){
+      if(it.kind === 'first'){ firstItem = it; return; }
+      if(it.kind !== 'reply' && it.kind !== 'fallback') return;
+      if(it.kind === 'fallback' && it.skip){ fallbackSkips++; return; }
+      if(it.dropped){ dropped++; return; }
+      if(!it.text){ blockedReplies++; return; }
+      replyItems.push(it);
+    });
+    var canSend = (firstItem && firstItem.text && !firstItem.dropped) || replyItems.length;
+    html += '<div class="step"><div class="st">⑤ 准备落账</div><div class="sc">';
+    html += '<div class="scrolline"><b>首评：</b>'
+      + (firstItem ? (firstItem.text && !firstItem.dropped
+          ? '发 1 条（' + (firstItem.rewritten ? '重写' : '候选' + (firstItem.idx + 1)) + '，' + firstItem.angle + '）'
+          : (firstItem.dropped ? '今天先跳过' : '没有能发的一条，可以回去重写或跳过')) : run.firstDecision)
+      + '</div>';
+    html += '<div class="scrolline"><b>回评：</b>' + replyItems.length + ' 人（按人回，不群发）'
+      + (blockedReplies ? '；另有 ' + blockedReplies + ' 条全撞账本，没发' : '')
+      + (dropped ? '；跳过 ' + dropped + ' 条' : '')
+      + (fallbackSkips ? '；1 条未收录今天不说' : '') + '</div>';
+    html += '<div class="scrolline"><b>跳过：</b>' + run.skipped.length + ' 人　<b>收进清单：</b>' + run.collect.length + ' 人'
+      + (run.collect.length ? '（' + run.collect.map(function(c){ return '@' + c.who; }).join('、') + '）' : '') + '</div>';
+    if(run.type === 'solicit'){
+      html += '<div class="okline">同行招生帖的硬闸：一个字都不评，只收真家长。</div>';
+    }
+    if(run.unmatched.length){
+      html += '<div class="warnline">有 ' + run.unmatched.length + ' 条未收录：只走安全兜底，不编案例、不提课；复盘里会进「未收录」。</div>';
+    }
+    if(run.committed){
+      html += '<div class="okline">已落账（demo 只写本机账本，不真发小红书）。</div>';
+    } else {
+      html += '<div class="btnrow"><button class="btn primary" onclick="commitRun()">'
+        + (canSend ? '按这个发出去 · 落账' : '记下这次决策 · 落账') + '</button>'
+        + '<button class="btn" onclick="rerollAll()">整批再抽一遍</button></div>';
+    }
+    html += '</div></div>';
+  }
+  pane.innerHTML = html;
+}
+
+function angleCountExcept(run, except){
+  var m = {};
+  run.items.forEach(function(x){
+    if(x === except || !x.angle || !x.text || x.dropped) return;
+    if(x.kind === 'fallback' && x.skip) return;
+    m[x.angle] = (m[x.angle] || 0) + 1;
+  });
+  return m;
+}
+
+function chooseFrom(it, pool, angleCount, excludeText){
+  var order = shuffle(pool.map(function(_,i){ return i; }));
+  var blocked = [];
+  for(var x=0;x<order.length;x++){
+    var i = order[x], c = pool[i];
+    if(!c) continue;
+    if(c.text === excludeText) continue;
+    if(it.tried && it.tried.indexOf(c.text) >= 0) continue;
+    var dup = dupEntry(c.text);
+    if(dup){ blocked.push({ i:i, why:dup.why }); continue; }
+    if((angleCount[c.angle] || 0) >= 2){ blocked.push({ i:i, why:'本批「' + c.angle + '」已 2 条' }); continue; }
+    return { idx:i, c:c, blocked:blocked };
+  }
+  return { idx:-1, c:null, blocked:blocked };
+}
+
+function rerollItem(idx){
+  var run = state.run;
+  if(!run || run.committed) return;
+  var it = run.items[idx];
+  if(!it || it.kind === 'fallback') return;
+  if(it.none){ rewriteItem(idx); return; }
+  var angleCount = angleCountExcept(run, it);
+  var pool = it.rewritten ? filterByBranch(RESERVE[it.poolKey] || [], it.branch) : it.cands;
+  var got = chooseFrom(it, pool, angleCount, it.text);
+  if(!got.c){
+    if(!it.rewritten){ rewriteItem(idx); return; }
+    toast('备用句也都撞账本了；这条可以先跳过');
+    return;
+  }
+  if(!it.tried) it.tried = [];
+  it.tried.push(got.c.text);
+  it.text = got.c.text;
+  it.angle = got.c.angle;
+  it.idx = it.rewritten ? -1 : got.idx;
+  it.blocked = got.blocked;
+  it.dropped = false;
+  renderRunPane(5);
+  toast(it.rewritten ? ('换成了一条重写句（' + got.c.angle + '）') : ('换成了候选 ' + (got.idx + 1) + '（' + got.c.angle + '）'));
+}
+
+function rewriteItem(idx){
+  var run = state.run;
+  if(!run || run.committed) return;
+  var it = run.items[idx];
+  if(!it || it.kind === 'fallback' || !it.poolKey) return;
+  var pool = filterByBranch(RESERVE[it.poolKey] || [], it.branch);
+  var angleCount = angleCountExcept(run, it);
+  var got = chooseFrom(it, pool, angleCount, it.text);
+  if(!got.c){ toast('备用句也全撞账本了；这条今天先跳过吧'); return; }
+  if(!it.tried) it.tried = [];
+  it.tried.push(got.c.text);
+  it.text = got.c.text;
+  it.angle = got.c.angle;
+  it.idx = -1;
+  it.rewritten = true;
+  it.none = false;
+  it.dropped = false;
+  it.rewriteBlocked = got.blocked;
+  renderRunPane(5);
+  toast('AI 重写了一条（' + got.c.angle + '）');
+}
+
+function skipItem(idx){
+  var run = state.run;
+  if(!run || run.committed) return;
+  var it = run.items[idx];
+  if(!it || it.kind === 'fallback') return;
+  it.dropped = true;
+  it.text = '';
+  it.angle = '';
+  it.idx = -1;
+  it.none = false;
+  renderRunPane(5);
+  toast('这条先跳过，不落账');
+}
+
+function rerollAll(){
+  var run = state.run;
+  if(!run || run.committed) return;
+  state.run = computeRun(run.noteId, false);
+  renderRunPane();
+  toast('整批重新抽了一遍');
+}
+
+function setFallbackSkip(checked){
+  var run = state.run; if(!run) return;
+  run.items.forEach(function(it){ if(it.kind === 'fallback') it.skip = checked; });
+  renderRunPane();
+}
+
+function commitRun(){
+  var run = state.run;
+  if(!run || run.committed) return;
+  var t = nowISO();
+  var sent = 0;
+  run.items.forEach(function(it){
+    if(!it.text || it.dropped) return;
+    if(it.kind === 'fallback' && it.skip) return;
+    state.ledger.unshift({ t:t, scene:it.sceneName || '未收录', angle:it.angle, text:it.text, src:run.n.title });
+    sent++;
+  });
+  var firstItem = null, replied = 0, fallbackSkips = 0, blockedReplies = 0;
+  run.items.forEach(function(it){
+    if(it.kind === 'first'){ firstItem = it; return; }
+    if(it.kind !== 'reply' && it.kind !== 'fallback') return;
+    if(it.kind === 'fallback' && it.skip){ fallbackSkips++; return; }
+    if(it.dropped) return;
+    if(!it.text){ blockedReplies++; return; }
+    replied++;
+  });
+  state.logs.unshift({
+    t:t, note:run.n.title, type:run.typeName,
+    first:firstItem
+      ? (firstItem.text && !firstItem.dropped
+          ? ('发 1 条 · ' + (firstItem.rewritten ? '重写' : '候选' + (firstItem.idx + 1)) + ' · ' + firstItem.angle)
+          : (firstItem.dropped ? '今天先跳过' : '没有能发的（全撞账本）'))
+      : run.firstDecision,
+    replies:replied + ' 人' + (blockedReplies ? '（另 ' + blockedReplies + ' 条全撞账本没发）' : ''),
+    skipped:run.skipped.length, collect:run.collect.length,
+    unmatched:run.unmatched.length, fallbackSkips:fallbackSkips, blockedReplies:blockedReplies, sent:sent,
+    version:'配置表 demo v1'
+  });
+  run.committed = true;
+  renderRunPane(); renderStats(); renderLedger();
+  toast(sent ? ('已落账 ' + sent + ' 条（demo 只写本机账本）') : '已记决策：这次没有发出任何话');
+}
+
+/* ────────────────────────── 账本 ────────────────────────── */
+function renderLedger(){
+  var pool = state.ledger.filter(function(e){ return inDays(e.t); });
+  pool.sort(function(a,b){ return new Date(b.t) - new Date(a.t); });
+  el('ledgerBody').innerHTML = pool.length ? pool.map(function(e){
+    return '<tr><td>' + fmtT(e.t) + '</td><td>' + esc(e.scene) + '</td><td>' + esc(e.angle) + '</td>'
+      + '<td class="ltext">' + esc(e.text) + '</td><td>' + esc(e.src || '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="5" class="empty">最近 ' + state.days + ' 天账本是空的。</td></tr>';
+  el('statLedger').textContent = pool.length;
+  el('ruleText').textContent = '最近 ' + state.days + ' 天；开头 ' + state.openChars + ' 字相同，或连续 ' + state.runChars + ' 字相同，算太像。';
+  el('logList').innerHTML = state.logs.length ? state.logs.map(function(l){
+    return '<div class="logcard"><div class="lt">' + fmtT(l.t) + ' · ' + esc(l.version) + '</div>'
+      + '<b>' + esc(l.note) + '</b><br>'
+      + '帖型：' + esc(l.type) + '　首评：' + esc(l.first) + '<br>'
+      + '回评：' + esc(l.replies) + '　跳过：' + l.skipped + ' 人　收：' + l.collect + ' 人'
+      + (l.unmatched ? '　未收录：' + l.unmatched + ' 条' : '')
+      + '<br><span style="color:var(--muted)">这一趟一共落账 ' + l.sent + ' 条；候选本身不记，发了才记。</span></div>';
+  }).join('') : '<div class="empty">还没跑过。上面跑一篇，这里会写一条决策日志。</div>';
+}
+
+/* ────────────────────────── 复盘 ────────────────────────── */
+var UNMATCHED = [
+  { id:'u1', who:'果果妈', at:'11-11 10:24', type:'求助 / 咨询', seen:2, text:'孩子回来跟我说同学笑他画得丑，现在死活不肯去了', why:'表里没有「被同学笑 / 不想再去」这张卡' },
+  { id:'u2', who:'安安爸', at:'11-10 19:08', type:'日常分享', seen:1, text:'孩子练了两个月说不想练了，要不要停？', why:'表里没有「想放弃 / 坚持不下去」这张卡' }
+];
+var BAD = [
+  { id:'b1', who:'路人甲', at:'11-10 16:40', type:'求助 / 咨询', seen:3, text:'有人问「一节课多少钱」，回了一句「看课包，私信我」', why:'话不对：公开评论里像在报价拉客' },
+  { id:'b2', who:'同城家长', at:'11-09 11:02', type:'日常分享', seen:2, text:'同城帖里回了「我们馆在XX路」，被系统红线拦下重写', why:'身份 / 红线：公开评论不写地址' }
+];
+
+function setReviewTab(t){
+  state.reviewTab = t;
+  el('tabUnmatched').classList.toggle('on', t === 'unmatched');
+  el('tabBad').classList.toggle('on', t === 'bad');
+  renderReview();
+}
+function renderReview(){
+  var list = state.reviewTab === 'unmatched' ? UNMATCHED : BAD;
+  el('reviewBody').innerHTML = list.map(function(r){
+    var accepted = state.accepted[r.id];
+    var draft = DRAFTS[r.id];
+    var open = state.draftsOpen[r.id];
+    return '<div class="revrow">'
+      + '<div class="rtop"><span class="rwho">@' + esc(r.who) + '</span><span class="tagx type">' + esc(r.type) + '</span><span>' + esc(r.at) + '</span><span>同类 ' + r.seen + ' 次</span></div>'
+      + '<div class="rtext">' + esc(r.text) + '</div>'
+      + '<div class="rwhy">归因：<span class="tagx">' + esc(r.why) + '</span></div>'
+      + (accepted
+          ? '<div class="okline">✓ 已收下，已进配置表；先拿 5～10 条真评论重放看效果。</div>'
+          : '<div class="btnrow"><button class="btn" onclick="openDraft(\'' + r.id + '\')">' + (open ? '收起草稿' : 'AI 起草' + (draft.kind === 'card' ? '一张卡' : '修订')) + '</button></div>')
+      + (open && !accepted ? '<div class="draft"><div class="dt">' + esc(draft.title) + '</div>'
+          + (draft.kind === 'card'
+            ? '<div class="kv"><b>场景名</b>' + esc(draft.name) + '</div>'
+              + '<div class="kv"><b>什么时候用</b>' + esc(draft.when) + '</div>'
+              + '<div class="kv"><b>真实例子</b>' + draft.ex.map(esc).join(' / ') + '</div>'
+              + '<div class="kv"><b>分几种情况</b><ul class="exlist">'
+              + draft.branches.map(function(b){
+                  return '<li><b>' + esc(b.cond) + '</b>：' + esc(b.goal)
+                    + '（' + (b.say || []).map(function(s){ return esc(s.angle); }).join(' / ') + '）</li>';
+                }).join('') + '</ul></div>'
+              + '<div class="kv"><b>必须素材</b>' + esc(draft.mat) + '</div>'
+              + '<div class="kv"><b>不许说</b>' + esc(draft.forbid) + '</div>'
+              + '<div class="kv"><b>收下后</b>直接进配置表；先拿 5～10 条真评论重放</div>'
+            : '<div class="kv"><b>改哪张卡</b>' + esc((cardById(draft.card) || {}).name || draft.card) + '</div>'
+              + '<div class="kv"><b>补哪种情况</b>' + esc(draft.addBranch.cond) + '</div>'
+              + '<div class="kv"><b>怎么回</b>' + esc(draft.addBranch.goal) + '</div>'
+              + '<div class="kv"><b>现成说法</b><ul class="exlist">'
+              + (draft.addBranch.say || []).map(function(s){ return '<li>[' + esc(s.angle) + '] ' + esc(s.text) + '</li>'; }).join('')
+              + '</ul></div>'
+              + '<div class="kv"><b>不许说</b>' + esc(draft.forbid) + '</div>')
+          + '<div class="btnrow"><button class="btn primary" onclick="acceptDraft(\'' + r.id + '\')">收下</button></div></div>' : '')
+      + '</div>';
+  }).join('');
+}
+function openDraft(id){
+  state.draftsOpen[id] = !state.draftsOpen[id];
+  renderReview();
+}
+function acceptDraft(id){
+  if(state.accepted[id]) return;
+  var d = DRAFTS[id];
+  if(d.kind === 'card'){
+    state.cards.push({ id:'draft_' + id, name:d.name, when:d.when, ex:d.ex, branches:d.branches,
+      mat:d.mat, forbid:d.forbid, src:['AI 起草·你收下'] });
+    toast('已收下「' + d.name + '」，已进配置表；先拿 5～10 条真评论重放');
+  } else {
+    var card = cardById(d.card);
+    if(card){
+      card.forbid = d.forbid;
+      if(d.addBranch) card.branches.push(d.addBranch);
+      card.revised = true;
+    }
+    toast('已收下修订，已补进「' + ((cardById(d.card) || {}).name || d.card) + '」');
+  }
+  state.accepted[id] = true;
+  renderStats(); renderCards(); renderReview();
+}
+
+/* ────────────────────────── 绑定 ────────────────────────── */
+el('q').addEventListener('input', function(e){ state.q = e.target.value; renderCards(); });
+el('daysInp').addEventListener('change', function(e){
+  state.days = Math.max(1, Math.min(14, Number(e.target.value) || 7)); e.target.value = state.days;
+  renderLedger(); renderRunPane(); renderStats();
+});
+el('opInp').addEventListener('change', function(e){
+  state.openChars = Math.max(3, Math.min(12, Number(e.target.value) || 6)); e.target.value = state.openChars;
+  renderLedger(); renderRunPane();
+});
+el('runInp').addEventListener('change', function(e){
+  state.runChars = Math.max(4, Math.min(20, Number(e.target.value) || 8)); e.target.value = state.runChars;
+  renderLedger(); renderRunPane();
+});
+
+renderStats();
+renderCards();
+renderNoteChips();
+renderNotePane();
+renderRunPane();
+renderLedger();
+renderReview();
+</script>
+</body>
+</html>

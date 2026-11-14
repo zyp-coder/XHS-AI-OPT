@@ -24,7 +24,6 @@ GROUPS = {
                     'popup.js', 'lib/scenario-drain.js', 'auto-water-app.js', 'auto-bot.js', 'dropdown-ui.js'],
     '设置 settings.html': ['theme.js', 'lib/icons.js', 'lib/crypto-box.js', 'lib/data-privacy.js', 'lib/delay-presets.js',
                        'lib/ai-providers.js', 'settings.js'],
-    '向导 wizard.html': ['lib/ai-providers.js', 'wizard.js'],
     '后台 service worker': SW,
 }
 

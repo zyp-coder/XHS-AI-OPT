@@ -775,10 +775,10 @@ function openSettingsTab(tab) {
   catch (_) { chrome.runtime.openOptionsPage(); }
 }
 
-let _setTab = 'tenant';    
+let _setTab = 'delays';    // 账号安全 / 日志统计 2026-11-13 已从侧栏撤下
 let _setReady = false;
 function settingsFrameGo(tab) {
-  _setTab = tab || 'tenant';
+  _setTab = tab || 'delays';
   const f = document.getElementById('settingsFrame');
   if (!f) return;
   if (!f.getAttribute('src')) {
@@ -830,8 +830,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('refreshBtn')?.addEventListener('click', refreshData);
   document.getElementById('rescanBtn')?.addEventListener('click', refreshData);
   
-  ensureFirstSetup();
-  
   document.getElementById('tabHuoke')?.addEventListener('click', () => switchMainTab(_huokeSub));
   document.getElementById('tabProspect')?.addEventListener('click', () => switchMainTab('prospect'));
   
@@ -843,6 +841,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('tabLeadCfg')?.addEventListener('click', () => switchMainTab('leadCfg'));
   
   document.getElementById('tabHuokeCfg')?.addEventListener('click', () => switchMainTab('huokeCfg'));
+  // 获客的「获客规划」：去哪儿找（词 · 排班 · 盯号 · 同城搜索）＋ 怎么评（笔记类型表 · 场景卡）
+  document.getElementById('tabPlan')?.addEventListener('click', () => switchMainTab('plan'));
+  // 工作台顶上那一行摘要 → 去队列页看完整清单
+  document.getElementById('bqMiniGo')?.addEventListener('click', (e) => { e.preventDefault(); switchMainTab('queue'); });
+  // 队列页脚注 → 回获客规划改排班和词
+  document.getElementById('qGoPlan')?.addEventListener('click', (e) => { e.preventDefault(); switchMainTab('plan'); });
   
   document.getElementById('tabNotePublish')?.addEventListener('click', () => switchMainTab('noteArchive'));
   
@@ -921,10 +925,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     await Promise.race([applyEditionToPopup(), new Promise((r) => setTimeout(r, 4000))]);
   } finally {
     const canHuoke = (typeof XhsEdition === 'undefined') || XhsEdition.has('autoWater');
-    switchMainTab(canHuoke ? 'comment' : 'noteArchive');
+    switchMainTab(canHuoke ? 'plan' : 'noteArchive');
   }
   
-  initTenantSwitcher();
   initHeaderAccount();   
   
   if (MODE_BIG) {
@@ -1017,9 +1020,8 @@ function ensureFirstSetup() {
           .fs-field select:focus,.fs-field input:focus{border-color:#5b8dff;}
           .fs-btn{width:100%;padding:10px;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;}
           .fs-primary{background:#ff274b;color:#fff;}
-          .fs-import{background:transparent;border:1px dashed #5b8dff;color:#b9ceff;}
           .fs-msg{font-size:12px;line-height:1.6;margin-top:10px;min-height:16px;color:#7bd88f;}
-          .fs-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:720px;margin:0 auto;}
+          .fs-grid{display:grid;grid-template-columns:1fr;gap:16px;max-width:720px;margin:0 auto;}
           @media(max-width:560px){.fs-grid{grid-template-columns:1fr;}}
         </style>
         <div style="max-width:720px;margin:0 auto;">
@@ -1027,15 +1029,8 @@ function ensureFirstSetup() {
             <span style="font-size:26px;">🎯</span><h2 style="margin:0;font-size:18px;">先完成首次设置，才能开干</h2>
             <button id="fsClose" title="稍后再说" style="margin-left:auto;border:none;background:transparent;color:#aaa;font-size:18px;cursor:pointer;">✕</button>
           </div>
-          <p style="font-size:12.5px;color:#a6a6b0;margin:0 0 16px;">两种方式任选一种：<b>新装填 AI</b>，<b>迁移从备份恢复</b>。选服务商即可自动带出地址和模型，不用手敲 URL。</p>
+          <p style="font-size:12.5px;color:#a6a6b0;margin:0 0 16px;">选一个已注册的服务商，填它的 API Key 即可开干；选服务商会自动带出地址和模型，不用手敲 URL。</p>
           <div class="fs-grid">
-            <div class="fs-col">
-              <h3>🛡️ 从整机备份恢复</h3>
-              <p class="sub">导入之前「整机备份 / 恢复」导出的文件：所有产品 + 知识库 + 话术 + AI 配置一起还原（只想恢复某一个产品的资料，用「账号规划 → 知识库 → 📦 备份」）。</p>
-              <input type="file" id="fsRestoreFile" accept="application/json,.json" style="display:none;">
-              <label for="fsRestoreFile" id="fsRestoreBtn" class="fs-btn fs-import" style="display:block;text-align:center;cursor:pointer;">⬆ 选择备份文件导入</label>
-              <div class="fs-msg" id="fsRestoreMsg"></div>
-            </div>
             <div class="fs-col">
               <h3>配置 AI（日常对话 / 回复）</h3>
               <p class="sub">选一个已注册的服务商，填它的 API Key。Key 只存在你本地浏览器。</p>
@@ -1076,37 +1071,6 @@ function ensureFirstSetup() {
       $('fsProvider').addEventListener('change', syncProv);
       syncProv();
       
-      $('fsRestoreBtn').onclick = () => $('fsRestoreFile').click();
-      $('fsRestoreFile').onchange = async () => {
-        const f = $('fsRestoreFile').files && $('fsRestoreFile').files[0];
-        if (!f) return;
-        const m = $('fsRestoreMsg'); msg(m, '读取备份文件…', false);
-        let text = await f.text();
-        if (CryptoBox.isFileEnvelope(text)) {
-          const pw = await CryptoBox.askPassword({
-            title: '输入备份口令',
-            hint: '这个备份是加密文件，请输入导出时设置的口令。',
-            okText: '解密导入',
-          });
-          if (!pw.ok) { $('fsRestoreFile').value = ''; return msg(m, '', false); }
-          msg(m, '解密中…', false);
-          try { text = await CryptoBox.decryptFile(text, pw.password); }
-          catch (err) { $('fsRestoreFile').value = ''; return msg(m, '❌ ' + ((err && err.message) || err), false); }
-        }
-        let backup = null;
-        try { backup = JSON.parse(text); } catch (_) { return msg(m, '❌ 文件不是合法的 JSON 备份', false); }
-        if (!backup || !backup.tenants || !backup.data) return msg(m, '❌ 不是有效的备份文件（缺 tenants/data）', false);
-        msg(m, '合并导入中…', false);
-        let r = null;
-        try { r = await chrome.runtime.sendMessage({ action: 'importAllData', data: { backup } }); } catch (e) { r = null; }
-        if (!r || !r.ok) return msg(m, '❌ 导入失败：' + ((r && r.error) || '后台未响应'), false);
-        await chrome.storage.local.set({ wizard_done: Date.now() });
-        const cfg = (await readConfigPlain()).ai || {};
-        msg(m, '✅ 已导入 ' + (r.importedTenants || 0) + ' 个产品。' + ((cfg.apiKey || cfg.fallbackApiKey) ? 'AI 配置已就绪！' : '备份里没 AI Key，请在右侧填写。'), true);
-        $('fsRestoreFile').value = '';
-        if (cfg.apiKey || cfg.fallbackApiKey) setTimeout(() => ROOT.remove(), 900);
-      };
-      
       $('fsSave').onclick = async () => {
         const key = $('fsApiKey').value.trim();
         const m = $('fsMsg');
@@ -1142,7 +1106,7 @@ let _selectedIds = new Set();
 let _outboundCollapsed = true; 
 let _syncInFlight = false;     
 const NOTIF_SYNC_CAP = 150;     
-let _huokeSub = 'comment';      
+let _huokeSub = 'plan';      
 let _wbPlat = 'xhs';            
 
 
@@ -1159,7 +1123,8 @@ const PAGE_HERO = {
   tabNoteWork: '发布跑到哪一步，谁卡住了要你接手',
   tabNoteBench: '切原片、整理成素材——切片台和素材库都在这一页',
   tabNoteReview: '回看哪类内容发得好',
-  tabQueue: '这一轮搜什么词、跑哪些号，排着一条条做',
+  tabPlan: '去哪儿找、怎么评——词和排班、笔记类型表都在这一页',
+  tabQueue: '今天跑什么、跑到哪：正在跑、还没跑、跑完了',
   tabCommentAssistant: '当前笔记的评论分析、商机、一键回复',
   tabPool: '搜到的笔记都在这，标着跑到哪一步',
   tabHuokeCfg: '一天跑多少、隔多久、动作有多慢',
@@ -1172,13 +1137,10 @@ const PAGE_HERO = {
   go3: '立住你是谁，含 AI 说话风格',
   go4: '卖点清单，可从问卷重新提炼',
   go5: '存你的资料，随时备份和导入',
-  'stab:tenant': '一个产品一套资料，新建、改名、删除',
-  'stab:ai': '用哪家的 AI，每种活分别用哪个',
   'stab:guard': '一天做多少、几点停、哪天歇、账号体检',
   'stab:delays': '跑多少、多久不重复、每一步停多久',
   'stab:logs': '运行次数与 AI 用量',
   'stab:theme': '整套配色，预设或自定义主色',
-  'stab:backup': '所有产品＋运行数据加密导出导入',
 };
 function pageHeroSync() {
   const nm = document.getElementById('phName'), sb = document.getElementById('phSub');
@@ -1197,7 +1159,7 @@ function pageHeroSync() {
   if (!cur) return;
   const tx = (el) => { const s = el && el.querySelector('.rail-tx'); return s ? s.textContent.trim() : ''; };
   const topTx = tx(top);
-  nm.textContent = topTx ? (sub && tx(sub) ? topTx + ' · ' + tx(sub) : topTx) : 'AI运营工具';
+  nm.textContent = topTx ? (sub && tx(sub) ? topTx + ' · ' + tx(sub) : topTx) : '客满来';
   sb.textContent = PAGE_HERO[heroKey(cur)] || heroPurpose(cur.getAttribute('title') || '');
 }
 function heroKey(el) {
@@ -1253,6 +1215,7 @@ function switchMainTab(name, arg) {
   const tabNoteB = $('tabNoteBench');
   const tabDiag = $('tabDiagnose');
   const tabQueue = $('tabQueue');
+  const tabPlan = $('tabPlan');
   const tabPool = $('tabPool');
   const tabHuokeCfg = $('tabHuokeCfg');
   const tabHuoke = $('tabHuoke');
@@ -1276,6 +1239,7 @@ function switchMainTab(name, arg) {
   const dc = $('diagnoseContent');
   const src2 = $('drainContent');
   const dqc = $('drainQueueContent');
+  const dpc = $('drainPlanContent');
   const fmc = $('filmContent');
   const cqb = $('cqBar');   
   const wbpb = $('wbPlatBar');   
@@ -1284,14 +1248,14 @@ function switchMainTab(name, arg) {
   
   const _hideAll = () => {
     document.querySelectorAll('.content').forEach(x => { x.style.display = 'none'; });
-    [cqb, wbpb, leadTabs, diagSubTabs, noteTabs, setTabs].forEach(x => { if (x) x.style.display = 'none'; });
+    [cqb, wbpb, leadTabs, diagSubTabs, noteTabs, setTabs, $('benchQueueMini')].forEach(x => { if (x) x.style.display = 'none'; });
   };
   const _markTop = (on) => {
-    [tabComment, tabNote, tabDiag, tabQueue, tabPool, tabHuokeCfg, tabHuoke, tabProspect, tabSettings].forEach(t => { if (t) t.classList.remove('active'); });
+    [tabComment, tabNote, tabDiag, tabPlan, tabQueue, tabPool, tabHuokeCfg, tabHuoke, tabProspect, tabSettings].forEach(t => { if (t) t.classList.remove('active'); });
     if (on) on.classList.add('active');
   };
   const _markSub = (on) => {
-    [tabComment, tabQueue, tabPool, tabHuokeCfg].forEach(t => { if (t) t.classList.remove('active'); });
+    [tabComment, tabPlan, tabQueue, tabPool, tabHuokeCfg].forEach(t => { if (t) t.classList.remove('active'); });
     if (on) on.classList.add('active');
   };
   
@@ -1303,7 +1267,7 @@ function switchMainTab(name, arg) {
   };
   
   
-  const _showSub = () => { if (subTabs) subTabs.style.display = ($('tabQueue') || $('tabPool') || $('tabHuokeCfg')) ? '' : 'none'; };
+  const _showSub = () => { if (subTabs) subTabs.style.display = ($('tabPlan') || $('tabQueue') || $('tabPool') || $('tabHuokeCfg')) ? '' : 'none'; };
   const _hideSub = () => { if (subTabs) subTabs.style.display = 'none'; };
   
   const _showLead = (subId) => {
@@ -1489,6 +1453,14 @@ function switchMainTab(name, arg) {
     _markTop(tabSettings); _hideSub(); _hideAll();
     if (setTabs) setTabs.style.display = '';
     if (sc) sc.style.display = '';
+    // 默认停的那页被本档撤掉（如开通获客后「跑活节奏」）→ 落到还留着的第一个二级页
+    if (!arg) {
+      const wantEl = document.querySelector('#setTabs [data-stab="' + _setTab + '"]');
+      if (!wantEl || wantEl.classList.contains('xhs-ed-off')) {
+        const firstEl = document.querySelector('#setTabs [data-stab]:not(.xhs-ed-off)');
+        if (firstEl) _setTab = firstEl.getAttribute('data-stab');
+      }
+    }
     document.querySelectorAll('#setTabs [data-stab]').forEach(t => t.classList.toggle('active', t.getAttribute('data-stab') === (arg || _setTab)));
     _setPanelLeftVisible(false); _setToolbarMode('none'); _setProspectCleanMode(true);
     settingsFrameGo(arg);
@@ -1496,8 +1468,8 @@ function switchMainTab(name, arg) {
   }
   if (name === 'taskCfg') {
     
-    if (dqc) dqc._qTab = 'bulk';
-    switchMainTab('queue');
+    if (dpc) dpc._qTab = 'bulk';
+    switchMainTab('plan');
     return;
   }
   if (name === 'scenarioDrain') {
@@ -1506,6 +1478,14 @@ function switchMainTab(name, arg) {
     _markTop(tabHuoke); _showSub(); _markSub(tabPool); _hideAll(); if (src2) src2.style.display = '';
     _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
     if (src2) wbLazyThen(function () { renderScenarioDrain(src2); });
+    return;
+  }
+  if (name === 'plan') {
+    // 获客规划：配置那一半——去哪儿找（词 · 排班 · 盯号 · 同城搜索）＋ 怎么评（笔记类型表 · 场景卡）
+    _huokeSub = 'plan';
+    _markTop(tabHuoke); _showSub(); _markSub(tabPlan); _hideAll(); if (dpc) dpc.style.display = 'flex';
+    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
+    if (dpc) wbLazyThen(function () { renderDrainPlan(dpc); });
     return;
   }
   if (name === 'queue') {
@@ -1561,14 +1541,16 @@ function wbPlatGo(plat) {
     _setPanelLeftVisible(false);
     _setProspectCleanMode(true);
      
-    const pb = document.getElementById('purposeBar');
-    if (pb) pb.style.display = 'none';
     if (cb) cb.style.display = 'none';
+    const mini = document.getElementById('benchQueueMini');
+    if (mini) mini.style.display = 'none';
     wbDyLeadsPaint(dcp);
     return;
   }
   if (dcp) dcp.style.display = 'none';
   if (mc) mc.style.display = '';
+  const mini = document.getElementById('benchQueueMini');
+  if (mini) mini.style.display = '';
   _setPanelLeftVisible(true); _setToolbarMode('comment'); _setProspectCleanMode(false);
   renderCqBar();   
   try { if (typeof window.renderBenchQueueBar === 'function') window.renderBenchQueueBar(); } catch (_) {}
@@ -1928,7 +1910,7 @@ async function renderNotePublish(container, preset) {
   _npIpCard = null;      
   container.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:600;color:var(--ink);">
-      <span style="display:flex;align-items:center;gap:8px;min-width:0;"><button type="button" class="np-wiz-back" title="回到「笔记档案」——这一篇有没存的改动会先问一句" style="border:1px solid var(--line);border-radius:8px;background:#fff;color:#555;font-size:12px;font-weight:700;padding:5px 10px;cursor:pointer;flex:none;">← 返回档案</button><span>✍️ 写稿 · 卖点到发稿</span></span>
+      <span style="display:flex;align-items:center;gap:8px;min-width:0;"><button type="button" class="np-wiz-back" title="回到「笔记档案」——这一篇有没存的改动会先问一句" style="border:1px solid var(--line);border-radius:8px;background:#fff;color:#555;font-size:12px;font-weight:700;padding:5px 10px;cursor:pointer;flex:none;">← 返回档案</button><span>✍️ 写稿 · 人群到发稿</span></span>
       <span style="display:flex;align-items:center;gap:8px;font-weight:500;">
         <span id="npSaveHint" style="font-size:11px;color:#0a7b5a;"></span>
         <button type="button" class="np-wiz-save" title="把这半篇存进「笔记档案」——没写完也能存（草稿状态），之后在档案那一行点「✍️ 写稿」接着写" style="padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#555;font-size:12px;font-weight:700;cursor:pointer;">💾 保存</button>
@@ -2066,6 +2048,8 @@ async function npWizLoadArchive(n, container) {
   }
   
   if (npIsI(w)) w.step = w.draft ? (w.step >= 8 ? 8 : (w.step >= 5 ? w.step : 4)) : (w.step >= 1 ? 1 : 0);
+  
+  if (!npIsK(w) && !npIsI(w) && !npIsD(w) && !npIsL(w) && w.step < 1) w.step = 1;
   
   if (_npFilmLand) {
     const land = _npFilmLand; _npFilmLand = '';
@@ -7282,7 +7266,7 @@ function npFilmHeadPaint() {
   const mini = 'border:1px solid var(--line);border-radius:8px;background:#fff;color:#555;font-size:11px;font-weight:700;padding:5px 10px;cursor:pointer;flex:none;';
   el.innerHTML =
     '<span style="display:flex;align-items:center;gap:8px;min-width:0;">' +
-      '<span style="white-space:nowrap;flex:none;">✍️ 写稿 · 卖点到发稿</span>' +
+      '<span style="white-space:nowrap;flex:none;">✍️ 写稿 · 人群到发稿</span>' +
       '<span style="font-size:11px;font-weight:500;color:#8a929e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">' +
         (title ? '这一篇《' + esc(title) + '》' : '') +
         (frLbl ? ' · 这一片：' + frLbl : (kind ? ' · 这一片：' + esc(kind) : '')) +
@@ -8459,13 +8443,14 @@ function npStepBar(container) {
   if (npIsK(_npWiz) && !npIsDvForced(_npWiz)) { npStepBarK(el, step, container); return; }
   if (npIsI(_npWiz)) { npStepBarI(el, step, container); return; }   
   if (npIsD(_npWiz)) { npStepBarD(el, step, container); return; }
+  const shown = _npWizKeys.map((s, i) => ({ s: s, i: i })).filter(x => x.i > 0);
   el.innerHTML =
     '<div style="display:flex;align-items:flex-start;">' +
-    _npWizKeys.map((s, i) =>
+    shown.map((x, n) =>
       '<div style="display:flex;flex-direction:column;align-items:center;width:44px;flex:none;">' +
-      npDotBadge({ lit: i <= step, cur: i === step, done: i < step, n: i + 1, attr: i <= step ? 'data-ngo="' + i + '"' : '' }) +
-      npDotLabel({ t: s, s: onLabel(i), cur: i === step, done: i < step }) + '</div>' +
-      (i < _npWizKeys.length - 1 ? npDotLink(i <= step) : '')
+      npDotBadge({ lit: x.i <= step, cur: x.i === step, done: x.i < step, n: n + 1, attr: x.i <= step ? 'data-ngo="' + x.i + '"' : '' }) +
+      npDotLabel({ t: x.s, s: onLabel(x.i), cur: x.i === step, done: x.i < step }) + '</div>' +
+      (n < shown.length - 1 ? npDotLink(x.i <= step) : '')
     ).join('') + '</div>';
   el.querySelectorAll('[data-ngo]').forEach(elBtn => elBtn.addEventListener('click', function () {
     npGo(container, parseInt(this.getAttribute('data-ngo'), 10));
@@ -8563,13 +8548,12 @@ function npPlatformPickHtml() {
         '<input type="checkbox" class="np-pfm" data-pid="' + npArAttr(p.id) + '"' + (on ? ' checked' : '') + '>' +
         p.icon + ' ' + esc(p.name) + '</label>';
     }).join('') + '</div>' +
-    '<div style="font-size:10px;color:#8a929e;margin-top:6px;">正文先按 📕 小红书的口径写；勾了别的平台，点「下一步 →」定稿时按各自的规矩各改写一版（事实、卖点不变），各成一档、各标各的发布状态。</div></div>';
+    '<div style="font-size:10px;color:#8a929e;margin-top:6px;">正文先按 📕 小红书的口径写；勾了别的平台，点「下一步 →」定稿时按各自的规矩各改写一版（事实、人设不变），各成一档、各标各的发布状态。</div></div>';
 }
  
 function npChoicesSummary(withOrigin) {
   const w = _npWiz; if (!w) return '';
   const topic = (w.topics && w.topics[w.chosenTopicIdx] && w.topics[w.chosenTopicIdx].topic) || '';
-  const sell = (w.chosen || []).map(x => x.point || x).filter(Boolean);
   const people = (w.chosenPeople || []).map(p => (p && p.name) || '').filter(Boolean);
   const kb = (w.chosenKb || []).map(e => (e && e.title) || '').filter(Boolean);
   const cell = (label, icon, items, fallback) =>
@@ -8595,19 +8579,15 @@ function npChoicesSummary(withOrigin) {
     lineItems.push('📄 ' + _tSum.name + (_kSum ? ' · ' + _kSum.name : '') +
       (_wSum ? '（这条换过）' : (_piSum.kDefault ? '（知识线默认）' : (_piSum.fromTopic ? '（AI 按题判的）' : '（规划里那篇）'))));
   }
-  const shSum = npShape(w);
-  const shapeText = shSum ? ('铺垫 ' + shSum.build + '% / 广告 ' + shSum.sell + '%') : '';
-  const talk = npTalk(w);
   const words = npWords(w);
-  const styleItems = lineItems.concat(shapeText ? ['📐 ' + shapeText] : []).concat(talk ? ['卖货话术 ' + talk.name] : []).concat(words ? ['字数 ' + words.range] : []);
+  const styleItems = lineItems.concat(words ? ['字数 ' + words.range] : []);
   return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px;">' +
     cell('发到', '📮', pfItems, '未选') +
-    cell('① 卖点', '🎯', sell, '未选') +
-    cell('② 人群', '👥', people, '未选') +
-    cell('③ ' + (P ? Platforms.topicNoun(P.id) : '话题'), '💬', topic ? [topic] : [], '未选') +
-    cell('④ 挑稿', '📄', styleItems, '未选') +
-    cell('📚 素材', '', kb, '不选＝按卖点自动筛') +
-    (withOrigin ? '<div style="width:100%;font-size:10px;color:#9aa0ac;">以上卖点/人群/话题/写法就是这篇的底稿来源（各平台版本都从它改写），📚 决定正文引用哪些知识库素材。</div>' : '') +
+    cell('① 人群', '👥', people, '未选') +
+    cell('② ' + (P ? Platforms.topicNoun(P.id) : '话题'), '💬', topic ? [topic] : [], '未选') +
+    cell('③ 挑稿', '📄', styleItems, '未选') +
+    cell('📚 素材', '', kb, '不选＝按素材自动筛') +
+    (withOrigin ? '<div style="width:100%;font-size:10px;color:#9aa0ac;">以上人群/话题/写法就是这篇的底稿来源（各平台版本都从它改写），📚 决定正文引用哪些知识库素材。</div>' : '') +
     '</div>';
 }
 
@@ -8615,15 +8595,14 @@ function npChoicesSummary(withOrigin) {
 function npBriefLineHtml() {
   const w = _npWiz; if (!w) return '';
   const topic = (w.topics && w.topics[w.chosenTopicIdx] && w.topics[w.chosenTopicIdx].topic) || '';
-  const sell = (w.chosen || []).map(x => x.point || x).filter(Boolean).join('、');
   const people = (w.chosenPeople || []).map(p => (p && p.name) || '').filter(Boolean).join('、');
   const kb = (w.chosenKb || []).map(x => String(x.title || '')).filter(Boolean).join('、');
   const seg = (icon, label, val) => val
     ? '<span style="color:#8a929e;">' + icon + ' ' + label + '</span> <b style="color:#333;font-weight:600;">' + esc(val) + '</b>'
     : '';
   const parts = npIsK(w)
-    ? [seg('🎯', '卖点', sell), seg('📚', '知识', kb)]
-    : [seg('🎯', '卖点', sell), seg('👥', '人群', people), seg('💬', '话题', topic)];
+    ? [seg('📚', '知识', kb)]
+    : [seg('👥', '人群', people), seg('💬', '话题', topic)];
   const line = parts.filter(Boolean).join('<span style="color:#ddd;margin:0 8px;">｜</span>');
   return '<div style="font-size:11px;line-height:1.8;margin-bottom:8px;">' + (line || '<span style="color:#bbb;">（没带前面的选择）</span>') + '</div>';
 }
@@ -8757,7 +8736,7 @@ function npCfgFoldHtml(kind) {
     '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
       '<b style="font-size:12px;color:#333;">' + (isTone ? '📄 内容基调 · 账号默认' : '🎨 出图风格 · 账号默认') + '</b>' +
       '<span class="note-xs">' + (isTone
-        ? '四条基调的铺垫 / 广告配比与字数——发笔记 ③④⑤ 全按这里走'
+        ? '四条基调各自写多长——发笔记 ③④⑤ 全按这里走'
         : '画风（跟 IP 角色）/ 印记 / 笔记分类 / 配文版式——出图时一起写进整组提示词') + '</span>' +
       '<button type="button" class="btn btn-outline ' + (isTone ? 'npCfgToneToggle' : 'npCfgLookToggle') + '" style="font-size:11px;padding:1px 8px;margin:0 0 0 auto;">' + (open ? '收起' : '点开看 / 改 ▾') + '</button>' +
     '</div>' +
@@ -8953,16 +8932,14 @@ function _styleWordsHtml(cur, def) {
  
 function npStyleSummaryHtml() {
   const w = _npWiz || {};
-  const sh = npShape(w);
-  const talk = npTalk(w);
   const words = npWords(w);
   const cur = w.noteStyle || {};
-  const touched = !!(cur.sellTalk || cur.words);
+  const touched = !!cur.words;
   let h = '<div style="border:1px solid #e5e8ee;border-radius:10px;background:#fff;padding:8px 12px;margin-bottom:8px;">' +
     '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:#444;">' +
     '<b style="font-size:12px;color:#333;">🎚 这一条</b>' +
-    '<span class="qhelp" tabindex="0" data-tip="📐 篇幅配比和🖋 建议字数都挂在每条基调上，账号默认在 ③ 挑稿页「📄 内容基调」那几张卡上改；这里改的广告占比与字数只影响这一篇。">?</span>' +
-    '配比 ' + (sh ? sh.build + '/' + sh.sell : '—') + ' · 广告占比 ' + esc(talk ? talk.name : '') + ' · 字数 ' + esc(words ? words.range : '') +
+    '<span class="qhelp" tabindex="0" data-tip="🖋 建议字数挂在每条基调上，账号默认在 ③ 挑稿页「📄 内容基调」那几张卡上改；这里改的字数只影响这一篇。">?</span>' +
+    '字数 ' + esc(words ? words.range : '') +
     (touched ? '<span style="color:#b45309;">（这条改过）</span>' : '') +
     '<button type="button" class="btn btn-outline npStyleToggle" style="font-size:11px;padding:1px 8px;margin:0 0 0 auto;">' + (w.styleOpen ? '收起' : '就改这一条 ▾') + '</button>' +
     '</div>' +
@@ -8974,11 +8951,10 @@ function npStyleKnobsHtml() {
   const w = _npWiz || {};
   const cur = w.noteStyle || {};
   const def = w.styleDefault || {};
-  let h = _styleShapeHtml();
-  if (cur.sellTalk || cur.words) {
-    h += '<div style="margin-top:8px;"><button type="button" class="btn btn-outline npStyleRestore" style="font-size:11px;padding:1px 8px;">↺ 这两个回到跟账号默认</button></div>';
+  let h = '';
+  if (cur.words) {
+    h += '<div style="margin-top:8px;"><button type="button" class="btn btn-outline npStyleRestore" style="font-size:11px;padding:1px 8px;">↺ 字数回到跟账号默认</button></div>';
   }
-  h += _styleTalkHtml(cur, def);
   h += _styleWordsHtml(cur, def);
   return h;
 }
@@ -8996,11 +8972,8 @@ function npVarKeyOf(w) {
 }
  
 function npVarSigOf(w) {
-  const sh = npShape(w);
-  const talk = npTalk(w);
   const words = npWords(w);
-  return ['配比 ' + (sh ? sh.build + '/' + sh.sell : '—'),
-    '话术 ' + ((talk && talk.name) || ''), '字数 ' + ((words && words.key) || '')].join(' · ');
+  return '字数 ' + ((words && words.key) || '');
 }
 let _npVariantsBusy = false;
 let _npVariantsGen = 0;   
@@ -9448,13 +9421,10 @@ function npDBriefLineHtml() {
  
 function npDStyleLineHtml() {
   const dp = (_npWiz && _npWiz.drainPick) || {};
-  const sh = npShape();
-  const talk = npTalk();
   const words = npWords();
   return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px;color:#8a929e;margin-bottom:6px;">' +
     '📄 ' + esc(String(dp.line || '（这条线还没定）')) + ' · ' + esc(String(dp.cat || '')) + ' · ' +
-    '📐 铺垫 ' + (sh ? sh.build : '—') + '% · 广告 ' + (sh ? sh.sell : '—') + '% · ' +
-    '卖货话术 ' + esc(talk ? talk.name : '') + ' · 字数 ' + esc(words ? words.range : '') +
+    '🖋 字数 ' + esc(words ? words.range : '') +
     '<button type="button" class="np-d-back btn btn-outline" style="font-size:11px;padding:1px 8px;margin:0 0 0 auto;">✏️ 换内容类型和写法</button>' +
     '</div>';
 }
@@ -9489,8 +9459,6 @@ function npStyleLineHtml() {
   if (npIsK(_npWiz)) {
     return _npStyleState.dirty ? '<div style="font-size:11px;color:#c77700;margin-bottom:6px;">这条改过了，回上一步点「🔀 重写这批」才会按新的写</div>' : '';
   }
-  const sh = npShape();
-  const talk = npTalk();
   const words = npWords();
   const cur = (_npWiz && _npWiz.noteStyle) || {};
   let now = { type: '', kind: '' };
@@ -9499,8 +9467,8 @@ function npStyleLineHtml() {
   const wK = now.kind ? NotePlan.kindOf(now.kind) : null;
   return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px;color:#8a929e;margin-bottom:6px;">' +
     '📄 ' + (wT ? esc(wT.name + (wK ? ' · ' + wK.name : '')) : '（没带内容类型）') + (npWritePick(_npWiz) ? '（这条换过）' : '') + ' · ' +
-    '📐 ' + (sh ? sh.build + '/' + sh.sell : '—') + ' · 广告占比 ' + esc(talk ? talk.name : '') + ' · 字数 ' + esc(words ? words.range : '') +
-    ((cur.sellTalk || cur.words) ? '（占比／字数这条改过）' : '') +
+    '🖋 字数 ' + esc(words ? words.range : '') +
+    (cur.words ? '（字数这条改过）' : '') +
     (_npStyleState.dirty ? '<span style="color:#c77700;"> · 这条改过了，回上一步点「🔀 重写这批」才会按新的写</span>' : '') +
     '<button type="button" id="npStyleOpenFromDraft" class="btn btn-outline" style="font-size:11px;padding:1px 8px;margin:0 0 0 auto;">✏️ 换内容类型和写法</button>' +
     '</div>';
@@ -9516,7 +9484,13 @@ async function npWizRender(container) {
   } else if (npIsK(_npWiz)) {
     
     if (_npWiz.step === 0 && !_npWiz.kbLoaded && !_npWiz.loading) { await npLoadSellPoints(container); return; }
-  } else if (_npWiz.step === 0 && !_npWiz.sellPoints.length && !_npWiz.loading) { await npLoadSellPoints(container); return; }
+  } else if (_npWiz.step === 0) {
+    
+    if (!_npWiz.kbLoaded) { try { await npLoadKbEntries(); } catch (_) {} }
+    if (!_npWiz || _npWiz.step !== 0) return;
+    _npWiz.step = 1;
+    return npWizRender(container);
+  }
   
   const npNoPre = npIsK(_npWiz) || npIsI(_npWiz) || npIsDStory(_npWiz);
   if (!npNoPre && _npWiz.step === 1 && !_npWiz.people && !_npWiz.peopleError && !_npWiz.loading) { await npLoadPeople(container); return; }
@@ -10020,12 +9994,16 @@ function npKbNomUse(nc) {
  
 function npKbPickForPlan(it) {
   const w = _npWiz;
-  const kbTitle = String((it && it.kb) || '').trim();
-  if (!w || !kbTitle) return false;
+  if (!w || !it) return false;
+  // 排产表里的条目多半是复盘分析「排进本周计划」排的——那种只有题（＝知识标题），没有 kb 字段，所以题也拿来对
+  const want = [String(it.kb || '').trim(), String(it.title || '').trim()].filter(Boolean);
+  if (!want.length) return false;
   const list = w.kbEntries || [];
   let i = -1;
-  for (let k = 0; k < list.length; k++) {
-    if (String((list[k] && list[k].title) || '').trim() === kbTitle) { i = k; break; }
+  for (let a = 0; a < want.length && i < 0; a++) {
+    for (let k = 0; k < list.length; k++) {
+      if (String((list[k] && list[k].title) || '').trim() === want[a]) { i = k; break; }
+    }
   }
   if (i < 0) return false;
   w.chosenKb = [Object.assign({ __i: i }, list[i])];
@@ -10165,8 +10143,8 @@ function renderStep(container) {
         if (!it || !_npWiz) return;
         _npWiz.planItem = it;
         _npWiz.write = null;   
-        if (!npKbPickForPlan(it) && String(it.kb || '').trim() && typeof toast === 'function') {
-          toast('规划这条配的是「' + String(it.kb).trim() + '」——知识库里还没这条，切「🗂 自己选」挑一条取材');
+        if (!npKbPickForPlan(it) && String(it.kb || it.title || '').trim() && typeof toast === 'function') {
+          toast('这条在知识库里没找到——没关系，直接按题写；想加料可到「🗂 自己选」挑');
         }
         npWizRender(container);
       }));
@@ -10599,7 +10577,10 @@ function navForStep() {
   
   if (npIsK(_npWiz) && !npIsDvForced(_npWiz)) {
     const backK = (s > 0) ? btnWiz('np-wiz-prev', '上一步', false) : '';
-    if (s === 0) return backK + ' <span style="flex:1;"></span> ' + btnWiz('np-wiz-next', '下一步 →', true, false, '先挑 1~3 条知识——这篇正文从它取材') + ' <span style="font-size:11px;color:#8a929e;">出稿（用挑的知识写）</span>';
+    if (s === 0) {
+      const kbN = (_npWiz.chosenKb || []).length;
+      return backK + ' <span style="flex:1;"></span> ' + btnWiz('np-wiz-next', '下一步 →', true, false, kbN ? '没挑知识也行——直接按这道题写' : '点「📚 按规划发」里一条题的「按这条写」直接写这一篇；也可以在「🗂 自己选」挑素材') + ' <span style="font-size:11px;color:#8a929e;">' + (kbN ? '出稿（用挑的素材写）' : '出稿（按这道题写）') + '</span>';
+    }
     if (s === 7) return btnWiz('np-k-prev-back', '← 回改', false) +
       ' <span style="flex:1;"></span> ' +
       (_npWiz.kGate === 'talk' ? btnWiz('np-k-prev-tp', '🎙 复制提词卡', false) + ' ' : '') +
@@ -10705,7 +10686,7 @@ function navForStep() {
       : btnWiz('np-d-fin-film', '下一步 →', true, false, '正文还没写出来——回上一步挑一篇') + ' <span style="font-size:11px;color:#8a929e;">分镜出词（片拼出来才标「代发」）</span>';
     return backD + ' <span style="flex:1;"></span> ' + primD;
   }
-  const back = (s > 0) ? btnWiz('np-wiz-prev', '上一步', false) : '';
+  const back = (s > 1) ? btnWiz('np-wiz-prev', '上一步', false) : '';
   
   if (s === 0) return back + ' <span style="flex:1;"></span> ' + btnWiz('np-wiz-again', '🔀 换一批', false) + ' ' + btnWiz('np-wiz-next', '下一步 →', true, false, '先在左边勾 1~2 个卖点');
   if (s === 1) return back + ' <span style="flex:1;"></span> ' + btnWiz('np-wiz-again', '🔀 换成别人群', false) + ' ' + btnWiz('np-wiz-next', '下一步 →', true, false, '先勾一个人群') + ' <span style="font-size:11px;color:#8a929e;">去看话题</span>';
@@ -10719,7 +10700,7 @@ function navForStep() {
   return back + ' ' + btnWiz('np-copy-all', '📋 复制这版发布文案', false, false) +
     ' <span style="flex:1;"></span> ' +
     (hasVer ? btnWiz('np-out-go', '下一步 →', true, false) + ' <span style="font-size:11px;color:#8a929e;">去笔记档案做料</span> ' : '') +
-    btnWiz('np-wiz-again2', '↩ 再来一篇(新卖点)', false);
+    btnWiz('np-wiz-again2', '↩ 再来一篇', false);
 }
 
 
@@ -11459,7 +11440,13 @@ async function npWizNext(nc) {
   if (npIsK(_npWiz) && !npIsDvForced(_npWiz)) {
     if (_npWiz.step === 0) {
       npCollectChosen(nc); npCollectKb(nc);
-      if (!(_npWiz.chosenKb || []).length) { if (typeof toast === 'function') toast('先挑 1~3 条知识——这篇正文从它取材', 'error'); return; }
+      if (!(_npWiz.chosenKb || []).length) {
+        const planT = String(((_npWiz.planItem && (_npWiz.planItem.kb || _npWiz.planItem.title)) || '')).trim();
+        if (!planT) {
+          if (typeof toast === 'function') toast('先点「📚 按规划发」里一条题的「按这条写」，或在「🗂 自己选」挑 1~3 条知识', 'error');
+          return;
+        }
+      }
       _npWiz.step = 4;
       _npWiz.topicError = '';
     } else if (npIsKLong(_npWiz) && _npWiz.step === 4) {
@@ -16095,7 +16082,7 @@ async function npVoiceRevise(container, ask) {
   const btn = container.querySelector('.np-voice-rv');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ 改稿中…'; }
   say('AI 正在改…');
-  const ctx = [(_npNote.title ? '【本篇标题】' + _npNote.title : ''), (w.draft && w.draft.content) ? '【原笔记正文】\n' + w.draft.content : '', npSellPointStr() ? '【主打卖点】' + npSellPointStr() : ''].filter(Boolean).join('\n\n');
+  const ctx = [(_npNote.title ? '【本篇标题】' + _npNote.title : ''), (w.draft && w.draft.content) ? '【原笔记正文】\n' + w.draft.content : ''].filter(Boolean).join('\n\n');
   let okMsg = '', errMsg = '';
   try {
     const r = await chrome.runtime.sendMessage({ action: 'voiceRewrite', data: { platform: npPid(w), script, ask: a, ctx } });
@@ -30039,38 +30026,6 @@ let _plRefreshBtn = null, _plSettingsBtn = null;
 
 
 
-var PURPOSE_OPTS = [
-  ['sell', '🛍️ 卖产品（获客转化）'],
-  ['brand', '🏷️ 品牌种草（信任/口碑）'],
-  ['profile', '👤 主页涨粉（引流主页）'],
-  ['likes', '👍 互动涨赞（提升活跃）'],
-  ['trend', '🔥 蹭热点（借话题/大V）'],
-  ['auto', '🧩 综合自动（每条看菜下饭）'],
-];
-async function initPurposeBar() {
-  const sel = document.getElementById('purposeSel');
-  if (!sel) return;
-  if (!sel.options.length) {
-    sel.innerHTML = PURPOSE_OPTS.map(p => '<option value="' + p[0] + '">' + esc(p[1]) + '</option>').join('');
-  }
-  try {
-    const cfg = await readConfigPlain();
-    const p = cfg.product || {};
-    const cur = p.commentPurpose || (cfg.scriptStyle && cfg.scriptStyle.scriptPurpose) || 'sell';
-    sel.value = PURPOSE_OPTS.some(x => x[0] === cur) ? cur : 'sell';
-  } catch (_) {}
-  sel.onchange = async () => {
-    const msg = document.getElementById('purposeMsg');
-    try {
-      const cfg = await readConfigPlain();
-      cfg.product = cfg.product || {};
-      cfg.product.commentPurpose = sel.value || 'sell';
-      if (cfg.scriptStyle) delete cfg.scriptStyle.scriptPurpose;   
-      await _diagSaveCfg(cfg);
-      if (msg) { msg.textContent = '✅ 已保存，下次扫描生效'; setTimeout(() => { if (msg.textContent.indexOf('已保存') >= 0) msg.textContent = ''; }, 2000); }
-    } catch (e) { if (msg) msg.textContent = '保存失败：' + (e.message || e); }
-  };
-}
 
 function _setToolbarMode(mode) {
   const group = document.getElementById('commentBtnGroup');
@@ -30080,9 +30035,6 @@ function _setToolbarMode(mode) {
   group.style.display = isComment ? '' : 'none';
   if (refresh) refresh.style.display = isComment ? '' : 'none';
   
-  const bar = document.getElementById('purposeBar');
-  if (bar) bar.style.display = isComment ? '' : 'none';
-  if (isComment) initPurposeBar();
   if (mode === 'prospectList') {
     if (!_plRefreshBtn) {
       _plRefreshBtn = document.createElement('button');
@@ -30337,6 +30289,10 @@ const StepFlow = {
       const textarea = document.getElementById('step3Text');
       const replyText = (textarea ? textarea.value : '').trim();
       if (!replyText) { this._flash('⚠️ 请输入回复内容', 'err'); return; }
+      if (typeof drainLooksMetaText === 'function' && drainLooksMetaText(replyText)) {
+        this._flash('⚠️ 这句读起来像解释，不是回复，已拦下', 'err');
+        return;
+      }
       const sendBtn = document.getElementById('step3Send');
       sendBtn.disabled = true;
       sendBtn.textContent = '发送中...';
@@ -31084,13 +31040,13 @@ async function renderGuardBadge() {
   try {
     const st = await AccountGuard.status();
     el.style.display = '';
-    el.textContent = '🛡 ' + st.level;
-    const lines = (st.rows || []).filter(r => r.cap > 0).map(r => '· ' + r.name + ' ' + r.used + '/' + r.cap);
-    if (st.rest && st.rest.day >= 0) lines.push('· 每周单休：' + st.rest.name + (st.rest.today ? '（今天全停）' : ''));
     const quietNow = st.quiet && (st.quiet.inQuiet || st.quiet.beforeWake);
+    el.textContent = quietNow ? '🛡 静默中' : '🛡 账号安全';
+    const lines = (st.rows || []).map(r => '· ' + r.name + ' ' + r.used + ' 次');
     lines.push('· 静默期 21:00–09:00' + (quietNow ? '（现在不跑，顺延）' : ''));
+    lines.push('· 只记账，不设每天上限');
     if (st.blocked) lines.push('⛔ ' + st.blocked.text);
-    el.title = '账号安全 · 一天自动化总账（' + st.level + ' 挡）\n' + lines.join('\n') + '\n点「设置 → 🛡 账号安全」调挡位 / 换休息日 / 记体检卡';
+    el.title = '账号安全 · 今天实际做了多少\n' + lines.join('\n') + '\n点「设置 → 🛡 账号安全」看记录 / 记体检卡';
   } catch (_) {}
 }
  
@@ -31163,7 +31119,6 @@ function wireAccountGuardWatcher() {
         _acctVerifiedInSession = true;
         const b = document.getElementById('accountLockBanner'); if (b) b.remove();
         const msg = document.getElementById('acctPopVerifyMsg'); if (msg) msg.textContent = '';
-        if (typeof ensureFirstSetup === 'function') ensureFirstSetup(); 
         if (typeof applyAccountBindToPopup === 'function') applyAccountBindToPopup();
       }
     });
@@ -31187,7 +31142,6 @@ async function verifyAccountNow() {
   await new Promise(res => setTimeout(res, wait));
   if (r && r.ok) {
     _acctVerifiedInSession = true;
-    if (typeof ensureFirstSetup === 'function') ensureFirstSetup(); 
     if (msg) { msg.textContent = '✅ 验证通过，已解锁'; msg.style.color = '#7bd88f'; }
     if (btn) { btn.dataset.loading = '0'; btn.disabled = false; btn.innerHTML = '✓ 已通过'; }
     setTimeout(() => {
@@ -31211,60 +31165,6 @@ async function applyEditionToPopup() {
 }
 
  
-let _tenantWatchWired = false;
-async function initTenantSwitcher() {
-  const sel = document.getElementById('tenantSwitcher');
-  if (!sel) return;
-  if (sel.dataset.locked === '1') return; 
-  try {
-    const resp = await chrome.runtime.sendMessage({ action: 'listTenants' });
-    const tenants = (resp && resp.tenants) || [];
-    const currentId = resp && resp.currentId;
-    sel.innerHTML = '';
-    tenants.forEach(t => {
-      const opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = t.name;
-      if (t.id === currentId) opt.selected = true;
-      sel.appendChild(opt);
-    });
-    sel.dataset.current = currentId || '';
-  } catch (e) {
-    console.warn('[租户] 加载列表失败:', e);
-  }
-  sel.onchange = async () => {
-    const id = sel.value;
-    if (!id || id === sel.dataset.current) return;
-    sel.disabled = true;
-    addLog('🏢 正在切换租户…', 'info');
-    try {
-      const r = await chrome.runtime.sendMessage({ action: 'switchTenant', data: { id } });
-      if (r && r.ok !== false) {
-        
-        location.reload();
-      } else {
-        throw new Error(r && r.error || '切换失败');
-      }
-    } catch (e) {
-      addLog('❌ 切换租户失败：' + (e.message || e), 'error');
-      sel.value = sel.dataset.current || '';
-      sel.disabled = false;
-    }
-  };
-  
-  
-  if (!_tenantWatchWired) {
-    _tenantWatchWired = true;
-    try {
-      chrome.storage.onChanged.addListener((changes, area) => {
-        if (area !== 'local' || !changes['tenants']) return;
-        if (sel.dataset.locked === '1') return;
-        initTenantSwitcher();
-      });
-    } catch (_) {}
-  }
-}
-
 
 
 async function _setTabStatusBar(text) {
@@ -32855,14 +32755,19 @@ async function loadProspecting(container, skipScreen) {
         const _mc = (_cfg && _cfg.myCity && typeof _cfg.myCity === 'object') ? _cfg.myCity : {};
         const _myCity = String(_mc.city || '').trim();
         const _myZone = String(_mc.ipLocation || '').trim();
-        const _mode = ['force', 'priority', 'off'].includes(_cfg && _cfg.sameCityMode) ? _cfg.sameCityMode : 'priority';
-        const _modeName = { force: '同城就回', priority: '同城优先', off: '已关闭' }[_mode];
-        if (_mode === 'off') {
-          addLog('🏙 同城挡位已关闭：属地不参与判断（可在「账号规划 → 基础配置」开启）', 'info');
+        let _opt = 'priority';
+        try {
+          if (typeof drainPbPlan === 'function' && typeof drainGetScanCfg === 'function' && window.__acqCurScenario) {
+            _opt = drainPbPlan(await drainGetScanCfg(), window.__acqCurScenario).city || 'priority';
+          }
+        } catch (_) {}
+        const _optName = { force: '全收', priority: '优先', off: '不筛' }[_opt] || '优先';
+        if (_opt === 'off') {
+          addLog('🏙 这个玩法的同城选「不筛」：属地不参与判断（要改去「获客 → 配置 → 玩法配置」那一列）', 'info');
         } else if (_myCity || _myZone) {
-          addLog(`🏙 同城挡位${_modeName}：我的城市 = ${_myCity || _myZone}${(_myZone && _myCity && _myZone !== _myCity) ? '（主页 IP 属地：' + _myZone + '）' : ''} · 同省即算同城`, 'info');
+          addLog(`🏙 同城「${_optName}」：我的城市 = ${_myCity || _myZone}${(_myZone && _myCity && _myZone !== _myCity) ? '（主页 IP 属地：' + _myZone + '）' : ''} · 同省即算同城`, 'info');
         } else {
-          addLog(`🏙 同城挡位${_modeName}，但还没记录你的城市 → 去「账号规划 → 基础配置」抓主页读取或手填，否则同城不会生效`, 'warn');
+          addLog(`🏙 同城「${_optName}」，但还没记录你的城市 → 去「账号规划 → 基础配置」抓主页读取或手填，否则同城不会生效`, 'warn');
         }
       } catch (_) {}
       let _numLike = 0;
@@ -33025,7 +32930,10 @@ async function loadProspecting(container, skipScreen) {
     
     
     const prompts = result.prompts || {};
-    if (prompts.system || prompts.user) {
+    // 给AI的完整提示词只在调试时打（网址带 ?debug=1，或本机开过 xhs_show_prompts）
+    let dbgPrompts = false;
+    try { dbgPrompts = /[?&]debug=1/.test(location.search) || localStorage.getItem('xhs_show_prompts') === '1'; } catch (_) {}
+    if (dbgPrompts && (prompts.system || prompts.user)) {
       addLog('━━━━━━━━━━ 📝 AI提示词（调试用）━━━━━━━━━━', 'info');
       addLog('【System Prompt】', 'info');
       addLog(prompts.system || '(空)', 'info');
@@ -33428,6 +33336,13 @@ async function loadProspecting(container, skipScreen) {
           showSendResult(prospectIdx, '请输入回复内容', 'fail');
           return;
         }
+        if (typeof drainLooksMetaText === 'function' && drainLooksMetaText(replyText)) {
+          btn.dataset.sendDone = '1';   // 告诉自动批量：这条已处理，别干等 150 秒
+          showSendResult(prospectIdx, '这句读起来像解释，不是回复，已拦下', 'fail');
+          return;
+        }
+        /* 把这句回复挂在按钮上：机器人发成功后要把它写进本篇记录（老板要回看「回了啥」） */
+        btn.dataset.replyText = replyText.slice(0, 160);
 
         btn.disabled = true;
         btn.textContent = '发送中...';
@@ -34889,7 +34804,7 @@ function todayRender(snap) {
         const menu = document.getElementById('hdrTodayMenu');
         if (menu) menu.style.display = 'none';
         if (el.getAttribute('data-qact') === 'cfg') {
-          try { if (typeof switchMainTab === 'function') switchMainTab('queue'); } catch (_) {}
+          try { if (typeof switchMainTab === 'function') switchMainTab('plan'); } catch (_) {}
           return;
         }
         todayStartQueue();

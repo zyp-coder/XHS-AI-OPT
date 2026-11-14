@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>素材库四大类 · 可操作 demo</title>
+<style>
+  :root{
+    --ink:#241F1C; --sub:#6E635C; --line:#E9E0DA; --brand:#E8413C; --brand-deep:#C9322D;
+    --paper:#FBF7F4; --pink:#FDEDEA; --orange:#FDF1E7; --yellow:#FBF4E4; --green:#EDF6F1; --blue:#EEF3FB;
+    --green-deep:#2F7D5C; --blue-deep:#3B62A8; --orange-deep:#B4611F; --wait-deep:#8A6416;
+    --me:#E8413C; --me-soft:#FDEDEA;
+    --place:#3B62A8; --place-soft:#EEF3FB;
+    --work:#2F7D5C; --work-soft:#EDF6F1;
+    --door:#B4611F; --door-soft:#FDF1E7;
+    --wait:#8A6416; --wait-soft:#FBF4E4;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",-apple-system,BlinkMacSystemFont,sans-serif;
+    color:var(--ink);background:
+      radial-gradient(900px 520px at 88% -10%, #FFE6DF 0%, rgba(255,230,223,0) 62%),
+      radial-gradient(760px 460px at -8% 108%, #EFE7DB 0%, rgba(239,231,219,0) 60%),
+      var(--paper);
+    min-height:100vh;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 26px 60px;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap;}
+  .brand{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;}
+  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 5px rgba(232,65,60,.12);}
+  .brand .sep{color:var(--line);}
+  .brand .muted{color:var(--sub);font-weight:400;}
+  .stamp{font-size:12px;color:var(--sub);}
+  .lead{margin:4px 0 20px;}
+  .kicker{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:800;color:var(--brand-deep);margin-bottom:10px;}
+  .kicker::before{content:"";width:24px;height:3px;background:var(--brand);border-radius:2px;}
+  h1{font-size:clamp(26px,3vw,38px);line-height:1.22;letter-spacing:-.01em;margin:0;}
+  h1 em{font-style:normal;color:var(--brand);}
+  .sub{margin-top:10px;font-size:14px;line-height:1.85;color:var(--sub);max-width:62em;}
+  .route{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px;}
+  .route span{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:700;}
+  .route i{font-style:normal;width:19px;height:19px;border-radius:50%;background:var(--pink);color:var(--brand-deep);font-size:11px;display:inline-flex;align-items:center;justify-content:center;}
+  .route .arrow{color:#C9BEB6;background:none;border:0;padding:0 2px;font-weight:400;}
+
+  /* 面板外壳 */
+  .app{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 22px 60px rgba(84,58,45,.10);overflow:hidden;}
+  .tabs{display:flex;gap:6px;padding:14px 16px 0;border-bottom:1px solid var(--line);background:#FDFBF9;flex-wrap:wrap;align-items:center;}
+  .tab{border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:800;color:var(--sub);padding:10px 14px 12px;border-radius:10px 10px 0 0;cursor:pointer;position:relative;}
+  .tab:hover{color:var(--ink);}
+  .tab.on{color:var(--brand-deep);background:#fff;box-shadow:inset 0 -3px 0 var(--brand);}
+  .tab .cnt{display:inline-flex;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--pink);color:var(--brand-deep);font-size:10.5px;align-items:center;justify-content:center;margin-left:5px;vertical-align:1px;}
+  .reset{margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--sub);font:inherit;font-size:11.5px;font-weight:700;border-radius:999px;padding:6px 12px;cursor:pointer;}
+  .reset:hover{color:var(--ink);border-color:#D9CEC7;}
+  .page{padding:18px 20px 22px;display:none;min-height:520px;}
+  .page.on{display:block;}
+  .ph{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+  .ph .t{font-size:18px;font-weight:900;letter-spacing:-.01em;}
+  .ph .q{width:18px;height:18px;border-radius:50%;background:#F1EAE5;color:#8B7F77;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;cursor:help;}
+  .ph .sp{flex:1;}
+  .hint{font-size:12px;color:var(--sub);line-height:1.7;}
+  .btn{border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;font-weight:800;color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:#D9CEC7;transform:translateY(-1px);}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 16px rgba(232,65,60,.22);}
+  .btn.primary:hover{background:var(--brand-deep);}
+  .btn.ghost{color:var(--sub);}
+  .btn.dim{opacity:.45;cursor:not-allowed;}
+  .btn.dim:hover{transform:none;border-color:var(--line);}
+  .btn.sm{font-size:11.5px;padding:6px 11px;}
+
+  /* 提示条 */
+  .notice{border-radius:11px;padding:10px 14px;font-size:12.5px;line-height:1.75;margin-bottom:14px;border:1px solid;}
+  .notice.y{background:var(--yellow);border-color:#EFE0BE;color:#6B5319;}
+  .notice.b{background:var(--blue);border-color:#D8E2F4;color:#2F4D84;}
+  .notice.g{background:var(--green);border-color:#CFE7DA;color:#27684D;}
+  .notice.r{background:var(--pink);border-color:#F3C6C2;color:#9E2E29;}
+  .notice b{font-weight:900;}
+
+  /* 切片台 */
+  .ind{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--sub);background:#FCFAF8;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:14px;}
+  .ind select{font:inherit;font-size:12px;font-weight:800;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:4px 7px;background:#fff;}
+  .ind .quote{color:var(--ink);font-weight:700;}
+  .vrow{display:flex;align-items:center;gap:12px;padding:12px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:9px;background:#fff;flex-wrap:wrap;}
+  .vthumb{width:64px;height:40px;border-radius:7px;background:linear-gradient(140deg,#DFD4CA,#B7A493);position:relative;flex:none;}
+  .vthumb:after{content:"▶";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;text-shadow:0 1px 4px rgba(0,0,0,.4);}
+  .vrow .nm{flex:1;min-width:170px;}
+  .vrow .nm b{font-size:13px;display:block;}
+  .vrow .nm span{font-size:11.5px;color:var(--sub);display:block;margin-top:2px;}
+  .badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;white-space:nowrap;}
+  .badge.done{background:var(--green);color:var(--green-deep);}
+  .badge.wait{background:var(--yellow);color:var(--wait-deep);}
+  .badge.new{background:var(--pink);color:var(--brand-deep);}
+  .badge.lock{background:#F3EFEC;color:#8B7F77;}
+  .benchbar{display:flex;align-items:center;gap:12px;margin:16px 0 4px;flex-wrap:wrap;}
+  .benchbar .sp{flex:1;}
+  .prog{height:7px;background:#F1EBE6;border-radius:99px;overflow:hidden;margin:8px 0 4px;}
+  .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#F39A79,var(--brand));border-radius:99px;transition:width .3s ease;}
+  .progtxt{font-size:11.5px;color:var(--sub);}
+  .seghead{display:flex;align-items:center;gap:10px;margin:18px 0 10px;flex-wrap:wrap;}
+  .seghead b{font-size:14px;}
+  .seggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:10px;}
+
+  /* 通用卡片 */
+  .card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:11px;position:relative;transition:.16s;}
+  .card:hover{box-shadow:0 10px 24px rgba(84,58,45,.08);transform:translateY(-1px);}
+  .card .th{height:96px;border-radius:9px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+  .card .th .ico{font-size:22px;color:rgba(255,255,255,.92);text-shadow:0 1px 6px rgba(0,0,0,.25);}
+  .card .th .dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;}
+  .card .th .kind{position:absolute;left:6px;top:6px;background:rgba(255,255,255,.88);color:#4B4038;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:5px;}
+  .card .nm{font-size:12.5px;font-weight:800;margin:8px 0 2px;line-height:1.4;}
+  .card .ds{font-size:11px;color:var(--sub);line-height:1.55;min-height:2.9em;}
+  .chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;cursor:pointer;border:1px solid transparent;white-space:nowrap;}
+  .chip .dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+  .chip:hover{filter:brightness(.96);}
+  .beatline{font-size:10.5px;color:#9A8E86;margin-top:6px;line-height:1.5;}
+  .oldtag{font-size:10px;color:#A79B93;margin-top:3px;}
+  .used{position:absolute;right:8px;top:8px;background:#F3EFEC;color:#8B7F77;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:6px;}
+
+  /* 素材库 */
+  .filters{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 14px;}
+  .fchip{border:1px solid var(--line);background:#fff;font:inherit;font-size:12px;font-weight:800;color:var(--sub);border-radius:999px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+  .fchip .n{font-size:10.5px;color:#A79B93;font-weight:800;}
+  .fchip:hover{border-color:#D9CEC7;color:var(--ink);}
+  .fchip.on{background:var(--ink);border-color:var(--ink);color:#fff;}
+  .fchip.on .n{color:rgba(255,255,255,.65);}
+  .libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(206px,1fr));gap:10px;}
+  .gate{border-radius:12px;padding:11px 14px;margin-bottom:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;border:1px solid;}
+  .gate.ok{background:var(--green);border-color:#CFE7DA;}
+  .gate.no{background:#FCFAF8;border-color:var(--line);}
+  .gate b{font-size:12.5px;}
+  .gate .pills{display:flex;gap:6px;flex-wrap:wrap;}
+  .pill{background:#fff;border:1px solid var(--line);border-radius:7px;padding:2px 8px;font-size:11px;font-weight:700;color:var(--sub);}
+  .pill.ok{color:var(--green-deep);border-color:#CFE7DA;background:#F7FCF9;}
+  .pill.miss{color:#B13A34;border-color:#F3C6C2;background:#FFF8F7;}
+  .pill.warn{color:var(--wait-deep);border-color:#EFE0BE;background:#FFFDF6;}
+
+  /* 素材账 */
+  .sum{display:flex;gap:16px;flex-wrap:wrap;background:#FCFAF8;border:1px solid var(--line);border-radius:11px;padding:10px 14px;font-size:12px;color:var(--sub);margin-bottom:14px;}
+  .sum b{color:var(--ink);font-size:14px;font-weight:900;margin-left:2px;}
+  .lg{display:flex;flex-direction:column;gap:9px;}
+  .lgrow{display:grid;grid-template-columns:1.35fr .8fr .75fr 1.1fr auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+  .lgrow .nm b{font-size:13.5px;display:flex;align-items:center;gap:7px;}
+  .lgrow .nm i{font-style:normal;display:block;font-size:10.5px;color:var(--sub);margin-top:3px;line-height:1.5;}
+  .big{font-size:21px;font-weight:900;line-height:1;}
+  .big i{font-style:normal;font-size:10.5px;color:var(--sub);font-weight:700;margin-left:3px;}
+  .small{display:block;font-size:10.5px;color:var(--sub);margin-top:4px;}
+  .verdict{font-size:11.5px;font-weight:800;}
+  .verdict.ok{color:var(--green-deep);}
+  .verdict.miss{color:#B13A34;}
+  .verdict.warn{color:var(--wait-deep);}
+  .doorcard{margin-top:16px;border-radius:13px;border:1px solid;padding:14px 16px;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;}
+  .doorcard.ok{background:var(--green);border-color:#CFE7DA;}
+  .doorcard.no{background:#FFF8F7;border-color:#F3C6C2;}
+  .doorcard .ic{font-size:24px;line-height:1;}
+  .doorcard .tx{flex:1;min-width:200px;}
+  .doorcard .tx b{font-size:14px;display:block;}
+  .doorcard .tx p{margin:4px 0 0;font-size:12px;line-height:1.7;color:var(--sub);}
+  .doorcard .tx p.warn{color:var(--wait-deep);font-weight:700;}
+  .lgfoot{margin-top:12px;font-size:11.5px;color:#A29790;line-height:1.8;}
+
+  /* 挑段 · 大组装 */
+  .asm{display:grid;grid-template-columns:1.05fr 1fr;gap:14px;align-items:start;}
+  .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;}
+  .box h4{margin:0 0 4px;font-size:14px;}
+  .box .bd{font-size:11.5px;color:var(--sub);line-height:1.7;margin-bottom:10px;}
+  .picklist{display:flex;flex-direction:column;gap:7px;max-height:394px;overflow:auto;padding-right:2px;}
+  .pickrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;cursor:pointer;background:#fff;transition:.14s;}
+  .pickrow:hover{border-color:#D9CEC7;}
+  .pickrow.on{border-color:var(--brand);background:#FFFAF9;}
+  .pickrow.lock{opacity:.55;cursor:not-allowed;background:#FCFAF8;}
+  .pickrow .cb{width:16px;height:16px;border-radius:5px;border:1.5px solid #D5C9C2;flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;}
+  .pickrow.on .cb{background:var(--brand);border-color:var(--brand);}
+  .pickrow .nm{flex:1;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pickrow .nm small{display:block;font-weight:400;color:var(--sub);font-size:10.5px;margin-top:1px;}
+  .seq{display:flex;flex-direction:column;gap:7px;}
+  .cover{border:1.5px dashed #E7B7B3;border-radius:10px;padding:9px 12px;background:#FFFAF9;font-size:11.5px;color:var(--brand-deep);font-weight:700;display:flex;gap:8px;align-items:center;}
+  .cover i{font-style:normal;font-size:14px;}
+  .cover small{display:block;font-weight:400;color:var(--sub);font-size:10.5px;margin-top:1px;}
+  .seqrow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-left-width:4px;border-radius:9px;padding:8px 11px;background:#fff;}
+  .seqrow .no{width:19px;height:19px;border-radius:50%;background:#F3EFEC;color:#6E635C;font-size:10.5px;font-weight:900;display:flex;align-items:center;justify-content:center;flex:none;}
+  .seqrow .nm{flex:1;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .seqrow .nm small{display:block;font-weight:400;color:var(--sub);font-size:10.5px;margin-top:1px;}
+  .seqrow .bt{font-size:10px;font-weight:900;border-radius:5px;padding:2px 7px;background:#F6F2EF;color:var(--sub);white-space:nowrap;}
+  .asmbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px;}
+  .empty{border:1px dashed #DDD3CC;border-radius:11px;background:#FCFAF8;padding:26px 16px;text-align:center;font-size:12px;color:#A29790;line-height:1.8;}
+  .seqwarn{margin-top:10px;font-size:11px;line-height:1.7;color:var(--wait-deep);background:var(--yellow);border:1px solid #EFE0BE;border-radius:9px;padding:8px 11px;}
+
+  /* 弹窗 */
+  .mask{position:fixed;inset:0;background:rgba(43,33,28,.34);display:none;align-items:center;justify-content:center;z-index:50;padding:18px;}
+  .mask.on{display:flex;animation:mfade .18s ease;}
+  @keyframes mfade{from{opacity:0}to{opacity:1}}
+  .dlg{background:#fff;border-radius:16px;max-width:430px;width:100%;padding:20px 20px 16px;box-shadow:0 30px 80px rgba(43,33,28,.28);}
+  .dlg h3{margin:0 0 8px;font-size:16px;}
+  .dlg p{margin:0;font-size:12.5px;line-height:1.8;color:var(--sub);}
+  .dlg .cost{margin:12px 0;background:var(--yellow);border:1px solid #EFE0BE;border-radius:10px;padding:10px 12px;font-size:12px;color:#6B5319;line-height:1.7;}
+  .dlg .cost b{font-size:15px;}
+  .dlg .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+
+  /* 类标菜单 */
+  .catmenu{position:fixed;z-index:80;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 18px 46px rgba(43,33,28,.2);padding:6px;min-width:196px;display:none;}
+  .catmenu.on{display:block;animation:mfade .14s ease;}
+  .catmenu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;font:inherit;font-size:12px;font-weight:700;color:var(--ink);text-align:left;padding:8px 9px;border-radius:7px;cursor:pointer;}
+  .catmenu button:hover{background:#FBF7F4;}
+  .catmenu button.on{background:var(--pink);color:var(--brand-deep);}
+  .catmenu .dot{width:7px;height:7px;border-radius:50%;flex:none;}
+  .catmenu .bt{margin-left:auto;font-size:9.5px;color:#A79B93;font-weight:600;}
+
+  /* toast */
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(14px);background:#2E2723;color:#fff;font-size:12.5px;font-weight:700;padding:10px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.22s;z-index:90;max-width:calc(100vw - 40px);text-align:center;line-height:1.5;}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* 说明区 */
+  .explain{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .ex{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px 20px;}
+  .ex h3{margin:0 0 10px;font-size:15px;}
+  .ex ul{margin:0;padding-left:18px;}
+  .ex li{font-size:12.5px;line-height:1.9;color:var(--sub);margin-bottom:5px;}
+  .ex li b{color:var(--ink);}
+  .ex table{width:100%;border-collapse:collapse;margin-top:2px;}
+  .ex th,.ex td{text-align:left;padding:7px 8px;font-size:12px;border-bottom:1px solid var(--line);}
+  .ex th{font-size:11px;color:var(--sub);font-weight:700;background:#FCFAF8;}
+  .ex tr:last-child td{border-bottom:0;}
+  .ex td:nth-child(2){font-weight:800;}
+  .ex .muted{color:#A79B93;}
+  .checklist{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px 20px;}
+  .checklist h3{margin:0 0 8px;font-size:15px;}
+  .checklist label{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.8;color:var(--sub);padding:5px 0;cursor:pointer;}
+  .checklist input{margin-top:4px;accent-color:var(--brand);}
+  .checklist label.done{color:#B5AAA3;text-decoration:line-through;}
+  .foot{margin-top:22px;font-size:11.5px;line-height:1.9;color:#A29790;}
+
+  @media (max-width:900px){
+    .wrap{padding:22px 14px 44px;}
+    .asm,.explain{grid-template-columns:1fr;}
+    .lgrow{grid-template-columns:1fr 1fr;gap:8px 12px;}
+    .lgrow .nm{grid-column:1 / -1;}
+    .page{padding:14px 14px 18px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="dot"></span>客满来 <span class="sep">·</span> <span class="muted">素材库改版 demo</span></div>
+    <div class="stamp">2026-11-09 · 四个大类接出片五段</div>
+  </header>
+
+  <div class="lead">
+    <div class="kicker">素材只按「发视频要什么」分四类</div>
+    <h1>我本人、我现场的场景、干活的事、<em>到店指引</em>。</h1>
+    <div class="sub">AI 切完一条原片，每一段自动带上这四个里的一个，大类就是标签。素材库、素材账、案例入口、挑段排段四处一起接上出片：<b>我现场的场景 → 工作地点（封面取这一帧）· 我本人 → 引题 · 干活的事 → 内容段 · 到店指引 → 导流指引（末段）</b>。封面不单算一类。</div>
+  </div>
+
+  <div class="route">
+    <span><i>1</i>去切片台切一条</span><span class="arrow">→</span>
+    <span><i>2</i>看每段归了哪类</span><span class="arrow">→</span>
+    <span><i>3</i>素材账按四类结账</span><span class="arrow">→</span>
+    <span><i>4</i>挑段 · 按环节排</span>
+  </div>
+
+  <div class="app">
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-page="lib">📚 素材库<span class="cnt" id="tabLibCnt">8</span></button>
+      <button class="tab" data-page="bench">✂ 切片台<span class="cnt" id="tabBenchCnt">2</span></button>
+      <button class="tab" data-page="ledger">📊 素材账</button>
+      <button class="tab" data-page="asm">🎬 挑段与大组装</button>
+      <button class="reset" id="resetDemo">↺ 回到演示开头</button>
+    </div>
+
+    <!-- ═══════════ 素材库 ═══════════ -->
+    <div class="page on" id="page-lib">
+      <div class="ph">
+        <span class="t">📚 素材库</span>
+        <span class="q" title="所有切好的段和照片平铺在一页，不按文件夹摞。上面只留四个大类：点一颗只看这一类；一条段只归一类，大类就是标签。">?</span>
+        <span class="sp"></span>
+        <button class="btn sm" data-goto="ledger">📊 素材账</button>
+      </div>
+
+      <div class="gate" id="gateStrip"></div>
+
+      <div class="filters" id="libFilters"></div>
+      <div class="libgrid" id="libGrid"></div>
+      <div class="lgfoot" style="margin-top:14px;">原视频只在切片台；这里只有切好的段和照片。被笔记用着的段会锁住，发完自动放开。老料没重新花钱认：按旧标签自动落到这四类，对不上的进「待分类」，点卡片上那颗类标就能改。</div>
+    </div>
+
+    <!-- ═══════════ 切片台 ═══════════ -->
+    <div class="page" id="page-bench">
+      <div class="ph">
+        <span class="t">✂ 切片台</span>
+        <span class="q" title="导入原视频 → AI 认画面切段 → 每段同时给出名字、一个大类、一句说明。认不出的落「待分类」，不硬塞。">?</span>
+        <span class="sp"></span>
+        <button class="btn primary" id="aiCutBtn">✂ AI 切片（2 条没切）</button>
+      </div>
+
+      <div class="ind">
+        <span>认画面时提示词里写的是：</span>
+        <span class="quote" id="indQuote">你在看一条「青少年体适能」账号的实拍视频……</span>
+        <span>演示账号行业</span>
+        <select id="indSel">
+          <option value="青少年体适能">青少年体适能</option>
+          <option value="家装施工">家装施工</option>
+          <option value="烘焙甜品店">烘焙甜品店</option>
+        </select>
+        <span class="hint">行业读的是这个账号的行业，没写死；换账号自动跟着变。</span>
+      </div>
+
+      <div class="notice y" id="benchNotice">还有 <b>2</b> 条原片没切——点右上「✂ AI 切片」一次全切。切完每段都带一个大类，认不出的落「待分类」，点一下就能改。</div>
+
+      <div id="videos"></div>
+
+      <div id="cutProg" style="display:none;">
+        <div class="prog"><i id="cutBar"></i></div>
+        <div class="progtxt" id="cutTxt">准备中…</div>
+      </div>
+
+      <div id="cutResult"></div>
+    </div>
+
+    <!-- ═══════════ 素材账 ═══════════ -->
+    <div class="page" id="page-ledger">
+      <div class="ph">
+        <span class="t">📊 素材账</span>
+        <span class="q" title="按四个大类结账：这一类有多少段视频（主数字）、多少张照片（旁列）；能不能凑出案例成片看「工作地点 ≥1、引题 ≥1、内容 ≥1」。到店指引缺了只提示，不挡。">?</span>
+        <span class="sp"></span>
+      </div>
+      <div class="sum" id="ledgerSum"></div>
+      <div class="lg" id="ledgerRows"></div>
+      <div id="gateCard"></div>
+      <div class="lgfoot">案例出的是视频，所以「够不够」按视频段数算；照片只进照片数。露脸标记（可露脸 / 不露脸）下一轮再接到这四个类上，这轮没动。</div>
+    </div>
+
+    <!-- ═══════════ 挑段与大组装 ═══════════ -->
+    <div class="page" id="page-asm">
+      <div class="ph">
+        <span class="t">🎬 挑段与大组装</span>
+        <span class="q" title="只列视频段（照片不出片）。左边挑，右边排：按环节排＝工作地点 → 引题 → 内容段 → 导流指引，同类里照你挑的顺序。封面压在第一段「工作地点」开头，不单独占一屏。">?</span>
+        <span class="sp"></span>
+        <span id="asmGate" class="badge"></span>
+      </div>
+      <div class="asm">
+        <div class="box">
+          <h4>先挑段</h4>
+          <div class="bd">只列视频段；被别的笔记占着的段锁住，发完才放开。</div>
+          <div class="filters" id="pickFilters"></div>
+          <div class="picklist" id="pickList"></div>
+        </div>
+        <div class="box">
+          <h4>出片顺序</h4>
+          <div class="bd">封面压在工作地点第一帧；后面照五段走。</div>
+          <div id="seqWrap"></div>
+          <div class="asmbar">
+            <button class="btn primary" id="btnBeatOrder">⇅ 按环节排</button>
+            <button class="btn" id="btnPickOrder">↺ 恢复挑段顺序</button>
+            <button class="btn ghost" id="btnClearPick">清空</button>
+          </div>
+          <div id="seqWarn"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 说明 -->
+  <div class="explain">
+    <div class="ex">
+      <h3>这版跟现在有什么不一样</h3>
+      <ul>
+        <li>库里原来的 <b>8 个旧标签</b> 和「发图文的五组」都收掉，只留 <b>4 个大类</b>；大类就是标签，一条只归一类。</li>
+        <li>AI 切段时每段同时给出 <b>名字 + 一个大类 + 一句说明</b>；认不出落「待分类」，卡片上点一下改。</li>
+        <li>案例入口的旧门槛「现场/场地 + 本人出镜 + 前后对比」改成：<b>工作地点 ≥1、引题 ≥1、内容 ≥1</b> 就能点；到店指引缺只在卡上提示「末段会空着」。</li>
+        <li>挑段能按大类（环节）筛；大组装多一颗 <b>「按环节排」</b>，顺序＝工作地点 → 引题 → 内容段 → 导流指引。</li>
+        <li><b>不重新花钱认老料</b>：按旧标签自动落类，落不了的进「待分类」。</li>
+      </ul>
+    </div>
+    <div class="ex">
+      <h3>老料自动落到哪</h3>
+      <table>
+        <tr><th>旧标签</th><th>落到</th></tr>
+        <tr><td>人物</td><td>我本人</td></tr>
+        <tr><td>现场/场景</td><td>我现场的场景</td></tr>
+        <tr><td>干活过程</td><td>干活的事</td></tr>
+        <tr><td>前后对比</td><td>干活的事</td></tr>
+        <tr><td>产品/材料</td><td>我现场的场景</td></tr>
+        <tr><td>客户反馈 / 资质凭据 / 其他</td><td>待分类</td></tr>
+        <tr><td class="muted">（到店指引没有旧标签）</td><td class="muted">只能人点或单条重认</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="checklist">
+    <h3>验收清单（点头后按这个真验）</h3>
+    <label><input type="checkbox"> 真切一条视频：每段自动带上 4 类里的一个，没有旧标签。</label>
+    <label><input type="checkbox"> 素材库筛「我本人 / 现场 / 干活 / 到店指引」各能筛出对应段。</label>
+    <label><input type="checkbox"> 素材账四类的段数、照片数对得上。</label>
+    <label><input type="checkbox"> 案例卡按新三条线放行；到店指引缺时不挡。</label>
+    <label><input type="checkbox"> 挑段弹窗显示环节、能按环节筛；大组装「按环节排」顺序正确。</label>
+    <label><input type="checkbox"> 提示词里不再出现「家装施工」字样，换行业账号时不串味。</label>
+    <label><input type="checkbox"> 老料打开能看到自动落的类；待分类的能一下点改。</label>
+  </div>
+
+  <div class="foot">
+    这一轮只做素材这一侧；「用素材发图文」的用法和开关不动，只跟着换成 4 组。客户反馈类笔记（成果对比 / 客人评价）下一轮单独做，这轮不做。
+  </div>
+</div>
+
+<div class="mask" id="costMask">
+  <div class="dlg">
+    <h3>这次要切 2 条原片</h3>
+    <p>切的时候每段取一张压缩小图交给 AI 认画面。切完每段都会带上一个大类；认不出的落「待分类」，你点一下就能改。</p>
+    <div class="cost">看画面约 <b>74</b> 张小图，按现有看图机制估 <b>≈ ¥0.09</b>。<br>行业按当前账号的「青少年体适能」认，不写死。</div>
+    <div class="acts">
+      <button class="btn" id="costCancel">取消</button>
+      <button class="btn primary" id="costGo">开始切</button>
+    </div>
+  </div>
+</div>
+
+<div class="catmenu" id="catMenu"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════ 数据 ═══════════ */
+const CATS = [
+  { k:'me',    n:'我本人',       beat:'引题',              desc:'出镜：正面 / 背影 / 手 / 侧面',       color:'var(--me)',    soft:'var(--me-soft)' },
+  { k:'place', n:'我现场的场景', beat:'工作地点（封面取这一帧）', desc:'教室、门面、器材、窗外',            color:'var(--place)', soft:'var(--place-soft)' },
+  { k:'work',  n:'干活的事',     beat:'内容段',            desc:'上课、纠正动作、陪练、收拾',          color:'var(--work)',  soft:'var(--work-soft)' },
+  { k:'door',  n:'到店指引',     beat:'导流指引（末段）',   desc:'门头、怎么走、停车 / 电梯、进门那一路', color:'var(--door)',  soft:'var(--door-soft)' },
+  { k:'wait',  n:'待分类',       beat:'AI 没认出来，点一下归一类', desc:'老料对不上 / AI 不确定',         color:'var(--wait)',  soft:'var(--wait-soft)' },
+];
+const CATM = {}; CATS.forEach(c => CATM[c.k] = c);
+const BEAT_ORDER = ['place','me','work','door'];
+
+/* 老料：按旧标签自动落类；无对应标签的进「待分类」 */
+const OLD_CLIPS = [
+  { id:'o1', kind:'seg', name:'门口招牌与走廊', dur:'4.2s', cat:'place', old:'现场/场景', folder:'11-05 门店', desc:'来客进门第一眼看的就这一段' },
+  { id:'o2', kind:'seg', name:'给孩子纠正深蹲', dur:'6.8s', cat:'work',  old:'干活过程', folder:'11-05 门店', desc:'蹲下去扶膝盖，示范一次', usedBy:'孩子不爱练怎么办' },
+  { id:'o3', kind:'seg', name:'课前收垫子',     dur:'3.4s', cat:'work',  old:'干活过程', folder:'11-05 门店', desc:'把垫子一摞摞收进柜子' },
+  { id:'o4', kind:'photo', name:'我擦垫子',     dur:'照片', cat:'me',    old:'人物',     folder:'11-05 门店', desc:'手上活儿，没露脸也算我本人' },
+  { id:'o5', kind:'photo', name:'奖状墙',       dur:'照片', cat:'place', old:'产品/材料', folder:'11-05 门店', desc:'进门右手边整面墙' },
+  { id:'o6', kind:'photo', name:'学员合照',     dur:'照片', cat:'wait',  old:'客户反馈', folder:'11-05 门店', desc:'老标签对不上这四类，等你点一下' },
+  { id:'o7', kind:'photo', name:'营业执照',     dur:'照片', cat:'wait',  old:'资质/凭据', folder:'11-05 门店', desc:'老标签对不上这四类，等你点一下' },
+  { id:'o8', kind:'photo', name:'体测前后对比', dur:'照片', cat:'work',  old:'前后对比', folder:'11-05 门店', desc:'同一角度拍的两张' },
+];
+const VIDEOS0 = [
+  { id:'v1', name:'IMG_4821 · 前台随拍', dur:'1:12', cut:true,  segN:5 },
+  { id:'v2', name:'IMG_4822 · 上课跟拍', dur:'1:45', cut:false, segN:0 },
+  { id:'v3', name:'IMG_4823 · 门口到电梯', dur:'0:58', cut:false, segN:0 },
+];
+/* AI 切完的结果：大类是 AI 建议，可改；认不出的落待分类 */
+const CUT_RESULTS = [
+  { id:'n1', kind:'seg', name:'我在前台迎学员', dur:'0:00–0:04', cat:'me',    folder:'11-05 门店', desc:'人影从门外走进来，我抬头打招呼', isNew:true },
+  { id:'n2', kind:'seg', name:'热身跑圈',       dur:'0:04–0:11', cat:'work',  folder:'11-05 门店', desc:'学员绕着场地跑一圈', isNew:true },
+  { id:'n3', kind:'seg', name:'纠正深蹲动作',   dur:'0:11–0:19', cat:'work',  folder:'11-05 门店', desc:'蹲下去扶膝盖，示范一次', isNew:true },
+  { id:'n4', kind:'seg', name:'教室全景',       dur:'0:19–0:25', cat:'place', folder:'11-05 门店', desc:'从门口望进去，整间教室都在画面里', isNew:true },
+  { id:'n5', kind:'seg', name:'镜头扫过器材墙', dur:'0:25–0:28', cat:'wait',  folder:'11-05 门店', desc:'只拍到半面墙，认不出是哪一类', isNew:true },
+  { id:'n6', kind:'seg', name:'门头招牌',       dur:'0:00–0:05', cat:'door',  folder:'11-05 门店', desc:'从马路边拍到招牌', isNew:true },
+  { id:'n7', kind:'seg', name:'电梯口怎么走',   dur:'0:05–0:11', cat:'door',  folder:'11-05 门店', desc:'出电梯往左，一直走到前台', isNew:true },
+  { id:'n8', kind:'seg', name:'前台门可推门',   dur:'0:11–0:16', cat:'door',  folder:'11-05 门店', desc:'门口到前台那一路', isNew:true },
+];
+
+let S;
+function seed(){
+  S = {
+    page:'lib',
+    clips: OLD_CLIPS.map(c => Object.assign({}, c)),
+    videos: VIDEOS0.map(v => Object.assign({}, v)),
+    filter:'all',
+    pickFilter:'all',
+    picked: [],
+    orderMode:'beat',
+    sliced:false,
+    cutting:false,
+    cutShown:false,
+    industry:'青少年体适能'
+  };
+}
+seed();
+
+/* ═══════════ 小工具 ═══════════ */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+let toastT = 0;
+function toast(t){
+  const el = $('#toast'); el.textContent = t; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600);
+}
+function thumbBg(cat, kind){
+  const c = CATM[cat] || CATM.wait;
+  const map = { me:'#E8413C', place:'#3B62A8', work:'#2F7D5C', door:'#B4611F', wait:'#8A6416' };
+  const base = map[cat] || '#8A6416';
+  return 'background:linear-gradient(150deg,' + base + 'aa,' + base + '66 62%,#2b2320 140%);';
+}
+function catChipHtml(cat, id, small){
+  const c = CATM[cat] || CATM.wait;
+  return '<span class="chip" data-cat-for="' + id + '" style="background:' + c.soft + ';color:' + c.color + ';" title="点一下改这一类">' +
+    '<span class="dot"></span>' + esc(c.n) + '</span>';
+}
+function counts(){
+  const seg = { me:0, place:0, work:0, door:0, wait:0 };
+  const ph  = { me:0, place:0, work:0, door:0, wait:0 };
+  S.clips.forEach(c => { (c.kind === 'seg' ? seg : ph)[c.cat] = ((c.kind === 'seg' ? seg : ph)[c.cat] || 0) + 1; });
+  return { seg, ph };
+}
+function gate(){
+  const n = counts().seg;
+  const miss = [];
+  if (!n.place) miss.push({ k:'place', t:'工作地点（我现场的场景）' });
+  if (!n.me)    miss.push({ k:'me',    t:'引题（我本人）' });
+  if (!n.work)  miss.push({ k:'work',  t:'内容段（干活的事）' });
+  return { ok: !miss.length, miss, door: n.door, n };
+}
+function pickedClips(){ return S.picked.map(id => S.clips.find(c => c.id === id)).filter(Boolean); }
+function orderedClips(){
+  const list = pickedClips();
+  if (S.orderMode === 'pick') return list;
+  return list.slice().sort((a,b) => BEAT_ORDER.indexOf(a.cat) - BEAT_ORDER.indexOf(b.cat));
+}
+
+/* ═══════════ 页签 ═══════════ */
+function setPage(p){
+  S.page = p;
+  $$('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.page === p));
+  $$('.page').forEach(el => el.classList.toggle('on', el.id === 'page-' + p));
+  renderAll();
+}
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (b) setPage(b.dataset.page);
+});
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-goto]'); if (g) setPage(g.dataset.goto);
+});
+$('#resetDemo').addEventListener('click', () => { seed(); setPage('lib'); closeCatMenu(); toast('回到演示开头：这时候素材库还没切新视频'); });
+
+/* ═══════════ 素材库 ═══════════ */
+function renderFilters(){
+  const c = counts();
+  const total = S.clips.length;
+  const defs = [{k:'all', n:'全部', num:total}].concat(CATS.map(x => ({k:x.k, n:x.n, num:c.seg[x.k] + c.ph[x.k]})));
+  $('#libFilters').innerHTML = defs.map(d =>
+    '<button class="fchip' + (S.filter === d.k ? ' on' : '') + '" data-libfilter="' + d.k + '">' + esc(d.n) + '<span class="n">' + d.num + '</span></button>'
+  ).join('');
+}
+function renderGateStrip(){
+  const g = gate();
+  const c = counts();
+  const pill = (k, label) => {
+    const ok = c.seg[k] > 0;
+    return '<span class="pill ' + (ok ? 'ok' : 'miss') + '">' + (ok ? '✓ ' : '缺 ') + label + '</span>';
+  };
+  const doorPill = g.door
+    ? '<span class="pill ok">✓ 到店指引</span>'
+    : '<span class="pill warn">缺 到店指引 · 只影响末段</span>';
+  $('#gateStrip').className = 'gate ' + (g.ok ? 'ok' : 'no');
+  $('#gateStrip').innerHTML =
+    '<div><b>🎬 案例成片：' + (g.ok ? '现在能出' : '现在还点不动') + '</b>' +
+    '<div class="hint">' + (g.ok ? '三条线都够了；到店指引有就接在末段，没有就空着。' : '缺哪类就补哪类——去「✂ 切片台」切一条，或点卡片上那颗类标把料归对。') +
+      '这几条按视频段数算，照片不算。</div></div>' +
+    '<span style="flex:1;"></span>' +
+    '<div class="pills">' + pill('place','工作地点') + pill('me','引题') + pill('work','内容段') + doorPill + '</div>';
+}
+function renderLib(){
+  renderFilters(); renderGateStrip();
+  const list = S.clips.filter(c => S.filter === 'all' || c.cat === S.filter);
+  if (!list.length){
+    $('#libGrid').innerHTML = '<div class="empty" style="grid-column:1/-1;">这一类还没有料。<br>去「✂ 切片台」切一条原视频，或用照片补几张。</div>';
+    return;
+  }
+  $('#libGrid').innerHTML = list.map(c => {
+    const cat = CATM[c.cat];
+    const isSeg = c.kind === 'seg';
+    return '<div class="card" data-card="' + c.id + '">' +
+      (c.usedBy ? '<span class="used" title="被笔记《' + esc(c.usedBy) + '》占着，发完自动放开">🔒 用着</span>' : '') +
+      '<div class="th" style="' + thumbBg(c.cat) + '">' +
+        '<span class="kind">' + (isSeg ? '视频段' : '照片') + '</span>' +
+        '<span class="ico">' + (isSeg ? '▶' : '📷') + '</span>' +
+        (isSeg ? '<span class="dur">' + esc(c.dur) + '</span>' : '') +
+      '</div>' +
+      '<div class="nm">' + esc(c.name) + (c.isNew ? ' <span class="badge new" style="margin-left:2px;">新</span>' : '') + '</div>' +
+      '<div class="ds">' + esc(c.desc || '') + '</div>' +
+      '<div style="margin-top:7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' + catChipHtml(c.cat, c.id) +
+        '<span style="font-size:10px;color:#A79B93;">→ ' + esc(cat.beat) + '</span></div>' +
+      '<div class="oldtag">' + (c.manual
+        ? (c.isNew ? '你手动归到「' + esc(cat.n) + '」 · ' + esc(c.folder) : '旧标签：' + esc(c.old || '无') + ' · 你手动归到「' + esc(cat.n) + '」')
+        : (c.isNew ? 'AI 切段时定的类 · ' + esc(c.folder) : '旧标签：' + esc(c.old || '无') + ' · 自动落类')) + '</div>' +
+    '</div>';
+  }).join('');
+}
+$('#libFilters').addEventListener('click', e => {
+  const b = e.target.closest('[data-libfilter]'); if (!b) return;
+  S.filter = b.dataset.libfilter; renderLib();
+});
+
+/* ── 点类标 → 改类 ── */
+let catMenuFor = '';
+function openCatMenu(anchor, id){
+  const c = S.clips.find(x => x.id === id); if (!c) return;
+  catMenuFor = id;
+  const m = $('#catMenu');
+  m.innerHTML = CATS.map(x =>
+    '<button data-setcat="' + x.k + '" class="' + (x.k === c.cat ? 'on' : '') + '">' +
+      '<span class="dot" style="background:' + x.color + ';"></span>' + esc(x.n) +
+      '<span class="bt">' + esc(x.beat.split('（')[0]) + '</span>' +
+    '</button>'
+  ).join('');
+  m.classList.add('on');
+  const r = anchor.getBoundingClientRect();
+  const mw = 206, mh = m.offsetHeight || 220;
+  let left = Math.min(r.left, window.innerWidth - mw - 12);
+  let top = r.bottom + 6;
+  if (top + mh > window.innerHeight - 10) top = Math.max(10, r.top - mh - 6);
+  m.style.left = Math.max(10, left) + 'px';
+  m.style.top = top + 'px';
+}
+function closeCatMenu(){ $('#catMenu').classList.remove('on'); catMenuFor = ''; }
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-cat-for]');
+  if (chip){ e.stopPropagation(); openCatMenu(chip, chip.dataset.catFor); return; }
+  const opt = e.target.closest('[data-setcat]');
+  if (opt && catMenuFor){
+    const c = S.clips.find(x => x.id === catMenuFor);
+    if (c && c.cat !== opt.dataset.setcat){
+      const from = CATM[c.cat].n, to = CATM[opt.dataset.setcat].n;
+      c.cat = opt.dataset.setcat;
+      c.manual = true;
+      if (String(c.desc || '').indexOf('老标签对不上') === 0) c.desc = '手动归到「' + to + '」';
+      renderAll();
+      const g = gate();
+      toast('《' + c.name + '》' + from + ' → ' + to + (g.ok ? '；案例成片现在能出了' : ''));
+    }
+    closeCatMenu(); return;
+  }
+  if (!e.target.closest('#catMenu')) closeCatMenu();
+});
+
+/* ── 出案例入口（演示）── */
+document.addEventListener('click', e => {
+  const st = e.target.closest('#gateStrip');
+  if (st && S.page === 'lib'){
+    const g = gate();
+    if (g.ok) toast('能出案例成片：进「🎬 挑段与大组装」挑段、按环节排');
+    else toast('还差：' + g.miss.map(x => x.t).join('、') + '——先去切片台切一条，或点卡片上的类标把料归对');
+  }
+});
+
+/* ═══════════ 切片台 ═══════════ */
+const IND_QUOTE = {
+  '青少年体适能': '你在看一条「青少年体适能」账号的实拍视频……',
+  '家装施工': '你在看一条「家装施工」账号的实拍视频……',
+  '烘焙甜品店': '你在看一条「烘焙甜品店」账号的实拍视频……',
+};
+function renderBench(){
+  const uncut = S.videos.filter(v => !v.cut).length;
+  $('#tabBenchCnt').textContent = uncut;
+  $('#aiCutBtn').textContent = S.sliced ? '✂ 再切一批' : ('✂ AI 切片' + (uncut ? '（' + uncut + ' 条没切）' : ''));
+  $('#aiCutBtn').classList.toggle('dim', S.cutting);
+  $('#benchNotice').style.display = (uncut && !S.cutting) ? '' : 'none';
+  $('#benchNotice').innerHTML = '还有 <b>' + uncut + '</b> 条原片没切——点右上「✂ AI 切片」一次全切。切完每段都带一个大类，认不出的落「待分类」，点一下就能改。';
+  $('#indQuote').textContent = IND_QUOTE[S.industry];
+  $('#indSel').value = S.industry;
+  $('#videos').innerHTML = S.videos.map(v =>
+    '<div class="vrow">' +
+      '<div class="vthumb"></div>' +
+      '<div class="nm"><b>' + esc(v.name) + '</b><span>' + esc(v.dur) + ' · 手机拍的整条</span></div>' +
+      (v.cut ? '<span class="badge done">已切 ' + v.segN + ' 段</span>' : '<span class="badge wait">没切</span>') +
+      '<button class="btn sm' + (v.cut ? ' ghost' : '') + '" ' + (v.cut ? 'disabled style="opacity:.5;cursor:not-allowed;"' : 'id="rowCut_' + v.id + '"') + '>' + (v.cut ? '✂ 改刀' : '✂ 切段') + '</button>' +
+    '</div>'
+  ).join('');
+  if (S.cutShown){
+    const c = counts();
+    $('#cutResult').innerHTML =
+      '<div class="seghead"><b>这批切出 ' + CUT_RESULTS.length + ' 段</b>' +
+        '<span class="badge new">7 段归好类</span><span class="badge wait">1 段待分类</span>' +
+        '<span style="flex:1;"></span>' +
+        '<button class="btn primary sm" id="addToLib">全部放进素材库</button></div>' +
+      '<div class="seggrid">' + CUT_RESULTS.map(x => {
+        const cat = CATM[x.cat];
+        return '<div class="card">' +
+          '<div class="th" style="' + thumbBg(x.cat) + 'height:72px;"><span class="kind">视频段</span><span class="ico">▶</span><span class="dur">' + esc(x.dur) + '</span></div>' +
+          '<div class="nm">' + esc(x.name) + '</div>' +
+          '<div class="ds" style="min-height:0;">' + esc(x.desc) + '</div>' +
+          '<div style="margin-top:7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+            catChipHtml(x.cat, x.id) +
+            '<span style="font-size:10px;color:#A79B93;">AI 建议' + (x.cat === 'wait' ? ' · 没认准' : '') + '</span>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>' +
+      (S.sliced ? '' : '<div class="notice g" style="margin-top:12px;">先点上面那颗「全部放进素材库」——放进去以后，素材库、素材账、挑段三处会一起变。</div>');
+  } else {
+    $('#cutResult').innerHTML = '';
+  }
+}
+$('#indSel').addEventListener('change', e => {
+  S.industry = e.target.value;
+  $('#indQuote').textContent = IND_QUOTE[S.industry];
+  toast('行业换成「' + S.industry + '」——提示词跟着账号走，不写死');
+});
+$('#aiCutBtn').addEventListener('click', () => {
+  if (S.cutting) return;
+  if (S.cutShown){ toast(S.sliced ? '这批已经进素材库了；新导入的原片才会再弹一次花钱提示' : '这批已经切完，先点「全部放进素材库」'); return; }
+  const uncut = S.videos.filter(v => !v.cut).length;
+  if (!uncut){ toast('没有没切的原片了'); return; }
+  $('#costMask').classList.add('on');
+});
+$('#costCancel').addEventListener('click', () => $('#costMask').classList.remove('on'));
+$('#costGo').addEventListener('click', () => {
+  $('#costMask').classList.remove('on');
+  startCut();
+});
+function startCut(){
+  S.cutting = true;
+  $('#cutProg').style.display = '';
+  $('#aiCutBtn').classList.add('dim');
+  $('#benchNotice').style.display = 'none';
+  const stages = [
+    [10, '抽帧 8 / 74…'],
+    [28, '抽帧 74 / 74 · 认画面 1 / 2 条…'],
+    [52, '认画面 2 / 2 条 · 在读场景和动作…'],
+    [74, '分段合并中… · 每段在定大类'],
+    [92, '收尾：认不出的落「待分类」…'],
+    [100, '切完了：8 段，其中 1 段待分类']
+  ];
+  let i = 0;
+  const t = setInterval(() => {
+    const s = stages[i++];
+    $('#cutBar').style.width = s[0] + '%';
+    $('#cutTxt').textContent = s[1];
+    if (i >= stages.length){
+      clearInterval(t);
+      setTimeout(() => {
+        S.cutting = false;
+        S.cutShown = true;
+        S.videos.filter(v => !v.cut).forEach(v => { v.cut = true; v.segN = 4; });
+        $('#cutProg').style.display = 'none';
+        $('#cutBar').style.width = '0';
+        renderBench();
+      }, 380);
+    }
+  }, 420);
+}
+document.addEventListener('click', e => {
+  const add = e.target.closest('#addToLib');
+  if (add){
+    if (S.sliced){ toast('这批已经在素材库里了'); return; }
+    CUT_RESULTS.forEach(x => { if (!S.clips.some(c => c.id === x.id)) S.clips.push(Object.assign({}, x)); });
+    S.sliced = true;
+    renderAll();
+    toast('已放进素材库：8 段（7 段归好类，1 段待分类）');
+  }
+  const rc = e.target.closest('[id^="rowCut_"]');
+  if (rc && !S.cutting){
+    const id = rc.id.replace('rowCut_', '');
+    const v = S.videos.find(x => x.id === id);
+    if (!v || v.cut) return;
+    toast('这一条单独切：同样走看图机制，走前会先报这张单的价格');
+  }
+});
+
+/* ═══════════ 素材账 ═══════════ */
+function renderLedger(){
+  const c = counts();
+  const total = S.clips.length;
+  const segN = S.clips.filter(x => x.kind === 'seg').length;
+  const phN = total - segN;
+  const g = gate();
+  $('#ledgerSum').innerHTML =
+    '<span>共 <b>' + total + '</b> 条料</span>' +
+    '<span>视频段 <b>' + segN + '</b></span>' +
+    '<span>照片 <b>' + phN + '</b></span>' +
+    '<span>能出案例 <b>' + (g.ok ? '是' : '还不行') + '</b></span>' +
+    '<span>待分类 <b>' + (c.seg.wait + c.ph.wait) + '</b></span>';
+  $('#ledgerRows').innerHTML = CATS.filter(x => x.k !== 'wait').map(x => {
+    const seg = c.seg[x.k], ph = c.ph[x.k];
+    let v = '';
+    if (x.k === 'door'){
+      v = seg > 0 ? '<span class="verdict ok">有 ' + seg + ' 段 · 接末段</span>' : '<span class="verdict warn">没有 · 末段会空着</span>';
+    } else {
+      v = seg > 0 ? '<span class="verdict ok">✓ 够（≥1 段）</span>' : '<span class="verdict miss">缺 · 案例点不动</span>';
+    }
+    return '<div class="lgrow">' +
+      '<div class="nm"><b><span style="width:8px;height:8px;border-radius:50%;background:' + x.color + ';display:inline-block;"></span>' + esc(x.n) + '</b>' +
+        '<i>' + esc(x.desc) + ' · → ' + esc(x.beat) + '</i></div>' +
+      '<div><span class="big">' + seg + '<i>段视频</i></span><span class="small">照片 ' + ph + ' 张</span></div>' +
+      '<div><span style="font-size:11px;font-weight:800;color:var(--sub);">' + (x.k === 'door' ? '末段' : x.k === 'place' ? '封面 / 第 1 段' : x.k === 'me' ? '第 2 段' : '中间') + '</span></div>' +
+      '<div>' + v + '</div>' +
+      '<button class="btn sm ghost" data-libfilter-jump="' + x.k + '">看这组</button>' +
+    '</div>';
+  }).join('');
+  const wait = c.seg.wait + c.ph.wait;
+  $('#gateCard').innerHTML =
+    '<div class="doorcard ' + (g.ok ? 'ok' : 'no') + '">' +
+      '<div class="ic">' + (g.ok ? '🎬' : '🧱') + '</div>' +
+      '<div class="tx">' +
+        '<b>' + (g.ok ? '案例成片现在能出' : '案例成片现在还点不动') + '</b>' +
+        (g.ok
+          ? '<p>工作地点、引题、内容段都够了。' + (g.door ? '到店指引有 ' + g.door + ' 段，接在末段；封面用第一段工作地点那一帧。' : '到店指引还没有——能出，但末段会空着，建议补一段门头。') + '</p>' +
+            (g.door ? '' : '<p class="warn">⚠ 补一段门头：切「IMG_4823 · 门口到电梯」就会自动归到「到店指引」。</p>')
+          : '<p>缺：' + g.miss.map(x => x.t).join('、') + '。案例出的是视频，这几类按视频段数算；照片不算。</p>' +
+            (wait ? '<p class="warn">另外有 ' + wait + ' 条「待分类」——点卡片上的类标归一下，可能正好补齐。</p>' : '')) +
+      '</div>' +
+      '<button class="btn ' + (g.ok ? 'primary' : '') + ' sm" data-goto="asm" style="align-self:center;">去挑段</button>' +
+    '</div>';
+}
+document.addEventListener('click', e => {
+  const j = e.target.closest('[data-libfilter-jump]');
+  if (j){ S.filter = j.dataset.libfilterJump; setPage('lib'); }
+});
+
+/* ═══════════ 挑段 · 大组装 ═══════════ */
+function renderAsm(){
+  const g = gate();
+  $('#asmGate').className = 'badge ' + (g.ok ? 'done' : 'wait');
+  $('#asmGate').innerHTML = g.ok ? '✓ 案例料齐' : '缺 ' + g.miss.map(x => x.t.split('（')[0]).join('、');
+  const segs = S.clips.filter(c => c.kind === 'seg');
+  const filters = [{k:'all', n:'全部'}].concat(BEAT_ORDER.map(k => ({k, n: CATM[k].n})));
+  $('#pickFilters').innerHTML = filters.map(f =>
+    '<button class="fchip' + (S.pickFilter === f.k ? ' on' : '') + '" data-pickfilter="' + f.k + '">' + esc(f.n) + '</button>'
+  ).join('');
+  const list = segs.filter(c => S.pickFilter === 'all' || c.cat === S.pickFilter);
+  $('#pickList').innerHTML = list.length ? list.map(c => {
+    const on = S.picked.indexOf(c.id) >= 0;
+    const locked = !!c.usedBy;
+    return '<div class="pickrow ' + (on ? 'on' : '') + (locked ? ' lock' : '') + '" ' + (locked ? '' : 'data-pick="' + c.id + '"') + '>' +
+      '<span class="cb">' + (on ? '✓' : '') + '</span>' +
+      '<span class="nm">' + esc(c.name) + '<small>' + esc(CATM[c.cat].n) + ' · ' + esc(c.dur) + (locked ? ' · 🔒《' + esc(c.usedBy) + '》用着' : '') + '</small></span>' +
+      (locked ? '<span class="badge lock">锁着</span>' : '<span class="chip" style="background:' + CATM[c.cat].soft + ';color:' + CATM[c.cat].color + ';cursor:default;"><span class="dot"></span>' + esc(CATM[c.cat].n) + '</span>') +
+    '</div>';
+  }).join('') : '<div class="empty">这一类还没有视频段。</div>';
+
+  const seq = orderedClips();
+  if (!seq.length){
+    $('#seqWrap').innerHTML = '<div class="empty">先在左边挑几段。<br>挑完点「按环节排」，会照：工作地点 → 引题 → 内容段 → 导流指引 排好。</div>';
+    $('#seqWarn').innerHTML = '';
+  } else {
+    const hasPlace = seq.some(c => c.cat === 'place');
+    const hasMe = seq.some(c => c.cat === 'me');
+    const hasWork = seq.some(c => c.cat === 'work');
+    const hasDoor = seq.some(c => c.cat === 'door');
+    let html = '';
+    if (hasPlace){
+      html += '<div class="cover"><i>🖼</i><div>封面 · 压在第一段「工作地点」开头<small>取这一帧，压主标题 / 副标题，不单独占一屏</small></div></div>';
+    }
+    html += '<div class="seq">' + seq.map((c, i) => {
+      const cat = CATM[c.cat];
+      return '<div class="seqrow" style="border-left-color:' + cat.color + ';">' +
+        '<span class="no">' + (i + 1) + '</span>' +
+        '<span class="nm">' + esc(c.name) + '<small>' + esc(c.dur) + (c.usedBy ? ' · 锁着（演示里仍可排）' : '') + '</small></span>' +
+        '<span class="bt" style="background:' + cat.soft + ';color:' + cat.color + ';">' + esc(cat.beat.split('（')[0]) + '</span>' +
+      '</div>';
+    }).join('') + '</div>';
+    const warns = [];
+    if (!hasPlace) warns.push('没挑「我现场的场景」——封面没有合适的场地帧，会退回第一段');
+    if (!hasMe) warns.push('没挑「我本人」——引题那一段会空着');
+    if (!hasWork) warns.push('没挑「干活的事」——内容段会空');
+    if (!hasDoor) warns.push('没挑「到店指引」——末段空着，成片仍能出');
+    $('#seqWarn').innerHTML = warns.length ? '<div class="seqwarn">' + warns.map(esc).join('<br>') + '</div>' : '';
+    $('#seqWrap').innerHTML = html;
+  }
+  $('#btnPickOrder').classList.toggle('dim', S.orderMode === 'pick');
+  $('#btnBeatOrder').textContent = S.orderMode === 'beat' ? '✓ 已按环节排' : '⇅ 按环节排';
+}
+$('#pickFilters').addEventListener('click', e => {
+  const b = e.target.closest('[data-pickfilter]'); if (!b) return;
+  S.pickFilter = b.dataset.pickfilter; renderAsm();
+});
+document.addEventListener('click', e => {
+  const row = e.target.closest('[data-pick]');
+  if (row && S.page === 'asm'){
+    const id = row.dataset.pick;
+    const i = S.picked.indexOf(id);
+    if (i >= 0) S.picked.splice(i, 1); else S.picked.push(id);
+    renderAsm(); return;
+  }
+});
+$('#btnBeatOrder').addEventListener('click', () => {
+  if (S.orderMode === 'beat') return;
+  S.orderMode = 'beat'; renderAsm(); toast('按环节排好了：工作地点 → 引题 → 内容段 → 导流指引');
+});
+$('#btnPickOrder').addEventListener('click', () => {
+  if (S.orderMode === 'pick') return;
+  S.orderMode = 'pick'; renderAsm(); toast('回到你挑的顺序');
+});
+$('#btnClearPick').addEventListener('click', () => {
+  if (!S.picked.length){ toast('还没挑段'); return; }
+  S.picked = []; renderAsm(); toast('清空了，重新挑');
+});
+
+/* ═══════════ 总渲染 ═══════════ */
+function renderAll(){
+  const c = counts();
+  $('#tabLibCnt').textContent = S.clips.length;
+  renderLib();
+  renderBench();
+  renderLedger();
+  renderAsm();
+  closeCatMenu();
+}
+renderAll();
+</script>
+</body>
+</html>

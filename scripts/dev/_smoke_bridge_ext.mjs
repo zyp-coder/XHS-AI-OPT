@@ -108,7 +108,7 @@ function makeChrome() {
       /* 只有假主扩展（和手填的那个 ID）回话；别的扩展一律"连不上"（跟真环境一样） */
       sendMessage: (id, message, cb) => {
         if (id !== 'fake-main' && id !== MANUAL_ID) { cb && cb(undefined); return; }
-        if (message.action === 'bridgeHello') return cb && cb({ ok: true, app: '3.15.7', name: '小红书评论助手 · 开发版' });
+        if (message.action === 'bridgeHello') return cb && cb({ ok: true, app: '3.15.7', name: '客满来 · 开发版' });
         if (message.action === 'bridgeSnapshot') return cb && cb({ ok: true, snapshot: FIXTURE });
         cb && cb(undefined);
       },
@@ -135,7 +135,7 @@ function makeChrome() {
       getAll: async () => [
         { id: chrome.runtime.id, type: 'extension', enabled: true, name: '手机桥自己' },
         { id: 'other-ext', type: 'extension', enabled: true, name: '不相干的扩展' },
-        { id: 'fake-main', type: 'extension', enabled: true, name: '小红书评论助手 · 开发版' },
+        { id: 'fake-main', type: 'extension', enabled: true, name: '客满来 · 开发版' },
       ],
     },
   };

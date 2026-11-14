@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案例右栏与出片页 · 改版 demo（11-13）</title>
+<style>
+  :root{
+    --ink:#1f2328; --ink2:#4b535c; --ink3:#8a929e; --line:#e6e9ee; --line2:#f1f3f6;
+    --bg:#f5f7f9; --surface:#fff; --brand:#0f766e; --brand-deep:#0b5c56; --brand-soft:#e8f4f2;
+    --me:#2f6fb0; --place:#7a5bb5; --work:#2f7d5c; --door:#b4611f;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{font-family:"PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 20px 60px;}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 5px rgba(15,118,110,.12);}
+  .brand{font-size:13px;font-weight:700;color:var(--ink2);}
+  .stamp{margin-left:auto;font-size:12px;color:#9aa1ab;}
+  h1{font-size:22px;line-height:1.35;margin:10px 0 6px;}
+  .sub{font-size:13px;line-height:1.8;color:var(--ink3);margin:0 0 16px;max-width:62em;}
+  .sub b{color:var(--ink2);}
+  .seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px;margin:0 0 16px;}
+  .seg button{border:0;background:none;font-family:inherit;font-size:12.5px;font-weight:700;color:#7c848e;padding:7px 16px;border-radius:7px;cursor:pointer;}
+  .seg button.on{background:var(--brand-soft);color:var(--brand-deep);}
+
+  .window{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px rgba(30,50,70,.10);overflow:hidden;}
+  .steps{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line2);background:#fbfcfd;}
+  .step{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700;color:#7c848e;font-family:inherit;cursor:pointer;}
+  .step.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-deep);}
+  .step i{font-style:normal;display:inline-flex;width:17px;height:17px;border-radius:50%;background:#eef1f4;color:#7c848e;align-items:center;justify-content:center;font-size:10.5px;margin-right:5px;}
+  .step.on i{background:var(--brand);color:#fff;}
+  .body{padding:16px;}
+
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:14px;align-items:start;}
+  @media (max-width:900px){.cols{grid-template-columns:1fr;}}
+  .card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 14px;}
+  .card + .card{margin-top:10px;}
+  .card-hd{font-weight:700;font-size:13.5px;margin-bottom:8px;}
+  .muted{font-size:11px;color:var(--ink3);line-height:1.7;}
+
+  .blk{border:1px solid var(--line2);border-radius:10px;padding:9px 11px;margin-bottom:8px;background:#fcfdfd;}
+  .blk b{font-size:12px;color:var(--ink2);}
+  .blk .tag{font-size:10px;font-weight:400;color:#b45309;background:#fff7ed;border:1px solid #fde3c0;border-radius:5px;padding:1px 6px;margin-left:6px;}
+  .blk p{margin:6px 0 0;font-size:12.5px;line-height:1.9;color:var(--ink2);}
+  .blk p span{background:#fff8e6;border-bottom:2px solid #ffe3a3;}
+
+  .field-lb{font-size:11px;font-weight:700;color:var(--ink3);margin:0 0 5px;}
+  .title-in{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;font-weight:700;font-family:inherit;color:var(--ink);outline:none;}
+  .title-in:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,118,110,.10);}
+  .cover{display:flex;gap:10px;align-items:flex-start;margin-top:10px;}
+  .cv-prev{width:112px;height:149px;flex:none;border-radius:9px;overflow:hidden;position:relative;background:linear-gradient(160deg,#123b3e,#0b2224 55%,#0a1a1c);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:8px 9px;box-shadow:0 8px 18px rgba(0,0,0,.18);}
+  .cv-prev .k1{font-size:21px;font-weight:900;line-height:1.08;letter-spacing:-.5px;text-shadow:0 2px 0 #000;}
+  .cv-prev .k1 em{font-style:normal;color:#ffd166;}
+  .cv-prev .k2{font-size:9.5px;opacity:.92;margin-top:4px;line-height:1.4;}
+  .cv-prev .bd{position:absolute;left:8px;top:8px;font-size:9px;background:#ffd166;color:#3a2a00;border-radius:4px;padding:1px 5px;font-weight:900;}
+  .cv-ops{flex:1;min-width:0;}
+  .lays{display:flex;flex-wrap:wrap;gap:5px;}
+  .lay{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 7px;font-size:11px;color:#5b636d;cursor:pointer;font-family:inherit;white-space:nowrap;}
+  .lay.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-deep);font-weight:700;}
+  .rowbtns{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:700;color:var(--ink2);font-family:inherit;cursor:pointer;}
+  .btn.primary{border-color:var(--brand);background:var(--brand);color:#fff;}
+  .btn.sm{padding:5px 9px;font-size:11.5px;}
+
+  .opt{margin-top:10px;}
+  .opt:first-child{margin-top:0;}
+  .olb{font-size:11.5px;font-weight:700;color:var(--ink2);margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+  .olb span{font-weight:400;color:var(--ink3);font-size:10.5px;}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:11.5px;color:#5b636d;cursor:pointer;font-family:inherit;white-space:nowrap;}
+  .chip.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-deep);font-weight:700;}
+  .chip.tiny{font-size:11px;padding:3px 8px;}
+  .newdot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#e0554f;margin-left:4px;vertical-align:2px;}
+
+  /* 矮排档：字号 / 字幕开关，不用胶囊 */
+  .flat{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff;}
+  .flat button{border:0;border-left:1px solid var(--line);background:#fff;font-family:inherit;font-size:11.5px;color:#5b636d;padding:5px 11px;cursor:pointer;line-height:1.4;}
+  .flat button:first-child{border-left:0;}
+  .flat button.on{background:var(--brand-soft);color:var(--brand-deep);font-weight:700;}
+  .inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+  /* 音量 */
+  .vol{display:flex;align-items:center;gap:8px;margin-top:5px;}
+  .vol:first-child{margin-top:0;}
+  .vol .vl{width:26px;flex:none;font-size:11px;color:var(--ink3);}
+  .vol input[type=range]{flex:1;min-width:80px;accent-color:var(--brand);}
+  .vol .vv{width:38px;flex:none;text-align:right;font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums;}
+
+  /* 写法 */
+  .styles{display:flex;flex-wrap:wrap;gap:5px;}
+  .st{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 8px;font-size:11.5px;color:#5b636d;cursor:pointer;font-family:inherit;}
+  .st.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-deep);font-weight:700;}
+  .st.auto{border-style:dashed;color:#7c848e;}
+
+  /* 片子会这样切（旧卡，供对照） */
+  .cut{border:1px solid var(--line2);border-radius:9px;padding:7px 9px;margin-bottom:6px;display:flex;gap:8px;align-items:center;background:#fcfdfd;}
+  .cut .th{width:46px;height:28px;border-radius:5px;flex:none;background:linear-gradient(135deg,#d8e6e4,#b9d2ce);font-size:9px;color:#316a63;display:flex;align-items:center;justify-content:center;}
+  .cut .ct{font-size:11px;line-height:1.5;color:var(--ink2);min-width:0;}
+  .cut .ct b{display:block;font-size:11.5px;color:var(--ink);}
+  .cut .ct .m{color:var(--ink3);font-size:10px;}
+
+  /* 出片页 */
+  .film-main{display:flex;flex-direction:column;gap:10px;}
+  .film-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .film-ctl .btn-lg{padding:9px 18px;font-size:13px;}
+  .bar{height:6px;background:#eef1f4;border-radius:4px;overflow:hidden;margin-top:10px;}
+  .bar i{display:block;height:100%;width:0;background:var(--brand);border-radius:4px;transition:width .25s;}
+  .phone{width:270px;max-width:100%;margin:0 auto;border-radius:20px;border:1px solid var(--line);background:#0b0f14;padding:9px;box-shadow:0 18px 40px rgba(0,0,0,.18);}
+  .phone .scr{aspect-ratio:9/16;border-radius:13px;overflow:hidden;position:relative;background:linear-gradient(170deg,#15484b,#08272a 60%,#06171a);display:flex;flex-direction:column;justify-content:flex-end;padding:12px;color:#fff;}
+  .phone .scr .sub-t{font-size:10.5px;line-height:1.5;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.9);}
+  .phone .scr .badge{position:absolute;left:10px;top:10px;font-size:9px;background:rgba(0,0,0,.5);padding:2px 7px;border-radius:5px;}
+  .phone .scr .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;color:rgba(255,255,255,.9);}
+  .phone .meta{color:#c9d3da;font-size:10px;text-align:center;padding:8px 2px 2px;}
+  .phone-ops{display:flex;gap:5px;justify-content:center;padding:8px 0 2px;}
+  .phone-ops .btn{font-size:10.5px;padding:4px 8px;}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);opacity:0;background:rgba(24,32,40,.92);color:#fff;font-size:12px;padding:9px 15px;border-radius:999px;pointer-events:none;transition:.22s;z-index:99;}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+  .tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:18px;}
+  .tip{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.75;color:#5b636d;}
+  .tip b{display:block;font-size:12.5px;color:var(--ink);margin-bottom:3px;}
+  .tip i{font-style:normal;color:var(--brand);font-weight:800;margin-right:5px;}
+  .foot{font-size:11.5px;color:#9aa1ab;margin-top:14px;line-height:1.8;}
+  .hide{display:none !important;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="dot"></span>
+    <span class="brand">客满来 · 案例改版样</span>
+    <span class="stamp">2026-11-13 · 只给你点，还没进真页面</span>
+  </header>
+  <h1>案例这条链：<b>挑素材一扇窗 → 右栏只管改 → 出片页只留预览</b></h1>
+  <p class="sub">按你今天的四条意见做的一版样子：①挑素材按你给的 demo；②右栏撤「片子会这样切」，标题压在封面卡上面，写法搬进右栏；③音量分配音／音乐／原声三条，字号和字幕开关不再用胶囊；④第 3 步只留预览、生成、下载、完成（保留「重新生成一版」）。</p>
+
+  <div class="seg">
+    <button id="segNew" class="on">改后 · 新的这样</button>
+    <button id="segOld">改前 · 对照</button>
+  </div>
+
+  <div class="window">
+    <div class="steps">
+      <button class="step" data-tab="pick"><i>1</i>选素材</button>
+      <button class="step on" data-tab="edit"><i>2</i>改正文</button>
+      <button class="step" data-tab="film"><i>3</i>生成视频</button>
+      <span style="margin-left:auto;font-size:11px;color:#9aa1ab;align-self:center;" id="modeHint">现在是改后的样子</span>
+    </div>
+    <div class="body" id="body"></div>
+  </div>
+
+  <div class="tips" id="tips"></div>
+  <p class="foot">demo 里的封面、段名、数字是编的，只为了让你点得动；真页面会读你本机真的素材和设置。挑素材那一屏可以直接点这里看：<a href="挑素材窗-改版-demo-20261113.html" target="_blank">挑素材窗 demo</a>。</p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let mode = 'new';
+let tab = 'edit';
+let pickState = { bgm: 1, voice: 0, volVoice: 100, volBgm: 90, volSrc: 100, subOn: true, fs: 'std', lay: 0, style: 'auto' };
+
+const BGM = [
+  ['🔇 静音', 0], ['🎹 安静钢琴', 0], ['🥁 轻快节奏', 0], ['🎻 悠扬慢板', 0], ['🎸 温暖吉他', 0], ['🎵 八音盒', 0], ['🌊 轻电子', 0],
+  ['🎯 卡点鼓点', 1], ['🏮 国潮古风', 1], ['🍬 甜妹电子', 1], ['🔥 热血燃向', 1]
+];
+const STYLES = ['自动轮换', '课后汇报', '单动作拆解', '家长问答', '现场日记', '前后对比', '家长口吻转述', '报班前三条提醒', '结果倒叙', '挨个孩子一句', '常见误区纠错', '两三个画面两个细节'];
+const FSS = [['小', 'sm'], ['标准', 'std'], ['大', 'lg'], ['特大', 'xl']];
+
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._h); toast._h = setTimeout(() => el.classList.remove('on'), 1700); }
+
+function htmlChips(){
+  return BGM.map(([n, isNew], i) =>
+    `<button class="chip${pickState.bgm === i ? ' on' : ''}" data-bgm="${i}">${n}${isNew ? '<span class="newdot"></span>' : ''}</button>`).join('');
+}
+function htmlFlat(id, arr, cur){
+  return `<span class="flat">` + arr.map(([n, k]) => `<button data-${id}="${k}" class="${cur === k ? 'on' : ''}">${n}</button>`).join('') + `</span>`;
+}
+function htmlVol(id, label, v, max){
+  return `<div class="vol"><span class="vl">${label}</span><input type="range" min="0" max="${max}" step="5" value="${v}" data-vol="${id}"><span class="vv" id="vv-${id}">${v}%</span></div>`;
+}
+function htmlStyles(){
+  return STYLES.map((n, i) => {
+    const k = i === 0 ? 'auto' : 's' + i;
+    return `<button class="st${i === 0 ? ' auto' : ''}${pickState.style === k ? ' on' : ''}" data-style="${k}">${n}</button>`;
+  }).join('');
+}
+
+/* ───────── 改后：② 右栏 ───────── */
+function newEdit(){
+  return `
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-hd">② 改正文 <span class="muted">点哪句改哪句；标题在上面封面卡里改</span></div>
+        <div class="blk"><b>① 引言</b><span class="tag">一般不用改</span><p>我们馆在佛山做了六年，专门带四五岁到十岁的孩子练体能。</p></div>
+        <div class="blk"><b>② 内容</b><span class="tag">主要改这块</span><p>今天这节课练平衡。有个孩子站上去<span>腿一直在抖</span>，教练没去扶，就在旁边跟着走。第三趟她自己走完了，下来第一句话是「我没掉下来」。</p></div>
+        <div class="blk"><b>③ 到店指引</b><span class="tag">一般不用改</span><p>想带孩子来试试的，馆在禅城季华路，楼下能停车，上来报名字就行。</p></div>
+      </div>
+      <div class="card"><div class="muted">合并后的发布正文（点开看；发布和视频都用这段）· 共 138 字 · 约念 34 秒</div></div>
+    </div>
+    <aside>
+      <div class="card">
+        <div class="field-lb">标题</div>
+        <input class="title-in" value="第三趟，她自己走完了独木桥">
+        <div class="cover">
+          <div class="cv-prev">
+            <span class="bd">4岁</span>
+            <div class="k1">第三趟<br><em>她自己走完了</em></div>
+            <div class="k2">独木桥 · 第一次没让人扶</div>
+          </div>
+          <div class="cv-ops">
+            <div class="lays">
+              ${['① 综艺爆炸', '② 斜切黄条', '③ 巨字压脸', '④ 弹幕气泡', '⑤ 印章价签', '⑥ 左右对比'].map((n, i) => `<button class="lay${i === 0 ? ' on' : ''}" data-lay="${i}">${n}</button>`).join('')}
+            </div>
+            <div class="rowbtns"><button class="btn sm">🖼 做封面</button><button class="btn sm">⬇ 下载</button></div>
+            <div class="muted" style="margin-top:6px;">标题就在封面卡上改；封面六套版式点哪个换哪个。</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd">✍ 写法 <span class="muted">默认自动轮换</span></div>
+        <div class="styles">${htmlStyles()}</div>
+        <div class="muted" style="margin-top:7px;">点一下＝按这个写法把标题和三块重写一遍（会覆盖现在这三块）。不点就一直自动轮换，避开最近三篇用过的。</div>
+      </div>
+      <div class="card">
+        <div class="card-hd">🎛 出片设置</div>
+        <div class="opt"><div class="olb">🎙 音色</div>
+          <div class="inline">
+            <div class="chips">${['磁性解说男声 2.0', '广告解说 2.0', '悬疑解说 2.0', '百草丸子 2.0', '顾姐 2.0'].map((n, i) => `<button class="chip${i === 4 ? ' on' : ''}">${n}</button>`).join('')}</div>
+            <select class="btn sm" style="padding:4px 8px;"><option>更多音色 ▾</option></select>
+            <button class="btn sm">🎧 试听</button>
+          </div>
+        </div>
+        <div class="opt"><div class="olb">🎵 BGM <span>十条：原有五条＋抖音风四条</span></div><div class="chips">${htmlChips()}</div></div>
+        <div class="opt"><div class="olb">🔊 音量</div>
+          ${htmlVol('voice', '配音', pickState.volVoice, 150)}
+          ${htmlVol('bgm', '音乐', pickState.volBgm, 200)}
+          ${htmlVol('src', '原声', pickState.volSrc, 150)}
+          <div class="muted" style="margin-top:4px;">原声默认静音（念的时候不响），滑条只管过渡段／关解读那几段。</div>
+        </div>
+        <div class="opt"><div class="olb">💬 字幕</div>
+          <div class="inline">
+            ${htmlFlat('sub', [['开', 'on'], ['关', 'off']], pickState.subOn ? 'on' : 'off')}
+            <span class="muted">字号</span>
+            ${htmlFlat('fs', FSS, pickState.fs)}
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>`;
+}
+
+/* ───────── 改前：② 右栏 ───────── */
+function oldEdit(){
+  return `
+  <div class="cols">
+    <div>
+      <div class="card"><div class="field-lb">标题</div><input class="title-in" value="第三趟，她自己走完了独木桥"></div>
+      <div class="card">
+        <div class="inline"><b style="font-size:12px;">写法</b>
+          <select class="btn" style="flex:1;min-width:150px;text-align:left;"><option>课后汇报 — 今天练了什么 → 孩子状态 → 一个孩子的变化 → 卖点</option></select>
+          <button class="btn sm">↻ 按这个写法重写</button>
+        </div>
+        <div class="muted" style="margin-top:6px;">孩子称呼：用「小芽」｜换一个小名｜不起名</div>
+      </div>
+      <div class="card">
+        <div class="blk"><b>① 引言</b><p>我们馆在佛山做了六年……</p></div>
+        <div class="blk"><b>② 内容</b><p>今天这节课练平衡。有个孩子站上去腿一直在抖……</p></div>
+        <div class="blk"><b>③ 到店指引</b><p>想带孩子来试试的，馆在禅城季华路……</p></div>
+      </div>
+    </div>
+    <aside>
+      <div class="card">
+        <div class="card-hd">🖼 封面</div>
+        <div class="cv-prev" style="width:100%;height:180px;"><div class="k1">第三趟<br><em>她自己走完了</em></div></div>
+        <div class="lays" style="margin-top:8px;">${['① 综艺爆炸', '② 斜切黄条', '③ 巨字压脸', '④ 弹幕气泡', '⑤ 印章价签', '⑥ 左右对比'].map((n, i) => `<button class="lay${i === 0 ? ' on' : ''}">${n}</button>`).join('')}</div>
+      </div>
+      <div class="card">
+        <div class="card-hd">片子会这样切</div>
+        <div class="muted" style="margin-bottom:7px;">点一条跳到那句字幕；念完约 0.2 秒就切下一镜。</div>
+        <div class="cut"><span class="th">场地</span><span class="ct"><b>我们馆在佛山做了六年…</b><span class="m">场地 · 0:00–0:06 · 6 秒</span></span></div>
+        <div class="cut"><span class="th">本人</span><span class="ct"><b>今天这节课练平衡…</b><span class="m">本人 · 0:06–0:13 · 7 秒</span></span></div>
+        <div class="cut"><span class="th">干活</span><span class="ct"><b>第三趟她自己走完了…</b><span class="m">干活 · 0:13–0:22 · 9 秒</span></span></div>
+      </div>
+      <div class="card">
+        <div class="card-hd">🎛 出片设置</div>
+        <div class="opt"><div class="olb">🎙 音色</div><div class="chips">${['磁性解说男声 2.0', '广告解说 2.0', '悬疑解说 2.0', '百草丸子 2.0', '顾姐 2.0', '刘飞 2.0'].map((n, i) => `<button class="chip${i === 5 ? ' on' : ''}">${n}</button>`).join('')}<button class="btn sm">🎧 试听</button></div></div>
+        <div class="opt"><div class="olb">🎵 BGM</div><div class="chips">${['🔇 静音', '🎹 安静钢琴', '🥁 轻快节奏', '🎻 悠扬慢板', '🎸 温暖吉他', '🎵 八音盒', '🌊 轻电子'].map((n, i) => `<button class="chip${i === 0 ? ' on' : ''}">${n}</button>`).join('')}</div></div>
+        <div class="opt"><div class="olb">🔊 音量</div>
+          ${htmlVol('voice2', '配音', 100, 150)}${htmlVol('bgm2', '音乐', 100, 200)}
+        </div>
+        <div class="opt"><div class="olb">💬 字幕</div>
+          <div class="chips">${['开', '关'].map(n => `<button class="chip${n === '开' ? ' on' : ''}">${n}</button>`).join('')}<span class="muted" style="margin-left:4px;">字号</span>${['小', '标准', '大', '特大'].map(n => `<button class="chip${n === '标准' ? ' on' : ''}">${n}</button>`).join('')}</div>
+        </div>
+      </div>
+    </aside>
+  </div>`;
+}
+
+/* ───────── 改后：③ 出片页 ───────── */
+function newFilm(){
+  return `
+  <div class="cols">
+    <div class="film-main">
+      <div class="card">
+        <div class="card-hd">🎬 生成视频 <span class="muted">· 7 段素材 · 正文 138 字 · 约 34 秒</span></div>
+        <div class="film-ctl">
+          <button class="btn primary btn-lg">🎬 生成视频</button>
+          <button class="btn btn-lg">⬇ 下载成片</button>
+          <button class="btn btn-lg">↻ 重新生成一版</button>
+          <button class="btn btn-lg">✓ 完成，存回档案</button>
+        </div>
+        <div class="bar"><i style="width:0%"></i></div>
+        <div class="muted" style="margin-top:8px;">出片中别切页、别锁屏；出完这条 mp4 就在电脑里了。</div>
+      </div>
+      <div class="card"><div class="muted">要改正文或换素材，点上面 ② 回去改；这一页只负责预览、生成、下载、完成。</div></div>
+    </div>
+    <aside>
+      <div class="card">
+        <div class="card-hd" style="display:flex;align-items:center;">成片预览 <span class="chip on" style="margin-left:auto;font-size:10.5px;">还没出片</span></div>
+        <div class="phone">
+          <div class="scr">
+            <span class="badge">竖屏 9:16</span>
+            <span class="play">▶</span>
+            <div class="sub-t">第三趟，她自己走完了独木桥</div>
+          </div>
+          <div class="phone-ops"><button class="btn">▶ 播放</button><button class="btn">↻ 重播</button><button class="btn">⛶ 全屏</button></div>
+          <div class="meta">生成后这里出成片 · 竖屏 9:16</div>
+        </div>
+      </div>
+    </aside>
+  </div>`;
+}
+
+/* ───────── 改前：③ 出片页 ───────── */
+function oldFilm(){
+  return `
+  <div class="cols">
+    <div class="film-main">
+      <div class="card">
+        <div class="card-hd">🎬 这条案例 <span class="muted">7 段素材 · 正文 138 字</span></div>
+        <div class="muted">① 引言 / ② 内容 / ③ 到店指引（三块正文整段摆在这一页）</div>
+      </div>
+      <div class="card">
+        <div class="card-hd">🎛 出片设置</div>
+        <div class="muted">音色 / BGM / 音量 / 字幕 / 封面 / 片头卡（跟②右栏重复一整份）</div>
+      </div>
+      <div class="card">
+        <div class="film-ctl"><button class="btn primary btn-lg">🎬 生成视频</button><button class="btn btn-lg">⬇ 下载成片</button></div>
+      </div>
+      <div class="card"><div class="muted">🎞 每镜怎么剪（点开看：用了哪条素材、剪掉多少）</div></div>
+    </div>
+    <aside>
+      <div class="card">
+        <div class="card-hd">成片预览</div>
+        <div class="phone"><div class="scr"><span class="play">▶</span><div class="sub-t">第三趟，她自己走完了独木桥</div></div><div class="meta">生成后这里出成片 · 竖屏 9:16</div></div>
+      </div>
+    </aside>
+  </div>`;
+}
+
+/* ───────── 挑素材 ───────── */
+function pickTab(){
+  return `
+  <div class="card" style="max-width:640px;margin:0 auto;">
+    <div class="card-hd">① 选素材 · 那一扇窗</div>
+    <div class="muted">这一屏完全照你给的 demo 做：材料包整排不出现；日期夹只露最新六个，多的收进「还有 N 天 ▾」；停在今天，今天的段默认全勾，不要的点掉；换日期夹＝整批换那天；底下就一颗「就用这 N 段，写正文」。点这里的按钮直接看那版：</div>
+    <div class="rowbtns" style="margin-top:10px;"><a class="btn primary" href="挑素材窗-改版-demo-20261113.html" target="_blank" style="text-decoration:none;display:inline-block;">打开挑素材窗 demo</a></div>
+    <div class="muted" style="margin-top:10px;">真页面里这扇窗会盖在当前这页上，不再把你跳到「素材库」那一页。</div>
+  </div>`;
+}
+
+function render(){
+  const isNew = mode === 'new';
+  $('#modeHint').textContent = isNew ? '现在是改后的样子' : '现在是对照的旧版';
+  document.querySelectorAll('.step').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  let h = '';
+  if (tab === 'pick') h = isNew ? pickTab() : `<div class="card"><div class="muted">旧版：点①直接把你切到「素材库」整页，材料包四格＋一排日期夹全摊开，默认只勾固定料那两段。</div></div>`;
+  if (tab === 'edit') h = isNew ? newEdit() : oldEdit();
+  if (tab === 'film') h = isNew ? newFilm() : oldFilm();
+  $('#body').innerHTML = h;
+  bindBody();
+  renderTips();
+}
+
+function bindBody(){
+  // 写法
+  document.querySelectorAll('[data-style]').forEach(b => b.onclick = () => {
+    pickState.style = b.dataset.style;
+    document.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b));
+    toast(b.textContent === '自动轮换' ? 'demo：回到自动轮换（避开最近三篇）' : 'demo：会按「' + b.textContent + '」把标题和三块重写一遍');
+  });
+  // 封面版式
+  document.querySelectorAll('[data-lay]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-lay]').forEach(x => x.classList.toggle('on', x === b));
+    toast('demo：封面换成 ' + b.textContent);
+  });
+  // BGM
+  document.querySelectorAll('[data-bgm]').forEach(b => b.onclick = () => {
+    pickState.bgm = +b.dataset.bgm;
+    document.querySelectorAll('[data-bgm]').forEach(x => x.classList.toggle('on', x === b));
+    toast('demo：BGM 用 ' + BGM[pickState.bgm][0]);
+  });
+  // 字号 / 字幕
+  document.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => {
+    pickState.fs = b.dataset.fs;
+    document.querySelectorAll('[data-fs]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => {
+    pickState.subOn = b.dataset.sub === 'on';
+    document.querySelectorAll('[data-sub]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  // 音量
+  document.querySelectorAll('[data-vol]').forEach(r => r.oninput = () => {
+    const id = r.dataset.vol, v = +r.value;
+    const el = document.getElementById('vv-' + id);
+    if (el) el.textContent = v + '%';
+    if (id === 'voice') pickState.volVoice = v;
+    if (id === 'bgm') pickState.volBgm = v;
+    if (id === 'src') pickState.volSrc = v;
+  });
+  // 生成按钮（demo）
+  document.querySelectorAll('.film-ctl .btn').forEach(b => b.onclick = () => {
+    toast('demo：真页面这里' + b.textContent.trim());
+  });
+}
+
+function renderTips(){
+  const tips = mode === 'new' ? [
+    ['①', '挑素材不再跳页', '点①就在当前这页弹一扇窗；材料包不出现，只挑日期夹，那天的段默认全勾。'],
+    ['②', '右栏只留三张卡', '封面卡（标题在上面）、写法一排、出片设置；「片子会这样切」撤掉。'],
+    ['③', '音量三条', '配音、音乐、原声各一条；原声默认静音，只管过渡段／关解读。'],
+    ['④', '字号不再胶囊', '字幕开/关和四档字号改成一格一格的排档，矮、扁、不鼓。'],
+    ['⑤', '出片页瘦身', '第 3 步只剩预览＋生成／下载／重新生成／完成，设置都在②。']
+  ] : [
+    ['①', '挑素材跳整页', '点①切到素材库页，材料包四格＋整排日期夹，默认只勾固定料。'],
+    ['②', '右栏四张卡', '封面、片子会这样切、出片设置各一张；标题在左边、写法也在左边。'],
+    ['③', '音量两条', '只有配音和音乐，原声写死；字号字幕是胶囊。'],
+    ['④', '出片页重复', '第 3 步又把三块正文和整份设置摆一遍。']
+  ];
+  $('#tips').innerHTML = tips.map(t => `<div class="tip"><b><i>${t[0]}</i>${t[1]}</b>${t[2]}</div>`).join('');
+}
+
+$('#segNew').onclick = () => { mode = 'new'; $('#segNew').classList.add('on'); $('#segOld').classList.remove('on'); render(); };
+$('#segOld').onclick = () => { mode = 'old'; $('#segOld').classList.add('on'); $('#segNew').classList.remove('on'); render(); };
+document.querySelectorAll('.step').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+render();
+</script>
+</body>
+</html>

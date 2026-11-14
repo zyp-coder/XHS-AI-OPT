@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>素材库 · 固定材料包 + 按日期分夹 demo</title>
+<style>
+  :root{
+    --ink:#241F1C; --sub:#6E635C; --line:#E9E0DA; --brand:#E8413C; --brand-deep:#C9322D;
+    --paper:#FBF7F4; --pink:#FDEDEA; --orange:#FDF1E7; --yellow:#FBF4E4; --green:#EDF6F1; --blue:#EEF3FB;
+    --green-deep:#2F7D5C; --blue-deep:#3B62A8; --orange-deep:#B4611F; --wait-deep:#8A6416;
+    --me:#E8413C; --me-soft:#FDEDEA;
+    --place:#3B62A8; --place-soft:#EEF3FB;
+    --work:#2F7D5C; --work-soft:#EDF6F1;
+    --door:#B4611F; --door-soft:#FDF1E7;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",-apple-system,BlinkMacSystemFont,sans-serif;
+    color:var(--ink);background:
+      radial-gradient(900px 520px at 88% -10%, #FFE6DF 0%, rgba(255,230,223,0) 62%),
+      radial-gradient(760px 460px at -8% 108%, #EFE7DB 0%, rgba(239,231,219,0) 60%),
+      var(--paper);
+    min-height:100vh;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 26px 60px;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap;}
+  .brand{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;}
+  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 5px rgba(232,65,60,.12);}
+  .brand .sep{color:var(--line);}
+  .brand .muted{color:var(--sub);font-weight:400;}
+  .stamp{font-size:12px;color:var(--sub);}
+  .lead{margin:4px 0 20px;}
+  .kicker{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:800;color:var(--brand-deep);margin-bottom:10px;}
+  .kicker::before{content:"";width:24px;height:3px;background:var(--brand);border-radius:2px;}
+  h1{font-size:clamp(26px,3vw,38px);line-height:1.22;letter-spacing:-.01em;margin:0;}
+  h1 em{font-style:normal;color:var(--brand);}
+  .sub{margin-top:10px;font-size:14px;line-height:1.85;color:var(--sub);max-width:64em;}
+  .sub b{color:var(--ink);}
+  .route{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px;}
+  .route span{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:700;}
+  .route i{font-style:normal;width:19px;height:19px;border-radius:50%;background:var(--pink);color:var(--brand-deep);font-size:11px;display:inline-flex;align-items:center;justify-content:center;}
+  .route .arrow{color:#C9BEB6;background:none;border:0;padding:0 2px;font-weight:400;}
+
+  .app{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 22px 60px rgba(84,58,45,.10);overflow:hidden;}
+  .tabs{display:flex;gap:6px;padding:14px 16px 0;border-bottom:1px solid var(--line);background:#FDFBF9;flex-wrap:wrap;align-items:center;}
+  .tab{border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:800;color:var(--sub);padding:10px 14px 12px;border-radius:10px 10px 0 0;cursor:pointer;position:relative;}
+  .tab:hover{color:var(--ink);}
+  .tab.on{color:var(--brand-deep);background:#fff;box-shadow:inset 0 -3px 0 var(--brand);}
+  .tab .cnt{display:inline-flex;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--pink);color:var(--brand-deep);font-size:10.5px;align-items:center;justify-content:center;margin-left:5px;vertical-align:1px;}
+  .reset{margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--sub);font:inherit;font-size:11.5px;font-weight:700;border-radius:999px;padding:6px 12px;cursor:pointer;}
+  .reset:hover{color:var(--ink);border-color:#D9CEC7;}
+  .page{padding:18px 20px 22px;display:none;min-height:520px;}
+  .page.on{display:block;}
+  .ph{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+  .ph .t{font-size:18px;font-weight:900;letter-spacing:-.01em;}
+  .ph .q{width:18px;height:18px;border-radius:50%;background:#F1EAE5;color:#8B7F77;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;cursor:help;}
+  .ph .sp{flex:1;}
+  .hint{font-size:12px;color:var(--sub);line-height:1.7;}
+  .btn{border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;font-weight:800;color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:#D9CEC7;transform:translateY(-1px);}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 6px 16px rgba(232,65,60,.22);}
+  .btn.primary:hover{background:var(--brand-deep);}
+  .btn.ghost{color:var(--sub);}
+  .btn.sm{font-size:11.5px;padding:6px 11px;}
+  .btn.dim{opacity:.42;cursor:not-allowed;background:#FCFAF8;color:#8B7F77;}
+  .btn.dim:hover{transform:none;border-color:var(--line);}
+
+  .notice{border-radius:11px;padding:10px 14px;font-size:12.5px;line-height:1.75;margin-bottom:14px;border:1px solid;}
+  .notice.y{background:var(--yellow);border-color:#EFE0BE;color:#6B5319;}
+  .notice.b{background:var(--blue);border-color:#D8E2F4;color:#2F4D84;}
+  .notice.g{background:var(--green);border-color:#CFE7DA;color:#27684D;}
+  .notice.r{background:var(--pink);border-color:#F3C6C2;color:#9E2E29;}
+  .notice b{font-weight:900;}
+
+  /* 素材库：左夹右料 */
+  .libwrap{display:grid;grid-template-columns:296px 1fr;gap:16px;align-items:start;}
+  .folders{display:flex;flex-direction:column;gap:7px;}
+  .folder{display:flex;align-items:flex-start;gap:9px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;transition:.15s;position:relative;}
+  .folder:hover{border-color:#D9CEC7;box-shadow:0 8px 18px rgba(84,58,45,.06);}
+  .folder.on{border-color:var(--brand);background:#FFFAF9;box-shadow:inset 3px 0 0 var(--brand);}
+  .folder .ic{font-size:17px;line-height:1.25;flex:none;}
+  .folder .tx{flex:1;min-width:0;}
+  .folder .nm{font-size:13px;font-weight:900;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .folder .ds{font-size:10.5px;color:var(--sub);line-height:1.55;margin-top:3px;}
+  .folder .lockchip{font-size:9.5px;font-weight:900;color:#8B7F77;background:#F3EFEC;border-radius:6px;padding:2px 6px;}
+  .folder .todaychip{font-size:9.5px;font-weight:900;color:var(--brand-deep);background:var(--pink);border-radius:6px;padding:2px 6px;}
+  .folder.doomed{border-color:#F3C6C2;background:#FFF8F7;}
+  .folder .doomchip{font-size:9.5px;font-weight:900;color:#B13A34;background:#FDE8E6;border-radius:6px;padding:2px 6px;}
+  .foldersep{font-size:10.5px;color:#A29790;font-weight:800;letter-spacing:.06em;margin:8px 2px 1px;}
+
+  .folderbody{min-width:0;}
+  .fhead{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:#FCFAF8;margin-bottom:12px;}
+  .fhead .tx{flex:1;min-width:200px;}
+  .fhead .nm{font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .fhead .ds{font-size:11.5px;color:var(--sub);line-height:1.65;margin-top:4px;}
+  .fhead .acts{display:flex;gap:7px;flex-wrap:wrap;}
+  .clipgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:10px;}
+  .clip{background:#fff;border:1px solid var(--line);border-radius:13px;padding:10px;position:relative;transition:.16s;}
+  .clip:hover{box-shadow:0 10px 24px rgba(84,58,45,.08);transform:translateY(-1px);}
+  .clip .th{height:92px;border-radius:9px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:26px;color:rgba(255,255,255,.95);text-shadow:0 2px 8px rgba(0,0,0,.18);}
+  .clip .th .dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;}
+  .clip .th .fix{position:absolute;left:6px;top:6px;background:rgba(255,255,255,.92);color:#6B5319;font-size:9.5px;font-weight:900;padding:1px 6px;border-radius:5px;}
+  .clip .nm{font-size:12.5px;font-weight:800;margin:8px 0 2px;line-height:1.4;}
+  .clip .ds{font-size:11px;color:var(--sub);line-height:1.55;min-height:2.9em;}
+  .clip .foot{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap;}
+  .chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;border:1px solid transparent;white-space:nowrap;}
+  .chip .dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+  .uses{font-size:9.5px;color:#A29790;margin-left:auto;white-space:nowrap;}
+  .clipdel{border:0;background:none;color:#B5AAA3;font-size:13px;cursor:pointer;padding:2px 4px;border-radius:6px;}
+  .clipdel:hover{background:#FDE8E6;color:#B13A34;}
+  .footnote{margin-top:12px;font-size:11px;color:#A29790;line-height:1.8;}
+  .empty{border:1px dashed #DDD3CC;border-radius:11px;background:#FCFAF8;padding:26px 16px;text-align:center;font-size:12px;color:#A29790;line-height:1.8;}
+
+  /* 导入 */
+  .importbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;max-width:680px;}
+  .importrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .importrow label{font-size:12px;font-weight:800;color:var(--sub);}
+  .importrow select{font:inherit;font-size:12.5px;font-weight:800;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;}
+  .target{display:inline-flex;align-items:center;gap:6px;background:var(--green);border:1px solid #CFE7DA;color:#27684D;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:800;}
+  .files{border:1.5px dashed #DDD3CC;border-radius:11px;background:#FCFAF8;padding:18px;text-align:center;font-size:12px;color:var(--sub);line-height:1.7;margin-bottom:14px;}
+  .files b{color:var(--ink);}
+  .prog{height:7px;background:#F1EBE6;border-radius:99px;overflow:hidden;margin:10px 0 5px;}
+  .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#F39A79,var(--brand));border-radius:99px;transition:width .25s ease;}
+  .progtxt{font-size:11.5px;color:var(--sub);min-height:18px;}
+  .logtitle{font-size:12.5px;font-weight:900;margin:20px 0 8px;}
+  .log{display:flex;flex-direction:column;gap:6px;max-width:680px;}
+  .logrow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:11.5px;color:var(--sub);}
+  .logrow b{color:var(--ink);font-size:12px;}
+  .logrow .goto{margin-left:auto;}
+
+  /* 挑段 */
+  .picker{max-width:760px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;}
+  .picker h3{margin:0 0 4px;font-size:16px;}
+  .picker .note{font-size:11.5px;color:var(--sub);line-height:1.75;margin-bottom:12px;}
+  .fixedstrip{background:var(--yellow);border:1px solid #EFE0BE;border-radius:11px;padding:10px 12px;margin-bottom:14px;}
+  .fixedstrip .st{font-size:11.5px;font-weight:900;color:#6B5319;margin-bottom:7px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+  .fixedrow{display:flex;gap:7px;flex-wrap:wrap;}
+  .fixchip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #E7D6AE;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800;color:#6B5319;cursor:pointer;}
+  .fixchip .cb{width:14px;height:14px;border-radius:4px;border:1.5px solid #D5C9C2;display:inline-flex;align-items:center;justify-content:center;font-size:9px;color:#fff;background:#fff;}
+  .fixchip.on{background:#FFFDF6;border-color:#D9A93E;color:#5C4712;}
+  .fixchip.on .cb{background:#D9A93E;border-color:#D9A93E;}
+  .ftabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  .ftab{border:1px solid var(--line);background:#fff;font:inherit;font-size:11.5px;font-weight:800;color:var(--sub);border-radius:999px;padding:6px 12px;cursor:pointer;}
+  .ftab:hover{border-color:#D9CEC7;color:var(--ink);}
+  .ftab.on{background:var(--ink);border-color:var(--ink);color:#fff;}
+  .plist{display:flex;flex-direction:column;gap:7px;max-height:330px;overflow:auto;padding-right:2px;}
+  .prow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;cursor:pointer;background:#fff;}
+  .prow:hover{border-color:#D9CEC7;}
+  .prow.on{border-color:var(--brand);background:#FFFAF9;}
+  .prow .cb{width:16px;height:16px;border-radius:5px;border:1.5px solid #D5C9C2;flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;}
+  .prow.on .cb{background:var(--brand);border-color:var(--brand);}
+  .prow .tx{flex:1;min-width:0;}
+  .prow .nm{font-size:12px;font-weight:800;line-height:1.4;}
+  .prow .ds{font-size:10.5px;color:var(--sub);margin-top:2px;}
+  .prow .uses{font-size:9.5px;color:#A29790;white-space:nowrap;}
+  .countline{margin:11px 0 0;font-size:11.5px;line-height:1.7;color:var(--sub);min-height:20px;}
+  .countline.bad{color:#B45309;font-weight:800;}
+  .pickacts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;}
+
+  /* 说明区 */
+  .explain{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .ex{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px 20px;}
+  .ex h3{margin:0 0 10px;font-size:15px;}
+  .ex ul{margin:0;padding-left:18px;}
+  .ex li{font-size:12.5px;line-height:1.9;color:var(--sub);margin-bottom:5px;}
+  .ex li b{color:var(--ink);}
+  .checklist{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px 20px;}
+  .checklist h3{margin:0 0 8px;font-size:15px;}
+  .checklist label{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.8;color:var(--sub);padding:5px 0;cursor:pointer;}
+  .checklist input{margin-top:4px;accent-color:var(--brand);}
+  .checklist label.done{color:#B5AAA3;text-decoration:line-through;}
+  .foot{margin-top:22px;font-size:11.5px;line-height:1.9;color:#A29790;}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(14px);background:#2E2723;color:#fff;font-size:12.5px;font-weight:700;padding:10px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:.22s;z-index:90;max-width:calc(100vw - 40px);text-align:center;line-height:1.5;}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+  .toast.err{background:#9E2E29;}
+
+  @media (max-width:900px){
+    .wrap{padding:22px 14px 44px;}
+    .libwrap,.explain{grid-template-columns:1fr;}
+    .page{padding:14px 14px 18px;}
+    .folders{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+    .foldersep{grid-column:1 / -1;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="dot"></span>客满来 <span class="sep">·</span> <span class="muted">素材库文件夹改版 demo</span></div>
+    <div class="stamp">2026-11-12 · 固定材料包 + 按日期分夹</div>
+  </header>
+
+  <div class="lead">
+    <div class="kicker">一套固定料，一堆当天料</div>
+    <h1>材料包只放拍案例反复用的，<em>当天拍的全进当天夹</em>。</h1>
+    <div class="sub">材料包里固定放三段：<b>到店指引、本人出镜、查看介绍</b>，每篇案例自动带上；其余料按<b>拍摄/生成那天</b>自动进日期夹（今天＝11-12），导入时不再问「放哪个文件夹」。挑案例时固定料自动勾，干活段从当天夹里挑。</div>
+  </div>
+
+  <div class="route">
+    <span><i>1</i>导入今天的料</span><span class="arrow">→</span>
+    <span><i>2</i>自动进「11-12」</span><span class="arrow">→</span>
+    <span><i>3</i>材料包固定料自动带</span><span class="arrow">→</span>
+    <span><i>4</i>干活段从当天夹挑</span>
+  </div>
+
+  <div class="app">
+    <div class="tabs">
+      <button class="tab on" data-page="lib">📁 素材库<span class="cnt" id="tabLibCnt">0</span></button>
+      <button class="tab" data-page="imp">⬆ 导入今天的料</button>
+      <button class="tab" data-page="pick">🎬 挑段（看默认）</button>
+      <button class="reset" id="resetDemo">↺ 回到演示开头</button>
+    </div>
+
+    <!-- 素材库 -->
+    <div class="page on" id="page-lib">
+      <div class="ph">
+        <span class="t">📁 素材库</span>
+        <span class="q" title="左边是文件夹：材料包锁在最上面，不能改名/删除；下面是按日期分的当天夹。点夹看里面的段。">?</span>
+        <span class="sp"></span>
+        <span class="badge-lock" id="libHint" style="font-size:11.5px;color:var(--sub);">材料包 🔒 固定夹（不可改名/删除）</span>
+      </div>
+      <div class="notice b">这是新分法：<b>材料包</b>只放三段固定料（到店指引 / 本人出镜 / 查看介绍），不能改名、不能删；<b>其他夹按日期</b>自动建、自动放。材料包里的段可以换，夹本身锁住。</div>
+      <div class="libwrap">
+        <aside class="folders" id="folderList"></aside>
+        <section class="folderbody">
+          <div class="fhead" id="folderHead"></div>
+          <div class="clipgrid" id="clipGrid"></div>
+          <div class="footnote" id="folderNote"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 导入 -->
+    <div class="page" id="page-imp">
+      <div class="ph">
+        <span class="t">⬆ 导入今天的料</span>
+        <span class="q" title="导入原片时只选日期，不用再选文件夹：系统按拍摄/生成那天自动放，当天夹不存在就自动建。">?</span>
+        <span class="sp"></span>
+      </div>
+      <div class="notice g">导入只要选「这批料是哪天拍的」——<b>放到哪个夹是自动的</b>，不再弹「放哪个文件夹」。</div>
+      <div class="importbox">
+        <div class="importrow">
+          <label>这批料是哪天拍的 / 生成的</label>
+          <select id="impDate">
+            <option value="today" selected>今天（11-12）</option>
+            <option value="y1">昨天（11-11）</option>
+            <option value="d3">更早（11-10）</option>
+          </select>
+          <span class="target" id="impTarget">→ 会放进「11-12」（已有，直接放）</span>
+        </div>
+        <div class="files">📄 <b>今天上门拍的 2 条原片</b><br>演示用：点下面按钮就当导入完了</div>
+        <div class="prog" id="impProgWrap" style="display:none;"><i id="impBar"></i></div>
+        <div class="progtxt" id="impTxt"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn primary" id="impBtn">⬆ 导入这 2 条</button>
+          <button class="btn ghost" id="impGo">去素材库看</button>
+        </div>
+      </div>
+      <div class="logtitle">最近导入</div>
+      <div class="log" id="impLog"></div>
+    </div>
+
+    <!-- 挑段 -->
+    <div class="page" id="page-pick">
+      <div class="ph">
+        <span class="t">🎬 挑段（看默认怎么勾）</span>
+        <span class="q" title="打开挑段默认落在当天日期夹；材料包的固定料已经勾上，干活段要自己点。">?</span>
+        <span class="sp"></span>
+      </div>
+      <div class="picker">
+        <h3>📥 从素材库挑段</h3>
+        <div class="note">默认落在<b>当天日期夹</b>；材料包里的固定料已经勾上，干活段自己挑。固定料每篇都带——这次不想要，点掉就行。</div>
+
+        <div class="fixedstrip">
+          <div class="st">🔒 材料包 · 固定料 <span id="fixCount">3 段已自动勾上</span></div>
+          <div class="fixedrow" id="fixedRow"></div>
+        </div>
+
+        <div class="ftabs" id="pickTabs"></div>
+        <div class="plist" id="pickList"></div>
+        <div class="countline" id="pickCount"></div>
+
+        <div class="pickacts">
+          <button class="btn" id="pickCancel">取消</button>
+          <button class="btn primary" id="pickSave">用勾中的段，写正文</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="explain">
+    <div class="ex">
+      <h3>这版定了什么（全按建议）</h3>
+      <ul>
+        <li><b>材料包锁住</b>：不能改名、不能删除、不能归档；里面的段可以删、可以换新的进来。</li>
+        <li><b>材料包装哪三段</b>：到店指引、本人出镜、查看介绍（看场地一圈）；其余料不进材料包。</li>
+        <li><b>日期夹按拍摄/生成那天</b>：不是导入那天；名字用「11-12」这种短格式。</li>
+        <li><b>导入即归夹</b>：当天夹没有就自动建；当天再导还进同一个，不再问。</li>
+        <li><b>挑段默认</b>：落当天夹，材料包三段自动勾，干活段自己挑。</li>
+        <li><b>老数据</b>：只删 11-10 那三段，其余不动；材料包里的老料不搬家。</li>
+      </ul>
+    </div>
+    <div class="ex">
+      <h3>替你按默认定的</h3>
+      <ul>
+        <li>素材库改成<b>左边文件夹、右边料</b>：材料包排最上，日期夹按新到旧。</li>
+        <li>日期夹是普通夹，<b>能改名、能删</b>；材料包是系统夹，锁住。</li>
+        <li>固定料也标「用过 N 次」，但<b>不消耗</b>——每篇案例都能再用。</li>
+        <li>日期读文件拍摄时间；读不到（别人发来的、下载的）就按导入当天。</li>
+        <li>照片也按同一天进日期夹；材料包里只放视频段。</li>
+        <li>删素材没有回收站，但<b>原视频还在，可以重切</b>。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="checklist">
+    <h3>你点一遍看这 7 条</h3>
+    <label><input type="checkbox"> 材料包行带 🔒，点改名/删除点不动，给原因</label>
+    <label><input type="checkbox"> 材料包里的段能删（换固定料用），夹本身删不掉</label>
+    <label><input type="checkbox"> 导入「今天」的 2 条 → 直接进 11-12，不再问放哪；再导还进这个夹</label>
+    <label><input type="checkbox"> 导入「昨天」的 → 进 11-11；没有就自动建</label>
+    <label><input type="checkbox"> 挑段默认落在当天，材料包 3 段已勾，干活段没勾</label>
+    <label><input type="checkbox"> 没勾干活时不能提交，提示「正文会空」</label>
+    <label><input type="checkbox"> 11-10 那三段删掉后不再出现；原视频还能重切</label>
+  </div>
+
+  <div class="foot">
+    演示数据都是编的，点哪都能试；右上「回到演示开头」一键复位。这版跟 11-11 那版相反：上一版是把日期夹改名成「材料包」、所有料都往里放，这版拆成「固定材料包 + 日期夹」两分法。
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const CATS = {
+    me:    {label:'我本人',   color:'#E8413C', soft:'#FDEDEA', icon:'🙋', grad:'linear-gradient(140deg,#F39A79,#D9564F)'},
+    place: {label:'现场',     color:'#3B62A8', soft:'#EEF3FB', icon:'🏠', grad:'linear-gradient(140deg,#8FB0DC,#4E76B4)'},
+    work:  {label:'干活的事', color:'#2F7D5C', soft:'#EDF6F1', icon:'🧰', grad:'linear-gradient(140deg,#8BC3A8,#3F8A68)'},
+    door:  {label:'到店指引', color:'#B4611F', soft:'#FDF1E7', icon:'🚪', grad:'linear-gradient(140deg,#E3B27A,#B9762F)'}
+  };
+
+  function seed(){
+    return {
+      sel:'pack',
+      pickFolder:'d1112',
+      pickedDate:new Set(),
+      pickedFixed:new Set(['f1','f2','f3']),
+      folders:[
+        {id:'pack', name:'材料包', locked:true, clips:[
+          {id:'f1', name:'到店指引 · 门头到进门', cat:'door',  desc:'门头、停车/电梯、进门那一路', dur:12, uses:18, fixed:true},
+          {id:'f2', name:'本人出镜 · 开场一句',   cat:'me',    desc:'正面出镜，一句招呼/一句身份', dur:8,  uses:18, fixed:true},
+          {id:'f3', name:'查看介绍 · 场地看一圈', cat:'place', desc:'场地走一圈，介绍这里有什么', dur:10, uses:18, fixed:true}
+        ]},
+        {id:'d1112', name:'11-12', date:'2026-11-12', today:true, clips:[
+          {id:'a1', name:'今天上门 · 到客户家门口', cat:'place', desc:'今天服务的这家的现场', dur:9,  uses:0},
+          {id:'a2', name:'干活 · 量尺和定位置',     cat:'work',  desc:'进门先量、定施工位置', dur:11, uses:0},
+          {id:'a3', name:'干活 · 施工过程',         cat:'work',  desc:'手上正在做的这一段', dur:14, uses:0},
+          {id:'a4', name:'干活 · 收尾和交代',       cat:'work',  desc:'收尾、跟客户交代注意', dur:10, uses:0},
+          {id:'a5', name:'本人 · 补一句',           cat:'me',    desc:'补一句今天这家的情况', dur:7,  uses:0}
+        ]},
+        {id:'d1111', name:'11-11', date:'2026-11-11', clips:[
+          {id:'b1', name:'现场 · 昨天这家',   cat:'place', desc:'昨天服务的现场', dur:8, uses:1},
+          {id:'b2', name:'干活 · 昨天上午',   cat:'work',  desc:'昨天上午做的事', dur:12, uses:1},
+          {id:'b3', name:'干活 · 昨天下午',   cat:'work',  desc:'昨天下午做的事', dur:13, uses:0},
+          {id:'b4', name:'到店 · 昨天那家',   cat:'door',  desc:'昨天那家的门头', dur:9, uses:0}
+        ]},
+        {id:'d1110', name:'11-10', date:'2026-11-10', doomed:true, clips:[
+          {id:'c1', name:'11-10 生成的 · 干活 1', cat:'work', desc:'你说不要的那批', dur:11, uses:0},
+          {id:'c2', name:'11-10 生成的 · 干活 2', cat:'work', desc:'你说不要的那批', dur:9,  uses:0},
+          {id:'c3', name:'11-10 生成的 · 本人',   cat:'me',   desc:'你说不要的那批', dur:8,  uses:0}
+        ]}
+      ],
+      logs:[
+        {when:'今天 15:42', n:2, folder:'11-12'},
+        {when:'昨天 18:07', n:3, folder:'11-11'}
+      ]
+    };
+  }
+
+  let st = seed();
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  let toastTimer = null;
+  function toast(msg, err){
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast on' + (err ? ' err' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = 'toast'; }, 2600);
+  }
+
+  function folderById(id){ return st.folders.find(f => f.id === id) || st.folders[0]; }
+  function allClips(){ return st.folders.reduce((n,f) => n + f.clips.length, 0); }
+
+  function renderFolders(){
+    const pack = folderById('pack');
+    const dates = st.folders.filter(f => f.id !== 'pack');
+    $('folderList').innerHTML =
+      '<div class="foldersep">固定料</div>' +
+      '<div class="folder' + (st.sel === pack.id ? ' on' : '') + '" data-folder="' + pack.id + '">' +
+        '<span class="ic">🔒</span><span class="tx"><span class="nm">' + esc(pack.name) +
+        '<span class="lockchip">固定夹</span></span><span class="ds">' + pack.clips.length + ' 段 · 每篇案例自动带上</span></span>' +
+      '</div>' +
+      '<div class="foldersep">按日期（自动）</div>' +
+      dates.map(f =>
+        '<div class="folder' + (st.sel === f.id ? ' on' : '') + (f.doomed ? ' doomed' : '') + '" data-folder="' + f.id + '">' +
+          '<span class="ic">📁</span><span class="tx"><span class="nm">' + esc(f.name) +
+            (f.today ? '<span class="todaychip">今天</span>' : '') +
+            (f.doomed ? '<span class="doomchip">待删</span>' : '') +
+          '</span><span class="ds">' + f.clips.length + ' 段 · ' + (f.doomed ? '你确认后删这 3 段' : '这天拍/生成的料') + '</span></span>' +
+        '</div>'
+      ).join('');
+    $('tabLibCnt').textContent = allClips();
+  }
+
+  function renderFolderBody(){
+    const f = folderById(st.sel);
+    const locked = !!f.locked;
+    $('folderHead').innerHTML =
+      '<div class="tx"><div class="nm">' + (locked ? '🔒 ' : '📁 ') + esc(f.name) +
+        (f.locked ? '<span class="lockchip">系统固定夹</span>' : '') +
+        (f.today ? '<span class="todaychip">今天</span>' : '') +
+      '</div><div class="ds">' +
+        (locked ? '只放拍案例反复用的三段：到店指引 / 本人出镜 / 查看介绍。<b>夹不能改名、不能删</b>；里面的段可以换。'
+                : (f.doomed ? '这 3 段就是你说不要的 11-10 那批；点卡片右上垃圾桶删（演示）。' : '这天拍/生成的料自动放这里，夹能改名、能删。')) +
+      '</div></div>' +
+      '<div class="acts">' +
+        (locked
+          ? '<button class="btn sm dim" data-lockwhy="材料包是固定夹，不能改名">✏️ 改名</button>' +
+            '<button class="btn sm dim" data-lockwhy="材料包是固定夹，不能删除">🗑 删除</button>'
+          : '<button class="btn sm" data-rename="' + f.id + '">✏️ 改名</button>' +
+            '<button class="btn sm" data-delfolder="' + f.id + '">🗑 删除文件夹</button>') +
+        (f.doomed ? '<button class="btn sm" data-deldoomed="1" style="border-color:#F3C6C2;color:#B13A34;">🗑 删这 3 段</button>' : '') +
+      '</div>';
+
+    if (!f.clips.length) {
+      $('clipGrid').innerHTML = '<div class="empty">这个夹还没有料。<br>去「导入今天的料」导一批试试。</div>';
+    } else {
+      $('clipGrid').innerHTML = f.clips.map(c => {
+        const cat = CATS[c.cat] || CATS.work;
+        return '<div class="clip">' +
+          '<div class="th" style="background:' + cat.grad + ';">' + cat.icon +
+            '<span class="dur">' + c.dur + 's</span>' +
+            (c.fixed ? '<span class="fix">固定料</span>' : '') +
+          '</div>' +
+          '<div class="nm">' + esc(c.name) + '</div>' +
+          '<div class="ds">' + esc(c.desc) + '</div>' +
+          '<div class="foot">' +
+            '<span class="chip" style="background:' + cat.soft + ';color:' + cat.color + ';"><span class="dot"></span>' + cat.label + '</span>' +
+            '<button class="clipdel" title="删掉这段" data-delclip="' + c.id + '">🗑</button>' +
+            '<span class="uses">用过 ' + c.uses + ' 次</span>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    $('folderNote').innerHTML = locked
+      ? '材料包是系统夹：改名/删除/归档都锁住；换固定料＝删掉里面一段、再从切片台切新的进来。挑段时这三段会自动勾上。'
+      : (f.doomed ? '删除不可恢复；但原视频还在，可以回切片台重切。（真数据在公网那台，这里等你指认再动。）' : '日期夹可以改名、可以删；删了里面的段，原视频还在切片台，能重切。');
+  }
+
+  function renderLib(){
+    renderFolders();
+    renderFolderBody();
+  }
+
+  function switchPage(name){
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.page === name));
+    document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'page-' + name));
+  }
+
+  /* 导入 */
+  function targetInfo(){
+    const v = $('impDate').value;
+    if (v === 'today') return {id:'d1112', name:'11-12', exists:true};
+    if (v === 'y1') return {id:'d1111', name:'11-11', exists:true};
+    return {id:'d1110', name:'11-10', exists:true};
+  }
+  function renderTarget(){
+    const t = targetInfo();
+    $('impTarget').textContent = '→ 会放进「' + t.name + '」' + (t.exists ? '（已有，直接放）' : '（没有，自动建）');
+  }
+  function renderLogs(){
+    $('impLog').innerHTML = st.logs.map(l =>
+      '<div class="logrow"><span>🕒 ' + esc(l.when) + '</span><b>' + l.n + ' 段</b><span>→ 放进「' + esc(l.folder) + '」</span>' +
+      '<button class="btn sm goto" data-goto="' + esc(l.folder) + '">去看看</button></div>'
+    ).join('') || '<div class="empty">还没导入过。</div>';
+  }
+
+  let importing = false;
+  function doImport(){
+    if (importing) return;
+    importing = true;
+    const t = targetInfo();
+    const btn = $('impBtn');
+    btn.disabled = true; btn.classList.add('dim');
+    $('impProgWrap').style.display = 'block';
+    const steps = [
+      {p:28, s:'读这 2 条原片…'},
+      {p:62, s:'认画面、切段…'},
+      {p:88, s:'自动归夹：' + t.name + '…'},
+      {p:100, s:'放好了'}
+    ];
+    let i = 0;
+    (function next(){
+      if (i >= steps.length) {
+        const folder = folderById(t.id);
+        const n = folder.clips.length + 1;
+        folder.clips.push({id:'imp' + Date.now() + 'a', name:'新导入 · 干活 ' + n, cat:'work', desc:'今天上门干活的这段', dur:11, uses:0});
+        folder.clips.push({id:'imp' + Date.now() + 'b', name:'新导入 · 现场 ' + n, cat:'place', desc:'今天这家门口/场地', dur:8, uses:0});
+        st.logs.unshift({when:'刚刚', n:2, folder:t.name});
+        st.sel = t.id;
+        $('impTxt').textContent = '已放进「' + t.name + '」，没有弹「放哪个文件夹」。';
+        toast('2 段已经放进「' + t.name + '」——当天再导还进这个夹');
+        importing = false;
+        btn.disabled = false; btn.classList.remove('dim');
+        setTimeout(() => { $('impProgWrap').style.display = 'none'; $('impBar').style.width = '0'; $('impTxt').textContent = ''; }, 1400);
+        renderLib(); renderLogs(); renderPick();
+        return;
+      }
+      const s = steps[i++];
+      $('impBar').style.width = s.p + '%';
+      $('impTxt').textContent = s.s;
+      setTimeout(next, 420);
+    })();
+  }
+
+  /* 挑段 */
+  function pickedAll(){
+    const fixed = st.folders[0].clips.filter(c => st.pickedFixed.has(c.id)).map(c => Object.assign({fixed:true}, c));
+    const dateClips = folderById(st.pickFolder).clips.filter(c => st.pickedDate.has(c.id));
+    return fixed.concat(dateClips);
+  }
+  function renderFixedPick(){
+    const pack = st.folders[0];
+    $('fixedRow').innerHTML = pack.clips.map(c => {
+      const on = st.pickedFixed.has(c.id);
+      return '<button type="button" class="fixchip' + (on ? ' on' : '') + '" data-fix="' + c.id + '">' +
+        '<span class="cb">' + (on ? '✓' : '') + '</span>' + esc(c.name) + '</button>';
+    }).join('');
+    $('fixCount').textContent = pack.clips.filter(c => st.pickedFixed.has(c.id)).length + ' 段已自动勾上';
+  }
+  function renderPickTabs(){
+    const dates = st.folders.filter(f => f.id !== 'pack');
+    $('pickTabs').innerHTML = dates.map(f =>
+      '<button type="button" class="ftab' + (st.pickFolder === f.id ? ' on' : '') + '" data-pickfolder="' + f.id + '">' +
+        '📁 ' + esc(f.name) + (f.today ? '（今天）' : '') + ' · ' + f.clips.length + ' 段</button>'
+    ).join('');
+  }
+  function renderPickList(){
+    const f = folderById(st.pickFolder);
+    if (!f.clips.length) {
+      $('pickList').innerHTML = '<div class="empty">这个夹还没有段。</div>';
+    } else {
+      $('pickList').innerHTML = f.clips.map(c => {
+        const cat = CATS[c.cat] || CATS.work;
+        const on = st.pickedDate.has(c.id);
+        return '<label class="prow' + (on ? ' on' : '') + '" data-pick="' + c.id + '">' +
+          '<span class="cb">' + (on ? '✓' : '') + '</span>' +
+          '<span class="tx"><span class="nm">' + esc(c.name) + '</span>' +
+            '<span class="ds"><span class="chip" style="background:' + cat.soft + ';color:' + cat.color + ';padding:2px 7px;"><span class="dot"></span>' + cat.label + '</span> ' + esc(c.desc) + '</span></span>' +
+          '<span class="uses">用过 ' + c.uses + ' 次</span>' +
+        '</label>';
+      }).join('');
+    }
+    renderPickCount();
+  }
+  function renderPickCount(){
+    const all = pickedAll();
+    const n = {me:0, place:0, work:0, door:0};
+    all.forEach(c => { if (n[c.cat] != null) n[c.cat]++; });
+    const parts = [];
+    if (n.place) parts.push('现场' + n.place);
+    if (n.me) parts.push('本人' + n.me);
+    if (n.work) parts.push('干活' + n.work);
+    if (n.door) parts.push('到店' + n.door);
+    const el = $('pickCount');
+    if (!all.length) {
+      el.className = 'countline';
+      el.textContent = '至少勾 1 段。固定料已经勾上，再从当天夹挑 1 段干活。';
+      $('pickSave').disabled = true; $('pickSave').classList.add('dim');
+      return;
+    }
+    if (!n.work) {
+      el.className = 'countline bad';
+      el.textContent = '已勾 ' + all.length + ' 段' + (parts.length ? '：' + parts.join(' · ') : '') + '——还缺「干活的事」，中间那段正文会空。';
+      $('pickSave').disabled = true; $('pickSave').classList.add('dim');
+      return;
+    }
+    el.className = 'countline';
+    el.textContent = '已勾 ' + all.length + ' 段' + (parts.length ? '：' + parts.join(' · ') : '') + '——够了就点右下角。固定料不消耗，下次还能用。';
+    $('pickSave').disabled = false; $('pickSave').classList.remove('dim');
+  }
+  function renderPick(){
+    renderFixedPick();
+    renderPickTabs();
+    renderPickList();
+  }
+
+  /* 事件 */
+  document.addEventListener('click', (e) => {
+    const tab = e.target.closest('.tab');
+    if (tab) { switchPage(tab.dataset.page); return; }
+
+    const lockBtn = e.target.closest('[data-lockwhy]');
+    if (lockBtn) { toast(lockBtn.dataset.lockwhy + '；里面的段可以删、可以换', true); return; }
+
+    const folderEl = e.target.closest('[data-folder]');
+    if (folderEl) { st.sel = folderEl.dataset.folder; renderLib(); return; }
+
+    const del = e.target.closest('[data-delclip]');
+    if (del) {
+      const f = folderById(st.sel);
+      const i = f.clips.findIndex(c => c.id === del.dataset.delclip);
+      if (i >= 0) {
+        const wasFixed = !!f.clips[i].fixed;
+        f.clips.splice(i, 1);
+        st.pickedDate.delete(del.dataset.delclip);
+        st.pickedFixed.delete(del.dataset.delclip);
+        renderLib(); renderPick();
+        toast(wasFixed ? '已从材料包移出（演示）；夹还在，可以切一段新的补进来' : '已删掉这段（演示）；原视频还在切片台，可重切');
+      }
+      return;
+    }
+
+    const delFolder = e.target.closest('[data-delfolder]');
+    if (delFolder) { toast('演示：日期夹可以删；真系统删前会提示「删了找不回来」', true); return; }
+
+    const ren = e.target.closest('[data-rename]');
+    if (ren) { toast('演示：日期夹可以改名；材料包是锁住的，改不动'); return; }
+
+    const doomed = e.target.closest('[data-deldoomed]');
+    if (doomed) {
+      const f = folderById('d1110');
+      f.clips = [];
+      renderLib(); renderPick();
+      toast('11-10 那 3 段已删（演示）；原视频还在，可重切');
+      return;
+    }
+
+    const goto = e.target.closest('[data-goto]');
+    if (goto) {
+      const name = goto.dataset.goto;
+      const f = st.folders.find(x => x.name === name);
+      if (f) st.sel = f.id;
+      switchPage('lib'); renderLib();
+      return;
+    }
+
+    const fix = e.target.closest('[data-fix]');
+    if (fix) {
+      const id = fix.dataset.fix;
+      if (st.pickedFixed.has(id)) st.pickedFixed.delete(id); else st.pickedFixed.add(id);
+      renderFixedPick(); renderPickCount();
+      return;
+    }
+
+    const pickFolder = e.target.closest('[data-pickfolder]');
+    if (pickFolder) { st.pickFolder = pickFolder.dataset.pickfolder; renderPick(); return; }
+
+    const pick = e.target.closest('[data-pick]');
+    if (pick) {
+      const id = pick.dataset.pick;
+      if (st.pickedDate.has(id)) st.pickedDate.delete(id); else st.pickedDate.add(id);
+      renderPickList();
+      return;
+    }
+
+    if (e.target.closest('#impBtn')) { doImport(); return; }
+    if (e.target.closest('#impGo')) { switchPage('lib'); st.sel = 'd1112'; renderLib(); return; }
+    if (e.target.closest('#pickCancel')) { toast('演示：取消回新建笔记'); return; }
+    if (e.target.closest('#pickSave')) {
+      if ($('pickSave').disabled) return;
+      toast('演示：会用材料包固定料 + 你挑的段，生成标题 / 口播 / 正文');
+      return;
+    }
+    if (e.target.closest('#resetDemo')) {
+      st = seed();
+      switchPage('lib');
+      renderLib(); renderLogs(); renderPick(); renderTarget();
+      toast('已回到演示开头');
+      return;
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'impDate') renderTarget();
+  });
+
+  renderLib();
+  renderLogs();
+  renderPick();
+  renderTarget();
+})();
+</script>
+</body>
+</html>

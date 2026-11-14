@@ -187,20 +187,6 @@ with sync_playwright() as p:
     hover_probe_shot(vp, '#filmTabs .ftab[data-sec="card"] .qhelp', 'film-tab5', 'film-tab5')
     print('  出片台页脚可见文案:', vp.inner_text('#cardBody').replace('\n', ' | ')[:160] if vp.locator('#cardBody').count() else '(无)')
 
-    print('== 首次设置向导（wizard.html 独立开，自带深色主题的问号样式）==')
-    wp = ctx.new_page()
-    werrs = []
-    wp.on('pageerror', lambda e: werrs.append(str(e)))
-    wp.goto('chrome-extension://%s/wizard.html' % eid)
-    wp.wait_for_selector('#page1 h2 .qhelp', timeout=10000)
-    wp.wait_for_timeout(600)
-    hover_probe_shot(wp, '#page1 h2 .qhelp', 'wiz-step1', 'wiz-step1')
-    hover_probe_shot(wp, '#page1 .col:nth-child(1) .qhelp', 'wiz-restore', 'wiz-restore')
-    hover_probe_shot(wp, '#page1 .col:nth-child(2) .qhelp', 'wiz-ai', 'wiz-ai')
-    wp.evaluate('() => document.getElementById("page2").classList.remove("hidden")')
-    wp.wait_for_timeout(200)
-    hover_probe_shot(wp, '#page2 h2 .qhelp', 'wiz-step2', 'wiz-step2')
-
-    print('页面错误:', errs, verrs, werrs)
+    print('页面错误:', errs, verrs)
     print('裁切/缺失:', bad)
     ctx.close()

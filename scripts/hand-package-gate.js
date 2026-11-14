@@ -27,10 +27,11 @@ const ALLOW_FILES = new Set([
   'manifest.json',
   'exec-boot.js', 'exec-core.js', 'exec-shell.js', 'exec-workwin.js', 'exec-acct-check.js',
   'exec-douyin.js',          // 抖音获客（搜词/捞作品/读评论）：只看看记记，不评论不私信
-  'work-boot.js', 'work-idle.html',
+  'work-boot.js', 'work-min.js', 'work-idle.html',   // work-min.js：干活窗的极简进度页
   'hand-mode.js', 'hand-cover.js',
   'boot-pack.js',            // 首屏分包装载器（扩展页禁内联脚本，从 popup.html 里拎出来的）
   'popup.html', 'popup.js',
+  'bench-ui.js', 'bench-ui.css',   // 三块只读进度窗（?bench=1，给客户看发笔记/获客/AI客服在干啥）
   'video.html', 'video.js',
   'content.js', 'auto-bot.js', 'auto-water-app.js', 'dropdown-ui.js',
   'ui.css', 'theme.js',
@@ -78,7 +79,7 @@ const ALLOW_LIB = new Set([
   /* 首屏分包装载器按需补下载的两页（boot-pack.js 的 diag / state 两包）：
      漏进白名单＝客户包里没有这两份，点开诊断/线索页会 404 */
   'pg-diag.js', 'pg-state.js',
-  'pub-adapt.js', 'pub-shadow-hook.js', 'scenario-drain.js', 'storage.js',
+  'pub-adapt.js', 'pub-shadow-hook.js', 'scenario-drain.js', 'acquire-review.js', 'storage.js',
   'tenant.js', 'utils.js', 'visual-motif.js',
 ]);
 
@@ -153,7 +154,7 @@ function check(dir) {
   const NEED = [
     'manifest.json', 'exec-boot.js', 'exec-core.js', 'exec-shell.js', 'exec-workwin.js',
     'exec-douyin.js',
-    'work-idle.html', 'hand-mode.js', 'hand-cover.js', 'popup.html', 'video.html',
+    'work-idle.html', 'work-min.js', 'hand-mode.js', 'hand-cover.js', 'popup.html', 'video.html',
     'panel.html', 'icons', 'lib',
     'repair.ps1', 'repair.bat', '一键修复.bat', 'boot-start.vbs', '设置开机自启.bat',
   ];
@@ -169,6 +170,25 @@ function check(dir) {
   }
   if (fs.existsSync(path.join(dir, 'lib', 'edition-source.js'))) {
     errors.push('lib/edition-source.js 不在允许清单里（本地档位表整份不许进包）');
+  }
+
+  /* ④ 代码配套检查（2026-11-05）：出过「新版判断 + 旧版读配置」的错配包——
+     每篇笔记都被悄悄判成「不评」，日志里还看不出来。这里把同一条链的两端各抽一个特征点对一遍，
+     对不上就直接卡住出包，别再让它跑到客户机上。 */
+  const PAIR_CHECKS = [
+    ['lib/scenario-drain.js', /DRAIN_PB_MODE\s*=\s*\{/, '评论策略码表（DRAIN_PB_MODE）'],
+    ['lib/scenario-drain.js', /return\s*\{[^}]*\bmode\b[^}]*\}/, '排班里的「评论策略」字段（mode）'],
+    ['auto-bot.js', /_codePairCheck/, '开跑前的代码配套自检'],
+    ['auto-bot.js', /finishSnap/, '每一篇「为什么不评」的留痕'],
+    ['popup.js', /broadcastAiScanDone\s*\(\s*ok\s*,\s*code\s*,\s*label\s*\)/, '扫描结束广播带真实原因'],
+    ['exec-shell.js', /ex\.notesnap/, '逐篇快照回传口'],
+  ];
+  for (const [file, re, what] of PAIR_CHECKS) {
+    const p = path.join(dir, file);
+    if (!fs.existsSync(p)) continue;
+    if (!re.test(fs.readFileSync(p, 'utf8'))) {
+      errors.push(`代码没配套：${file} 里找不到「${what}」——这包跑起来会静默判错`);
+    }
   }
 
   for (const page of ['popup.html', 'video.html']) {
@@ -323,6 +343,26 @@ function patchHandPages(dir) {
     if (!removed.includes('❓ 新手引导→guide.html')) removed.push('❓ 新手引导→guide.html');
     return '\n';
   });
+
+  /* 🔧 设置页（settings.html）也不随包发：客户包里那几个入口点开就是空白，
+     而且里面是填模型 Key / 密码、整机备份这些本机配置——客户机不该有。
+     2026-11-08 老板定：设置整组 + 获客·设置 + 线索·任务配置/设置 + 顶栏「打开设置」一并摘掉。 */
+  const SET_ENTRIES = [
+    [/[ \t]*<div class=["']rail-sep["']><\/div>(?:(?!<button\b)[\s\S])*?<button\b[^>]*\bid=["']tabSettings["'][\s\S]*?<\/button>(?:(?!<button\b)[\s\S])*?<nav\b[^>]*\bid=["']setTabs["'][\s\S]*?<\/nav>/i, '左栏「设置」整组'],
+    [/[ \t]*<button\b[^>]*\bid=["']tabHuokeCfg["'][\s\S]*?<\/button>[ \t]*(\r?\n)?/i, '获客 → 设置'],
+    [/[ \t]*<button\b[^>]*\bid=["']tabLeadTaskCfg["'][\s\S]*?<\/button>[ \t]*(\r?\n)?/i, '线索 → 任务配置'],
+    [/[ \t]*<button\b[^>]*\bid=["']tabLeadCfg["'][\s\S]*?<\/button>[ \t]*(\r?\n)?/i, '线索 → 设置'],
+    [/[ \t]*<div\b[^>]*\bid=["']adminBtn["'][\s\S]*?<\/div>[ \t]*(\r?\n)?/i, '顶栏「打开设置」'],
+  ];
+  for (const [re, label] of SET_ENTRIES) {
+    const b = h;
+    h = h.replace(re, () => { removed.push(label + '→settings.html'); return '\n'; });
+    if (b === h) removed.push(label + '（本来就没有）');
+  }
+
+  /* 指向已摘掉那几页的提示字，一并改成包里还在的入口，别让客户按提示去找不存在的页 */
+  h = h.replace('title="更多：大窗 / 拟人化挡位 / 设置"', 'title="更多：大窗 / 拟人化挡位"');
+  h = h.replace(/（默认，间隔约 10 分钟，在「🎯 获客 → ⚙️ 设置 → ⚙️ 高级配置」里改）/g, '（默认，间隔约 10 分钟）');
 
   /* 包里没有的本地脚本，脚本标签一并摘掉（留空行，不改行号） */
   h = h.replace(/[ \t]*<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>\s*<\/script>[ \t]*(\r?\n)?/gi, (m, src) => {

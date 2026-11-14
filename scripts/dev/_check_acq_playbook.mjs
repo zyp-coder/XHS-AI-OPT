@@ -46,9 +46,11 @@ ok(g('DRAIN_TYPE_META').every(m => m.scenario !== 'rival'), '词池表头不再�
 ok(['latest', 'top', 'local', 'pain', 'cross', 'highv'].every(s => g('DRAIN_PLAYBOOK.' + s + '.send') === 'both' && g('DRAIN_PLAYBOOK.' + s + '.find') === 'commenters'), '六个玩法全部：既评笔记，也回评论区');
 ok(g('DRAIN_PLAYBOOK.rival.send') === 'none', '内部旧名 rival 仍保留（老任务只蹲人）');
 const def = g('DRAIN_PB_DEFAULT');
-ok(def.latest.perDay === 3 && def.latest.store === 'none', '本地泛搜默认每天 3 个词、不提店');
+ok(def.latest.perDay === 3 && def.latest.store === 'identity', '本地泛搜默认每天 3 个词、只提身份');
 ok(def.cross.perDay === 2, '同城异业默认每天 2 个词');
-ok(['top', 'local', 'pain', 'cross'].every(s => def[s].store === 'identity'), 'TOP/同城本业/咨询帖/异业默认只提身份');
+ok(def.top.store === 'case' && def.cross.store === 'case' && def.highv.store === 'case'
+  && def.local.store === 'identity' && def.pain.store === 'store',
+  '提店四档默认：TOP/异业/大V 讲案例；同城本业只提身份；咨询帖可报店名');
 
 /* ── 3. 老数据迁移 v6 → v9 ── */
 const old = {
@@ -61,7 +63,7 @@ const old = {
 };
 ctx.__old = old;
 const cfg = g('_drainNormalizeScanCfg(__old)');
-ok(cfg.v === 9, 'v 升到 9');
+ok(cfg.v === 10, 'v 升到 10（提店四档）');
 ok(cfg.keywords[0].types.cross === false && !('rival' in cfg.keywords[0].types), '老词不自动挂异业；同行列已并掉');
 ok(cfg.pbPlan.latest.days.join(',') === '1,2,3', '本地泛搜周几按老词归并 = 1,2,3');
 ok(cfg.pbPlan.top.days.join(',') === '1,2,3', 'TOP 周几按老词归并 = 1,2,3');
@@ -77,20 +79,20 @@ ctx.__old8 = {
   pbTalk: { rival: { steps: { who: '竞对家长', open: 'o', lead: 'l', deliver: 'd' }, sample: { q: 'q', a: 'a' }, persona: 'p', storeAt: 'none', at: 1 } },
 };
 const m8 = g('_drainNormalizeScanCfg(__old8)');
-ok(m8.v === 9, 'v8 → v9');
+ok(m8.v === 10, 'v8 → v10（同行并入 v9 之后接着升提店四档）');
 ok(m8.pbPlan.local.days.join(',') === '1,3,6', '同行周几并进本业（取并集）');
 ok(m8.pbPlan.local.perDay === 5, '每天挑几个取两边多的');
 ok(!m8.pbPlan.rival && !m8.pbTalk.rival, '同行那行和话术键已并掉');
 ok(m8.keywords.every(e => !e.types.rival), '词上不再挂同行列');
 ok(m8.keywords[1].types.local === true, '只勾同行的词改勾同城本业');
-ok(!!m8.pbTalk.local && /哪家好/.test(m8.pbTalk.local.text) && !/竞对家长/.test(m8.pbTalk.local.text), '老同行话术不再搬进来（第一次读到就用默认短话铺满）');
+ok(!!m8.pbTalk.local && /对方在挑/.test(m8.pbTalk.local.text) && !/竞对家长/.test(m8.pbTalk.local.text), '老同行话术不再搬进来（第一次读到就用默认短话铺满）');
 ctx.__old8b = {
   v: 8, keywords: [],
   pbPlan: { rival: { days: [6], perDay: 2 } },
   pbTalk: { local: { steps: { who: '本业' } }, rival: { steps: { who: '同行' } } },
 };
 const m8b = g('_drainNormalizeScanCfg(__old8b)');
-ok(/哪家好/.test(m8b.pbTalk.local.text) && !/本业/.test(m8b.pbTalk.local.text), '本业老话术也被默认短话覆盖（没铺过＝用默认）');
+ok(/对方在挑/.test(m8b.pbTalk.local.text) && !/本业/.test(m8b.pbTalk.local.text), '本业老话术也被默认短话覆盖（没铺过＝用默认）');
 ok(m8b.pbPlan.local.days.indexOf(6) >= 0, '没写本业排班时也接住同行那一天');
 
 /* ── 4. 每天轮着挑词 ── */
@@ -171,11 +173,11 @@ ctx.Storage = { getConfig: async () => ({ myCity: { city: '武汉' }, product: {
 const migrated = await g('drainGetScanCfg()');
 ok(Object.keys(migrated.pbTalk).length === 6, '默认话术铺到 6 个玩法');
 ok(migrated.talkSeed === 11, '铺底标记记到当前版本');
-ok(/周末带娃去哪/.test(migrated.pbTalk.latest.text), '本地泛搜用默认短话');
+ok(/哪家好、怎么选/.test(migrated.pbTalk.latest.text), '本地泛搜用默认短话');
 ok(!/家长 在哪个区/.test(migrated.pbTalk.latest.text), '旧的账号级话术不再沿用（用默认覆盖）');
 const storedCfg = (await ctx.chrome.storage.local.get('drain_scan_cfg')).drain_scan_cfg;
 ok(storedCfg.talkSeed === 11 && Object.keys(storedCfg.pbTalk || {}).length === 6, '铺底结果已经落盘');
-ok(migrated.pbPlan.latest.store === 'identity' && migrated.pbPlan.top.store === 'none' && migrated.pbPlan.local.store === 'store' && migrated.pbPlan.pain.store === 'store' && migrated.pbPlan.cross.store === 'identity' && migrated.pbPlan.highv.store === 'identity', '提店口径跟默认话术对齐');
+ok(migrated.pbPlan.latest.store === 'identity' && migrated.pbPlan.top.store === 'case' && migrated.pbPlan.local.store === 'identity' && migrated.pbPlan.pain.store === 'store' && migrated.pbPlan.cross.store === 'case' && migrated.pbPlan.highv.store === 'case', '提店口径跟默认话术对齐（v10 四档）');
 ok(migrated.city === '武汉', '属地跟基础配置走');
 
 /* ── 10. 玩法话术：默认短话 / 手改保留 / 一段话接进生成 ── */
@@ -189,12 +191,12 @@ ctx.__talkCfg = g('_drainNormalizeScanCfg')({
   },
 });
 ctx.__talkLatest = g('drainPbTalkOf(__talkCfg, "latest")');
-ok(/周末带娃去哪/.test(ctx.__talkLatest.text), '铺过之后再读，手改的话保留');
+ok(/本地家长问周末带娃去哪/.test(ctx.__talkLatest.text), '铺过之后再读，手改的话保留');
 ok(g('drainPbTalkOf(__talkCfg, "top")') === null, '没存的那份不凭空造');
 ctx.__talkSeed = g('_drainNormalizeScanCfg')({ v: 9, keywords: [], pbTalk: { latest: { text: '我原来的话' } } });
-ok(/周末带娃去哪/.test(g('drainPbTalkOf(__talkSeed, "latest").text')), '没铺过＝默认覆盖旧话术');
+ok(/哪家好、怎么选/.test(g('drainPbTalkOf(__talkSeed, "latest").text')), '没铺过＝默认覆盖旧话术');
 ok(g('DRAIN_TALK_V') === 11, '话术格式版本记 11');
-ok(/体智能/.test(g('DRAIN_TALK_DEFAULT.cross')), '默认话术讲清异业怎么算商机');
+ok(/别家评论区/.test(g('DRAIN_TALK_DEFAULT.cross')), '默认话术讲清异业怎么算商机（别家评论区里同一件难事）');
 ok(['latest', 'top', 'local', 'pain', 'cross', 'highv'].every(s => {
   const t = String(g('DRAIN_TALK_DEFAULT.' + s) || '');
   return /笔记下/.test(t) && /(评论区|回复区)/.test(t) && /回/.test(t);
@@ -226,7 +228,7 @@ ok(g('drainTalkBlock(drainPbTalkNorm({ steps: { who: "w", open: "o", lead: "l", 
     ok(/DRAIN_TALK_DEFAULT/.test(s) && /talkSeed/.test(s), f + '：6 段默认话术＋一次性铺底');
   } else {
     ok(/talkBlock\s*=\s*drainTalkBlock\(/.test(s) && /systemPrompt \+= .*talkBlock/.test(s), f + '：私信生成带上玩法话术');
-    ok(/_drainTalkTextOf\(/.test(s) && /只写「一小段话」/.test(s) && /什么算商机/.test(s) && /提不提店名/.test(s) && /【这次的要求】/.test(s), f + '：按 2~3 句三件事生成、支持一句话改');
+    ok(/_drainTalkTextOf\(/.test(s) && /只写「一小段话」/.test(s) && /什么算商机/.test(s) && /提不提自己/.test(s) && /【这次的要求】/.test(s), f + '：按 2~3 句三件事生成、支持一句话改');
   }
 });
 
@@ -256,9 +258,9 @@ ok(!/📖 评论策略/.test(src) && !/📖 评论策略/.test(read('web/popup.h
    两组内容相同，只比「空行放在哪」差几行（另一会话铺母版/删函数留下的排版残留）。
    「整轮卡死替机器人记欠账」＝包里的活代码（`work-boot.js` 的看门狗调它），16:42 已补进公网后台、16:43:50 重启上岗，不再是未上线残留。
    只剩一行注释级差异：公网后台那句还是旧页名「诊断&配置」、包里已是「账号规划」——注释客户看不见，不值一趟重启。
-   ⚠ 11-04 新登记的未上线段：行业口径包（drainPackOf / drainPbCopy / drainPbTip / drainSolicitWords）只铺在网页后端那一组。
-      包层三份（执行器／自测副本／客户母版）本轮不跟——执行器只动手不生成，跟一次要重出母版＋升执行器版本，等下次发版一并走；
-      读不到包的那两份继续用系统里那套现文案，所以客户机一字不变。 */
+   ⚠ 11-04 登记过「行业口径包（drainPackOf / drainPbCopy / drainPbTip / drainSolicitWords）只铺在网页后端那一组」——
+      11-06 出执行包 1.9.1 时包层三份已跟上（executor／extension 自测副本／客户母版一起带），这条登记改成「必须都带」。
+      两组内容一致，包里那份另有客户机专有的那段（sx-open 那一头），公网没带。 */
 const WEB_TIER = ['web/lib/scenario-drain.js', 'server/bg/lib/scenario-drain.js'];
 const PACK_TIER = ['executor/lib/scenario-drain.js', 'extension/lib/scenario-drain.js', 'web/download/_proto/lib/scenario-drain.js'];
 /* 两组之间只差「空行放在哪」——另一会话铺母版/删函数时留下的排版残留；比对只看非空行序列 */
@@ -266,7 +268,7 @@ const contentLines = (s) => s.split('\n').filter(l => l.trim() !== '');
 ok(new Set(WEB_TIER.map(md5)).size === 1, '网页后端组两份逐字节一致（web／server-bg）');
 ok(new Set(PACK_TIER.map(md5)).size === 1, '包层组三份逐字节一致（executor／extension／_proto）');
 ok(WEB_TIER.every(f => /function drainPackOf/.test(read(f))), '网页后端组两份都带行业口径包');
-ok(PACK_TIER.every(f => !/drainPackOf/.test(read(f))), '包层三份还没跟行业口径包（本轮登记的未上线段，下次发版一起跟）');
+ok(PACK_TIER.every(f => /function drainPackOf/.test(read(f))), '包层三份已跟行业口径包（11-06 出包 1.9.1 起客户机也带）');
 /* 两组的内容比对从 11-04 起改成上面这对「有没有这套新函数」的闸：包层跟上进包时，那条「还没跟」会红，改这条登记即可 */
 ok([...WEB_TIER, ...PACK_TIER].every(f => /drainQueueHoldRunning/.test(read(f))), '记欠账函数六份齐全（公网后台 16:43 已上岗）');
 ok(/drainQueueHoldRunning/.test(read('executor/work-boot.js')), '看门狗仍调它（卡住自动记欠账在客户机上生效）');
@@ -284,29 +286,135 @@ ok(/EXECUTOR-STUB/.test(read('executor/lib/default-prompts.js')), '执行器用�
 const ACQ_PACK_TIER = ['executor/lib/scenario-drain.js', 'extension/lib/scenario-drain.js', 'web/download/_proto/lib/scenario-drain.js'];
 [...WEB_TIER, ...ACQ_PACK_TIER].forEach(f =>
   ok(/async function drainReplyStrategyBlock/.test(read(f)), '五份玩法库都有「这一趟的评论策略」那段：' + f));
+/* 2026-11-13 先挖后评：五份玩法库都要有「有没有话题」判定 / 大V认人 / 这一篇怎么做；三条线已撤 */
+[...WEB_TIER, ...ACQ_PACK_TIER].forEach(f => {
+  const s = read(f);
+  ok(/function drainMatchWatchAccount/.test(s) && /function drainDecideNote/.test(s) && /'ignore'/.test(s),
+    '五份玩法库都有「先挖后评」的判据（含没话题整篇跳过）：' + f);
+  ok(!/function drainFreshCfg|function drainJudgeFresh|pbFreshLine/.test(s),
+    '「刚起来」三条线已撤干净：' + f);
+});
+/* 2026-11-13 先挖后评：判完的结论要跟着扫描信号走、写进每篇记录、网页读得到、机器人照着做 */
+const dd = g('drainDecideNote');
+ok(dd({ verdict: 'grab', mode: 'note', hasProspects: false }).action === 'grab', '有话题·前排没定调 → 抢第一条（跟发得新不新无关）');
+ok(dd({ verdict: 'grab', mode: 'reply', hasProspects: true }).action === 'reply', '玩法只配回评论区 → 不越上限去评笔记');
+ok(dd({ verdict: 'ignore', mode: 'both', hasProspects: true }).action === 'skip', '没话题 → 整篇跳过（有商机也不收）');
+ok(dd({ verdict: 'ignore', typeMode: 'ignore', mode: 'both', hasProspects: true }).action === 'skip', '类型表判没话题 → 整篇跳过');
+ok(dd({ matched: 'highv', verdict: 'none', mode: 'both', hasProspects: true }).action === 'reply', '大V判没得接 → 接我话的人照样回');
+ok(dd({ matched: 'highv', verdict: 'none', mode: 'both', hasProspects: false }).action === 'skip', '大V判没得接也没人接 → 跳过');
+ok(dd({ matched: 'rival', hasProspects: true }).action === 'collect', '竞对 → 只蹲人不评论');
+ok(dd({ verdict: 'blocked', hasProspects: true, mode: 'both' }).action === 'skip', '招聘/纯广告等硬拦 → 跳过');
+ok(dd({ fallback: true, mode: 'note', hasProspects: false }).action === 'skip', 'AI 没回来 → 不在笔记下评论');
+
+['executor/exec-core.js', 'extension/background.js', 'server/bg/background.js', 'web/download/_proto/exec-core.js']
+  .forEach(f => ok(/reviewNote: handleReviewNote/.test(read(f)), '后台都认得「先看这一篇再决定」：' + f));
+['executor/popup.js', 'web/download/_proto/popup.js'].forEach(f => {
+  const s = read(f);
+  ok(/function ensureNoteReview/.test(s) && /action: 'reviewNote'/.test(s) && /window\.__noteReview =/.test(s),
+    '扫一篇之前先让 AI 判这一篇（大V认人＋有没有话题）：' + f);
+  ok(/noteReview: _noteReview \|\| null/.test(s), '判完的结论跟着扫描信号一起交出去：' + f);
+});
+['executor/auto-bot.js', 'extension/auto-bot.js', 'web/download/_proto/auto-bot.js'].forEach(f => {
+  const s = read(f);
+  ok(/drainDecideNote/.test(s) && /snap\.noteReview = \{/.test(s),
+    '机器人按笔记结论决定评/不评/只收人，并写进这一篇的记录：' + f);
+  ok(/replyCommenters = planEff \?/.test(s) && /collectOn = planEff \?/.test(s),
+    '整篇换口径后，「回不回评论区」也跟着换后的玩法重算：' + f);
+  ok(/window\.__acqCurScenario = this\._curScenario \|\| ''/.test(s) && /window\.__noteReview = null/.test(s),
+    '每开一篇先把口径和结论清回这一格原来的玩法（上一篇的大V不留给下一篇）：' + f);
+});
+['web/lib/scenario-drain.js', 'executor/lib/scenario-drain.js', 'extension/lib/scenario-drain.js', 'web/download/_proto/lib/scenario-drain.js']
+  .forEach(f => ok(/function _reviewInfo/.test(read(f)) && /sx-rv/.test(read(f)),
+    '记录行上摆出「大V/有没有话题/本篇怎么做」：' + f));
+ok((read('server/exec-channel.mjs').match(/noteReview:/g) || []).length >= 2,
+  '服务器两处都存笔记层结论（逐篇记录＋网页目录）');
+ok(/rlReviewText/.test(read('web/exec-bridge.js')) && /noteReview/.test(read('web/exec-bridge.js')),
+  '网页执行器面板把那句结论显出来');
 ['web/auto-bot.js', 'executor/auto-bot.js', 'extension/auto-bot.js', 'web/download/_proto/auto-bot.js'].forEach(f =>
   ok(/window.__acqCurScenario = item\.scenario/.test(read(f)) && /window.__acqCurScenario = '';/.test(read(f)),
     '跑队列会记下这一格是哪个玩法、收工就抹掉：' + f));
 ['web/popup.js', 'executor/popup.js', 'extension/popup.js', 'web/download/_proto/popup.js'].forEach(f =>
-  ok(/scenario: window\.__acqCurScenario/.test(read(f)), '评论区挖掘把「这一格是哪个玩法」一起交给 AI：' + f));
+  ok(/scenario: (?:\(_noteReview && _noteReview\.scenario\) \|\| )?window\.__acqCurScenario/.test(read(f)), '评论区挖掘把「这一格是哪个玩法」一起交给 AI：' + f));
 ['executor/exec-core.js', 'extension/background.js', 'server/bg/background.js', 'web/download/_proto/exec-core.js'].forEach(f =>
   ok(/await drainReplyStrategyBlock\(data && data\.scenario\)/.test(read(f)), '出评论区话术前会把那段策略接到提示词尾巴上：' + f));
 
 store.drain_scan_cfg = {
+  v: 10,
   talkSeed: 99,
   pbPlan: { highv: { days: [1], perDay: 3, store: 'identity' }, local: { days: [1], perDay: 3, store: 'store' } },
   pbTalk: { highv: { text: '在大V笔记下面留一句赞同＋本行补充。', v: 11 } },
 };
 const blkHighv = await g('drainReplyStrategyBlock')('highv');
-ok(blkHighv.includes('跟「在笔记下面评一句」用的是同一段'), '大V：评论区那句写明跟笔记下面同源');
-ok(blkHighv.includes('【提店口径】可以在句尾自然带一句'), '大V：提店档按这一行的设置走（只说身份）');
+ok(blkHighv.includes('跟「在笔记下面评一句」共用'), '大V：评论区那句写明跟笔记下面同源');
+ok(blkHighv.includes('【能提自己到哪一步】') && blkHighv.includes('可以在句尾带一句'), '大V：提店档按这一行的设置走（只说身份）');
 ok(blkHighv.includes('赞同＋本行补充'), '大V：把排班行里那段话也带上了');
-ok((await g('drainReplyStrategyBlock')('local')).includes('【提店口径】对方明确问起'), '同城本业：换成「问起才报店名」那一档');
+ok((await g('drainReplyStrategyBlock')('local')).includes('【能提自己到哪一步】') && (await g('drainReplyStrategyBlock')('local')).includes('对方明确问起'), '同城本业：换成「问起才报店名」那一档');
 const blkNoTalk = await g('drainReplyStrategyBlock')('pain');
-ok(blkNoTalk.includes('【提店口径】') && !blkNoTalk.includes('【这个玩法的话术'), '没写话术的玩法：口径照给、话术走兜底句');
+ok(blkNoTalk.includes('【能提自己到哪一步】') && blkNoTalk.includes('（这个玩法还没写话术'), '没写话术的玩法：口径照给、话术走兜底句');
 ok((await g('drainReplyStrategyBlock')('')) === '', '手动扫描（不属于哪个玩法）＝不给这段，维持原样');
 ok((await g('drainReplyStrategyBlock')('daily')) === '', '日常流程不掺玩法口径');
 delete store.drain_scan_cfg;
+
+/* ── 14. 出口硬闸＋判这篇/写评论合成一次（2026-11-10，老板报告解释句被当评论发出去）── */
+const GATE_FILES = ['web/lib/scenario-drain.js', 'server/bg/lib/scenario-drain.js', 'executor/lib/scenario-drain.js', 'extension/lib/scenario-drain.js', 'web/download/_proto/lib/scenario-drain.js'];
+GATE_FILES.forEach(f => {
+  const s = read(f);
+  ok(/function drainLooksMetaText/.test(s) && /DRAIN_META_PHRASE/.test(s), f + '：出口认得出「解释句」');
+  ok(/const isJudge = !!\(data && data\.judge\)/.test(s) && /【先判这一篇是什么帖，再按笔记类型决定这篇怎么跑】/.test(s), f + '：判这篇＋写评论合成一次');
+  ok(/DRAIN_NOTE_TYPE_DEF/.test(s) && /drainNoteTypePlan/.test(s), f + '：笔记类型表管评不评/动作/提店/收人');
+  ok(/verdict="ignore"/.test(s) && /verdict 是 none \/ ignore \/ blocked 时/.test(s), f + '：判帖提示词要求「没话题 → ignore，整篇跳过」');
+  ok(/drainLooksPeerComment/.test(s) && /DRAIN_PEER_BODY_WORDS/.test(s), f + '：本地也能认出行');
+  ok(!/isNoteComment && \(!text/.test(s), f + '：只认整句「跳过」的窄闸已换掉');
+});
+ok(g('drainLooksMetaText("这个笔记只是一些什么内容，然后没有评论的必要")') === true, '抓得住把解释当评论发出去的原文');
+ok(g('drainLooksMetaText("跳过")') === true, '整句「跳过」照样算跳过');
+ok(g('drainLooksMetaText("这条街我常去，周末真的人多，早点去占位")') === false, '正常评论不误伤');
+ok(g('drainLooksMetaText("这篇笔记写得真好，我家孩子也喜欢这种")') === false, '「这篇笔记」开头的真评论不误伤');
+['web/popup.js', 'executor/popup.js', 'extension/popup.js', 'web/download/_proto/popup.js'].forEach(f =>
+  ok((read(f).match(/drainLooksMetaText\(replyText\)/g) || []).length === 2, f + '：回复草稿两处出口都过闸'));
+['executor/exec-core.js', 'extension/background.js', 'server/bg/background.js', 'web/download/_proto/exec-core.js'].forEach(f => {
+  const s = read(f);
+  ok(/judge: true/.test(s) && /comment: \(verdict === 'grab'/.test(s), f + '：判这篇那一次请求顺手带回评论');
+  ok(/typeof drainLooksMetaText === 'function' && drainLooksMetaText\(c\)/.test(s), f + '：商机话术草稿生成时就丢掉解释句');
+});
+['executor/auto-bot.js', 'extension/auto-bot.js', 'web/download/_proto/auto-bot.js'].forEach(f => {
+  const s = read(f);
+  ok(/var preComment = ''/.test(s) && /noteReview: review/.test(s), f + '：直接用结论里那句，不再单烧一次 AI');
+});
+['executor/popup.js', 'web/download/_proto/popup.js'].forEach(f =>
+  ok(/rv\.comment = String\(resp\.comment/.test(read(f)), f + '：笔记结论里带上那句评论'));
+
+/* ── 15. 按帖挑口径＋同行剔除（2026-11-10 第二批）──
+   —— 判这篇那次请求要能挑口径，挑中别的就整篇换（次数仍算搜它的玩法）；
+   —— 商机提示词要给每条评论判 role；同行一个都不收；认不准的在求助帖里按同行处理。 */
+const NOTE_TYPE_IDS = ['bigv', 'help', 'localbiz', 'localcross', 'normal', 'ad', 'sad'];
+ok(NOTE_TYPE_IDS.every(id => new RegExp("'" + id + "'").test(read('web/lib/scenario-drain.js'))), '笔记类型表就是现有七类');
+GATE_FILES.forEach(f => {
+  const s = read(f);
+  ok(/if \(data\.matched === 'highv'\) \{ noteTypes = \['bigv'\]/.test(s), f + '：名单认成的大V，AI 改不了类型');
+  ok(/noteType: isJudge \? mainType : undefined/.test(s), f + '：结论里带回判出的类型');
+});
+['executor/popup.js', 'web/download/_proto/popup.js'].forEach(f => {
+  const s = read(f);
+  ok(/rv\.strategyFrom = rv\.scenario/.test(s) && /rv\.scenario = _picked/.test(s), f + '：popup 把这一篇换成挑中的口径');
+  ok(/noteType: \(_noteReview && _noteReview\.noteType\)/.test(s), f + '：商机分析带上帖型');
+});
+['executor/auto-bot.js', 'extension/auto-bot.js', 'web/download/_proto/auto-bot.js'].forEach(f => {
+  const s = read(f);
+  ok(/\(review && review\.strategy\) \|\| window\.__acqCurScenario/.test(s), f + '：这一篇按挑中的口径跑');
+  ok(/次数仍记在/.test(s), f + '：日志里写明次数仍算搜它的玩法');
+});
+['executor/exec-core.js', 'extension/background.js', 'server/bg/background.js', 'web/download/_proto/exec-core.js'].forEach(f => {
+  const s = read(f);
+  ok(/skippedPeers/.test(s) && /_askLike/.test(s) && /drainLooksPeerComment/.test(s), f + '：商机挖掘剔同行、求助帖认不准按同行');
+});
+['web/lib/default-prompts.js', 'server/bg/lib/default-prompts.js', 'extension/lib/default-prompts.js'].forEach(f => {
+  const s = read(f);
+  ok(/"role": "customer\|author\|peer\|uncertain"/.test(s), f + '：商机提示词要求每条判 role');
+  ok(/peer 一个都不列/.test(s), f + '：同行不列、不写话术');
+});
+ok(g('drainLooksPeerComment')('顺德大雄街舞', '你好 我们这边专攻少儿街舞，免费试课～') === true, '本地认得出同行店号在揽客');
+ok(g('drainLooksPeerComment')('twenty_777', '我们现在在高能街舞上，燕岗的，感觉很不错') === false, '真顾客推荐店里不误伤');
 
 console.log(fails ? '\n有 ' + fails + ' 项没过' : '\n全过');
 process.exit(fails ? 1 : 0);

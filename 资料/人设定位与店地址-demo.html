@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>人设页加「定位 + 店地址」· 验收 demo</title>
+<style>
+  :root{
+    --ink:#1b1f2a; --ink2:#4a5164; --muted:#7b8296; --line:#e6e9f2;
+    --bg:#f6f7fb; --card:#fff; --xhs:#ff2442; --xhs-soft:#fff0f2;
+    --ok:#0f9d58; --ok-soft:#e8f6ee; --warn:#c2740b; --warn-soft:#fff4e5;
+    --blue:#1f6feb; --blue-soft:#eef4ff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:26px 22px 80px; background:var(--bg); color:var(--ink);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:23px;margin:0 0 6px}
+  .lead{color:var(--ink2);margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0}
+  .demoflag{display:inline-block;margin-top:10px;background:var(--warn-soft);color:var(--warn);
+    border:1px solid #f2d3a2;border-radius:999px;padding:3px 12px;font-size:12.5px}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:20px 22px;margin-top:18px;box-shadow:0 1px 2px rgba(27,31,42,.04)}
+  .panel h2{font-size:16px;margin:0 0 4px}
+  .panel h2 small{font-weight:400;color:var(--muted);font-size:12.5px;margin-left:6px}
+  .cap{font-size:13px;color:var(--muted);margin:0 0 14px}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.7}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .col{flex:1 1 200px;min-width:0}
+  .lbl{font-size:13px;font-weight:700;margin:10px 0 5px}
+  .lbl span{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:5px}
+  input[type=text],textarea{width:100%;border:1px solid #dbe1ec;border-radius:9px;padding:8px 10px;
+    font:inherit;font-size:13.5px;color:var(--ink);background:#fff;outline:none}
+  input[type=text]:focus,textarea:focus{border-color:#9db8f5;box-shadow:0 0 0 3px #eaf1ff}
+  textarea{resize:vertical;line-height:1.7}
+
+  .cardhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .cardhead .t{font-weight:800;font-size:15px}
+  .cardhead .t small{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:6px}
+  .btn{border:none;border-radius:9px;padding:8px 16px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  .btn.primary{background:var(--xhs);color:#fff}
+  .btn.ghost{background:#fff;border:1px solid #d8dee9;color:var(--ink2)}
+  .btn:active{transform:translateY(1px)}
+
+  .status{font-size:12px;color:var(--ok);margin:7px 0 0;min-height:18px}
+  .personacard{margin:10px 0;padding:9px 11px;background:#f8fafd;border:1px solid #e5e8ee;
+    border-radius:9px;font-size:12.5px;line-height:1.8;color:var(--ink2)}
+  .personacard b{color:var(--ink)}
+  .newtag{display:inline-block;background:var(--xhs-soft);color:var(--xhs);border:1px solid #ffd0d6;
+    border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px;vertical-align:1px}
+  .divider{border-top:1px dashed #dfe4ee;margin:16px 0 4px}
+  .savedline{margin-top:12px;background:var(--ok-soft);border:1px solid #cfe9db;border-radius:10px;
+    padding:9px 12px;font-size:12.5px;color:#126b45;line-height:1.7;display:none}
+
+  /* 基础配置指路 */
+  .signpost{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fafbfe;border:1px dashed #cfd6e6;
+    border-radius:10px;padding:10px 12px;font-size:13px;color:var(--ink2)}
+  .signpost a{color:var(--blue);text-decoration:none;font-weight:700;cursor:pointer}
+
+  /* 成稿页 */
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .toolbar .tag{font-size:12px;color:var(--muted);margin-right:2px}
+  .chip{border:1px solid #dbe1ec;background:#fff;border-radius:999px;padding:5px 12px;font-size:12.5px;
+    color:var(--ink2);cursor:pointer;user-select:none}
+  .chip.on{background:var(--xhs);border-color:var(--xhs);color:#fff;font-weight:700}
+  .notecard{border:1px solid #e3e7f0;border-radius:14px;overflow:hidden;background:#fff}
+  .notecard .top{padding:16px 18px 6px}
+  .notecard .nt{font-size:18px;font-weight:800;line-height:1.45;margin:0 0 10px}
+  .notecard .body{font-size:14px;line-height:1.9;color:#2c3240;white-space:pre-wrap;margin:0}
+  .notecard .tags{margin-top:10px;color:#2f6fd0;font-size:13px;line-height:1.8}
+  .notecard .meta{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:14px;padding:11px 18px;
+    background:#fbfcfe;border-top:1px solid #eef1f6;font-size:12.5px;color:var(--ink2)}
+  .notecard .meta .loc{color:var(--xhs);font-weight:700}
+  .remind{margin-top:12px;background:var(--warn-soft);border:1px solid #f2d3a2;border-radius:10px;
+    padding:10px 12px;font-size:12.5px;color:#8a5207;line-height:1.7}
+  .remind b{color:#6d4005}
+  .knobline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:2px 0 12px}
+  .knobline .tag{font-size:12px;color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f7f9fc;font-size:12.5px;color:var(--ink2)}
+  td b{color:var(--ink)}
+  .foot{color:var(--muted);font-size:12px;margin-top:12px}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);opacity:0;
+    background:#1b1f2a;color:#fff;font-size:13px;padding:9px 16px;border-radius:999px;
+    transition:.25s;pointer-events:none;z-index:99}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>人设页加「定位 + 店地址」</h1>
+  <p class="lead">两处改动 + 一处使用效果：① 人设页新加定位与门店；② 基础配置里原来的「城市 / 区 / 门店」撤掉；③ 发笔记时按类别挂定位、案例类把店地址写进正文。</p>
+  <p class="sub">下面每一格都能改、能点；这是给你验收的 demo，真系统还没动。</p>
+  <span class="demoflag">DEMO · 不动真系统</span>
+
+  <!-- ① 人设页 -->
+  <section class="panel" id="secPersona">
+    <h2>① 人设页<small>诊断 &amp; 配置 → 人设</small></h2>
+    <p class="cap">人设正文和人设卡不动，只在下面加一段「📍 定位与门店」。保存走这颗钮，跟人设正文一起存。</p>
+
+    <div class="cardhead">
+      <div class="t">人设 · 立住“你是谁”</div>
+      <button class="btn primary" id="savePersona">💾 保存</button>
+    </div>
+    <div class="status" id="personaStatus"></div>
+
+    <div class="personacard">
+      <b>🧩 人设卡</b>（AI 从问卷提炼，规划与写稿都按它约束）<br>
+      身份：儿童体适能教练，做了 7 年｜凭据：带过 300 多个孩子，自己也是两个孩子的妈<br>
+      立场：不急着报班，先看孩子缺什么｜口头禅：别慌，一步一步来
+    </div>
+
+    <div class="lbl" style="margin-top:14px;">人设正文</div>
+    <textarea id="personaText" rows="4">我是小超人儿童体适能的教练，做了 7 年。带过 300 多个孩子，最常跟家长说的一句话是：别急着报班，先看看孩子到底缺哪一块。</textarea>
+
+    <div class="divider"></div>
+    <div class="lbl">📍 定位与门店 <span class="newtag">新加</span></div>
+    <p class="hint" style="margin:0 0 8px;">这里只记事实：城市、区、门店名、店地址。发笔记时从这里取——案例 / 过程 / 本地场景挂到门店，其余挂到区；店地址只写进案例 / 到店那一类正文。</p>
+
+    <div class="row">
+      <div class="col">
+        <div class="lbl">城市 <span>同城判断的基准，必填</span></div>
+        <input type="text" id="fCity" value="成都" placeholder="如：成都">
+      </div>
+      <div class="col">
+        <div class="lbl">区 / 县</div>
+        <input type="text" id="fDistrict" value="高新区" placeholder="如：高新区">
+      </div>
+    </div>
+    <div class="row" style="margin-top:2px;">
+      <div class="col">
+        <div class="lbl">门店名 <span>发布定位挂到这一级、正文里也用它</span></div>
+        <input type="text" id="fPoi" value="小超人儿童体适能" placeholder="如：小超人儿童体适能">
+      </div>
+      <div class="col">
+        <div class="lbl">店地址 <span>详细到街道门牌</span></div>
+        <input type="text" id="fAddress" value="天府三街 88 号 2 楼" placeholder="如：天府三街 88 号 2 楼">
+      </div>
+    </div>
+    <p class="hint">城市和区给评论的同城判断用；门店名和店地址给发笔记用。四格都存进账号资料，换号各算各的。</p>
+
+    <div class="savedline" id="savedLine"></div>
+  </section>
+
+  <!-- ② 基础配置 -->
+  <section class="panel" id="secBase">
+    <h2>② 基础配置<small>同一页的上一格</small></h2>
+    <p class="cap">原来这里有一格「📍 城市 / 区 / 门店」。改完只留一句指路，配置只有一个家，免得两处打架。</p>
+    <div class="signpost">
+      <span>📍 定位与门店</span>
+      <span style="color:#8b93a6;">已移到</span>
+      <a id="goPersona">「人设」页 →</a>
+      <span style="color:#8b93a6;">（产品名称、账号类型、昵称还是在这页填）</span>
+    </div>
+  </section>
+
+  <!-- ③ 成稿页 -->
+  <section class="panel" id="secResult">
+    <h2>③ 发笔记 · 成稿页<small>用起来长这样</small></h2>
+    <p class="cap">成稿页底部多一行「📍 发布定位」，发布前提醒你去小红书手动选地点（程序本轮不替你点“添加地点”）。下面切换类别和地址写法，看正文怎么变。</p>
+
+    <div class="toolbar">
+      <span class="tag">这篇是哪类：</span>
+      <button class="chip on" data-type="case">案例 / 到店</button>
+      <button class="chip" data-type="know">知识</button>
+    </div>
+    <div class="knobline" id="addrKnob">
+      <span class="tag">店地址在正文里怎么写：</span>
+      <button class="chip on" data-addr="full">完整地址</button>
+      <button class="chip" data-addr="street">只到街道</button>
+      <button class="chip" data-addr="none">正文不写，只挂定位</button>
+    </div>
+
+    <div class="notecard">
+      <div class="top">
+        <h3 class="nt" id="noteTitle">孩子单脚站不稳，先别急着报班</h3>
+        <p class="body" id="noteBody"></p>
+        <div class="tags">#儿童体适能 #成都遛娃 #高新区 #孩子平衡感</div>
+      </div>
+      <div class="meta">
+        <span>⏰ 建议发布：18:30</span>
+        <span class="loc" id="noteLoc">📍 发布定位：成都 · 高新区 · 小超人儿童体适能</span>
+      </div>
+    </div>
+    <div class="remind" id="remindLine"></div>
+  </section>
+
+  <!-- ④ 确认单 -->
+  <section class="panel">
+    <h2>④ 确认单<small>点头后按这个改真系统</small></h2>
+    <table>
+      <tr><th style="width:150px;">项</th><th>改成什么样</th></tr>
+      <tr><td><b>位置</b></td><td>「城市 / 区 / 门店」整格从基础配置搬到人设页；基础配置留一句指路</td></tr>
+      <tr><td><b>字段</b></td><td>城市、区 / 县、门店名、店地址（详细到街道门牌）四格，跟人设一起保存</td></tr>
+      <tr><td><b>发布定位</b></td><td>案例 / 过程 / 本地场景 → 城市 · 区 · 门店；知识及其余 → 城市 · 区</td></tr>
+      <tr><td><b>正文</b></td><td>只有案例 / 到店类带店地址，写法按上面那颗旋钮定；其他类正文不写地址</td></tr>
+      <tr><td><b>成稿页</b></td><td>底部显示「📍 发布定位」，发布前提醒手动选地点</td></tr>
+      <tr><td><b>本轮不做</b></td><td>程序不自动在小红书「添加地点」里搜门店并选中（下拉结构一变就失败，容易选错）</td></tr>
+    </table>
+    <p class="foot">demo 看顺眼就回一句「按这个改」；哪里要调直接说第几条。</p>
+  </section>
+</div>
+
+<div class="toast" id="toast">已保存</div>
+
+<script>
+(function () {
+  var state = { type: 'case', addr: 'full' };
+  var $ = function (id) { return document.getElementById(id); };
+
+  var BODIES = {
+    case: {
+      title: '孩子单脚站不稳，先别急着报班',
+      intro: '上周带一个五岁半的孩子做测评，他单脚站不到 3 秒，妈妈一直以为是平衡感差。\n其实真正要练的是脚踝和核心的配合。我们让他先扶着墙练提踵，每天两组、每组 10 次，两周后再测，能站到 8 秒了。\n这类情况我见过太多，家长不用急着报班，先在家试这两步。',
+      full: '真拿不准，可以来店里让我看一眼，店在成都高新区天府三街 88 号 2 楼，工作日都在。',
+      street: '真拿不准，可以来店里让我看一眼，店在高新区天府三街，工作日都在。',
+      none: '真拿不准，可以来店里让我看一眼，工作日都在。'
+    },
+    know: {
+      title: '孩子单脚站不稳，别急着怪平衡感',
+      intro: '孩子单脚站不稳，家长第一反应都是“平衡感差”，其实先看三件事：\n一是脚踝会不会发力，二是核心能不能稳住，三是眼睛敢不敢离开地面。\n这三件事里缺哪一件，练法都不一样。先扶着墙练提踵，每天两组、每组 10 次；再练单脚站立，眼睛从看前方慢慢移到看侧方。\n两周还不见变化，再考虑找专业的人看。'
+    }
+  };
+
+  function paint() {
+    var d = BODIES[state.type];
+    $('noteTitle').textContent = d.title;
+    var knob = $('addrKnob');
+    knob.style.opacity = state.type === 'know' ? '.45' : '1';
+    knob.style.pointerEvents = state.type === 'know' ? 'none' : 'auto';
+    var body;
+    if (state.type === 'know') {
+      body = d.intro;
+      $('noteLoc').textContent = '📍 发布定位：成都 · 高新区';
+      $('remindLine').innerHTML = '发布前提醒：这篇是知识类，只挂到区一级（<b>成都 · 高新区</b>）——打开小红书发布页后，点「添加地点」手动选这个区，程序本轮不替你点。';
+    } else {
+      body = d.intro + '\n' + d[state.addr];
+      $('noteLoc').textContent = '📍 发布定位：成都 · 高新区 · 小超人儿童体适能';
+      $('remindLine').innerHTML = '发布前提醒：这篇是案例 / 到店类，要挂到门店一级——打开小红书发布页后，点「添加地点」搜 <b>小超人儿童体适能</b> 手动选中；程序本轮不替你点。';
+    }
+    $('noteBody').textContent = body;
+  }
+
+  function bindChips(sel, key, attr) {
+    document.querySelectorAll(sel).forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll(sel).forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        state[key] = b.getAttribute(attr);
+        paint();
+      });
+    });
+  }
+  bindChips('button.chip[data-type]', 'type', 'data-type');
+  bindChips('button.chip[data-addr]', 'addr', 'data-addr');
+
+  $('savePersona').addEventListener('click', function () {
+    var city = $('fCity').value.trim();
+    var district = $('fDistrict').value.trim();
+    var poi = $('fPoi').value.trim();
+    var address = $('fAddress').value.trim();
+    var st = $('personaStatus');
+    if (!city) { st.style.color = '#c62828'; st.textContent = '城市得填——同城判断要用'; return; }
+    st.style.color = '#0f9d58';
+    st.textContent = '✅ 已保存修改后的人设与定位。';
+    var line = $('savedLine');
+    line.style.display = 'block';
+    line.innerHTML = '已存：定位 <b>' + [city, district, poi].filter(Boolean).join(' · ') + '</b>' +
+      (address ? '｜店地址 <b>' + address + '</b>' : '｜店地址没填，案例类的正文就不带到店地址了');
+    showToast('已保存');
+  });
+
+  $('goPersona').addEventListener('click', function () {
+    $('secPersona').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  var toastTimer = null;
+  function showToast(t) {
+    var el = $('toast');
+    el.textContent = t;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1600);
+  }
+
+  paint();
+})();
+</script>
+</body>
+</html>

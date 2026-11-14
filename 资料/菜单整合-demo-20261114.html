@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>菜单整合 · 试看（改前 / 改后）</title>
+<style>
+  :root{
+    --bg:#FBF7F4; --bg2:#F5EFEA; --surface:#fff; --line:#EFE6E0; --line2:#E6DAD2;
+    --ink:#241F1C; --ink2:#6E635C; --ink3:#9C8F87; --ink4:#C9BEB6;
+    --brand:#E8413C; --brand-ink:#AE312D; --brand-soft:#FDF0EF; --brand-line:#FAD5D4;
+    --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-ui);-webkit-font-smoothing:antialiased}
+  .page-head{max-width:1500px;margin:0 auto;padding:28px 24px 6px}
+  .page-head h1{font-size:21px;margin:0 0 6px;letter-spacing:.2px}
+  .page-head p{margin:0;color:var(--ink2);font-size:13px;line-height:1.8;max-width:980px}
+  .page-head .hint{display:inline-block;margin-top:8px;padding:3px 9px;border-radius:999px;background:var(--brand-soft);color:var(--brand-ink);font-size:12px;font-weight:700}
+  .jump{max-width:1500px;margin:0 auto;padding:14px 24px 0;display:flex;align-items:center;gap:8px}
+  .jump span{font-size:12.5px;color:var(--ink3)}
+  .jump button{border:0;background:transparent;padding:6px 2px;margin-right:14px;font:inherit;font-size:13px;font-weight:700;color:var(--ink3);cursor:pointer;border-bottom:2px solid transparent}
+  .jump button:hover{color:var(--ink)}
+  .jump button.on{color:var(--brand-ink);border-bottom-color:var(--brand)}
+  .compare{max-width:1500px;margin:0 auto;padding:12px 24px 8px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:1100px){.compare{grid-template-columns:1fr}}
+  .app{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(36,31,28,.06);display:flex;flex-direction:column}
+  .app-hd{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);background:#fff}
+  .app-hd b{font-size:13px}
+  .app-hd .tag{margin-left:auto;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--bg2);color:var(--ink2);border:1px solid var(--line)}
+  .app-hd .tag.next{background:var(--brand-soft);color:var(--brand-ink);border-color:var(--brand-line)}
+  .app-hd .dot{width:9px;height:9px;border-radius:50%;background:#C9BEB6}
+  .app-hd .dot.next{background:var(--brand)}
+  .app-body{display:flex;height:620px;min-height:0}
+  .rail{width:186px;flex:none;background:var(--surface);border-right:1px solid var(--line);padding:12px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+  .main-tab,.sub-tab{position:relative;width:100%;display:flex;align-items:center;gap:9px;text-align:left;cursor:pointer;font-family:var(--font-ui);transition:background .14s,color .14s;border:0;background:transparent}
+  .main-tab{padding:8px 10px;border-radius:8px;font-weight:800;font-size:13px;color:var(--ink2)}
+  .main-tab:hover{background:var(--bg2);color:var(--ink)}
+  .main-tab.active{background:var(--brand-soft);color:var(--brand-ink)}
+  .main-tab.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:2px;height:18px;border-radius:0 2px 2px 0;background:var(--brand)}
+  .rail-emo{flex:none;width:20px;text-align:center;font-size:16px;line-height:1}
+  .rail-tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rail-group{display:flex;flex-direction:column;gap:2px;margin:2px 0 9px 16px;padding-left:9px;border-left:2px solid var(--line2)}
+  .sub-tab{padding:5px 8px;border-radius:7px;font-size:12.5px;color:var(--ink3);font-weight:500}
+  .sub-tab:hover{background:var(--bg2);color:var(--ink)}
+  .sub-tab.active{background:var(--brand);color:#fff;font-weight:700}
+  .sub-tab.active .rail-emo{filter:grayscale(0)}
+  .sub-tab .rail-emo{width:16px;font-size:13px}
+  .rail-sep{margin-top:auto;flex:none;height:1px;background:var(--line);margin-bottom:5px}
+  .page-area{flex:1;min-width:0;overflow-y:auto;padding:16px 18px;background:var(--bg)}
+  .crumb{font-size:11.5px;color:var(--ink3);margin-bottom:4px}
+  .pg-title{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;color:var(--ink);margin:0 0 6px}
+  .pg-title .emoji{font-size:18px}
+  .pg-desc{font-size:12.5px;line-height:1.8;color:var(--ink2);margin:0 0 12px}
+  .dq-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:4px;background:#f6f8fa;border:1px solid #eceef0;border-radius:10px}
+  .dq-tabs button{border:0;background:transparent;border-radius:8px;padding:7px 13px;font:inherit;font-size:12.5px;font-weight:700;color:#4b5563;cursor:pointer}
+  .dq-tabs button:hover{background:rgba(255,255,255,.7)}
+  .dq-tabs button.on{background:#fff;color:#0a6b8a;box-shadow:0 1px 3px rgba(16,24,40,.08)}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px}
+  .card h3{margin:0 0 6px;font-size:13px;color:var(--ink)}
+  .card p{margin:0;font-size:12.5px;line-height:1.8;color:var(--ink2)}
+  .mock{margin-top:14px;border:1px dashed var(--line2);border-radius:10px;padding:22px 14px;text-align:center;color:var(--ink3);font-size:12px;line-height:1.9;background:rgba(255,255,255,.55)}
+  .mock b{display:block;color:var(--ink2);font-size:13px;margin-bottom:2px}
+  .chg{margin-top:14px;font-size:12px;line-height:1.8;color:var(--ink2)}
+  .chg .ok{color:#2e7d32;font-weight:700}
+  .chg .warn{color:#b45309;font-weight:700}
+  .notes{max-width:1500px;margin:0 auto;padding:10px 24px 40px}
+  .note-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 8px 24px rgba(36,31,28,.05)}
+  .note-card h2{font-size:15px;margin:0 0 10px}
+  .note-card ul{margin:0;padding-left:18px;color:var(--ink2);font-size:13px;line-height:2}
+  .note-card li b{color:var(--ink)}
+  .map{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+  .map table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .map th,.map td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+  .map th{color:var(--ink3);font-weight:700;font-size:11.5px}
+  .map td{color:var(--ink2)}
+  .map td b{color:var(--ink)}
+  .map .new{color:var(--brand-ink);font-weight:700}
+  .foot{max-width:1500px;margin:0 auto;padding:0 24px 36px;color:var(--ink3);font-size:12px}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>菜单整合 · 试看</h1>
+  <p>左边是现在的菜单，右边是确认单里定的样子。两边都能点：点一级展开二级，点「发布台 / 队列 / 获客规划」再点页内横签。名字按真系统抄的，页面内容只放示意。</p>
+  <span class="hint">按宽栏展开显示名字；真系统窄窗只有图标</span>
+</div>
+
+<div class="jump">
+  <span>两边一起看：</span>
+  <button class="on" data-jump="note">发笔记</button>
+  <button data-jump="huoke">获客</button>
+</div>
+
+<div class="compare">
+  <section class="app">
+    <div class="app-hd"><span class="dot"></span><b>现在</b><span class="tag">改前</span></div>
+    <div class="app-body">
+      <aside class="rail" id="railCurrent"></aside>
+      <main class="page-area" id="pageCurrent"></main>
+    </div>
+  </section>
+
+  <section class="app">
+    <div class="app-hd"><span class="dot next"></span><b>改后</b><span class="tag next">建议</span></div>
+    <div class="app-body">
+      <aside class="rail" id="railNext"></aside>
+      <main class="page-area" id="pageNext"></main>
+    </div>
+  </section>
+</div>
+
+<section class="notes">
+  <div class="note-card">
+    <h2>这版改了什么</h2>
+    <ul>
+      <li><b>发笔记少一项：</b>「发布排期」和「发布进度」并成「发布台」，页内两签先排期、后进度；「我的笔记」仍是主页和默认落点，新建、续写、出片都从这里进。</li>
+      <li><b>获客改名：</b>「今天获客」→「队列」；页内三签按你选的顺序：队列规划 → 今天队列 → 工作台。第一次进来仍落「今天队列」，跟现在一样。</li>
+      <li><b>获客规划：</b>两个横签按你平时的叫法改成「关键词配置 / 评论配置」，里面的内容不动。</li>
+      <li><b>撞名处理：</b>发布进度页里原来的标题「🛠 工作台」改成「发布进度」，获客第三签继续叫「工作台」。</li>
+      <li><b>旧文案一起改：</b>帮助说明页、引导页里的旧菜单名同步；客户包这轮不跟，下一轮重打。</li>
+      <li><b>没搭的：</b>页面内容只放示意，真界面以系统为准；这轮不碰发布、获客的跑法。</li>
+    </ul>
+    <div class="map">
+      <table>
+        <thead><tr><th>现在</th><th>改后</th></tr></thead>
+        <tbody>
+          <tr><td>发布排期</td><td class="new">发布台 · 发布排期</td></tr>
+          <tr><td>发布进度</td><td class="new">发布台 · 发布进度（页内标题不再叫工作台）</td></tr>
+          <tr><td>我的笔记</td><td>我的笔记（不动，升到第一个、默认落这）</td></tr>
+          <tr><td>今天获客</td><td class="new">队列</td></tr>
+          <tr><td>现在这趟</td><td class="new">今天队列</td></tr>
+          <tr><td>周历</td><td class="new">队列规划</td></tr>
+          <tr><td>工作台（获客第三签）</td><td>工作台（不动）</td></tr>
+          <tr><td>去哪儿找 / 怎么评</td><td class="new">关键词配置 / 评论配置（内容不动）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="foot">看完回一句「就这样做」我就改真系统；哪条不对，直接报名字。</div>
+
+<script>
+(function () {
+  const CURRENT = [
+    { id:'note', emo:'📝', name:'发笔记', def:'noteArchive', subs:[
+      { id:'notePlan', emo:'🗓', name:'发布排期', desc:'哪天发、发什么——三行平台 × 七天，一家一格。凌晨 02:00 自动把稿子写好，料齐了到点自动发。', mock:'三行平台 × 七天排期表' },
+      { id:'noteArchive', emo:'📒', name:'我的笔记', desc:'这一块的主页：写过的每一篇都留档，页顶「✍️ 新建笔记」起新篇；每行「下一步」按做到哪直接送过去。', mock:'笔记列表（新建 / 续写 / 出图 / 出片 / 发布）' },
+      { id:'noteWork', emo:'🛠', name:'发布进度', title:'🛠 工作台', desc:'现在发到哪一步（第几篇 / 第几家 / 改稿中 / 传素材 / 点发布）、最近发过什么、卡住要你接手的。', mock:'发布进度 + 最近发过 + 等您接手' },
+      { id:'noteBench', emo:'📚', name:'素材', desc:'页内两签：切片台切原片、整理成段；素材库放成品文件夹，按标签 / 名字 / 说明搜。', mock:'切片台 / 素材库' },
+      { id:'noteReview', emo:'📈', name:'发布复盘', desc:'选题盘点（按知识库类看讲过 / 没讲过）+ 已发复盘（抓主页数字趋势）。', mock:'选题盘点 / 已发复盘' }
+    ]},
+    { id:'huoke', emo:'🔥', name:'获客', def:'queue', subs:[
+      { id:'plan', emo:'🗂', name:'获客规划', desc:'去哪儿找（词 · 排班 · 盯号 · 同城搜索）｜怎么评（笔记类型表 · 场景卡），两个横签都在这一页。', inner:[
+        { id:'find', name:'去哪儿找', desc:'哪个玩法、周几跑、同城怎么算、找哪几个词。' },
+        { id:'comment', name:'怎么评', desc:'笔记类型表 + 场景卡：某篇评不评、怎么评、能提到哪一步。' }
+      ], innerDef:'find' },
+      { id:'queue', emo:'📜', name:'今天获客', desc:'今天跑什么、跑到哪；跑起来后在这页看评论和日志。', inner:[
+        { id:'now', name:'▶ 现在这趟', desc:'今天那一份清单：正在跑 / 待跑 / 已完成。' },
+        { id:'week', name:'📅 周历', desc:'这一周怎么排——每天跑哪几个玩法、哪几个词。' },
+        { id:'work', name:'🧐 工作台', desc:'评论分析 · 商机 · 操作日志。' }
+      ], innerDef:'now' },
+      { id:'pool', emo:'📥', name:'获客记录', desc:'扫进来的笔记都在这，按类型判状态；最近 3 天发的评论逐条摊在表格里。', mock:'笔记池 / 评论记录' },
+      { id:'huokeCfg', emo:'🕒', name:'设置', desc:'跑活节奏：灌水跑多少 / 多久不重复、操作节奏挡位、每一步停多久。', mock:'跑活节奏' }
+    ]},
+    { id:'prospect', emo:'💬', name:'AI客服', fixed:true },
+    { id:'diag', emo:'🧭', name:'账号规划', fixed:true },
+    { id:'settings', emo:'🔧', name:'设置', fixed:true, sep:true }
+  ];
+
+  const NEXT = [
+    { id:'note', emo:'📝', name:'发笔记', def:'noteArchive', subs:[
+      { id:'noteArchive', emo:'📒', name:'我的笔记', desc:'这一块的主页：写过的每一篇都留档，页顶「✍️ 新建笔记」起新篇；每行「下一步」按做到哪直接送过去。', mock:'笔记列表（新建 / 续写 / 出图 / 出片 / 发布）' },
+      { id:'noteDesk', emo:'🗓', name:'发布台', desc:'排期和进度合在一页：先看哪天发什么，再看现在发到哪。', inner:[
+        { id:'plan', name:'🗓 发布排期', desc:'哪天发、发什么——三行平台 × 七天，一家一格。凌晨 02:00 自动把稿子写好，料齐了到点自动发。' },
+        { id:'progress', name:'🛠 发布进度', desc:'现在发到哪一步（第几篇 / 第几家 / 改稿中 / 传素材 / 点发布）、最近发过什么、卡住要你接手的。' }
+      ], innerDef:'plan', changed:'两页合并' },
+      { id:'noteBench', emo:'📚', name:'素材', desc:'页内两签：切片台切原片、整理成段；素材库放成品文件夹，按标签 / 名字 / 说明搜。', mock:'切片台 / 素材库' },
+      { id:'noteReview', emo:'📈', name:'发布复盘', desc:'选题盘点（按知识库类看讲过 / 没讲过）+ 已发复盘（抓主页数字趋势）。', mock:'选题盘点 / 已发复盘' }
+    ]},
+    { id:'huoke', emo:'🔥', name:'获客', def:'queue', subs:[
+      { id:'plan', emo:'🗂', name:'获客规划', desc:'去哪儿找（词 · 排班 · 盯号 · 同城搜索）｜怎么评（笔记类型表 · 场景卡），两个横签都在这一页。', inner:[
+        { id:'kw', name:'🔍 关键词配置', desc:'哪个玩法、周几跑、同城怎么算、找哪几个词。' },
+        { id:'cm', name:'💬 评论配置', desc:'笔记类型表 + 场景卡：某篇评不评、怎么评、能提到哪一步。' }
+      ], innerDef:'kw', changed:'签改名，内容不动' },
+      { id:'queue', emo:'📜', name:'队列', desc:'这一周怎么排、今天跑什么、跑起来看什么。', inner:[
+        { id:'week', name:'📅 队列规划', desc:'这一周怎么排——每天跑哪几个玩法、哪几个词。' },
+        { id:'now', name:'▶ 今天队列', desc:'今天那一份清单：正在跑 / 待跑 / 已完成。' },
+        { id:'work', name:'🧐 工作台', desc:'评论分析 · 商机 · 操作日志。' }
+      ], innerDef:'now', changed:'菜单改名；三签换顺序' },
+      { id:'pool', emo:'📥', name:'获客记录', desc:'扫进来的笔记都在这，按类型判状态；最近 3 天发的评论逐条摊在表格里。', mock:'笔记池 / 评论记录' },
+      { id:'huokeCfg', emo:'🕒', name:'设置', desc:'跑活节奏：灌水跑多少 / 多久不重复、操作节奏挡位、每一步停多久。', mock:'跑活节奏' }
+    ]},
+    { id:'prospect', emo:'💬', name:'AI客服', fixed:true },
+    { id:'diag', emo:'🧭', name:'账号规划', fixed:true },
+    { id:'settings', emo:'🔧', name:'设置', fixed:true, sep:true }
+  ];
+
+  function build(elRail, elPage, model) {
+    const state = { g: model[0].id, s: model[0].def, inner: {} };
+
+    const findSub = (gid, sid) => {
+      const g = model.find(x => x.id === gid);
+      return { g, s: g && g.subs ? g.subs.find(x => x.id === sid) : null };
+    };
+
+    function rail() {
+      let h = '';
+      model.forEach(g => {
+        if (g.sep) h += '<div class="rail-sep"></div>';
+        h += '<button class="main-tab' + (state.g === g.id ? ' active' : '') + '" data-g="' + g.id + '">' +
+             '<span class="rail-emo">' + g.emo + '</span><span class="rail-tx">' + g.name + '</span></button>';
+        if (state.g === g.id && g.subs) {
+          h += '<nav class="rail-group">' + g.subs.map(s =>
+            '<button class="sub-tab' + (state.s === s.id ? ' active' : '') + '" data-g="' + g.id + '" data-s="' + s.id + '">' +
+            '<span class="rail-emo">' + s.emo + '</span><span class="rail-tx">' + s.name + '</span></button>'
+          ).join('') + '</nav>';
+        }
+      });
+      elRail.innerHTML = h;
+      elRail.querySelectorAll('[data-g]').forEach(b => {
+        b.onclick = () => {
+          state.g = b.dataset.g;
+          const g = model.find(x => x.id === state.g);
+          if (b.dataset.s) state.s = b.dataset.s;
+          else if (g.subs) state.s = g.def;
+          paint();
+        };
+      });
+    }
+
+    function page() {
+      const g = model.find(x => x.id === state.g);
+      if (!g || g.fixed) {
+        elPage.innerHTML =
+          '<div class="crumb">' + (g ? g.name : '') + '</div>' +
+          '<h2 class="pg-title"><span class="emoji">' + (g ? g.emo : '') + '</span>' + (g ? g.name : '') + '</h2>' +
+          '<p class="pg-desc">这块本轮不动，菜单保持原样。</p>';
+        return;
+      }
+      const s = g.subs.find(x => x.id === state.s) || g.subs[0];
+      const innerTab = s.inner ? (state.inner[s.id] || s.innerDef) : null;
+      const innerObj = s.inner ? (s.inner.find(x => x.id === innerTab) || s.inner[0]) : null;
+      let h = '';
+      h += '<div class="crumb">' + g.name + ' / ' + s.name + (innerObj ? ' / ' + innerObj.name.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '') : '') + '</div>';
+      h += '<h2 class="pg-title"><span class="emoji">' + s.emo + '</span>' + (s.title || s.name) + '</h2>';
+      h += '<p class="pg-desc">' + s.desc + '</p>';
+      if (s.inner) {
+        h += '<div class="dq-tabs">' + s.inner.map(it =>
+          '<button class="' + (it.id === innerTab ? 'on' : '') + '" data-it="' + it.id + '">' + it.name + '</button>'
+        ).join('') + '</div>';
+        h += '<div class="card"><h3>' + innerObj.name + '</h3><p>' + innerObj.desc + '</p></div>';
+        h += '<div class="mock"><b>这里放真页面</b>' + innerObj.desc + '<br>demo 只示意结构，验收看系统</div>';
+      } else {
+        h += '<div class="mock"><b>这里放真页面</b>' + (s.mock || s.desc) + '<br>demo 只示意结构，验收看系统</div>';
+      }
+      if (s.changed) h += '<div class="chg"><span class="ok">● 这一项有变化：</span>' + s.changed + '</div>';
+      elPage.innerHTML = h;
+      elPage.querySelectorAll('[data-it]').forEach(b => {
+        b.onclick = () => { state.inner[s.id] = b.dataset.it; page(); };
+      });
+    }
+
+    function paint() { rail(); page(); }
+    paint();
+
+    return {
+      showGroup(gid) {
+        const g = model.find(x => x.id === gid);
+        if (!g || !g.subs) return;
+        state.g = gid; state.s = g.def; state.inner = {};
+        paint();
+      }
+    };
+  }
+
+  const apiCurrent = build(document.getElementById('railCurrent'), document.getElementById('pageCurrent'), CURRENT);
+  const apiNext = build(document.getElementById('railNext'), document.getElementById('pageNext'), NEXT);
+
+  document.querySelectorAll('[data-jump]').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('[data-jump]').forEach(x => x.classList.toggle('on', x === b));
+      apiCurrent.showGroup(b.dataset.jump);
+      apiNext.showGroup(b.dataset.jump);
+    };
+  });
+})();
+</script>
+</body>
+</html>

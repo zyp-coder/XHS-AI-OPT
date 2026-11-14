@@ -641,6 +641,10 @@
       var card = self._qTypeName(item.scenario);
       self._guardStop = false;   // 🛡 总账拦下＝整项停下记欠账（额度已删，现在只留兜底）
       self._stats = { found: 0, comments: 0, notes: [] };
+      self._qSeen = 0; self._qTickAt = 0;   // 这一趟「已看第几篇」从头数，写回公网队列用
+      /* 这一趟的「全跳过」只算这一趟：上一趟的痕迹不能带到这一趟（分段回执按它记「今天跑够」） */
+      self._allSkipped = false;
+      self._skipOpenedToday = 0;
       /* 🧠 分段回执要说清"这一段是哪一行"（公网按它记账） */
       self._stats.segRow = {
         k: item.k, scenario: item.scenario, plat: item.plat || 'xhs',
@@ -750,6 +754,20 @@
         }
         await self._checkStop();
       } finally { self.waiting = false; self.waitUntil = 0; self.waitWhy = ''; }
+    },
+
+    /* 这一趟跑到哪了（2026-11-13）：每翻一篇就把「已看第几篇 / 找到几篇 / 评论几条」写回公网那本队列。
+       限频 6 秒一次——每一步都写回，但别把存储和网络打满 */
+    _qTick: async function () {
+      var self = this;
+      var now = Date.now();
+      if (self._qTickAt && now - self._qTickAt < 6000) return;
+      self._qTickAt = now;
+      try {
+        var fn = (typeof window !== 'undefined' && typeof window.drainQueueTouch === 'function') ? window.drainQueueTouch : null;
+        if (!fn) return;
+        await fn({ n: self._qSeen || 0, foundN: (self._stats && self._stats.found) || 0, commentN: (self._stats && self._stats.comments) || 0 });
+      } catch (_) {}
     },
 
     /* 队列项的类型名（表格里的口径名，如「💬 最新」） */
@@ -1004,6 +1022,17 @@
         await chrome.storage.local.set({ drain_open_day: log });
       } catch (_) {}
     },
+    /* 没真发出去就撤掉「今天开过」：这一篇下一趟还能重试。
+       2026-11-13 老板定：发送失败/超时的帖被记成今天开过，当天再搜到就直接跳过，白丢一整天。 */
+    _openDayUnmark: async function (key) {
+      if (!key) return;
+      try {
+        var log = await this._openDayLog();
+        if (!log.items[key]) return;
+        delete log.items[key];
+        await chrome.storage.local.set({ drain_open_day: log });
+      } catch (_) {}
+    },
 
     /* ─── 口径「全部未灌过」：当前结果逐屏推进，看到就灌（已灌过/队列已跑过的跳过） ─── */
     _roundAll: async function () {
@@ -1039,6 +1068,7 @@
 
       while (screenGuard++ < SCREEN_MAX) {
         await self._checkStop();
+        await self._qTick();   // 翻到这一屏时把进度写回公网那本队列
         if (self._guardStop) break;   // 🛡 总账拦下 → 整轮收队，上层记欠账（额度已删，只留兜底）
         notes = $$('#noteList .note-item');
         // 按 noteId 挑第一篇“本轮未处理过”的笔记（逐屏推进后整列由 popup 重渲染，仍按 noteId 去重跳过）
@@ -1055,9 +1085,11 @@
         }
         handledNotes[nid] = true; // 先登记，逐屏推进时据此跳过已处理的，防重复
         _seenNotes++;
+        self._qSeen = _seenNotes;
 
         // ★ 单篇出错只跳过本篇，绝不拖垮整轮（否则一异常整轮"断"）
         var noteTitle = '';
+        var _odMarkedKey = '';   // 这一篇刚记下的「今天开过」键（没真发出去时要撤掉）
         try {
           var titleEl = note.querySelector('.note-title');
           noteTitle = titleEl ? titleEl.textContent.trim().slice(0, 30) : ('#' + num);
@@ -1128,7 +1160,8 @@
           /* 打开成功就记「今天开过」（不等有没有评上）：竞对这类只收人不评论的，
              以前开完一痕不留，下一行/下一趟又把同一批全量重开一遍 */
           if (!isTop) {
-            try { await self._openDayMark(nid || ('t:' + (_tk || self._noteTitleKey(noteTitle)))); } catch (_) {}
+            _odMarkedKey = nid || ('t:' + (_tk || self._noteTitleKey(noteTitle)));
+            try { await self._openDayMark(_odMarkedKey); } catch (_) {}
           }
 
           /* 💧 TOP 活水：打开后先看我那条评论还在不在前排（位置 + 点赞）。
@@ -1159,6 +1192,11 @@
           // ===== 等 AI 分析并逐个发送 =====
           var wRes = await self._waterCurrentNote(noteTitle, isTop ? null : note, nid);
           var sentCount = wRes ? wRes.count : 0;
+          /* 一条没发成（发送失败 / 发送超时）→ 撤掉「今天开过」，下一趟还能重试；
+             AI 判「这篇不值得评 / 没人可回」这类是决定，照旧占掉当天 */
+          if (_odMarkedKey && sentCount <= 0 && wRes && (wRes.reason === 'failed' || wRes.reason === 'timeout')) {
+            try { await self._openDayUnmark(_odMarkedKey); _odMarkedKey = ''; } catch (_) {}
+          }
           if (isTop && sentCount > 0) {
             /* 这一篇补过了：6 小时内不再补（记在 drain_top_water，重启也不忘） */
             try { await self._topWaterMark(_twKey); topLog[_twKey] = Date.now(); } catch (_) {}
@@ -1182,6 +1220,8 @@
           await self._goBackToList();
           botLog('  ✅ 笔记 "' + noteTitle + '" 处理完毕', 'success');
         } catch (e) {
+          /* 中途出错＝这篇没干完，别让它占掉「今天开过」 */
+          if (_odMarkedKey) { try { await self._openDayUnmark(_odMarkedKey); } catch (_) {} }
           botLog('  ⚠️ 处理笔记 "' + (noteTitle || ('#' + num)) + '" 出错：' + (e && e.message ? e.message : e) + '，跳到下一篇', 'warn');
           try { await self._goBackToList(); } catch (_) {}
         }
@@ -1238,6 +1278,8 @@
       // 逐篇打开（追涨复核：无视已灌水标记）→ 等 AI → 发送 → 返回
       for (var pi = 0; pi < picked.length; pi++) {
         await self._checkStop();
+        self._qSeen = pi + 1;
+        await self._qTick();   // 每打开一篇就把进度写回公网那本队列
         if (self._guardStop) break;   // 🛡 总账拦下 → 整轮收队，上层记欠账（额度已删，只留兜底）
         var note = picked[pi];
         var nid = note.noteId || '';
@@ -1474,14 +1516,20 @@
         planTotal = Number(((_st['auto_water_state'] || {}).searchState || {}).planTotal) || 1;
       } catch (_) {}
       /* ★ 等的是「后台把这一轮搜完」，不是「面板亮没亮」：面板会沿用上一次的状态，等它等于白等。
-         换词 + 核词 + 点排序都要时间，BASE 给到 60 秒；同一个词的多个搜索动作再加。 */
-      var searchWaitMs = 60000 + 30000 * (Math.max(1, planTotal) - 1);
+         2026-11-12 全天日志实锤：页面已经停在目标词上的那几趟 3~41 秒就完；冷启动要换词的那几趟，
+         导航(≤15s) → 核对页面真换了名单(≤28s) → 点排序(≤29s) → 抓结果(≤31s)，60 秒根本不够，
+         一天十几趟被白判成「没跑起来」。底数给到 180 秒（2026-11-13 实锤：冷启动最长 143 秒才搜完，
+         120 秒仍被误判超时），同词多个搜索动作再加；中途有进展就续 60 秒，
+         总上限 5 分钟——既不冤枉慢的，也不会真卡死还一直挂着。 */
+      var searchWaitMs = 180000 + 30000 * (Math.max(1, planTotal) - 1);
+      var hardDeadline = Date.now() + 300000;
       if (planTotal > 1) botLog('  → 本词 ' + planTotal + ' 个搜索动作各搜一遍（等结果上限 ' + Math.round(searchWaitMs / 1000) + 's）', 'info');
       botLog('  → 等这一轮搜索真跑完（最多 ' + Math.round(searchWaitMs / 1000) + ' 秒）…', 'info');
 
       var st = null;
       var lastSs = null;
-      var deadline = Date.now() + searchWaitMs;
+      var lastProg = null;
+      var deadline = Math.min(hardDeadline, Date.now() + searchWaitMs);
       while (Date.now() < deadline) {
         await self._checkStop();
         st = null;
@@ -1491,6 +1539,13 @@
         } catch (_) {}
         if (st && !st.error) {
           lastSs = st.searchState || null;
+          /* 后台还在往前走（换到下一搜 / 又抓到几篇 / 页面成功数变了）→ 把这条线往后挪，别在动的时候掐它 */
+          var _ssq = st.searchState || {};
+          var _prog = (Number(_ssq.planIdx) || 0) + ':' + ((_ssq.foundNotes || []).length) + ':' + (Number(_ssq.pageOk) || 0);
+          if (lastProg !== null && _prog !== lastProg) {
+            deadline = Math.max(deadline, Math.min(hardDeadline, Date.now() + 60000));
+          }
+          lastProg = _prog;
           /* ★ 这一轮一跑完就收手——不再为「词对不上」死等到超时；词不对当场说清两个词 */
           if (_searchDoneThisRound(st.searchState, t0)) {
             var _gotKw = String((st.searchState || {}).currentKeyword || '');
@@ -1513,14 +1568,16 @@
           if (lastSs) {
             _info = ' · 后台词「' + (lastSs.currentKeyword || '—') + '」第 ' +
               ((Number(lastSs.planIdx) || 0) + 1) + '/' + (Number(lastSs.planTotal) || 1) + ' 搜' +
-              (lastSs.searching ? '·还在搜' : '·已跑完');
+              (lastSs.searching ? '·还在搜' : '·已跑完') +
+              ' · 已抓到 ' + ((lastSs.foundNotes || []).length) + ' 篇' +
+              ' · 页面成功 ' + (Number(lastSs.pageOk) || 0) + ' 次/出错 ' + (Number(lastSs.pageErrors) || 0) + ' 次';
           }
         } catch (_) {}
         try {
           var _tabs = await new Promise(function (res) { chrome.tabs.query({ url: '*://www.xiaohongshu.com/*' }, res); });
           if (_tabs && _tabs[0] && _tabs[0].url) _info += ' · 页面：' + String(_tabs[0].url).slice(0, 120);
         } catch (_) {}
-        var tmo = '搜索超时（' + Math.round(searchWaitMs / 1000) + 's）' + _info;
+        var tmo = '搜索超时（等了 ' + Math.round((Date.now() - t0) / 1000) + 's 还没跑完）' + _info;
         botLog('❌ ' + tmo + '，这一项先不算跑过', 'error');
         self._qErr = { kind: 'hold', msg: tmo };
         return null;
@@ -2013,7 +2070,7 @@
       }
 
       // 🧠 先挖后评（2026-11-08）：不再先评笔记再挖。先等这一篇的「商机挖掘＋笔记结论」回来，
-      //   再按结论决定 抢首评 / 评一句 / 回评论区 / 只收人 / 跳过（见下方 decide）。
+      //   再按结论决定 抢第一条 / 评一句 / 回评论区 / 只收人 / 跳过（见下方 decide）。
       botLog('  ⏳ 先等这一篇的商机挖掘＋笔记结论（约 15~90 秒）...期间页面保持轻微划动（防后台节流），AI 完成后自动停止', 'info');
       var nudgeStopped = false;
       var nudgeTimer = setInterval(function () {
@@ -2094,8 +2151,8 @@
       /* ── 先挖后评：收 popup 带回来的「笔记层结论」，再决定这一篇怎么做 ──
          ① 作者在「👤 盯的账号」名单里（按主页 id 认，认不上再看昵称）→ 整篇改按大V / 竞对口径，
             不管这篇是从哪个玩法搜出来的；
-         ② 「刚起来」只认发布时间＋赞＋评论三条（发布时间读不到就不判），
-         ③ AI 判值不值得露面；AI 没回来就保留玩法原样，但绝不判抢首评；
+         ② AI 只判这篇有没有话题：没话题的普通笔记整篇跳过（不评也不收人），
+         ③ AI 没回来就判不出话题：不在笔记下评论，评论区的人照回/照收；
          ④ 玩法里配的评论策略是上限：只能更保守，不能越过它。 */
       var review = null;
       try {
@@ -2118,13 +2175,13 @@
         planEff = Object.assign({}, planEff || {}, {
           mode: _typeMode === 'rate' ? (review.typeAct || 'note') : (_typeMode === 'silent' ? 'people' : ''),
           store: (_typeMode === 'rate' && review.typeStore) ? review.typeStore : ((planEff && planEff.store) || 'none'),
-          collect: _typeMode === 'block' ? false : (review.typeCollect !== false),
+          collect: (_typeMode === 'block' || _typeMode === 'ignore') ? false : (review.typeCollect !== false),
         });
         botLog('  📝 按笔记类型表跑：' + (review.mainType || '普通帖')
           + (_typeMode === 'rate' ? ('｜' + ({ note: '只评笔记', both: '评笔记＋回评论区', reply: '只回评论区', people: '只收人' }[planEff.mode] || planEff.mode)
             + '｜提店「' + ({ none: '不提', identity: '只提身份', case: '讲案例', store: '可报店名' }[planEff.store] || planEff.store) + '」'
             + '｜' + (planEff.collect ? '收人' : '不收人'))
-            : (_typeMode === 'silent' ? '｜不留言 · 只收人' : '｜完全不碰')), 'info');
+            : (_typeMode === 'silent' ? '｜不留言 · 只收人' : (_typeMode === 'ignore' ? '｜没话题 · 整篇跳过' : '｜完全不碰'))), 'info');
       }
       self._noteScenario = scEff;
       self._noteReview = review;
@@ -2141,14 +2198,12 @@
 
       var sendBtns = (sendWait === 'sendbtn') ? $$('#mainContent .send-btn:not(.watered)') : [];
       var hasProsp = !!(sendBtns && sendBtns.length);
-      var fresh = !!(review && review.fresh);
       var fallback = !review || review.fallback !== false;
       var dec = null;
       try {
         dec = drainDecideNote({
           matched: (review && review.matched) || '',
           verdict: (review && review.verdict) || '',
-          fresh: fresh,
           mode: planEff ? planEff.mode : '',
           typeMode: _typeMode,
           hasProspects: hasProsp,
@@ -2158,14 +2213,14 @@
         });
       } catch (_) {}
       if (!dec) {
-        var _allowNote = planEff ? (planEff.mode === 'note' || planEff.mode === 'both') : (pbEff ? pbEff.send !== 'none' : true);
-        dec = { action: _allowNote ? 'comment' : (hasProsp ? 'collect' : 'skip'), text: _allowNote ? '按原玩法评一句' : '只收人', reason: '结论没算出来，按玩法原样处理' };
+        dec = hasProsp
+          ? { action: 'collect', text: '只收人', reason: '结论没算出来，不在笔记下评论' }
+          : { action: 'skip', text: '跳过', reason: '结论没算出来，不在笔记下评论' };
       }
       var reviewText = review
         ? ('作者=' + ((review.matched === 'highv') ? '大V' : (review.matched === 'rival' ? '竞对' : '普通'))
-          + ' · ' + (review.fresh ? '刚起来' : '不算刚起来')
-          + ' · ' + ({ grab: '值得抢首评', worth: '可以评一句', none: '不值得评', blocked: '不适合露面' }[review.verdict] || (review.verdict || '结论没回来')))
-        : '没有笔记结论（按玩法原样）';
+          + ' · ' + ({ grab: '有话题·抢第一条', worth: '有话题·评一句', none: '有话题·我们不接', ignore: '没话题·整篇跳过', blocked: '不适合露面' }[review.verdict] || (review.verdict || '结论没回来')))
+        : '没有笔记结论（这篇不评笔记）';
       snap.noteReview = {
         matched: (review && review.matched) || '',
         strategy: (review && review.strategy) || '',
@@ -2176,8 +2231,6 @@
         typeAct: (review && review.typeAct) || '',
         typeStore: (review && review.typeStore) || '',
         verdict: (review && review.verdict) || '',
-        fresh: fresh,
-        freshWhy: (review && review.freshWhy) || '',
         reason: (review && review.reason) || '',
         fallback: fallback,
         action: dec.action,
@@ -2187,7 +2240,7 @@
       botLog('  🧠 笔记结论：' + reviewText, 'info');
       botLog('  🧭 本篇怎么做：' + dec.text + (dec.reason ? '（' + dec.reason + '）' : ''), 'info');
 
-      /* ── 评笔记：抢首评 / 评一句 / 大V借势（同一入口，按结论只发一次）── */
+      /* ── 评笔记：抢第一条 / 评一句 / 大V借势（同一入口，按结论只发一次）── */
       if (dec.action === 'grab' || dec.action === 'comment') {
         if (pbEff) botLog('  ' + pbEff.icon + ' 跑法「' + pbEff.name + '」：' + pbEff.tip, 'info');
         var ncRes = await self._postNoteComment(noteTitle, noteId, pbEff, {

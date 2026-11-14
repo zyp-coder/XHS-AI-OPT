@@ -428,7 +428,7 @@ label.sp-img-add:hover { border-color: var(--c-brand); color: var(--c-brand-text
 }
 .theme-pv-in:focus { border-color: var(--c-brand); box-shadow: 0 0 0 3px var(--c-brand-a15); }
 
-/* ── 🛡 账号安全（挡位卡 / 额度墙 / 静默单休 / 体检卡；镜像 demo ?v=63）── */
+/* ── 🛡 账号安全（挡位卡 / 额度墙 / 静默期 / 体检卡；镜像 demo ?v=63）── */
 .gd-wrap { max-width: 880px; }
 .gd-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .gd-card { border: 1.5px solid var(--c-line); border-radius: var(--r-md); padding: 12px 13px; cursor: pointer; background: var(--c-surface); transition: border-color .15s, box-shadow .15s; }
@@ -455,9 +455,6 @@ label.sp-img-add:hover { border-color: var(--c-brand); color: var(--c-brand-text
 .gd-tl .seg-on { background: linear-gradient(90deg, #dff2e7, #cdeadb); }
 .gd-tlx { position: relative; height: 16px; font-size: 10.5px; color: var(--c-ink-3); margin-top: 4px; }
 .gd-tlx span { position: absolute; top: 0; white-space: nowrap; }
-.gd-days { display: flex; gap: 6px; flex-wrap: wrap; }
-.gd-day { border: 1px solid var(--c-line); border-radius: var(--r-sm); padding: 4px 10px; font-size: var(--fs-sm); cursor: pointer; background: var(--c-surface); color: var(--c-ink-2); font-family: var(--font-ui); }
-.gd-day.rest { background: var(--c-brand); color: var(--c-brand-on); border-color: var(--c-brand); font-weight: 700; }
 .gd-rec { border-top: 1px dashed var(--c-line); padding: 9px 0 7px; }
 .gd-rec:first-child { border-top: 0; padding-top: 2px; }
 .gd-rec .rt { font-size: var(--fs-sm); font-weight: 700; color: var(--c-ink); }

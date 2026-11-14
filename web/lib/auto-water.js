@@ -455,25 +455,99 @@ const AutoWater = {
           ? (String(pass.term).startsWith('http') ? String(pass.term) : 'https://www.xiaohongshu.com' + String(pass.term))
           : DRAIN_SEARCH_URL(pass.term);
         console.log('[一键灌水] [诊断] 导航URL:', searchUrl, '| 当前tab:', tab.url);
-        try {
-          await chrome.tabs.update(tab.id, { url: searchUrl });
-          await this._waitForTabLoad(tab.id, 15000);
-        } catch (navErr) {
-          // 标签页被关闭等导航异常：跳过本搜（外层 finally 保证状态收尾）
-          console.error('[一键灌水] 导航到搜索页失败，跳过本搜:', navErr.message);
-          continue;
+        /* 2026-11-05 换词校验：
+           · 页面已经停在这一词上就不再重载（整页刷新会把页面脚本冲掉，也是在同一个词上白等）
+           · 换词后一律核对页面 URL 里的词真是本行这个词；不对就跳过这一行，绝不拿上一页的旧列表往下跑 */
+        const wantKw = isProfile ? '' : String(pass.term || '').trim();
+        let alreadyThere = false;
+        if (wantKw) {
+          try {
+            const st0 = await this._send(tab.id, { action: 'getSearchState' }, 4000);
+            alreadyThere = !!(st0 && st0.searching && String(st0.keyword || '') === wantKw);
+          } catch (_) {}
+        }
+        if (alreadyThere) {
+          console.log('[一键灌水] 页面已经停在「' + wantKw + '」上，这次不重载');
+        } else {
+          try {
+            await chrome.tabs.update(tab.id, { url: searchUrl });
+            await this._waitForTabLoad(tab.id, 15000);
+          } catch (navErr) {
+            // 标签页被关闭等导航异常：跳过本搜（外层 finally 保证状态收尾）
+            console.error('[一键灌水] 导航到搜索页失败，跳过本搜:', navErr.message);
+            continue;
+          }
+        }
+        /* 导航是一次真刷新，页面里那份 content.js 也跟着没了：先探活、补装，再核对词 */
+        if (!(await this._tabAlive(tab.id))) {
+          try {
+            await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
+            await this._sleep(800);
+          } catch (ie) {
+            console.warn('[一键灌水] 补装页面脚本失败:', (ie && ie.message) || ie);
+          }
+        }
+        if (wantKw) {
+          let landed = false;
+          const kwUntil = Date.now() + 20000;
+          while (Date.now() < kwUntil) {
+            try {
+              const st1 = await this._send(tab.id, { action: 'getSearchState' }, 4000);
+              if (st1 && st1.searching && String(st1.keyword || '') === wantKw) { landed = true; break; }
+            } catch (_) {}
+            await this._sleep(700);
+          }
+          if (!landed) {
+            const bad = '🔴 换词没成功：「' + wantKw + '」这一行跳过（页面还停在别的词上，不拿旧列表充数）';
+            console.warn('[一键灌水] ' + bad);
+            this._pubLog(bad);
+            continue;
+          }
         }
 
-        // ★ 按本搜的排序筛一遍搜索页，失败只降级不阻塞
+        // ★ 按本搜的排序筛一遍；点不上就标红并跳过这一行（不假装成功）
         //   主页没有排序筛选这回事，跳过（主页本来就按时间倒序）
         const sortKey = isProfile ? '' : (pass.sort || '');
         if (sortKey) {
-          try {
-            await this._send(tab.id, { action: 'applySearchFilter', sortKey }, 8000);
-            await this._sleep(900);
-          } catch (fe) {
-            console.warn('[一键灌水] 应用搜索排序失败(忽略): sort=' + sortKey, fe && fe.message || fe);
+          const sortName = drainPassLabel(pass) || sortKey;
+          let sr = null;
+          try { sr = await this._send(tab.id, { action: 'applySearchFilter', sortKey }, 12000); }
+          catch (fe) { sr = { ok: false, reason: (fe && fe.message) || String(fe) }; }
+          if (!sr || !sr.ok) {
+            await this._sleep(1200);
+            /* 点了排序要是整页重载了，页面脚本会跟着没：补装再试一次，别把这一行白判成「点不上」 */
+            if (!(await this._tabAlive(tab.id))) {
+              try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] }); } catch (_) {}
+              await this._sleep(800);
+            }
+            try { sr = await this._send(tab.id, { action: 'applySearchFilter', sortKey }, 12000); }
+            catch (fe2) { sr = { ok: false, reason: (fe2 && fe2.message) || String(fe2) }; }
           }
+          if (!sr || !sr.ok) {
+            const bad = '🔴 「' + wantKw + '」× ' + sortName + '：排序没点上（' + ((sr && sr.reason) || '页面没回话') + '），这一行跳过';
+            console.warn('[一键灌水] ' + bad);
+            this._pubLog(bad);
+            continue;
+          }
+          if (sr.changed) {
+            this._pubLog('🔎 「' + wantKw + '」× ' + sortName + '：排序已点上，列表换了一批');
+          } else {
+            this._pubLog('⚠️ 「' + wantKw + '」× ' + sortName + '：排序点上了，但列表没变——照这一页往下跑');
+          }
+          await this._sleep(900);
+        }
+
+        /* 点完排序再核一次词：点歪把页面带走的话，这一行宁可不读 */
+        if (wantKw) {
+          try {
+            const st2 = await this._send(tab.id, { action: 'getSearchState' }, 4000);
+            if (!(st2 && st2.searching && String(st2.keyword || '') === wantKw)) {
+              const bad = '🔴 「' + wantKw + '」：点完排序页面跑偏了，这一行跳过';
+              console.warn('[一键灌水] ' + bad);
+              this._pubLog(bad);
+              continue;
+            }
+          } catch (_) {}
         }
 
         // ★ 记「这个词 × 这个类型刚跑过」：词池里设成「隔几小时跑」的据此算下次到点时间
@@ -681,6 +755,17 @@ const AutoWater = {
       await this._sleep(500);
     }
     return false;
+  },
+
+  /* 写公网运行日志（2026-11-05）：执行器后台里走外壳给的口子，网页端走页面上的钩子。
+     写不出去不拦活——日志只是给人看的。 */
+  _pubLog(msg) {
+    try {
+      if (typeof self !== 'undefined' && typeof self.__xhsBotReport === 'function') return self.__xhsBotReport(String(msg));
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && typeof window.__xhsBotLog === 'function') return window.__xhsBotLog(String(msg), 'warn');
+    } catch (_) {}
   },
 
   _log(state, msg) {

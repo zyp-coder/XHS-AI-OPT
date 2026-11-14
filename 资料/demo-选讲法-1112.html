@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>方案示意 · 写正文前选讲法 / 改稿时调称呼</title>
+<style>
+  :root{
+    --ink:#20242b; --ink2:#555c66; --ink3:#8a929e; --line:#e6e8ec; --bg:#f6f7f9;
+    --brand:#2f8f86; --brand-soft:#eef7f5; --red:#c0453f; --surface:#fff;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;padding:26px 20px 60px;background:var(--bg);color:var(--ink);
+       font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;}
+  .wrap{max-width:960px;margin:0 auto;}
+  h1{font-size:21px;margin:0 0 6px;}
+  .sub{font-size:13px;color:var(--ink3);line-height:1.9;margin:0 0 22px;}
+  .box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px 18px;margin:0 0 22px;}
+  .h{font-size:14px;font-weight:700;margin:0 0 4px;}
+  .h span{font-weight:400;color:var(--ink3);font-size:12px;margin-left:8px;}
+  .tip{font-size:12px;color:var(--ink3);line-height:1.85;margin:0 0 14px;}
+
+  /* ① 选讲法 */
+  .modal{border:1px solid var(--line);border-radius:12px;padding:16px 16px 12px;background:#fff;box-shadow:0 10px 30px rgba(20,30,40,.06);}
+  .modal .mt{font-size:15px;font-weight:700;}
+  .modal .ms{font-size:12px;color:var(--ink3);margin:4px 0 12px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+  .opt{border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer;background:#fff;transition:.12s;}
+  .opt:hover{border-color:#bcd9d4;background:#fbfefd;}
+  .opt.on{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 1px var(--brand) inset;}
+  .opt b{display:block;font-size:12.5px;}
+  .opt i{display:block;font-style:normal;font-size:11px;color:var(--ink3);line-height:1.6;margin-top:3px;}
+  .opt.auto{border-style:dashed;}
+  .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;align-items:center;}
+  .picked{font-size:11.5px;color:var(--ink3);margin-right:auto;}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 13px;font-size:12.5px;cursor:pointer;color:var(--ink2);}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700;}
+  .toast{margin-top:10px;font-size:12px;color:var(--brand);min-height:18px;}
+
+  /* ② 改稿 */
+  .card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px;}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 9px;}
+  .row:last-child{margin-bottom:0;}
+  .lb{font-size:12px;font-weight:700;color:var(--ink2);flex:none;width:56px;}
+  .inp{flex:1;min-width:180px;border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:13.5px;font-weight:700;font-family:inherit;}
+  select.inp{font-weight:400;}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;color:var(--ink2);}
+  .chip.on{border-color:var(--brand);background:var(--brand-soft);color:#1f6c65;font-weight:700;}
+  .body{margin-top:11px;border-top:1px dashed var(--line);padding-top:11px;font-size:13px;line-height:2;color:var(--ink2);}
+  .body p{margin:0 0 6px;}
+  .body p:last-child{margin:0;}
+  .note{font-size:11.5px;color:var(--ink3);margin:9px 0 0;line-height:1.8;}
+  .k{background:#fff5cc;border-radius:3px;padding:0 2px;}
+  .warn{display:inline-block;font-size:11px;color:var(--red);background:#fdf1f0;border:1px solid #f3d6d4;border-radius:6px;padding:1px 7px;margin-left:6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>两处改动 · 点一点看效果</h1>
+  <p class="sub">这是方案示意（不是成品界面）：左右两个区块都能点。你点头之后，我按这个改真界面。</p>
+
+  <!-- ① -->
+  <div class="box">
+    <p class="h">① 勾完素材、点写正文时，先弹这一下<span>不选＝自动轮换（现在就是这个行为）</span></p>
+    <p class="tip">以前这里直接开写，你插不上手；改完是先让你点一个，点完再写。改稿屏那个「写法」下拉照样留着。</p>
+
+    <div class="modal">
+      <div class="mt">这篇用哪种讲法？</div>
+      <div class="ms">同一批画面，换个讲法就是另一条稿。拿不准就点「自动轮换」。</div>
+      <div class="grid" id="opts">
+        <div class="opt auto on" data-k="auto"><b>♻️ 自动轮换</b><i>每次换一种，避开最近 3 篇用过的（推荐）</i></div>
+        <div class="opt" data-k="report"><b>课后汇报</b><i>今天练了什么 → 孩子状态 → 一个孩子的变化 → 卖点</i></div>
+        <div class="opt" data-k="single"><b>单动作拆解</b><i>卡在哪 → 怎么带 → 今天做到什么</i></div>
+        <div class="opt" data-k="qa"><b>家长问答</b><i>先抛一个家长常问的，用今天的画面回答</i></div>
+        <div class="opt" data-k="diary"><b>现场日记</b><i>按时间顺序记，现场感最足</i></div>
+        <div class="opt" data-k="contrast"><b>前后对比</b><i>只讲同一段画面里的前后变化</i></div>
+        <div class="opt" data-k="quote"><b>家长口吻转述</b><i>引一句家长原话 → 我接住 → 落到今天的孩子</i></div>
+        <div class="opt" data-k="checklist"><b>报班前三条提醒</b><i>不讲今天，讲选课前先看三件事</i></div>
+        <div class="opt" data-k="reverse"><b>结果倒叙</b><i>先甩今天谁做到了什么，再回头讲怎么带上来</i></div>
+        <div class="opt" data-k="roll"><b>挨个孩子一句</b><i>一人一句小细节，穿插我的旁白</i></div>
+        <div class="opt" data-k="myth"><b>常见误区纠错</b><i>很多家长以为……其实……，用画面证明</i></div>
+        <div class="opt" data-k="detail"><b>两三个画面两个细节</b><i>不铺全班，只挑两三段说细节</i></div>
+      </div>
+      <div class="foot">
+        <span class="picked" id="picked">选的是：♻️ 自动轮换</span>
+        <button class="btn">取消</button>
+        <button class="btn primary" id="go">就按这个写</button>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <!-- ② -->
+  <div class="box">
+    <p class="h">② 改稿屏多一行「孩子称呼」<span>换小名 / 不起名，点完只改称呼那几句</span></p>
+    <p class="tip">现在起不起小名只在「设置 → 写稿禁忌」里一个总开关，改稿屏动不了。加这一行以后，单篇就能调，不用回设置。</p>
+
+    <div class="card">
+      <div class="row">
+        <span class="lb">标题</span>
+        <input class="inp" id="tTitle" value="先看动作，再上强度">
+      </div>
+      <div class="row">
+        <span class="lb">写法</span>
+        <select class="inp" id="tStyle">
+          <option value="auto">自动轮换（每篇换一种）</option>
+          <option value="report">课后汇报</option><option value="single">单动作拆解</option>
+          <option value="qa">家长问答</option><option value="diary">现场日记</option>
+          <option value="contrast">前后对比</option><option value="quote" selected>家长口吻转述</option>
+          <option value="checklist">报班前三条提醒</option><option value="reverse">结果倒叙</option>
+          <option value="roll">挨个孩子一句</option><option value="myth">常见误区纠错</option>
+          <option value="detail">两三个画面两个细节</option>
+        </select>
+      </div>
+      <div class="row">
+        <span class="lb">孩子称呼</span>
+        <button class="chip on" data-nk="果果">用「果果」</button>
+        <button class="chip" data-nk="换">↻ 换一个小名</button>
+        <button class="chip" data-nk="none">不起名，写“有个孩子”</button>
+      </div>
+      <div class="body" id="tBody">
+        <p>有位妈妈在门口跟我说，孩子在家连平衡木都不敢上，你们是怎么教的。</p>
+        <p>我带体能八年，先看的不是敢不敢，是站上去那一下脚底稳不稳。</p>
+        <p>今天<span class="k" id="nkInText">果果</span>走到一半停下来，我在旁边扶着，她自己挪了两步才从边上走开。</p>
+        <p>咱们一节课就盯一个点，孩子做得到，您在窗外也看得见，人不多，每个孩子我都当场看。</p>
+      </div>
+      <p class="note">点「换一个小名」会从常用小名里挑一个换上去；点「不起名」就把这一句改成“有个孩子”，别的句子一个字不动。</p>
+      <div class="toast" id="toast2"></div>
+    </div>
+  </div>
+
+  <p class="note">另外：稿子里该起小名的时候现在没起，我会把这条规则写死——只要写到某个具体孩子，就必须给小名；讲法本身不涉及某个孩子的（比如报班提醒、误区纠错），不硬塞。</p>
+</div>
+
+<script>
+  var picked = 'auto';
+  var names = ['果果','豆豆','小宇','一一','乐乐','米粒'];
+  document.querySelectorAll('#opts .opt').forEach(function (el) {
+    el.addEventListener('click', function () {
+      document.querySelectorAll('#opts .opt').forEach(function (x) { x.classList.remove('on'); });
+      el.classList.add('on');
+      picked = el.getAttribute('data-k');
+      var title = el.querySelector('b').textContent;
+      document.getElementById('picked').textContent = '选的是：' + title;
+      if (picked !== 'auto') {
+        var sel = document.getElementById('tStyle');
+        sel.value = picked;
+        document.getElementById('toast2').textContent = '下面改稿屏的「写法」会跟着变成「' + title + '」——写完还能再换。';
+      }
+    });
+  });
+  document.getElementById('go').addEventListener('click', function () {
+    var t = document.querySelector('#opts .opt.on b').textContent;
+    document.getElementById('toast').textContent = '会按「' + t + '」开写；写完停在改稿屏，不满意点「↻ 换一版」。';
+  });
+
+  var curName = '果果';
+  document.querySelectorAll('.chip[data-nk]').forEach(function (c) {
+    c.addEventListener('click', function () {
+      var k = c.getAttribute('data-nk');
+      if (k === '换') {
+        var pool = names.filter(function (n) { return n !== curName; });
+        curName = pool[Math.floor(Math.random() * pool.length)];
+      } else if (k === 'none') {
+        curName = '有个孩子';
+      } else {
+        curName = k;
+      }
+      document.getElementById('nkInText').textContent = curName;
+      document.querySelectorAll('.chip[data-nk]').forEach(function (x) { x.classList.remove('on'); });
+      c.classList.add('on');
+      if (k === '果果') c.textContent = '用「果果」';
+      document.getElementById('toast2').textContent = curName === '有个孩子'
+        ? '这一句改成“有个孩子”，别的句子一个字不动。'
+        : '这三句里的称呼换成「' + curName + '」，别的句子一个字不动。';
+    });
+  });
+</script>
+</body>
+</html>

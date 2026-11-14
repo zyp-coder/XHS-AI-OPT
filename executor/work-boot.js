@@ -25,6 +25,19 @@
   const plug = q.get('plug') === '1';
   /* 🎯 这次跑多少条评论（网页队列页填的，0=不限）：跑到数就收工，下次再填 */
   const quota = Math.max(0, Number(q.get('quota')) || 0);
+  /* 🧠 单脑分段（2026-11-06）：1＝只跑队列里一行；daily＝只刷一轮首页；空＝整条队列 */
+  const segQ = String(q.get('seg') || '');
+  const seg = (segQ === 'daily') ? 'daily' : (segQ === '1' ? 1 : 0);
+
+  /* 极简进度页（?host=1）：这一页只给机器人用，旧产品界面一点不露。
+     work-min.js 自己等通行证验过再盖；这里只是提前把脚本拉起来，别等人看见旧界面。 */
+  if (q.get('host') === '1') {
+    try {
+      const s = document.createElement('script');
+      s.src = chrome.runtime.getURL('work-min.js');
+      (document.head || document.documentElement).appendChild(s);
+    } catch (_) {}
+  }
 
   let port = null;
   let finished = false;
@@ -260,7 +273,7 @@
     post({ ev: 'ready', seq });
     setCover({ state: 'running', step: '工作台就绪，开始干活…' });
 
-    /* 账号安全闸：静默期 / 单休 / 起床前 / 发布占线 —— 挡下就当场记「没跑成」并说清原因，
+    /* 账号安全闸：静默期 / 起床前 / 发布占线 —— 挡下就当场记「没跑成」并说清原因，
        绝不当成跑完了报 0 条（10-26 老板定）。手点的单带「手点这一轮」放行票，静默期这趟照跑。 */
     try {
       if (typeof AccountGuard !== 'undefined') {
@@ -309,7 +322,7 @@
     }
 
     try {
-      botPromise = window.AutoBot.start(scope, pace, { skipPlats, plug, quota });
+      botPromise = window.AutoBot.start(scope, pace, { skipPlats, plug, quota, seg });
       /* 开跑前网页上已经按了暂停：机器人一就位就停在检查点（别等它跑完一轮） */
       (async () => {
         try {
@@ -330,7 +343,12 @@
       const st = (window.AutoBot && window.AutoBot._stats) || {};
       finish({
         ev: 'done', ok: true, seq, logTail: readLog(),
-        stats: { comments: Number(st.comments) || 0, found: Number(st.found) || 0, notes: (st.notes || []).length, leads: Number(st.leads) || 0, daily: st.daily || null },
+        stats: {
+          comments: Number(st.comments) || 0, found: Number(st.found) || 0, notes: (st.notes || []).length, leads: Number(st.leads) || 0,
+          daily: st.daily || null,
+          /* 🧠 分段回执：哪一行、点开/评论了哪几篇、没跑成的原因 */
+          segRow: st.segRow || null, noteList: st.notes || [], note: String(st.note || ''),
+        },
       });
     } catch (e) {
       finish({ ev: 'done', ok: false, seq, error: (e && e.message) || String(e), logTail: readLog() });

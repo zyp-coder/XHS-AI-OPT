@@ -10,31 +10,34 @@
  *   每周自动跑  ── 镜像 background.js 的 _queueAutoOn（enabled + 星期 + 时段；起==止＝全天）
  *   每天自动跑  ── 镜像 extension/lib/daily-browse.js 的 autorunOn（开关 + 时段；起==止＝全天）
  *
- * 硬规矩（与产品口径一致，别在这放松）：
- *   · 静默期（21:00–09:00，服务器本地钟）不派任何单——到点撞静默的发布行顺延，第二天再看；
+ * 硬规矩（2026-11-06 单脑搬家，别在这放松）：
+ *   · **什么时候能跑全在公网**（server/exec-guard.mjs）：静默期、起床延迟、
+ *     发笔记前后缓冲（每日动作额度 2026-11-09 已全删）。执行器那边只有计数器，不再回「我不干」；
+ *   · 获客改成**分段派单**：一段＝队列里的一行（词 × 玩法 × 平台），一段跑完随机歇 3~10 分钟再派下一段；
  *   · 熔断中不派（对账照做——早派出去的单回执得收）；
  *   · 档位不足 / 没挂线由 placeOrder 拦（这里只管"到没到点、该不该派"）；
- *   · 同一只账号同一时刻只推进一条单（有在飞的就先排队，回执到了再派下一条）；
- *   · 🛡 行为层的闸在执行器那侧照常生效——排期单撞上执行器本地墙（静默/单休/起床）
- *     会回执「顺延」，这里老老实实记「今天不再试」，不绕着墙硬发。
+ *   · 同一只账号同一时刻只推进一条单（有在飞的就先排队，回执到了再派下一条）。
  *
  * 账（挂账本根上，META 层）：store.exec_sched
  *   np[accId][`${lineKey}|${dateStr}`] = { state:'sent'|'retry'|'done'|'nofile'|'prep', attempts, at, cmdId, why }
- *   auto[accId] = { d:'YYYY-MM-DD', rounds:n, lastAt, cmdId }
+ *   guard[accId] = { d, wakeMin, wave, used{}, postUntil, segs, lastSegAt, lastSegDoneAt, segGapMs, dailyN, dailyAt }
  *   发布行试够了（3 次）或已成定论＝done（当天不再动）；retry＝等 5 分钟再来；nofile＝缺料（补齐即接着发）。
  */
 import { featuresFor } from './tier.mjs';
+import { createExecGuard } from './exec-guard.mjs';
 
 const TICK_MS = 60000;            // 每 60 秒看一次表
 const QUIET_FROM = 21, QUIET_TO = 9;   // 静默期（服务器本地钟）：21:00–09:00 不派单
 const NP_TRIES = 3;               // 发布行一天最多自动试几回（镜像内核 NP_PUB_BG_MAX_TRIES）
 const NP_RETRY_MIN = 5;           // 试败了隔几分钟再来（镜像 NP_PUB_BG_RETRY_MIN）
-const AUTO_GAP_MIN = 120;         // 队列自动跑：两趟之间至少隔 2 小时（逼近内核"驻留到下一项到点"）
-const AUTO_CAP = 6;               // 队列自动跑：一天最多几趟（帽）
+const SEG_GAP_LO_MIN = 3;         // 分段派单：一段跑完随机歇 3~10 分钟再派下一段（2026-11-09 老板定）
+const SEG_GAP_HI_MIN = 10;
 const STALE_MS = 6 * 3600000;     // 派出去 6 小时没回执 ＝ 当没派成（机器关了/崩了）
 const PRUNE_DAYS = 14;            // 排期账保留天数（镜像 np_pub_ran 的 14 天）
 
 const stamp = () => new Date().toISOString().replace('T', ' ').slice(11, 19);
+/* 两段之间的停留：每段抽一次 3~10 分钟，抽完记在 guard 账上（重启也不变） */
+const drawSegGap = () => Math.round((SEG_GAP_LO_MIN + Math.random() * (SEG_GAP_HI_MIN - SEG_GAP_LO_MIN)) * 60000);
 const pad2 = (n) => String(n).padStart(2, '0');
 const dateStr = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -138,11 +141,13 @@ function npPubPlatsFor(form, multiPlatform) {
 
 export function createExecSched(ctx) {
   const { store, persist, bookBagFor, placeOrder, report, online, sweepStale, platformPauseOf } = ctx;
+  const guard = createExecGuard({ store });
 
   function ensure() {
     store.exec_sched = store.exec_sched || {};
     store.exec_sched.np = store.exec_sched.np || {};
     store.exec_sched.auto = store.exec_sched.auto || {};
+    guard.ensure();
   }
 
   /* 这只账号有没有"在飞"的单（排队中/已送达没回执；超 6 小时当没派成，不算数） */
@@ -150,6 +155,37 @@ export function createExecSched(ctx) {
     return Object.values(store.exec_cmds || {}).find((c) =>
       c.accountId === accountId && (c.state === 'queued' || c.state === 'sent')
       && (now - (c.sentAt || c.createdAt || 0)) < STALE_MS) || null;
+  }
+
+  /* 下一条要发的笔记到点时刻（发布前 15 分钟要留空给发布） */
+  function nextNoteDue(bag, now) {
+    let min = 0;
+    for (const r of npRows(bag, new Date(now))) {
+      if (r.dueAt <= now) continue;
+      if (!min || r.dueAt < min) min = r.dueAt;
+    }
+    return min;
+  }
+
+  /* 执行器每段回执带着它那本计数（实际干了的数）：搬进公网这本账，单调不回退。
+     也认「这一轮是日常浏览」。返回 true＝账动过（要落盘）。 */
+  function syncGuard(acc, now) {
+    const g = guard.rec(acc.id, now);
+    const done = Object.values(store.exec_cmds || {})
+      .filter((c) => c.accountId === acc.id && c.kind === 'acquire' && c.doneAt && c.doneAt > (g.syncedAt || 0))
+      .sort((a, b) => a.doneAt - b.doneAt);
+    if (!done.length) return false;
+    let dirty = false;
+    for (const c of done) {
+      let d = null;
+      try { d = JSON.parse(String(c.detail || '')); } catch (_) { d = null; }
+      if (d && d.guard) { if (guard.syncUsed(acc.id, d.guard, now)) dirty = true; }
+      if (d && d.seg === 'daily') { guard.markDaily(acc.id, c.doneAt); dirty = true; }
+      /* 这一段真跑完了（回执到了）→ 下一次派单从完成时刻起再歇那段随机时间 */
+      guard.markSegDone(acc.id, c.doneAt);
+    }
+    g.syncedAt = done[done.length - 1].doneAt;
+    return true;
   }
 
   /* ── 回执对账（熔断/静默期也照做——早派出去的单回执得收）：把 sent 落成 done/retry ──
@@ -173,6 +209,11 @@ export function createExecSched(ctx) {
       let next;
       if (cmd.state === 'done') {
         next = { state: 'done', attempts: e.attempts, at: now, why: note || '已回执' };
+        /* 真发出去了 → 公网记一笔「发笔记」并起 15 分钟全停（发布后缓冲） */
+        if (cmd.kind === 'note_publish' && cmd.ok && !/备好停在发布按钮前/.test(note)) {
+          guard.notePublished(acc.id, now);
+          dirty = true;
+        }
       } else if (/备好停在发布按钮前/.test(note)) {
         next = { state: 'done', attempts: e.attempts, at: now, why: '备好停在发布按钮前（等人点）' };   // hold 档：交到手了，当天不再动
       } else if (/顺延|静默|单休|起床|账号安全|🛡/.test(note)) {
@@ -409,8 +450,11 @@ export function createExecSched(ctx) {
     return true;
   }
 
-  /* ── 队列自动跑（获客/日常浏览同一条路）：时段开着就按时派"起机器人跑一轮" ── */
-  async function jobAuto(acc, hand, bag, now, did) {
+  /* ── 分段派单：一段＝队列里的一行（词 × 玩法 × 平台）──
+     一段**跑完**随机歇 3~10 分钟再派下一段；今天排到的格子跑完一圈接着下一圈。
+     日常浏览在队列里就是普通一行（两轮 2 小时、一天 6 轮由客户端按队列派生），这里不再单独特判。
+     什么时候许派由 exec-guard 判（静默/起床/发布缓冲）；每日动作额度已删（2026-11-09 老板定）。 */
+  async function jobSeg(acc, hand, bag, now, did) {
     const qWin = qWinOn(bag.drain_scan_cfg && bag.drain_scan_cfg.queueAuto, now);
     const dbWin = dbWinOn(bag.daily_browse_config, now);
     if (!qWin && !dbWin) return false;
@@ -424,32 +468,27 @@ export function createExecSched(ctx) {
     /* 搜索链还没跑完：让它先走完这几类，别让后台队列把它撤掉 */
     const ch = (store.exec_chains || {})[acc.id];
     if (ch && (ch.status === 'waiting' || ch.status === 'running')) return false;
-    const rec = (store.exec_sched.auto[acc.id] = store.exec_sched.auto[acc.id] || {});
-    const today = dateStr(new Date(now));
-    if (rec.d !== today) { rec.d = today; rec.rounds = 0; rec.lastAt = 0; }
-    if ((rec.rounds || 0) >= AUTO_CAP) return false;                     // 帽到了
-    if (rec.lastAt && (now - rec.lastAt) < AUTO_GAP_MIN * 60000) return false;   // 两趟之间歇够
-    if (!online(hand)) return false;                                     // 机器没在线：下一钩再看
-    if (activeCmdOf(acc.id, now)) return false;                          // 有单在飞：等它跑完
 
-    const res = await placeOrder(acc, 'acquire', {
-      scope: 'all', pace: 'interval',
-      seq: 'sched-' + now.toString(36),
-    }, 'sched');
-    let dirty = true;
+    const g = guard.rec(acc.id, now);
+    /* 两项之间停多久：上一段跑完（回执）那一刻起算，随机 3~10 分钟；没抽过就按最短的算 */
+    const gapMs = (g.segGapMs > 0 ? g.segGapMs : SEG_GAP_LO_MIN * 60000);
+    const since = Math.max(g.lastSegDoneAt || 0, g.lastSegAt || 0);
+    if (since && (now - since) < gapMs) return false;
+    if (!online(hand)) return false;                                       // 机器没在线：下一钩再看
+    if (activeCmdOf(acc.id, now)) return false;                            // 有单在飞：等它跑完
+
+    const params = { seg: 1, scope: 'all', pace: 'once', seq: 'seg-' + now.toString(36) };
+    const res = await placeOrder(acc, 'acquire', params, 'sched');
     if (res && res.ok) {
-      rec.rounds = (rec.rounds || 0) + 1;
-      rec.lastAt = now;
-      rec.cmdId = res.cmdId;
-      report(acc.id, `⏰ 排期到点自动下单：获客队列自动跑一轮（${qWin ? '每周自动跑时段' : '日常浏览时段'}）已交给执行器`);
-      did.push(`[${acc.name}] ⏰ 队列自动跑派单（今天第 ${rec.rounds} 趟）`);
-    } else if (res && res.paused) {
-      /* 刚按下的暂停：这趟不派、不记趟数，恢复后下一钩接上 */
-    } else {
-      rec.lastAt = now;   // 派失败了也歇一歇，别每 60 秒撞一次
-      did.push(`[${acc.name}] 队列自动跑没派出去：${(res && res.error) || ''}`);
+      guard.markSeg(acc.id, now, drawSegGap());
+      report(acc.id, '⏰ 派一段：队列下一行（这一段跑完随机歇 3~10 分钟再派下一段）');
+      did.push(`[${acc.name}] ⏰ 派一段（今天第 ${g.segs} 段）`);
+      return true;
     }
-    return dirty;
+    if (res && res.paused) return false;   // 刚按下的暂停：这趟不派，恢复后下一钩接上
+    did.push(`[${acc.name}] 分段没派出去：${(res && res.error) || ''}`);
+    guard.markSeg(acc.id, now, drawSegGap());   // 派失败了也歇一阵，别每 60 秒撞一次
+    return true;
   }
 
   /* ── 看一次表 ── */
@@ -470,10 +509,15 @@ export function createExecSched(ctx) {
         if (!bag || typeof bag !== 'object') continue;
         try {
           if (reconcile(acc, now, did)) dirty = true;                    // 回执对账：熔断/静默也照做
+          if (syncGuard(acc, now)) dirty = true;                         // 执行器回传的实际动作数搬进公网这本账
           if (store.exec_killed) continue;                               // ⛔ 熔断中：不派新单
-          if (inQuiet(now)) {
-            /* 静默期不派新单；但搜索链要留下「停在静默期」这条原因给网页弹橙条 */
-            if (await jobChain(acc, h, now, did)) dirty = true;
+          /* 什么时候许开工：公网一个人说了算（静默/起床/发布前后缓冲） */
+          const wall = guard.wall(acc.id, now, { leadUntil: nextNoteDue(bag, now) });
+          if (wall) {
+            /* 被静默挡住时，搜索链要留下「停在这儿」这条原因给网页弹橙条 */
+            if (wall.code === 'quiet') {
+              if (await jobChain(acc, h, now, did)) dirty = true;
+            }
             continue;
           }
           if (activeCmdOf(acc.id, now)) continue;                        // 有单在飞：这钩先让路
@@ -481,7 +525,7 @@ export function createExecSched(ctx) {
           if (npRes.dirty) dirty = true;
           if (npRes.placed) continue;
           if (await jobChain(acc, h, now, did)) dirty = true;            // 搜索链：到点派下一类
-          if (await jobAuto(acc, h, bag, now, did)) dirty = true;
+          if (await jobSeg(acc, h, bag, now, did)) dirty = true;         // 分段：一段一行
         } catch (e) {
           did.push(`[${acc.name}] 排期看表出错：${(e && e.message) || e}`);
         }
@@ -503,6 +547,12 @@ export function createExecSched(ctx) {
         const dt = rec && rec.d ? new Date(rec.d + 'T00:00:00').getTime() : 0;
         if (!dt || isNaN(dt) || dt < t3) { delete store.exec_sched.auto[accId]; dirty = true; }
       }
+      /* 行为层那本账：一个月没动的号清掉 */
+      for (const accId of Object.keys(store.exec_sched.guard || {})) {
+        const r = store.exec_sched.guard[accId];
+        const dt = r && r.d ? new Date(r.d + 'T00:00:00').getTime() : 0;
+        if (!dt || isNaN(dt) || dt < now - 30 * 864e5) { delete store.exec_sched.guard[accId]; dirty = true; }
+      }
       /* 跑完/停手的搜索链留 3 天给网页看结果，之后清掉 */
       if (typeof ctx.pruneChains === 'function' && ctx.pruneChains(now)) dirty = true;
     } finally { busy = false; }
@@ -521,9 +571,27 @@ export function createExecSched(ctx) {
     console.log('[sched] 排期到点自动下单已上岗：每 60 秒看一次表（发布队列到点 / 队列每周自动跑 / 日常浏览每天自动跑）');
   }
 
+  /* 网页要看的「为什么现在没动 / 今天实际干了多少」 */
+  function statusOf(accId, bag, nowMs) {
+    const now = nowMs || Date.now();
+    const b = bag || {};
+    return {
+      wall: guard.wall(accId, now, { leadUntil: nextNoteDue(b, now) }),
+      used: guard.rec(accId, now).used,     // 今天实际干了多少（只当账看，不再当上限）
+      wakeMin: guard.rec(accId, now).wakeMin,
+      segs: guard.rec(accId, now).segs || 0,
+      lastSegAt: guard.rec(accId, now).lastSegAt || 0,
+      dailyN: guard.rec(accId, now).dailyN || 0,
+      dailyAt: guard.rec(accId, now).dailyAt || 0,
+      postUntil: guard.rec(accId, now).postUntil || 0,
+      at: now,
+    };
+  }
+
   return {
     start,
     tick,
     tickNow: () => tick(),
+    statusOf,
   };
 }

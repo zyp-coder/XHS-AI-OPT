@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案例封面 · 同一组字 6 套样式（样例 11-13）</title>
+<style>
+  :root{
+    --ink:#1f2328; --ink2:#5b6470; --ink3:#8a929e;
+    --line:#e7e9ee; --brand:#ff5a3c; --brand-d:#c93c22; --tint:#fff1ec;
+    --bg:#f2f3f5;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);}
+  .wrap{max-width:1200px;margin:0 auto;padding:26px 20px 64px;}
+  h1{font-size:20px;margin:0 0 4px;}
+  .sub{font-size:12.5px;color:var(--ink2);line-height:1.85;margin:0 0 18px;}
+  .sub b{color:var(--ink);}
+
+  /* 源稿 */
+  .src{background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:14px 18px;margin-bottom:16px;}
+  .src .lab{font-size:11.5px;font-weight:700;color:var(--brand-d);letter-spacing:.5px;margin-bottom:6px;}
+  .src p{margin:0;font-size:13px;line-height:1.95;color:#3a4149;}
+  .src .from{font-size:11px;color:var(--ink3);margin-top:8px;}
+  .src .fixed{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12.5px;color:#3a4149;}
+  .src .fixed b{color:var(--brand-d);}
+
+  /* 工具条 */
+  .bar{display:flex;flex-wrap:wrap;gap:22px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 16px;margin-bottom:20px;}
+  .bar .grp{display:flex;align-items:center;gap:8px;}
+  .bar .lab{font-size:12px;font-weight:700;color:var(--ink2);}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:inherit;color:var(--ink2);}
+  .chip.on{border-color:var(--brand);background:var(--tint);color:var(--brand-d);font-weight:700;box-shadow:0 0 0 1px var(--brand);}
+
+  /* 封面网格 */
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 20px;}
+  @media (max-width:940px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  @media (max-width:580px){.grid{grid-template-columns:1fr;}}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px;transition:box-shadow .18s,transform .18s;}
+  .card:hover{box-shadow:0 14px 34px rgba(15,23,42,.12);transform:translateY(-2px);}
+  .frame{position:relative;overflow:hidden;border-radius:9px;cursor:zoom-in;container-type:inline-size;background:#0d0f12;}
+  .ratio-34 .frame{aspect-ratio:3/4;}
+  .ratio-916 .frame{aspect-ratio:9/16;max-width:76%;margin:0 auto;}
+  .ph{position:absolute;inset:0;background-size:cover;background-position:center;}
+
+  /* ① 底字压边（系统现在这张） */
+  .f-big .scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.30) 0%,rgba(0,0,0,.04) 34%,rgba(0,0,0,.10) 55%,rgba(0,0,0,.78) 100%);}
+  .f-big .tt{position:absolute;left:0;right:0;bottom:8cqw;padding:0 7cqw;}
+  .f-big .kick{display:block;font-size:2.9cqw;letter-spacing:.35cqw;color:#ffd98a;font-weight:700;margin-bottom:2.2cqw;}
+  .f-big h3{margin:0;color:#fff;font-size:9.4cqw;line-height:1.22;font-weight:900;letter-spacing:.05cqw;text-shadow:0 1.4cqw 4cqw rgba(0,0,0,.5);}
+  .f-big p{margin:2.4cqw 0 0;color:#fff;font-size:4.6cqw;font-weight:700;}
+  .f-big p::before{content:"";display:inline-block;width:7cqw;height:.7cqw;background:#ffd93d;vertical-align:middle;margin-right:2cqw;border-radius:2px;transform:translateY(-.5cqw);}
+
+  /* ② 顶部色标头 */
+  .f-tab .scrim{position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.66) 0%,rgba(0,0,0,.05) 42%,rgba(0,0,0,.18) 100%);}
+  .f-tab .head{position:absolute;left:0;right:0;top:0;background:#12161c;padding:4.8cqw 5.4cqw 4.4cqw;border-bottom:.75cqw solid #ffd93d;}
+  .f-tab .kick{font-size:2.7cqw;color:#ffd93d;font-weight:700;letter-spacing:.3cqw;}
+  .f-tab h3{margin:1.4cqw 0 0;color:#fff;font-size:7.6cqw;line-height:1.3;font-weight:900;}
+  .f-tab .subbar{position:absolute;left:5.4cqw;right:5.4cqw;bottom:6cqw;background:#fff;border-radius:1.4cqw;padding:2.7cqw 3.2cqw;display:flex;align-items:center;gap:2.2cqw;box-shadow:0 1cqw 3cqw rgba(0,0,0,.32);}
+  .f-tab .subbar i{width:1.6cqw;height:1.6cqw;background:var(--brand);border-radius:50%;flex:none;}
+  .f-tab .subbar p{margin:0;font-size:3.9cqw;font-weight:800;color:#1a1e24;line-height:1.4;}
+
+  /* ③ 上下分栏 · 色块区 */
+  .f-split .ph{inset:0 0 40% 0;}
+  .f-split .block{position:absolute;left:0;right:0;bottom:0;height:40%;background:var(--brand);padding:4.4cqw 5.6cqw;display:flex;flex-direction:column;justify-content:center;border-top:.8cqw solid #14181f;}
+  .f-split .kick{font-size:2.7cqw;letter-spacing:.4cqw;color:#fff;opacity:.85;font-weight:800;}
+  .f-split h3{margin:1.2cqw 0 0;color:#fff;font-size:8.6cqw;line-height:1.22;font-weight:900;}
+  .f-split p{margin:1.8cqw 0 0;color:#ffe4dc;font-size:4cqw;font-weight:700;}
+  .f-split .tagline{position:absolute;left:0;right:0;top:0;height:60%;pointer-events:none;background:linear-gradient(0deg,rgba(255,90,60,.30) 0%,rgba(0,0,0,0) 18%);}
+
+  /* ④ 拼图多格 */
+  .f-collage{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.22fr 1fr;gap:1.2cqw;background:#fff;padding:1.2cqw;}
+  .f-collage .cell{position:relative;overflow:hidden;border-radius:.7cqw;background-size:cover;background-position:center;}
+  .f-collage .c1{grid-column:1/3;}
+  .f-collage .c2{background:#14181f;padding:3.8cqw 3.4cqw;display:flex;flex-direction:column;justify-content:center;}
+  .f-collage .c2 .kick{font-size:2.5cqw;color:#ffd93d;font-weight:800;letter-spacing:.25cqw;margin-bottom:1.4cqw;}
+  .f-collage .c2 h3{margin:0;color:#fff;font-size:5.4cqw;line-height:1.32;font-weight:900;}
+  .f-collage .c3 .cap{position:absolute;left:0;right:0;bottom:0;margin:0;background:rgba(0,0,0,.62);color:#fff;font-size:3.3cqw;font-weight:700;line-height:1.4;padding:2.2cqw 2.6cqw;}
+  .f-collage .tag2{position:absolute;right:3.4cqw;top:3.4cqw;background:var(--brand);color:#fff;font-size:2.7cqw;font-weight:700;padding:1cqw 2.2cqw;border-radius:999px;}
+
+  /* ⑤ 白底大字报 · 荧光划重点 */
+  .f-paper .top{position:absolute;left:0;right:0;top:0;height:53%;background:#fff;padding:5.6cqw 6cqw 5.4cqw;display:flex;flex-direction:column;justify-content:flex-end;}
+  .f-paper .kick{font-size:2.6cqw;letter-spacing:.3cqw;color:#98a0aa;font-weight:800;margin-bottom:2.2cqw;}
+  .f-paper h3{margin:0;color:#11151b;font-size:9.2cqw;line-height:1.22;font-weight:900;letter-spacing:-.05cqw;}
+  .f-paper h3 em{font-style:normal;background:linear-gradient(180deg,transparent 60%,#ffe14d 60%);padding:0 .3cqw;}
+  .f-paper .sub{margin:2.8cqw 0 0;font-size:3.9cqw;color:#4a525c;font-weight:700;}
+  .f-paper .sub::before{content:"";display:inline-block;width:1.3cqw;height:1.3cqw;background:var(--brand);border-radius:50%;margin-right:1.6cqw;vertical-align:.15cqw;}
+  .f-paper .ph{inset:53% 0 0 0;}
+  .f-paper .no{position:absolute;right:5.4cqw;top:5.4cqw;font-size:2.9cqw;font-weight:900;color:var(--brand);letter-spacing:.2cqw;font-family:Georgia,serif;}
+
+  /* ⑥ 圈注贴纸 · 手写箭头 */
+  .f-anno .scrim{position:absolute;inset:0;background:linear-gradient(200deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 38%),linear-gradient(0deg,rgba(0,0,0,.76) 0%,rgba(0,0,0,0) 52%);}
+  .f-anno .circle{position:absolute;left:30%;top:31%;width:40%;height:27%;border:.85cqw solid #ffd93d;border-radius:50%;transform:rotate(-7deg);box-shadow:0 0 0 .3cqw rgba(0,0,0,.12);}
+  .f-anno .note{position:absolute;right:4.6%;top:9%;background:#fff;color:#14181b;padding:2.2cqw 2.8cqw;border-radius:1.4cqw;font-family:"STKaiti","KaiTi","Microsoft YaHei",serif;font-size:3.5cqw;font-weight:700;line-height:1.45;transform:rotate(3.5deg);box-shadow:0 1.4cqw 3.4cqw rgba(0,0,0,.38);}
+  .f-anno .arrow{position:absolute;left:58%;top:19%;width:27cqw;height:.8cqw;background:repeating-linear-gradient(90deg,#ffd93d 0 3cqw,transparent 3cqw 5cqw);transform:rotate(74deg);transform-origin:left center;border-radius:2px;}
+  .f-anno .arrow::after{content:"";position:absolute;right:-1.2cqw;top:50%;transform:translateY(-50%);border-left:2.6cqw solid #ffd93d;border-top:1.5cqw solid transparent;border-bottom:1.5cqw solid transparent;}
+  .f-anno .tt{position:absolute;left:5.4cqw;right:5.4cqw;bottom:6.4cqw;}
+  .f-anno h3{margin:0;color:#fff;font-size:7.8cqw;line-height:1.24;font-weight:900;text-shadow:0 1.2cqw 3cqw rgba(0,0,0,.45);}
+  .f-anno h3 .hl{background:#ffd93d;color:#14181b;padding:0 1.2cqw;box-decoration-break:clone;}
+  .f-anno p{margin:2.2cqw 0 0;color:#ffe9b8;font-size:4.1cqw;font-weight:700;}
+
+  .meta{padding:10px 4px 0;}
+  .meta b{display:block;font-size:12.8px;margin-bottom:2px;}
+  .meta .now{display:inline-block;font-size:10px;font-weight:700;color:var(--brand-d);background:var(--tint);border-radius:4px;padding:1px 5px;margin-left:5px;vertical-align:1px;}
+  .meta span{display:block;font-size:11.5px;color:var(--ink2);line-height:1.65;}
+  .meta .cnt{color:var(--ink3);font-size:10.5px;margin-top:4px;}
+
+  /* 放大看 */
+  .modal{position:fixed;inset:0;background:rgba(12,15,20,.8);display:none;align-items:center;justify-content:center;padding:22px;z-index:50;overflow:auto;}
+  .modal.on{display:flex;}
+  .modal .big{width:min(86vw,430px);}
+  .modal .big .frame{border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.5);}
+  .modal .info{margin-top:12px;color:#fff;font-size:12.5px;line-height:1.8;text-align:center;}
+  .modal .info b{font-size:14px;}
+  .modal .close{position:absolute;right:22px;top:16px;background:rgba(255,255,255,.14);border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:18px;cursor:pointer;}
+
+  .foot{margin-top:26px;font-size:11.5px;color:var(--ink3);line-height:1.95;border-top:1px dashed var(--line);padding-top:14px;}
+  .foot b{color:var(--ink2);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>案例封面 · 同一组字，6 套样式</h1>
+  <p class="sub">字一个字没换，只换<b>封面怎么排</b>：位置、色块、拼图、圈注、荧光笔。你看哪几套像你刷小红书时会停下来的那种。字都卡在线上：<b>主标题 ≤14 字、副标题 ≤18 字</b>，超了系统会截断。</p>
+
+  <div class="src">
+    <div class="lab">这篇的正文（封面字从这一段里长出来）</div>
+    <p>大家好，我是老周，在光谷带儿童体能八年了，这就是我们的场馆。今天这节课练平衡木、跨栏和跳软箱。小宇一上平衡台就往下看，走两步就回头找我，我先让他扶着，第三趟他自己走了两步；软箱那边果果蹲着看了半天，我蹲下来指了个落点，她自己蹦了上去。附近的朋友来看看，体能馆在光谷。</p>
+    <div class="fixed">6 张封面用的都是这一组字 —— 主：<b>最后一步，我没伸手</b>（10 字）　副：<b>他自己站上了软箱</b>（9 字）</div>
+    <div class="from">来源：体适能演示号 · 材料包「干活的事 / 场馆现场 / 我本人」</div>
+  </div>
+
+  <div class="bar">
+    <div class="grp"><span class="lab">画幅</span>
+      <button class="chip on" data-ratio="34">3:4 · 发笔记封面</button>
+      <button class="chip" data-ratio="916">9:16 · 片头封面卡</button>
+    </div>
+    <div class="grp"><span class="lab">点封面可放大看</span></div>
+  </div>
+
+  <div class="grid ratio-34" id="grid"></div>
+
+  <div class="foot">
+    <b>六套各是什么路子：</b>① 现在是系统在用的那张（字压在下半张）；② 顶部黑色标题条，字在条里；③ 上下切开，下半整块橙色写字；④ 三格拼图，一格专写字；⑤ 上半白底大字＋荧光笔划重点；⑥ 真人图上画黄圈＋手写便签＋箭头。<br>
+    <b>下一版：</b>你圈 2～3 套（可以混着要），我就把它们做进「做封面 / 片头卡」，以后 AI 只负责填字，样式照这几套出，不用每篇手改。
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <button class="close" id="mclose">✕</button>
+  <div>
+    <div class="big" id="mframe"></div>
+    <div class="info" id="minfo"></div>
+  </div>
+</div>
+
+<script>
+const IMG = '../输出/体适能素材-1109/图片_图文备用/';
+const TXT = {
+  kick: '光谷 · 儿童体能 8 年',
+  kickShort: '光谷 · 儿童体能',
+  t1: '最后一步，',
+  t2: '我没伸手',
+  title: '最后一步，我没伸手',
+  sub: '他自己站上了软箱'
+};
+function u(f){ return 'url(\'' + IMG + encodeURIComponent(f) + '\')'; }
+
+const STYLES = [
+  {
+    key: 'big',
+    name: '① 字压下半张',
+    now: true,
+    why: '照片人物不变形，字压在最下面；最稳、最不容易出错，但现在这种用得太多。',
+    html: function(){
+      return '<div class="ph" style="background-image:' + u('干活的事_04_孩子跳软箱.jpg') + '"></div>' +
+        '<div class="scrim"></div>' +
+        '<div class="tt"><span class="kick">' + TXT.kick + '</span>' +
+        '<h3>' + TXT.title + '</h3><p>' + TXT.sub + '</p></div>';
+    }
+  },
+  {
+    key: 'tab',
+    name: '② 顶部黑标题条',
+    now: false,
+    why: '字关进顶部黑条里，照片整张干净露出来；像新闻/栏目头，一眼先读到字。',
+    html: function(){
+      return '<div class="ph" style="background-image:' + u('干活的事_01_扶单脚站.jpg') + '"></div>' +
+        '<div class="scrim"></div>' +
+        '<div class="head"><span class="kick">' + TXT.kick + '</span>' +
+        '<h3>' + TXT.title + '</h3></div>' +
+        '<div class="subbar"><i></i><p>' + TXT.sub + '</p></div>';
+    }
+  },
+  {
+    key: 'split',
+    name: '③ 上下切 · 色块区',
+    now: false,
+    why: '下半整块橙色只放字，上半只放照片；版式最“设计过”，字大得能隔屏读。',
+    html: function(){
+      return '<div class="ph" style="background-image:' + u('干活的事_02_蹲下讲动作.jpg') + '"></div>' +
+        '<div class="tagline"></div>' +
+        '<div class="block"><span class="kick">' + TXT.kickShort + '</span>' +
+        '<h3>' + TXT.t1 + '<br>' + TXT.t2 + '</h3>' +
+        '<p>' + TXT.sub + '</p></div>';
+    }
+  },
+  {
+    key: 'collage',
+    name: '④ 三格拼图',
+    now: false,
+    why: '一张大图＋一张小图＋一个纯字格；信息多、像相册，滑动时最跳。',
+    html: function(){
+      return '<div class="cell c1" style="background-image:' + u('干活的事_04_孩子跳软箱.jpg') + '"></div>' +
+        '<div class="cell c2"><span class="kick">现场 · 第 3 趟</span><h3>' + TXT.t1 + '<br>' + TXT.t2 + '</h3></div>' +
+        '<div class="cell c3" style="background-image:' + u('干活的事_02_蹲下讲动作.jpg') + '">' +
+        '<p class="cap">' + TXT.sub + '</p></div>' +
+        '<span class="tag2">' + TXT.kickShort + '</span>';
+    }
+  },
+  {
+    key: 'paper',
+    name: '⑤ 白底大字报',
+    now: false,
+    why: '上半纯白，只放超大黑字＋荧光笔划重点；下半照片。像干货帖，收藏率高。',
+    html: function(){
+      return '<div class="top"><span class="kick">' + TXT.kick + '</span>' +
+        '<h3>' + TXT.t1 + '<br>我<em>没伸手</em></h3>' +
+        '<p class="sub">' + TXT.sub + '</p></div>' +
+        '<div class="ph" style="background-image:' + u('干活的事_01_扶单脚站.jpg') + '"></div>' +
+        '<span class="no">NO.01</span>';
+    }
+  },
+  {
+    key: 'anno',
+    name: '⑥ 圈注＋手写贴纸',
+    now: false,
+    why: '图上直接画黄圈圈住孩子，手写便签＋箭头指着手；像教练自己发的，最不像广告。',
+    html: function(){
+      return '<div class="ph" style="background-image:' + u('干活的事_04_孩子跳软箱.jpg') + '"></div>' +
+        '<div class="scrim"></div>' +
+        '<span class="circle"></span>' +
+        '<span class="arrow"></span>' +
+        '<span class="note">手一直没收<br>就在旁边</span>' +
+        '<div class="tt"><h3>' + TXT.t1 + '<span class="hl">' + TXT.t2 + '</span></h3>' +
+        '<p>' + TXT.sub + '</p></div>';
+    }
+  }
+];
+
+let ratio = '34';
+/* 地址后加 #ratio=916 可直接看 9:16，方便截图对版 */
+(function(){
+  String(location.hash || '').replace(/^#/, '').split('&').forEach(function(kv){
+    const p = kv.split('=');
+    if (p[0] === 'ratio' && ['34','916'].includes(p[1])) ratio = p[1];
+  });
+})();
+
+const grid = document.getElementById('grid');
+function frameHTML(s){
+  return '<div class="frame f-' + s.key + '">' + s.html() + '</div>';
+}
+function render(){
+  grid.className = 'grid ratio-' + ratio;
+  grid.innerHTML = STYLES.map(function(s, i){
+    return '<article class="card" data-i="' + i + '">' + frameHTML(s) +
+      '<div class="meta"><b>' + s.name + (s.now ? '<span class="now">系统现在这张</span>' : '') + '</b>' +
+      '<span>' + s.why + '</span>' +
+      '<div class="cnt">主 ' + TXT.title.length + ' / 14 字 · 副 ' + TXT.sub.length + ' / 18 字</div></div></article>';
+  }).join('');
+}
+render();
+document.querySelectorAll('[data-ratio]').forEach(function(x){ x.classList.toggle('on', x.dataset.ratio === ratio); });
+
+document.querySelectorAll('[data-ratio]').forEach(function(b){
+  b.addEventListener('click', function(){
+    ratio = b.dataset.ratio;
+    document.querySelectorAll('[data-ratio]').forEach(function(x){ x.classList.toggle('on', x === b); });
+    render(); updateModal();
+  });
+});
+
+/* 放大看 */
+let cur = -1;
+const modal = document.getElementById('modal');
+const mframe = document.getElementById('mframe');
+const minfo = document.getElementById('minfo');
+grid.addEventListener('click', function(e){
+  const card = e.target.closest('.card');
+  if (!card) return;
+  cur = Number(card.dataset.i);
+  updateModal();
+  modal.classList.add('on');
+});
+function updateModal(){
+  if (cur < 0) return;
+  const s = STYLES[cur];
+  mframe.className = 'big ratio-' + ratio;
+  mframe.innerHTML = frameHTML(s);
+  minfo.innerHTML = '<b>' + s.name + '</b><br>' + s.why + '<br>主 ' + TXT.title.length + ' / 14 字 · 副 ' + TXT.sub.length + ' / 18 字';
+}
+document.getElementById('mclose').addEventListener('click', function(){ modal.classList.remove('on'); cur = -1; });
+modal.addEventListener('click', function(e){ if (e.target === modal) { modal.classList.remove('on'); cur = -1; } });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { modal.classList.remove('on'); cur = -1; } });
+</script>
+</body>
+</html>

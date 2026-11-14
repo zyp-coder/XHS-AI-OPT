@@ -522,7 +522,7 @@ function shapeTail(sell) {
 // line 里的 {p} 由后台替换成「产品名[XX]」；pct＝产品段占正文的百分比（喂提示词 + 配比条用它；没拖过条的线／写法就按它走）；
 // share 只用于显示
 const SELL_TALK = [
-  { key: 'none', name: '不提产品', share: '0', pct: 0, line: '正文不出现{p}，把经验和判断讲透，结尾轻轻引导看主页或私信，让感兴趣的人自己来问。' },
+  { key: 'none', name: '不提产品', share: '0', pct: 0, line: '正文不出现{p}，把经验和判断讲透，讲完就收住。' },
   { key: 'light', name: '轻带一句', share: '1 成', pct: 10, line: '{p}在正文里自然出现一次即可，不做推荐语气、不要硬广。' },
   { key: 'mid', name: '自然安利', share: '2~3 成', pct: 25, line: '用两三成篇幅自然带出{p}——讲它怎么解决上面说的问题，语气像真人分享，别写成广告词。' },
   { key: 'strong', name: '主打推荐', share: '5 成', pct: 50, line: '{p}是这篇的主角：讲清推荐理由和怎么用，卖货话术约占正文五成，其余部分仍是真实的经验与判断，别整篇喊口号。' },
@@ -757,8 +757,19 @@ const LEGACY_KINDS = {
   origin: 'history', history: 'history', craft: 'history',
   abstract: 'absurd', relate: 'mirror',
 };
+/* 「案例」这一档内容类型（2026-11-09）：日常只剩知识 + 案例，案例稿得有自己的类型——
+   不补的话会被兜底算成「知识·干货」。它不进 AI 排产的那五条线（TYPES 不动），
+   只给标签 / 张数 / 旧稿对上用；写法固定按「讲故事」讲。 */
+const CASE_TYPE = {
+  key: 'case', name: '案例', emoji: '🎬', role: '加信度', carrier: 'video', needs: [], arc: false,
+  what: '今天 / 最近给谁做的、在哪、现场什么样、遇到什么、怎么处理、结果如何——实拍素材剪成一条',
+  shape: { build: 10, core: 75, sell: 15 },
+  words: 'short',
+  beats: [], must: '', taboo: '', samples: { openers: [], titles: [] }, caseOnly: true,
+};
 const TYPE_BY_KEY = {};
 TYPES.forEach(t => { TYPE_BY_KEY[t.key] = t; });
+TYPE_BY_KEY[CASE_TYPE.key] = CASE_TYPE;
 const KIND_BY_KEY = {};
 KINDS.forEach(k => { KIND_BY_KEY[k.key] = k; });
 const STAGE_BY_KEY = {};
@@ -770,6 +781,7 @@ STAGES.forEach(s => { STAGE_BY_KEY[s.key] = s; });
 const _nameKey = (s) => String(s == null ? '' : s).replace(/[\s·・•\-—_\/｜|>→]/g, '');
 const TYPE_BY_NAME = {};
 TYPES.forEach(t => { TYPE_BY_NAME[_nameKey(t.name)] = t.key; });
+TYPE_BY_NAME[_nameKey(CASE_TYPE.name)] = CASE_TYPE.key;
 TYPE_BY_NAME['干货'] = 'howto';
 TYPE_BY_NAME['知识'] = 'howto';
 TYPE_BY_NAME['情绪共鸣'] = 'echo';
@@ -990,14 +1002,15 @@ const FORM_NAMES = { list: '分点 / 编号', oneLine: '一句一段' };
 function _forms(v) { return (Array.isArray(v) ? v : []).filter(k => FORM_NAMES[k]); }
 
 // 这一篇的类型块（喂成稿 / 改稿 / 挑稿提示词）。四十五改起它是"这篇怎么讲"的**唯一**主约束（调子已退市）：
-//   这条线 / 这种写法的节拍（顺序）＋ 形态 ＋ 要写出来的东西 ＋ 戒条 ＋ 类样本 ＋ 📐 篇幅配比 ＋ 🖋 字数。
+//   这条线 / 这种写法的节拍（顺序）＋ 形态 ＋ 要写出来的东西 ＋ 戒条 ＋ 类样本 ＋ 🖋 字数。
+//   配比/卖货话术已从正文提示词撤出（11-05 老板：生成正文不带引导目的）。
 //   形态仍归类型（四十改 A 立的口径）：要不要分点 / 编号 / 一条条列、按什么顺序走，全看这一块；
 //   原「调子 × 类型打架」那套 B 兜底（formClashOf）已随调子删除——现在没有第二方来挡形态。
 //   两类戒条的分界照旧（别混）：**形态类**（这条线要求 / 禁止分点、一句一段）跟着节拍走；
 //   **内容·态度类**（不许编年代人名、不许催促推销、不许两头讨好、不许煽情、不许拿没根的数据）＝无条件守住。
 // kindKey 有值时，写法自带的 beats/must/taboo/samples/shape/words 盖过所属线的（写法比线细）。
 // opts（都可省）：custom＝账号在任务配置改出来的那份默认（config.noteStyle，读 lines / kinds）；
-//   words＝这一篇的字数档 key；talk＝这一篇的 🎚 卖货话术比例 key；talkWins＝④ 本篇临时拨过话术（拨过就本篇说了算）。
+//   words＝这一篇的字数档 key。
 function describeTypeScript(typeKey, kindKey, opts) {
   const t = typeOf(typeKey);
   if (!t) return '';
@@ -1012,7 +1025,7 @@ function describeTypeScript(typeKey, kindKey, opts) {
   const head = '★ 这一篇是「' + t.name + (kk ? ' · ' + kk.name : '') + '」——' + (kk ? kk.form : t.what);
   if (!beats.length) return head;
   const lines = [head];
-  lines.push('· 第一优先级：正文**怎么讲**按这一类（这种写法）的节拍与形态来——与通用写法（钩子→共情→干货→软广→CTA 那类模板）冲突时，以这一块为准。');
+  lines.push('· 第一优先级：正文**怎么讲**按这一类（这种写法）的节拍与形态来——与别的通用写法冲突时，以这一块为准。');
   const need = _forms((kk && kk.needsForm) || t.needsForm);
   const ban = _forms((kk && kk.formBan) || t.formBan);
   if (need.length) lines.push('· 形态：这一类**要' + need.map(f => FORM_NAMES[f]).join('、') + '**（这就是它的魂，别压成一段流水）');
@@ -1021,26 +1034,7 @@ function describeTypeScript(typeKey, kindKey, opts) {
   beats.forEach((b, i) => lines.push('  ' + (i + 1) + '. ' + b));
   if (must) lines.push('· 这一类要写出来的东西（写不到位＝这一类白写）：' + must);
   if (taboo) lines.push('· 这一类的戒条（违反＝写错了这一类）：' + taboo);
-  const own = shapeOwn(t.key, pickKey, o.custom);
-  const talk = o.talk ? ((typeof o.talk === 'object') ? o.talk : sellTalkOf(o.talk)) : null;
-  const talkWins = !!(o.talkWins);
-  const sh = shapeOf(t.key, pickKey, o.custom, talk, { talkWins: talkWins });
   const w = wordsOf(o.words) || wordsOf(wordsBaseOf(t.key, pickKey, o.custom)) || wordsOf(WORDS_DEFAULT);
-  if (sh && w) {
-    const seg = (pct) => Math.round(w.mid * pct / 100 / 10) * 10;
-    lines.push('· 篇幅配比（按整篇正文字数算）：铺垫 ≈ ' + sh.build + '%（约 ' + seg(sh.build) + ' 字）／ 广告 ≈ ' + sh.sell + '%' + (sh.sell > 0 ? '（约 ' + seg(sh.sell) + ' 字）' : '（不出现）') + '——' + shapeTail(sh.sell));
-    if (talk) {
-      if (own && talkWins) {
-        lines.push('· 本篇产品篇幅已按「' + talk.name + '」临时拨到 ' + sh.sell + '%' + (own.sell !== sh.sell ? '（这条线账号默认单独定过 ' + own.sell + '%）' : '') + '：节拍照走，篇幅按这个数分配。');
-      } else if (own) {
-        lines.push('· 本条线的产品篇幅在账号默认里单独定过：广告 ≈ ' + sh.sell + '%。');
-      } else if (sh.sell === 0) {
-        lines.push('· 本条已按「' + talk.name + '」设为不出现产品：节拍里涉及产品的动作（出现 / 带出 / 轻点）一律跳过，产品名字不许进正文。');
-      } else {
-        lines.push('· 本条产品篇幅按「' + talk.name + '」走（约占正文 ' + sh.sell + '%）。');
-      }
-    }
-  }
   if (w) lines.push('· 字数：这篇写 ' + w.range + '（' + w.name + '档；平台规则若另有总长要求，以平台为准）');
   const op = Array.isArray(sm.openers) ? sm.openers : [];
   const ti = Array.isArray(sm.titles) ? sm.titles : [];
@@ -1065,7 +1059,7 @@ function describeStage(stageKey) {
 }
 
 const NotePlan = {
-  STAGES, TYPES, KINDS, PINNED, TOPIC_SCOPES, STAGE_MIX,
+  STAGES, TYPES, KINDS, PINNED, TOPIC_SCOPES, STAGE_MIX, CASE_TYPE,
   typeOf, kindOf, kindsOfType, stageOf, detectStage, typesForStage,
   mixOf, allocate, describeMix,
   materialsOf, materialsFromAnswers, checkType, unlockMap, validatePlan, arcAdvice,

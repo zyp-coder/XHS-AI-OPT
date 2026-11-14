@@ -20,7 +20,7 @@
      纯 AI 草拟（generateDm / optimizeDm / chatFollowReply / aiCsTouch）与所有读取动作照常放行。 */
   const REAL_ACTIONS = new Set([
     'drainSaveScanCfg', 'drainSaveReplenishCfg', 'drainScan', 'drainReplenish', 'drainImportFound',
-    'drainTrackNote', 'dailyAutoKick', 'sendNoteComment', 'aiGenerateDrainVariants',
+    'drainTrackNote', 'dailyAutoKick', 'sendNoteComment',
     'saveAiCsConfig', 'importAiCsConfig', 'setAutoScanChat', 'setMsgWatch',
     'updateProspect', 'deleteProspect', 'addProspect', 'judgeLeadPromotion',
     'syncChatInbound', 'scanChatReply', 'chatFollowSync', 'chatFollowMarkSent',

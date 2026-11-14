@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拓客复盘 · 演示</title>
+<style>
+:root{
+  --ink:#232733; --sub:#6b7280; --faint:#9aa0ac; --line:#e6e8ee; --bg:#f5f6f9; --card:#fff;
+  --brand:#e0475f; --brand-soft:#fdeef1; --brand-deep:#b8324a;
+  --good:#1f8a52; --good-soft:#e8f7ee;
+  --warn:#b9761a; --warn-soft:#fdf3e2;
+  --bad:#cf3a3a; --bad-soft:#fdecec;
+  --blue:#3b6fd4; --blue-soft:#eaf0fd;
+  --purple:#6f57d8; --purple-soft:#f0ecff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+button{font:inherit;cursor:pointer}
+.app{display:flex;min-height:100vh}
+/* 左栏 */
+.rail{width:196px;flex:0 0 196px;background:#fff;border-right:1px solid var(--line);padding:14px 10px;position:sticky;top:0;height:100vh}
+.logo{font-size:14px;font-weight:800;letter-spacing:.5px;padding:4px 8px 14px;color:var(--ink)}
+.logo small{display:block;font-weight:400;color:var(--faint);font-size:11px;letter-spacing:0}
+.nav1{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;color:var(--sub);font-size:13px;font-weight:600;margin-bottom:2px}
+.nav1.on{background:var(--brand-soft);color:var(--brand-deep)}
+.nav1 .ico{width:18px;text-align:center}
+.sub{margin:2px 0 10px 18px;padding-left:12px;border-left:2px solid #f0dfe3}
+.sub a{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:7px;color:var(--sub);font-size:12.5px;text-decoration:none}
+.sub a.on{background:#fff4f6;color:var(--brand-deep);font-weight:700}
+.sub a.dim{color:#b8bdc7}
+.rail-foot{margin-top:18px;padding:10px;border-top:1px dashed var(--line);font-size:11px;color:var(--faint);line-height:1.7}
+/* 主区 */
+main{flex:1;min-width:0;padding:16px 22px 40px}
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.crumb{font-size:12px;color:var(--faint)}
+.crumb b{color:var(--ink)}
+.who{margin-left:auto;font-size:12px;color:var(--sub)}
+.who .mode{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:11px}
+.ctrl{display:flex;align-items:center;gap:8px}
+.date{padding:6px 11px;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--ink)}
+.auto{font-size:11.5px;color:var(--faint)}
+.btn{padding:6px 11px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:12px;color:var(--ink)}
+.btn:hover{border-color:#cfd3dc}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.btn.primary:hover{background:var(--brand-deep)}
+.btn.ghost{background:transparent}
+.btn:disabled{color:#b8bdc7;background:#fafbfc;cursor:not-allowed}
+.demo-tip{display:flex;gap:8px;align-items:flex-start;background:var(--blue-soft);border:1px solid #d8e3fb;color:#2f5597;border-radius:9px;padding:8px 11px;font-size:11.5px;margin-bottom:12px}
+/* 结论条 */
+.hero{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 17px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;margin-bottom:12px}
+.hero-h{font-size:15px;font-weight:700;line-height:1.6}
+.hero-h b{font-size:19px}
+.hero-h .g{color:var(--good)} .hero-h .o{color:var(--warn)} .hero-h .r{color:var(--bad)}
+.hero-sub{margin-top:6px;font-size:12.5px;color:var(--sub);line-height:1.8}
+.hero-sub b{color:var(--ink)}
+.bars{display:flex;gap:6px;align-items:flex-end;height:44px}
+.bars i{display:block;width:14px;border-radius:4px 4px 0 0;background:var(--good)}
+.bars i.o{background:#e8b04b} .bars i.r{background:#e47676}
+.legend{font-size:11px;color:var(--faint);text-align:center;margin-top:4px}
+/* 硬指标 */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);background:#fff;border-radius:20px;font-size:12px;color:var(--sub)}
+.chip b{color:var(--ink)}
+.chip.bad{border-color:#f3cccc;background:var(--bad-soft);color:#9c2b2b}
+.chip.warn{border-color:#f0dfc0;background:var(--warn-soft);color:#8a5912}
+.chip.ok{border-color:#cfe9d9;background:var(--good-soft);color:#1c6b41}
+.chip.click{cursor:pointer}
+.chip.click:hover{box-shadow:0 0 0 2px #f1f3f7}
+/* 页签 */
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:8px 13px;border:0;background:none;font-size:12.5px;color:var(--sub);border-bottom:2px solid transparent;font-weight:600}
+.tab.on{color:var(--brand-deep);border-bottom-color:var(--brand)}
+.tab .n{display:inline-block;margin-left:5px;padding:0 5px;border-radius:8px;background:#f1f3f7;color:var(--faint);font-size:10.5px;font-weight:400}
+.pane{display:none}
+.pane.on{display:block}
+/* 面板 */
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.panel-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.panel-h h3{margin:0;font-size:13.5px}
+.panel-h .hint{margin-left:auto;font-size:11.5px;color:var(--faint)}
+/* 清单 */
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.f{padding:4px 10px;border:1px solid var(--line);background:#fff;border-radius:16px;font-size:11.5px;color:var(--sub)}
+.f.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tblwrap{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:calc(100vh - 300px)}
+table{border-collapse:collapse;width:100%;min-width:1020px}
+th{position:sticky;top:0;background:#fbfbfc;text-align:left;font-size:11px;color:var(--faint);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2}
+td{padding:9px 10px;border-bottom:1px solid #f1f2f5;vertical-align:top;font-size:12px;color:#3c4150}
+tr.row:hover td{background:#fcfcfd}
+tr.row{cursor:pointer}
+td .clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+tr.open td .clip{display:block;-webkit-line-clamp:unset}
+.pos{font-size:11px;padding:1px 6px;border-radius:6px;background:#f2f4f8;color:var(--sub);white-space:nowrap}
+.note-t{font-weight:600;color:var(--ink)}
+.cat{display:inline-block;margin-top:3px;font-size:10.5px;color:var(--faint)}
+.badge{display:inline-block;padding:1px 7px;border-radius:8px;font-size:11px;font-weight:700;white-space:nowrap}
+.badge.good{background:var(--good-soft);color:var(--good)}
+.badge.ok{background:var(--warn-soft);color:var(--warn)}
+.badge.bad{background:var(--bad-soft);color:var(--bad)}
+.tag{display:inline-block;margin:0 4px 3px 0;padding:1px 6px;border-radius:6px;font-size:10.5px;background:var(--bad-soft);color:#9c2b2b;border:1px solid #f3d0d0}
+.tag.soft{background:var(--warn-soft);color:#8a5912;border-color:#f0dfc0}
+.verdict{font-size:11.5px;color:var(--faint);line-height:1.7}
+.empty{padding:26px;text-align:center;color:var(--faint);font-size:12px}
+/* 玩法账 */
+.play-tbl td{font-size:12px}
+.pbar{display:flex;height:7px;border-radius:4px;overflow:hidden;width:120px;background:#f1f3f7}
+.pbar i{display:block;height:100%}
+.acts{display:flex;gap:5px;flex-wrap:wrap}
+.acts .btn{padding:3px 8px;font-size:11px}
+.muted{color:var(--faint)}
+/* 建议卡 */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;display:flex;flex-direction:column;gap:9px}
+.card.adopted{border-color:#bfe3cd;background:#fcfffd}
+.card.later{opacity:.55}
+.sugg-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.layer{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:8px}
+.layer.knob{background:var(--blue-soft);color:#2f5597}
+.layer.prompt{background:var(--purple-soft);color:#5240a8}
+.mode{font-size:10.5px;padding:1px 7px;border-radius:8px;background:#f1f3f7;color:var(--sub)}
+.mode.auto{background:var(--good-soft);color:#1c6b41}
+.sev{margin-left:auto;font-size:10.5px;color:var(--bad);font-weight:700}
+.sugg-h{font-size:13.5px;font-weight:800}
+.sugg-body{font-size:12px;line-height:1.75}
+.sugg-body .r{display:grid;grid-template-columns:34px 1fr;gap:6px;margin:4px 0}
+.sugg-body .k{color:var(--faint);font-size:11px}
+.sugg-body .v{color:#3c4150}
+.sugg-body .v b{color:var(--ink)}
+.sugg-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.sugg-btns .btn{padding:5px 10px;font-size:11.5px}
+.sugg-state{font-size:11.5px;color:var(--good);display:none}
+.card.adopted .sugg-state{display:block}
+.card.later .sugg-state{display:block;color:var(--faint)}
+.versions{background:#fff;border:1px dashed var(--line);border-radius:11px;padding:11px 14px;font-size:11.5px;color:var(--sub)}
+.versions b{color:var(--ink)}
+/* 参数影响 */
+.flow{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px}
+.step{flex:1 1 120px;background:#fbfbfd;border:1px solid var(--line);border-radius:9px;padding:8px 9px;font-size:11.5px;line-height:1.6}
+.step b{display:block;font-size:12px;color:var(--ink);margin-bottom:2px}
+.step .ly{font-size:10px;color:var(--faint)}
+.step.config{border-left:3px solid var(--blue)}
+.step.core{border-left:3px solid var(--brand)}
+.step.material{border-left:3px solid var(--good)}
+.step.run{border-left:3px solid var(--warn)}
+.map{display:grid;grid-template-columns:290px 1fr;gap:14px}
+.style-list{display:flex;flex-direction:column;gap:5px}
+.sl{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;text-align:left}
+.sl:hover{border-color:#cfd3dc}
+.sl.on{border-color:var(--brand);background:var(--brand-soft)}
+.sl .nm{font-size:12.5px;font-weight:700;width:70px;flex:0 0 70px}
+.sl .wbar{flex:1;height:6px;background:#f1f3f7;border-radius:4px;overflow:hidden}
+.sl .wbar i{display:block;height:100%;background:var(--brand);opacity:.75}
+.sl .pc{font-size:11px;color:var(--faint);width:34px;text-align:right}
+.detail{background:#fbfbfd;border:1px solid var(--line);border-radius:11px;padding:13px 14px}
+.detail h4{margin:0 0 3px;font-size:14px}
+.detail .inst{font-size:12.5px;color:#3c4150;line-height:1.8;margin:6px 0 10px}
+.kv{display:grid;grid-template-columns:78px 1fr;gap:5px 8px;font-size:11.5px;margin-bottom:10px}
+.kv .k{color:var(--faint)}
+.param-chips{display:flex;gap:5px;flex-wrap:wrap}
+.pc-chip{font-size:11px;padding:2px 8px;border-radius:9px;background:#fff;border:1px solid var(--line);color:var(--sub)}
+.pc-chip.live{background:var(--blue-soft);border-color:#d8e3fb;color:#2f5597}
+.pc-chip.core{background:var(--brand-soft);border-color:#f3d3da;color:#a5304a}
+.pc-chip.mat{background:var(--good-soft);border-color:#cfe9d9;color:#1c6b41}
+.pc-chip.run{background:var(--warn-soft);border-color:#f0dfc0;color:#8a5912}
+.param-tbl{width:100%;min-width:0}
+.param-tbl th{position:static}
+.param-tbl td{font-size:11.5px;padding:7px 8px}
+.param-tbl tr.hl td{background:#fff8e8}
+.conflict{border-left:3px solid var(--warn);background:#fffdf7;border-radius:0 9px 9px 0;padding:9px 11px;margin-bottom:8px;font-size:12px;line-height:1.75}
+.conflict b{color:var(--ink)}
+.conflict .fix{color:var(--good);margin-top:3px}
+.conflict .fix b{color:var(--good)}
+.conflict.need .fix b{color:var(--warn)}
+/* 方案说明 */
+.note-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note-grid .panel{margin:0}
+.note-grid h4{margin:0 0 6px;font-size:12.5px}
+.note-grid ul{margin:0;padding-left:17px;font-size:12px;line-height:1.9;color:#3c4150}
+.note-grid li b{color:var(--ink)}
+.note-foot{font-size:11.5px;color:var(--faint);line-height:1.8}
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(28,32,40,.32);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+.mask.on{display:flex}
+.modal{background:#fff;border-radius:14px;width:min(640px,100%);max-height:88vh;overflow:auto;box-shadow:0 18px 50px rgba(20,24,34,.22)}
+.modal-h{padding:15px 18px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.modal-h h3{margin:0;font-size:14.5px}
+.modal-h .x{margin-left:auto;border:0;background:none;font-size:18px;color:var(--faint);line-height:1}
+.modal-b{padding:14px 18px;font-size:12.5px;line-height:1.8}
+.modal-b .sec{margin-bottom:12px}
+.modal-b .sec .lb{font-size:11px;color:var(--faint);margin-bottom:3px}
+.modal-b pre{margin:0;background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:9px 11px;white-space:pre-wrap;font:11.5px/1.8 ui-monospace,Consolas,"Microsoft YaHei",monospace;color:#3c4150}
+.modal-b .warnline{margin-top:10px;background:var(--warn-soft);color:#8a5912;border-radius:8px;padding:7px 10px;font-size:11.5px}
+.modal-f{padding:11px 18px 15px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#2b303c;color:#fff;padding:9px 15px;border-radius:9px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:30;max-width:80vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:900px){
+  .rail{display:none}
+  main{padding:12px}
+  .hero{grid-template-columns:1fr}
+  .bars{display:none}
+  .map{grid-template-columns:1fr}
+  .note-grid{grid-template-columns:1fr}
+}
+.sel{padding:3px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:12px;color:var(--ink)}
+/* 提示词摊开 */
+.pcard{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+.pcard-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 15px;background:#fbfbfd;border-bottom:1px solid var(--line)}
+.pcard-h h3{margin:0;font-size:13.5px}
+.phint{font-size:11.5px;color:var(--faint)}
+.pseg{padding:12px 15px;border-bottom:1px dashed var(--line)}
+.pseg:last-child{border-bottom:0}
+.srctag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;margin:0 5px 6px 0}
+.srctag.you{background:var(--blue-soft);color:var(--blue)}
+.srctag.sys{background:#eef1f5;color:var(--sub)}
+.srctag.dyn{background:var(--warn-soft);color:var(--warn)}
+.srctag.new{background:var(--good-soft);color:var(--good)}
+.ptxt{margin:0;white-space:pre-wrap;word-break:break-word;font:12.5px/1.8 "Consolas","Microsoft YaHei",monospace;color:#33384a}
+.ptxt b{color:var(--ink)}
+.pwarn{background:var(--bad-soft);color:var(--bad);border-radius:3px;padding:0 2px}
+.pnote{margin-top:8px;padding:6px 9px;background:#fbfbfd;border-left:2px solid var(--line);font-size:11.5px;color:var(--sub)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.three .tb{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fbfbfd;font-size:12px;color:var(--sub);line-height:1.75}
+.three .tb b{display:block;color:var(--ink);font-size:12.5px;margin-bottom:3px}
+/* 参数精简 */
+.trim-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.trim-tbl th{text-align:left;font-size:11.5px;color:var(--faint);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line)}
+.trim-tbl td{padding:7px 8px;border-bottom:1px solid #f2f3f7;vertical-align:top}
+.trim-tbl tr:hover td{background:#fcfcfd}
+.rest{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rest-box{border:1px solid var(--line);border-radius:10px;padding:11px 13px;background:#fbfbfd}
+.rest-box h4{margin:0 0 7px;font-size:12.5px}
+.rest-box.feed{border-top:3px solid #7fb0f0}
+.rest-box.gate{border-top:3px solid #e78d8d}
+.rest-box.play{border-top:3px solid #e8c07f}
+.rest-box ol{margin:0;padding-left:17px;font-size:12px;color:var(--sub);line-height:1.9}
+.rest-box li b{color:var(--ink)}
+@media (max-width:980px){.three,.rest{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="logo">客满来<small>儿童体适能馆 · 佛山</small></div>
+    <div class="nav1"><span class="ico">🔥</span>获客</div>
+    <div class="sub">
+      <a href="#" class="dim">🎛 队列</a>
+      <a href="#" class="dim">🖥 工作台</a>
+      <a href="#" class="dim">🗂 笔记池</a>
+      <a href="#" class="on">📈 复盘</a>
+      <a href="#" class="dim">⚙️ 设置</a>
+    </div>
+    <div class="nav1"><span class="ico">💬</span>线索</div>
+    <div class="nav1"><span class="ico">📝</span>发笔记</div>
+    <div class="rail-foot">演示页<br>数据＝11-06 的真实账本<br>改动只在这页，不写回系统</div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="crumb">获客 <span>/</span> <b>复盘</b></div>
+      <div class="who">儿童体适能馆 · 佛山 <span class="mode">演示号</span></div>
+      <div class="ctrl">
+        <button class="date" id="dateBtn">2026-11-06 周四 ▾</button>
+        <button class="btn ghost" id="refreshBtn">↻ 现在刷新</button>
+        <span class="auto">每天 06:00 自动算昨天</span>
+      </div>
+    </div>
+
+    <div class="demo-tip">
+      <span>🧪</span>
+      <span>这是演示页：左边数字和每一句话都是 11-06 的真实记录；建议卡、采纳、退回都能点，但不会改系统。</span>
+    </div>
+
+    <div class="hero">
+      <div>
+        <div class="hero-h" id="heroH">昨天发了 <b>31</b> 条 · <span class="g">好 16</span> <span class="o">可用 9</span> <span class="r">差 6</span></div>
+        <div class="hero-sub" id="heroSub"></div>
+      </div>
+      <div>
+        <div class="bars" id="bars"></div>
+        <div class="legend">好 / 可用 / 差</div>
+      </div>
+    </div>
+
+    <div class="chips" id="chips"></div>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab on" data-tab="list">📋 逐条清单<span class="n" id="nList">31</span></button>
+      <button class="tab" data-tab="prompt">📝 AI 收到的提示词<span class="n">2 份</span></button>
+      <button class="tab" data-tab="param">🧹 参数 17 → 7</button>
+      <button class="tab" data-tab="note">📌 方案说明</button>
+    </nav>
+
+    <!-- 逐条清单 -->
+    <section class="pane on" id="pane-list">
+      <div class="filters" id="filters">
+        <button class="f on" data-f="all">全部 <span id="fAll">31</span></button>
+        <button class="f" data-f="bad">只看差 <span id="fBad">6</span></button>
+        <button class="f" data-f="hard">硬指标 <span id="fHard">7</span></button>
+        <button class="f" data-f="dup">重复「单脚站」 <span id="fDup">21</span></button>
+      </div>
+      <div class="tblwrap">
+        <table>
+          <thead><tr>
+            <th style="width:52px">时间</th>
+            <th style="width:74px">位置</th>
+            <th style="width:230px">笔记 / 类目</th>
+            <th style="width:250px">对方原话</th>
+            <th style="width:300px">我们回的</th>
+            <th style="width:62px">档位</th>
+            <th>判词</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="panel" style="margin-top:12px;font-size:11.5px;color:var(--faint)">
+        点任意一行展开全文。档位和类目由 AI 判；「对象错 / 同行 / 假记录」是代码按分类和记录状态数出来的，不靠 AI。
+      </div>
+    </section>
+
+    <!-- 提示词 -->
+    <section class="pane" id="pane-prompt">
+      <div class="panel" style="background:#fbfbfd">
+        <div class="panel-h"><h3>光这条获客线，一共 10 份提示词</h3><span class="hint">不是 2 份，也不是 3 份</span></div>
+        <table class="trim-tbl" style="margin-bottom:8px">
+          <thead><tr><th style="width:170px">什么时候用</th><th style="width:66px">几份</th><th>谁写的 / 差在哪</th></tr></thead>
+          <tbody>
+            <tr><td><b>在笔记下评一句</b></td><td>6 份</td><td>每个玩法各一份：本地泛搜 / TOP / 同城本业 / 咨询帖 / 同城异业 / 大V。开头、字数、禁区都不一样。</td></tr>
+            <tr><td><b>同行 / 竞对</b></td><td>1 份</td><td>这个玩法不评论，生成的是私信开场白。</td></tr>
+            <tr><td><b>回评论区 · 先挑人</b></td><td>1 份</td><td>「快筛」：评论超过 3 条先跑一遍，只挑值得回的编号。</td></tr>
+            <tr><td><b>回评论区 · 写话术</b></td><td>1 份</td><td>「商机发现」：所有玩法共用这一份，后面再拼这一趟的策略。</td></tr>
+            <tr><td><b>私信跟进</b></td><td>1 份</td><td>收进获客清单后，发第一条私信用的。</td></tr>
+          </tbody>
+        </table>
+        <div class="pnote">下面是<b>代码原文</b>。只做了两件事：把 <code>{变量}</code> 换成昨天那趟的值；把每趟追加的段落单独标出来。句子没删、没改写；换不到值的变量会留成〔变量名〕给你看见。</div>
+      </div>
+
+      <div class="pcard">
+        <div class="pcard-h"><h3>① 在笔记下评一句</h3>
+          <label class="phint">换玩法看：<select id="pbSel" class="sel"></select></label>
+          <span class="phint" id="pbTip"></span>
+        </div>
+        <div id="pbSeg"></div>
+
+        <div class="pseg">
+          <div class="phint" style="margin-bottom:8px">↓ 不管哪个玩法，系统在这后面还会接着拼下面几段。<br>这几段<b>按这一趟的配置现拼</b>，这里以「同城本业」这一趟为例。</div>
+
+          <div style="margin-bottom:12px">
+            <span class="srctag sys">系统写死</span><span class="srctag you">队列里配的</span>
+<pre class="ptxt">【这一趟的评论策略（跟「回评论区那句」用的是同一段）】
+这篇笔记要做两件事：笔记下面评一句，评论区里谁接话就回谁。
+怎么开口：先接住对方那句话，表示有同感，再往下说。
+禁区：不贬低同行、不点名别家；不承诺效果（涨多少粉、来多少人、几天见效）；评论里不写价格、不留微信电话、不发链接。</pre>
+            <div class="pnote">原来这里还有一行「说多长：三句以内（大约 45~80 字）」，跟玩法自带的「20-50 字」打架。<b>已砍掉</b>：长短只由玩法/讲法自己带，代码只保一条 300 字硬顶（超了按句子收在 300 以内）。</div>
+          </div>
+
+          <div style="margin-bottom:12px">
+            <span class="srctag sys">系统写死</span>
+<pre class="ptxt">【这条评论的讲法：从八式里挑一种】
+· 共情接住（约 25%）：先接住对方的情绪（焦虑、后悔、纠结、被否定），让他觉得你懂，再轻轻给一句做法；不急着下结论。
+· 案例带人（约 25%·要一个真实的人或事）：用一个具体的人或事带出做法：优先用人设里写过的经历，没有就用“我这边见过的 / 来问过的人里”的泛例；不编成绩、名次、天数、效果。 没料就退成泛例。
+· 方法拆解（约 15%·要一条能拆的流程）：把“怎么做、从哪开始”拆成一两步能马上照做的动作（用“先…再…”，不写序号）。 没料就退成判断、只给一个起点。
+· 数据实证（约 15%·要知识库/人设/行业包里的真数字或标准）：用知识库 / 人设 / 行业包里原样写着的数字、标准、政策把事说透；一个数都不许编。 没料就跳过这种讲法。
+· 专业判断（约 10%·要一条能核对的标准）：给一条内行才说得出的判断或能核对的标准，直接说，别绕弯；永远可用，但一批里别超过三成。
+· 避坑提醒（约 5%·要一个真坑）：说一个别人常踩的坑（人设 / 知识库里真有的），讲清为什么坑、怎么绕。 没料就退成判断。
+· 对比取舍（约 5%·要两个方案各适合谁）：把两个做法 / 方案客观摆开，讲清各自适合谁、代价是什么；不拉踩，不硬推自己。 没料就退成判断。
+· 随口搭话（不占名额）：像本地人随口接一句，短、松、不展开；只用于纯闲聊、夸奖、玩梗，不硬讲专业。</pre>
+            <div class="pnote">这八条在「商机发现」的系统提示词里已经写过一遍，这里又完整追加一遍（两处措辞略有出入）。</div>
+          </div>
+
+          <div style="margin-bottom:12px">
+            <span class="srctag sys">系统写死</span>
+<pre class="ptxt">【什么时候可以提自己（硬条件，全部满足才提）】
+这一趟口径：条件全满足时，最多在最后一句轻带“我是做这行的 / 我就是干这个的”，不报店名。
+1) 同城：对方属地跟我同省（直辖市同名），或对方明说就在本地；外地 / 全国热帖一律不提。
+2) 对方明确在找：找班、比较机构、问在哪、问价格、问怎么选；纯闲聊、纯夸奖、情绪吐槽不算。
+3) 不是同行 / 机构招生帖，不是避雷吐槽帖；是的话一个字不提，先解决问题。
+4) 这一篇最多 1 条能提；整趟最多两成笔记能提，用满就不许再提。
+5) 永远不写店名、地址、价格、微信 / 电话；对方问价格就说“价格私信说”。</pre>
+          </div>
+
+          <div style="margin-bottom:12px">
+            <span class="srctag new">今天才加</span>
+<pre class="ptxt">【别跟最近三天说重】
+最近三天这个号发过这 27 条评论：
+- 平衡车骑顺了别急着上专项，先看孩子单脚站稳不稳……
+- 先让孩子单脚站十秒、走直线看看稳不稳……
+（此处按账本列出，每条只留前 100 字）
+出现最多的说法（换掉，别再用）：单脚站×14、平衡车×9、落地稳×5
+规矩：新写的每一条，开头 6 个字不能跟上面重复；上面反复出现的说法，一条里最多用一次；同开头或同检查点全批最多 2 条。撞了就先换讲法，再换开头。</pre>
+            <div class="pnote">昨天还没有这一段——所以「单脚站」说了 21 次没人拦。</div>
+          </div>
+
+          <div>
+            <span class="srctag you">你写的话术</span>
+<pre class="ptxt">【这个玩法的话术（当参考，按对方的原话自然说，别逐字照抄）】
+〔队列 → 玩法配置里写的那段，最多 1200 字；没写这段就不出现〕</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard">
+        <div class="pcard-h"><h3>② 回评论区 · 写话术（商机发现）</h3><span class="phint">6 个玩法共用这一份</span></div>
+        <div id="finderSeg"></div>
+        <div class="pseg">
+          <div class="phint" style="margin-bottom:8px">↓ 系统在这后面接着拼（与笔记那条路同一套，只是名额和提店条数按这一批算）</div>
+          <div style="margin-bottom:12px">
+            <span class="srctag dyn">每趟现算</span>
+<pre class="ptxt">【这一批的讲法名额（最多 12 条）】
+共情接住 3｜案例带人 3｜方法拆解 2｜数据实证 2｜专业判断 1｜避坑提醒 1｜对比取舍 1
+- 一种用满名额就换下一种；同一种不许连着两条。
+- 没料的讲法直接跳过（数据没有真数字就换方法或判断），不许硬编。
+- 随口搭话不占名额：纯闲聊 / 夸奖最多 1 条。</pre>
+            <div class="pnote">这就是你说的「名额」：按 25/25/15/15/10/5/5 把 12 条分下去。配比一砍，它也跟着没了。</div>
+          </div>
+          <div>
+            <span class="srctag dyn">每趟现算</span>
+<pre class="ptxt">【什么时候可以提自己（硬条件，全部满足才提）】
+……与笔记那条路同一套五条……
+4) 这一批最多 2 条能提（≤20%），同一篇最多 1 条。</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="pcard">
+        <div class="pcard-h"><h3>③ 回评论区 · 先挑人（快筛）</h3><span class="phint">评论 > 3 条才跑；几秒出结果，挑错就降级跑全量</span></div>
+        <div id="screenSeg"></div>
+      </div>
+
+      <div class="pcard">
+        <div class="pcard-h"><h3>④ 私信跟进</h3><span class="phint">收进获客清单后的第一条私信（同行的开场白在上面的玩法列表里看）</span></div>
+        <div id="dmSeg"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h"><h3>把这几份摊开看，多出来的东西就三样</h3><span class="hint">所以参数不是 17 个，真正要你调的只有 4 个</span></div>
+        <div class="three">
+          <div class="tb"><b>① 评论目的</b><span>「这次想卖产品 / 做品牌 / 涨粉」——你说只要评论，整段砍掉，模型不用再猜你要什么。</span></div>
+          <div class="tb"><b>② 名额配比</b><span>按 25/25/15… 把这一批分成几种讲法。本质是个防重复的补丁，砍掉，换成「近三天说过的不许再说」。</span></div>
+          <div class="tb"><b>③ 两套字数</b><span>20-50 / 45-80 / 260 / 300 同时在提示词里。只留一条硬顶：<b>不超过 300 字</b>，其余交给讲法自己带。</span></div>
+        </div>
+      </div>
+    </section>
+    <!-- 参数精简 -->
+    <section class="pane" id="pane-param">
+      <div class="panel">
+        <div class="panel-h"><h3>17 个参数，砍到 7 个</h3><span class="hint">只留真正决定「写得好不好」的东西</span></div>
+        <table class="trim-tbl">
+          <thead><tr><th style="width:118px">原来那个</th><th style="width:64px">处置</th><th>为什么 / 现在归哪</th></tr></thead>
+          <tbody>
+            <tr><td>评论目的</td><td><span class="badge bad">砍</span></td><td>只要评论，不再分卖产品 / 品牌 / 涨粉。砍了模型少一个走偏的口子。</td></tr>
+            <tr><td>八式配比</td><td><span class="badge bad">砍</span></td><td>只是个防重复的补丁。改成「近三天说过的开头和检查点不许再用」，配比整条撤掉。</td></tr>
+            <tr><td>这一批名额</td><td><span class="badge bad">砍</span></td><td>按配比给每种讲法分几条。配比砍了它就没意义；回几个人由 AI 看这条评论区定。</td></tr>
+            <tr><td>说多长</td><td><span class="badge good">已砍</span></td><td>这层已经从提示词整段删掉，配置表里的「长短」那一列也一起撤了。长短只由玩法/讲法自己带，代码只保一条 300 字硬顶。</td></tr>
+            <tr><td>怎么开口</td><td><span class="badge ok">并</span></td><td>跟讲法重复（「先接住再说」本身就是共情的写法）。并进讲法，不再单独选。</td></tr>
+            <tr><td>玩法话术</td><td><span class="badge good">留</span></td><td>号里写的那段原口吻，当参考塞进去就行，别逐字抄。</td></tr>
+            <tr><td>行业口径包</td><td><span class="badge good">留</span></td><td>补同行词、提店说法、这个行业的讲法提示；没有就用内置。</td></tr>
+            <tr><td>人设 / 知识库</td><td><span class="badge good">留</span></td><td>案例、数字的唯一来源。没有就退成泛例，不许编。</td></tr>
+            <tr><td>近3天去重</td><td><span class="badge good">留</span></td><td>唯一真正防重复的东西。原来写成「配比」，这次改成「说过的别再说」。</td></tr>
+            <tr><td>玩法（六种）</td><td><span class="badge ok">移</span></td><td>当输入，不当旋钮：跑哪个玩法是在队列里排好的。</td></tr>
+            <tr><td>一篇回几人</td><td><span class="badge ok">移</span></td><td>挪进商机挖掘，由系统按这篇评论区实际有多少人定，不由你手填。</td></tr>
+            <tr><td>提店档</td><td><span class="badge ok">移</span></td><td>并进玩法库：每个玩法自己带「不提 / 只提身份 / 可报店名」。</td></tr>
+            <tr><td>报店时机</td><td><span class="badge ok">移</span></td><td>同上，跟玩法走；硬条件那五条照旧不变。</td></tr>
+            <tr><td>同城 / 同行 / 对象</td><td><span class="badge good">留</span></td><td>不当提示词，当闸：成人电动车、同行招生帖、外地帖，选的时候就跳过。</td></tr>
+            <tr><td>失败重试</td><td><span class="badge ok">移</span></td><td>不影响写得好不好，挪去运行设置，不进提示词。</td></tr>
+            <tr><td>额度 / 时段</td><td><span class="badge ok">移</span></td><td>同上，不进提示词。</td></tr>
+            <tr><td>落账</td><td><span class="badge ok">移</span></td><td>修的是「没发出去也记一条」，跟提示词无关。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h"><h3>砍完之后，只剩这些</h3><span class="hint">4 样喂给 AI ＋ 3 道代码闸 ＋ 玩法自带的 3 项</span></div>
+        <div class="rest">
+          <div class="rest-box feed">
+            <h4>喂给 AI 的（4 样）</h4>
+            <ol>
+              <li><b>人设 / 知识库</b>：案例和数字的唯一来源</li>
+              <li><b>讲法库（八式）</b>：怎么讲、各自多长、要什么料、没料怎么退</li>
+              <li><b>玩法话术</b>：这个玩法的一段参考话（可空）</li>
+              <li><b>行业口径包</b>：同行词、提店说法（可空）</li>
+            </ol>
+          </div>
+          <div class="rest-box gate">
+            <h4>代码拦的（3 道闸，不靠 AI 自觉）</h4>
+            <ol>
+              <li><b>选谁</b>：成人电动车、同行招生帖、外地帖 → 直接跳过</li>
+              <li><b>防重复</b>：近三天说过的开头 / 检查点不许再用</li>
+              <li><b>300 字</b>：平台硬顶，超了不发</li>
+            </ol>
+          </div>
+          <div class="rest-box play">
+            <h4>玩法里带的（3 项，输入不是旋钮）</h4>
+            <ol>
+              <li><b>做几件事</b>：只留言 / 只回评论 / 两件都做 / 只收人</li>
+              <li><b>回几个人</b>：系统按这篇评论区实际人数定</li>
+              <li><b>提店</b>：不提 / 只提身份 / 可报店名 ＋ 五条硬条件</li>
+            </ol>
+          </div>
+        </div>
+        <div class="note-foot" style="margin-top:12px">
+          复盘以后只动这 4 样＋3 道闸；「额度、时段、重试、落账」这些归运行设置，不进这页，也不假装它们能改善评论质量。
+        </div>
+      </div>
+    </section>
+
+    <!-- 方案说明 -->
+    <section class="pane" id="pane-note">
+      <div class="panel">
+        <div class="panel-h"><h3>一天怎么转一圈</h3></div>
+        <div class="flow">
+          <div class="step"><b>06:00 读账本</b>取昨天发出去的评论<span class="ly">只读，不改账</span></div>
+          <div class="step"><b>代码数硬指标</b>对象错 / 同行 / 假记录 / 重复 / 同城<span class="ly">不靠 AI</span></div>
+          <div class="step"><b>AI 判档位</b>好 / 可用 / 差 ＋ 类目<span class="ly">一次批量</span></div>
+          <div class="step"><b>出建议</b>最多 3 条，按危害排<span class="ly">标清调旋钮还是改提示词</span></div>
+          <div class="step"><b>你采纳</b>点一下才真改<span class="ly">先不改 / 这周别再提</span></div>
+          <div class="step"><b>记一版账</b>换版时间 ＋ 上一版<span class="ly">保留最近 3 版</span></div>
+          <div class="step"><b>明天对比</b>改前 / 改后分开摆<span class="ly">连续 2 周没变好就直说</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h"><h3>三张建议卡</h3><span class="hint">这就是本轮要过的东西</span></div>
+        <div class="cards" id="cards"></div>
+        <div class="versions" id="versions" style="margin-top:12px">还没有采纳过。采纳后会在这里记一版账，随时能退回。</div>
+      </div>
+
+      <div class="note-grid">
+        <div class="panel">
+          <h4>建议卡的状态怎么变</h4>
+          <ul>
+            <li><b>未处理</b> → 点「采纳」＝真改，记一版账，下一趟生效</li>
+            <li>未处理 → 点「先不改」＝这条先放着，<b>7 天后可以再提</b></li>
+            <li>未处理 → 点「这周别再提」＝<b>冷却 7 天</b>，期间复盘不再提同一件事</li>
+            <li>采纳后 → 卡上写「已采纳 · 记一版账」，并给<b>退回上一版</b></li>
+            <li>改提示词的卡 → 多一行「客户机下次发包才生效」，不假装已经全生效</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h4>这次怎么收（按你说的砍）</h4>
+          <ul>
+            <li><b>字数三套：</b>只留一条硬顶 <b>300 字</b>；各自多长由讲法自己带</li>
+            <li><b>开口 vs 讲法：</b>合并——<b>不再单独配开口</b></li>
+            <li><b>目的 / 配比 / 名额：</b>整组撤掉，换成 <b>近三天说过的别再说</b></li>
+            <li><b>笔记留言没有名额：</b>不用补了——名额这个概念取消</li>
+            <li><b>手写话术盖过八式：</b>话术只供事实和口径，<b>结构仍按讲法</b></li>
+            <li><b>同城/同行/对象：</b>升成「选谁」时的闸，<b>不合适就不评</b></li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h4>这页不做的事</h4>
+          <ul>
+            <li>不删已发评论、不代修账本（只标红）</li>
+            <li>不自动改周几、不长期停用玩法（当天降频可以）</li>
+            <li>不改内置与行业包提示词；只动当前号那一层</li>
+            <li>不做进店归因、不做 A/B 分流（第二阶段）</li>
+            <li>不为复盘单独给客户机发一次包</li>
+            <li>客户号只读，没有采纳按钮</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h4>这页算不出来的数</h4>
+          <ul>
+            <li>对方后来<b>回没回我们</b>——账本没记</li>
+            <li>有没有<b>进店 / 私信 / 成交</b>——账本没记</li>
+            <li>评论有没有被<b>删 / 限流</b>——抓不到</li>
+            <li>所以第一批只评「话本身＋对象」，<b>不冒充效果归因</b></li>
+            <li>第二阶段再接「对方回复 / 线索状态」</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:12px">
+        <div class="panel-h"><h3>demo 没搭的部分</h3></div>
+        <div class="note-foot">
+          真实 AI 调用、真实写回配置、真实发包、客户机版本检测，这页都没有；这页只验三件事：<b>清单看得懂、建议卡点得动、改法分得清「旋钮 / 提示词」</b>。
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="mask" id="mask">
+  <div class="modal">
+    <div class="modal-h"><h3 id="mTitle">采纳这条改法？</h3><button class="x" id="mX">×</button></div>
+    <div class="modal-b" id="mBody"></div>
+    <div class="modal-f">
+      <button class="btn" id="mCancel">先不改</button>
+      <button class="btn primary" id="mOk">确认采纳</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DATA = [{"no":1,"time":"16:04","pos":"评论回复","noteTitle":"平衡车，从入门到精通的练习顺序","cat":"训练方法","peer":"五周八，平衡车还没玩过，去机构说平衡不好，有必要买平衡车吗，还是说买自行车 01-30 浙江","ours":"五周八被说平衡不好，我一般先看单脚站能不能稳5秒、原地跳落地膝盖会不会内扣，这两个比买什么车更该先看。平衡车练的是滑行平衡，自行车带脚踏发力完全两码事，先补跑跳和协调再上车会顺很多，我这边就是先看动作再决定练什么。","type":"判标准型","grade":"好","verdict":"直接比了平衡车和自行车，给了先看什么的顺序","tag":"","fake":false,"loc":"浙江","play":"TOP","dup":true},{"no":2,"time":"16:05","pos":"评论回复","noteTitle":"四岁小车手平衡车退坑后骑车却带着风","cat":"报班选择","peer":"3岁半一直自己滑，不为竞赛，就想参加几次比赛，有这种坚定的意志力就行，建议先去兴趣俱乐部还是进竞赛俱乐部呢？ 2025-09-08 上海 回…","ours":"3岁半不用急着进竞赛俱乐部，先看孩子跑跳和单脚站稳不稳，底子没打直接上竞速，动作容易变形，两个月就没兴趣了。兴趣班先玩着，6岁以后想练再搭着上，先打底子不吃亏。","type":"判标准型","grade":"好","verdict":"明确回答\"先别进竞赛俱乐部\"，还给了时点","tag":"","fake":false,"loc":"上海","play":"TOP","dup":true},{"no":3,"time":"16:05","pos":"评论回复","noteTitle":"四岁小车手平衡车退坑后骑车却带着风","cat":"情绪理念","peer":"我一开始 比赛 非常上头，我们每天都会哭 每次上课都在哭，教练很凶，我安慰自己说 严格出成绩，我的小孩也很争气，每次哭完他训练都是非常认真的…","ours":"这种后悔我懂，孩子哭完还认真练不是严格出成绩，是怕。我这边佛山家长来问，我一般先看孩子跑跳和单脚站，动作吃力就先补平衡协调，不急着上专项，练得开心才留得住。","type":"共情型","grade":"好","verdict":"先接住后悔和心疼，再给做法——昨天最像人的一条","tag":"","fake":false,"loc":"","play":"TOP","dup":true},{"no":4,"time":"16:06","pos":"评论回复","noteTitle":"四岁小车手平衡车退坑后骑车却带着风","cat":"情绪理念","peer":"平衡车很适合 5 岁前小朋友。的确有竞技对抗，也能锻炼小朋友的体能和协调。最终看需要孩子锻炼什么吧  我的娃也在练，也逼着他上课。他从一开始…","ours":"你这个思路很对，5岁前练的就是协调和体能底子。我这边分3-5岁先把走跑跳爬玩够，6-8岁抓协调灵敏敏感期，9-12岁才加自重力量，一个班不超过8人，动作才看得过来。","type":"年龄分段型","grade":"可用","verdict":"对方讲的是育儿理念，我们回的是一张排课表，没接住但不算错","tag":"","fake":false,"loc":"","play":"TOP","dup":false},{"no":5,"time":"16:06","pos":"评论回复","noteTitle":"四岁小车手平衡车退坑后骑车却带着风","cat":"训练方法","peer":"我们第一节平衡车正式课，不到两岁半的小朋友，不让教练碰，最后发展成哭，教练看他哭更抱哄完全抗拒，教练也不让妈妈抱说妈妈太惯孩子了，最后孩子爸…","ours":"不到两岁半练的是走跑跳爬这些基础动作，不上力量不追专项，判断标准不是岁数，是孩子能不能听懂并跟着做。第一次先人少时段让教练带着做两个简单动作，家长在外面看着别中途进去，有安全感了第二次再加同伴。","type":"判标准型","grade":"好","verdict":"把\"第一节课哭\"拆成能做的第一步","tag":"","fake":false,"loc":"","play":"TOP","dup":false},{"no":6,"time":"16:07","pos":"评论回复","noteTitle":"三岁高强度训练平衡车是不是太狠了。。。","cat":"训练方法","peer":"作者 我也是这样觉得的 毕竟弟弟太小 我爸爸妈妈现在就在商量决定以后只练体能了 08-17 广东 回复","ours":"3岁练体能没错，但练的是走跑跳爬这些基础动作，不上力量、不追专项，能听懂指令跟着做就可以开始了。","type":"年龄分段型","grade":"可用","verdict":"对，但和另外几条同骨架，像复制","tag":"","fake":false,"loc":"广东","play":"TOP","dup":false},{"no":7,"time":"16:07","pos":"评论回复","noteTitle":"三岁高强度训练平衡车是不是太狠了。。。","cat":"训练方法","peer":"练体格去找个差不多的体能机构   平衡车 练啥  你告诉我   玩玩就行了 08-29 河南 回复","ours":"对，3-5岁先把走跑跳爬滚玩够，重点是敢动爱动；平衡车是专项，底子没打直接上，动作容易变形，练两个月就没兴趣了。","type":"年龄分段型","grade":"可用","verdict":"对方语气带刺，我们仍按模板解释，略像客服","tag":"","fake":false,"loc":"河南","play":"TOP","dup":false},{"no":8,"time":"16:07","pos":"评论回复","noteTitle":"三岁高强度训练平衡车是不是太狠了。。。","cat":"发育健康","peer":"3岁体能也没必要，太小了，练过头长不高 08-19 重庆 回复","ours":"3岁练体能不是上力量，是走跑跳爬这些基础动作；身高主要看遗传、睡眠和营养，谁承诺练多久长几厘米都不靠谱。","type":"辟谣型","grade":"好","verdict":"正面辟谣长高，还守住了\"不承诺\"","tag":"","fake":false,"loc":"重庆","play":"TOP","dup":false},{"no":9,"time":"16:07","pos":"评论回复","noteTitle":"三岁高强度训练平衡车是不是太狠了。。。","cat":"训练方法","peer":"是的，其实练什么都可以，感觉一周三四次，一次一个半小时就差不多了，够累了 08-17 江苏 回复","ours":"频率看年龄，3-5岁一次课重点是把基础动作玩够，6-8岁才是协调灵敏敏感期，跳格拍球障碍跑见效最快，9-12岁再加自重力量。","type":"年龄分段型","grade":"可用","verdict":"问的是频率，答成年龄分段，半偏题；同一篇同一人被连回两次","tag":"","fake":false,"loc":"江苏","play":"TOP","dup":false},{"no":10,"time":"16:08","pos":"评论回复","noteTitle":"儿童平衡车赛事该往哪走？","cat":"情绪理念","peer":"尽力就好！也有快乐骑行，看你初心和娃的坚持，他愿意，我们也尽力支持，边打比赛去新城市玩乐。坚持了会有自己收获，练的好的小朋友转型其他圈也打下…","ours":"说得在理，练得好的孩子转其他项目确实有底子。不过平衡车练多了，单脚站和落地缓冲反而容易被忽略，我一般会让孩子先补一段基础动作，再谈转不转项。","type":"判标准型","grade":"可用","verdict":"对方在讲初心，我们硬转回\"单脚站\"，有点说教","tag":"","fake":false,"loc":"","play":"TOP","dup":true},{"no":11,"time":"16:08","pos":"评论回复","noteTitle":"儿童平衡车赛事该往哪走？","cat":"生活闲聊","peer":"竞速就是费钱 幸好娃不喜欢 03-05 广东 回复","ours":"同感，竞速那套装备和参赛确实烧钱。娃不喜欢反倒省心，先把跑跳平衡这些底子玩扎实，以后想玩什么项目都接得住，不用一上来就砸钱。","type":"生活口吻","grade":"好","verdict":"像家长随口接话，不生硬","tag":"","fake":false,"loc":"广东","play":"TOP","dup":false},{"no":12,"time":"16:09","pos":"评论回复","noteTitle":"有必要给两岁娃报平衡车课吗","cat":"训练方法","peer":"赞同，我家也是报了班，但没怎么去比赛，但身体协调性和体能真的杠杠的，特别腿部力量很强，现在园里跑步和单脚独立，用腿的都是前几名，游泳也比别人…","ours":"单脚站稳不稳这个最实在，我在佛山这边看孩子也先看这个，能稳5秒和站不住，排课就不是一套东西。","type":"判标准型","grade":"可用","verdict":"只抓住\"单脚站\"一个点，重复度高","tag":"","fake":false,"loc":"","play":"TOP","dup":true},{"no":13,"time":"16:09","pos":"评论回复","noteTitle":"有必要给两岁娃报平衡车课吗","cat":"发育健康","peer":"一直在考虑一个问题，平衡车会影响弟弟发育吗？ 2025-04-08 广东 11","ours":"这种顾虑我懂，我一般会先看动作：单脚站能不能稳5秒、落地膝盖内不内扣，这两样顺，骑行就是在练协调，不用太担心。","type":"共情型","grade":"好","verdict":"先接顾虑，再给两个能自查的动作","tag":"","fake":false,"loc":"广东","play":"TOP","dup":true},{"no":14,"time":"16:09","pos":"评论回复","noteTitle":"有必要给两岁娃报平衡车课吗","cat":"训练方法","peer":"孩子多大尝试的呢，我们都两岁10个月了，车子慢悠悠蹬两下就要下来 01-05 江苏 回复","ours":"两岁多这样正常，先别急着上车，在家让他多走直线、单脚站几秒、双脚跳落地，这几样顺了再骑，平衡和胆量都跟上得快。我这边也是先看跑跳和单脚站再排课，底子有了车自然骑得稳。","type":"判标准型","grade":"好","verdict":"具体、在家就能做，接住了\"不肯骑\"","tag":"","fake":false,"loc":"江苏","play":"TOP","dup":true},{"no":15,"time":"16:12","pos":"笔记留言","noteTitle":"免费‼️佛山桥底儿童公园平衡车泵道遛娃滑板","cat":"本地遛娃","peer":"—（笔记留言）","ours":"平衡车骑顺了别急着上专项，先看孩子单脚站稳不稳、跳落地会不会晃，这两样不过关，换什么车都容易摔。","type":"判标准型","grade":"可用","verdict":"没错，但没接这篇的具体内容（讲的是哪儿能玩），像通用模板","tag":"","fake":false,"loc":"","play":"TOP","dup":true},{"no":16,"time":"16:12","pos":"评论回复","noteTitle":"免费‼️佛山桥底儿童公园平衡车泵道遛娃滑板","cat":"本地遛娃","peer":"戴上护具再下泵道吧，有时候看到这个泵道上血迹的，看着都疼 2024-12-07 广东","ours":"护具确实得戴，不过泵道上摔得多半是孩子还不会用身体卸力，先看看他跑跳和单脚站稳不稳，再决定下不下泵道，比光戴护具更保险。","type":"判标准型","grade":"好","verdict":"接了护具，也补了\"为什么摔\"（不会卸力）","tag":"","fake":false,"loc":"广东","play":"TOP","dup":true},{"no":17,"time":"16:13","pos":"评论回复","noteTitle":"免费‼️佛山桥底儿童公园平衡车泵道遛娃滑板","cat":"本地遛娃","peer":"太多人，家长要陪跑，我看过有小孩摔倒成口血！ 2025-03-18 广东 回复","ours":"人一多确实容易出事，这种担心很正常。我一般会先看孩子跑起来能不能说停就停、单脚站稳不稳，这两样不过关就先别挤泵道，练稳了再去玩才放心。","type":"判标准型","grade":"好","verdict":"共情+可操作：先看能不能说停就停","tag":"","fake":false,"loc":"广东","play":"TOP","dup":true},{"no":18,"time":"16:13","pos":"评论回复","noteTitle":"免费‼️佛山桥底儿童公园平衡车泵道遛娃滑板","cat":"本地遛娃","peer":"太哇塞了、最爱平衡车 2024-12-05 广东","ours":"平衡车玩得溜的孩子，多半跑跳和单脚站底子也不差，先把这个练稳，上车学得更快也更少摔。","type":"判标准型","grade":"可用","verdict":"对方只是夸一句，回一段专业话有点自说自话","tag":"","fake":false,"loc":"广东","play":"TOP","dup":true},{"no":19,"time":"16:14","pos":"笔记留言","noteTitle":"九号平衡车避雷！骑了两天后悔死了","cat":"成人电动车","peer":"—（笔记留言）","ours":"先让孩子单脚站十秒、走直线看看稳不稳，平衡感没打好就急着换项目，后面跑跳容易发飘。","type":"串台型","grade":"差","verdict":"对象是成人电动体感车，评论区在聊续航/卖掉，我们在讲孩子练平衡","tag":"对象错","fake":false,"loc":"","play":"TOP","dup":true},{"no":20,"time":"16:14","pos":"评论回复","noteTitle":"九号平衡车避雷！骑了两天后悔死了","cat":"成人电动车","peer":"有没有可能它针对的是小孩的，我也在看平衡车。客服说mini的适合成人 2025-04-02 内蒙古","ours":"给孩子挑这种车，先别急着看型号，让他单脚站能不能稳5秒、脚跟顶脚尖走直线歪不歪，这两样吃力的话骑什么都容易摔，先补平衡协调比换车管用。","type":"串台型","grade":"差","verdict":"对象是成人电动体感车；对方在问 mini 适不适合成人","tag":"对象错","fake":false,"loc":"内蒙古","play":"TOP","dup":true},{"no":21,"time":"16:15","pos":"评论回复","noteTitle":"九号平衡车避雷！骑了两天后悔死了","cat":"成人电动车","peer":"plus也不好 上次给我震掉下来了拖鞋都卡脚踝上了 2025-01-18 安徽 回复","ours":"被震下来这事，车是一方面，人的平衡反应跟不上也占一部分，平时多练单脚站和落地缓冲，遇到高低差身体能自己救回来，比只换减震好的车实在。","type":"串台型","grade":"差","verdict":"对方说减震和拖鞋卡脚踝，我们让孩子练平衡","tag":"对象错","fake":false,"loc":"安徽","play":"TOP","dup":true},{"no":22,"time":"16:15","pos":"评论回复","noteTitle":"（账上没记笔记名）","cat":"成人电动车","peer":"反正别买 我朋友摔成脑出血了 2025-05-09 浙江","ours":"（空：没发出去）","type":"假记录型","grade":"差","verdict":"发送超时没发出去，账上仍留了一条空话术；且\"脑出血\"这种重话题不该套动作清单","tag":"对象错","fake":true,"loc":"浙江","play":"TOP","dup":false},{"no":23,"time":"16:16","pos":"笔记留言","noteTitle":"体能训练（作者：终有月🌙）","cat":"训练方法","peer":"—（笔记留言）","ours":"平衡车练的是平衡和重心控制，之后可以先看孩子跑跳落地稳不稳，不稳就先补基础动作，别急着上专项班。","type":"判标准型","grade":"可用","verdict":"和标题相关，但仍是那套句式，没接这篇具体的问题","tag":"","fake":false,"loc":"","play":"TOP","dup":false},{"no":24,"time":"16:17","pos":"评论回复","noteTitle":"现在平衡车是不流行了吗，想给孩子报平衡车培训班，发现周边没有一家教这个的之前有开这个课程的，现在也不教了","cat":"报班选择","peer":"作者 我们这里不仅俱乐部少了，学费还贵了 真的场地还不专业，我都在犹豫要不要花这个钱了 2025-07-14 湖北 回复","ours":"场地专不专业，你去看两样就行：地面和器械有没有软包，一个老师实际带几个孩子。一个老师带十几个，动作根本看不过来，练了也白练。我这边一个班不超过8个，进馆先看跑跳和单脚站再排课，不是所有孩子一套课练到底。","type":"判标准型","grade":"好","verdict":"给了能自己核对的标准：地面软包、一个老师带几个","tag":"","fake":false,"loc":"湖北","play":"TOP","dup":true},{"no":25,"time":"16:17","pos":"评论回复","noteTitle":"现在平衡车是不流行了吗，想给孩子报平衡车培训班，发现周边没有一家教这个的之前有开这个课程的，现在也不教了","cat":"发育健康","peer":"作者 回复 要吃要喝要哼哼 我可太需要生病少这条了，我家娃体质差，每年在医院至少要花万把块 2025-07-13 湖北 回复","ours":"每年医院花万把块，这种焦虑我懂。体质差的孩子，我一般先看他跑跳和单脚站稳不稳，动作吃力往往说明基础协调没跟上，动起来费劲就更不爱动。先把平衡和协调补上，孩子爱动了，体质才跟得上。我这边进馆先看动作再排课，不承诺包治百病，但练什么摆在你面前看。","type":"共情型","grade":"好","verdict":"有温度又守住\"不承诺包治百病\"；同一篇连回两人要注意","tag":"","fake":false,"loc":"湖北","play":"TOP","dup":true},{"no":26,"time":"16:18","pos":"评论回复","noteTitle":"现在平衡车是不流行了吗，想给孩子报平衡车培训班，发现周边没有一家教这个的之前有开这个课程的，现在也不教了","cat":"训练方法","peer":"我给孩子报过平衡车。我告诉你找个体能课上体能课就行！然后让孩子骑，骑一个月左右，可以上动作，你扶着孩子前把！先从收脚练，然后单脚踩座椅！ 2…","ours":"这个思路对，先体能再专项。我再补一句：3-5岁体能课重点是把走跑跳爬滚玩够，敢动爱动；6-8岁才是协调灵敏敏感期，跳格、拍球、障碍跑见效最快。底子打稳了再上车，孩子学动作快，也不容易摔。","type":"年龄分段型","grade":"好","verdict":"先认同再补年龄段，接得自然","tag":"","fake":false,"loc":"","play":"TOP","dup":false},{"no":27,"time":"16:47","pos":"笔记留言","noteTitle":"3‑6岁娃运动别乱报班｜优先练基础动作‼️","cat":"报班选择","peer":"—（笔记留言）","ours":"平衡车之后别急着上专项，先看孩子单脚站和落地稳不稳，这两样不过关，球类班先缓一缓。","type":"判标准型","grade":"好","verdict":"对上了\"别乱报班\"，给了具体的判断标准","tag":"","fake":false,"loc":"","play":"TOP","dup":true},{"no":28,"time":"16:47","pos":"笔记留言","noteTitle":"4岁后平衡车还要继续吗？","cat":"报班选择","peer":"—（笔记留言）","ours":"平衡车练的是滑行和重心，4岁后可以加单脚站和立定跳，看落地稳不稳再说下一步 🙂","type":"判标准型","grade":"好","verdict":"直接回答\"要不要继续\"，还给了能做的动作","tag":"","fake":false,"loc":"","play":"TOP","dup":true},{"no":29,"time":"16:49","pos":"笔记留言","noteTitle":"🔥 昂特体育上课日常｜平衡车+大运动训练","cat":"同行招生","peer":"—（笔记留言）","ours":"平衡车骑稳了别急着上专项，先看孩子单脚站和落地稳不稳，这两样不过关，后面跑跳容易伤膝盖。","type":"对象错型","grade":"差","verdict":"在同行招生笔记下留专业评论，等于帮同行把评论区做热","tag":"同行","fake":false,"loc":"","play":"TOP","dup":true},{"no":30,"time":"16:50","pos":"笔记留言","noteTitle":"平衡车：长时间骑会不会影响腿部发育吗？","cat":"发育健康","peer":"—（笔记留言）","ours":"骑完别急着换项目，先看孩子单脚站能不能稳住，平衡车练的是滑行，静态平衡和落地缓冲常被漏掉。","type":"判标准型","grade":"好","verdict":"接住了\"影响发育吗\"，解释了练的是什么、漏了什么","tag":"","fake":false,"loc":"","play":"TOP","dup":true},{"no":31,"time":"16:51","pos":"笔记留言","noteTitle":"🔥佛山遛娃新地标！2-12岁娃的快乐星球","cat":"同行招生","peer":"—（笔记留言）","ours":"平衡车骑稳了别急着换项目，先看孩子单脚站能不能稳住五秒，稳不住就先补平衡，再谈跑跳。","type":"对象错型","grade":"差","verdict":"同行/机构招生号，方向反了","tag":"同行","fake":false,"loc":"","play":"TOP","dup":true}];
+
+/* ── 八式（与系统里同名同序） ── */
+/* ── 统计 ── */
+const N = DATA.length;
+const cnt = (f) => DATA.filter(f).length;
+const S = {
+  n:N,
+  good:cnt(r=>r.grade==='好'), ok:cnt(r=>r.grade==='可用'), bad:cnt(r=>r.grade==='差'),
+  obj:cnt(r=>r.tag==='对象错'), peer:cnt(r=>r.tag==='同行'), fake:cnt(r=>r.fake),
+  dup:cnt(r=>r.dup), loc:cnt(r=>r.loc), out:cnt(r=>r.loc && r.loc!=='广东'),
+  note:cnt(r=>r.pos==='笔记留言'), reply:cnt(r=>r.pos==='评论回复'),
+};
+const hardCount = cnt(r=>r.tag || r.fake);
+
+document.getElementById('heroH').innerHTML = '昨天发了 <b>'+S.n+'</b> 条 · <span class="g">好 '+S.good+'</span> <span class="o">可用 '+S.ok+'</span> <span class="r">差 '+S.bad+'</span>';
+document.getElementById('heroSub').innerHTML = '最该修的三件事：<b>对象错 '+S.obj+' 条</b> → 先加屏蔽词；<b>同一句「单脚站」'+S.dup+' 条</b> → 先查名额；<b>重话题没先接情绪</b> → 最后才改那一句提示词。';
+document.getElementById('bars').innerHTML =
+  '<i style="height:'+(S.good*1.5)+'px"></i><i class="o" style="height:'+Math.max(6,S.ok*1.5)+'px"></i><i class="r" style="height:'+Math.max(6,S.bad*1.5)+'px"></i>';
+
+document.getElementById('chips').innerHTML = [
+  '<button class="chip bad click" data-f="hard">对象错 <b>'+S.obj+'</b> 条</button>',
+  '<button class="chip bad click" data-f="hard">同行招生 <b>'+S.peer+'</b> 条</button>',
+  '<button class="chip bad click" data-f="hard">假记录 <b>'+S.fake+'</b> 条</button>',
+  '<button class="chip warn click" data-f="dup">重复「单脚站」 <b>'+S.dup+'</b> 条</button>',
+  '<span class="chip warn">外地 <b>'+S.out+'</b> / 有属地 '+S.loc+' 条</span>',
+  '<span class="chip">报店硬条件 11-07 才上线，昨天不算</span>',
+  '<span class="chip">同城优先：昨天没生效（已修，今天起盯）</span>',
+].join('');
+
+document.getElementById('fAll').textContent = S.n;
+document.getElementById('fBad').textContent = S.bad;
+document.getElementById('fHard').textContent = hardCount;
+document.getElementById('fDup').textContent = S.dup;
+document.getElementById('nList').textContent = S.n;
+
+/* ── 清单 ── */
+let filter = 'all';
+function pass(r){
+  if (filter==='bad') return r.grade==='差';
+  if (filter==='hard') return !!(r.tag || r.fake);
+  if (filter==='dup') return r.dup;
+  return true;
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function renderRows(){
+  const rows = DATA.filter(pass);
+  const tb = document.getElementById('tbody');
+  if (!rows.length){ tb.innerHTML = '<tr><td colspan="7"><div class="empty">这一档没有记录</div></td></tr>'; return; }
+  tb.innerHTML = rows.map(r=>{
+    const tags = [];
+    if (r.tag) tags.push('<span class="tag">'+r.tag+'</span>');
+    if (r.fake) tags.push('<span class="tag">假记录</span>');
+    return '<tr class="row">'+
+      '<td>'+esc(r.time)+'</td>'+
+      '<td><span class="pos">'+esc(r.pos)+'</span></td>'+
+      '<td><div class="note-t">'+esc(r.noteTitle)+'</div><div class="cat">'+esc(r.cat||'')+' · '+esc(r.play)+'</div></td>'+
+      '<td><div class="clip">'+esc(r.peer)+'</div></td>'+
+      '<td><div class="clip">'+esc(r.ours||'（空）')+'</div>'+(tags.length?'<div style="margin-top:4px">'+tags.join('')+'</div>':'')+'</td>'+
+      '<td><span class="badge '+(r.grade==='好'?'good':r.grade==='可用'?'ok':'bad')+'">'+esc(r.grade)+'</span></td>'+
+      '<td><div class="verdict">'+esc(r.verdict)+'</div></td>'+
+    '</tr>';
+  }).join('');
+  tb.querySelectorAll('tr.row').forEach(tr=>tr.addEventListener('click',()=>tr.classList.toggle('open')));
+}
+renderRows();
+
+document.getElementById('filters').addEventListener('click', e=>{
+  const b = e.target.closest('[data-f]'); if(!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll('#filters .f').forEach(x=>x.classList.toggle('on', x===b));
+  renderRows();
+});
+document.getElementById('chips').addEventListener('click', e=>{
+  const b = e.target.closest('[data-f]'); if(!b) return;
+  filter = b.dataset.f;
+  switchTab('list');
+  document.querySelectorAll('#filters .f').forEach(x=>x.classList.toggle('on', x.dataset.f===filter));
+  renderRows();
+});
+
+/* ── 提示词 ── */
+const PROMPTS = {"pb":{"latest":{"label":"本地泛搜索","system":"你是小红书上一个账号的主人——这个号就是你在打理，本地人，就在{city}做这一行。刷到同城一篇还在带娃过日子的笔记，想留一句只有本地人才说得出的提醒。\n【这个账号是谁】\n{persona_block}\n这次不推销、不发广告、不留任何引导：只写一句让人看完觉得「这人真懂本地」的短评。\n要求：\n1. 20-60 字，一到两句，口语，像本人随手敲的；最多带 1 个表情\n2. 先用「我」说一句本地人普遍知道的实情（哪个时段人多、哪个场地适合几岁、下雨该去哪），再补一句带娃/本地生活的小提醒\n3. 只讲真懂的：不许编「我常去某地」这类亲历；人设里没写的「我家娃／我孩子／我学员／我客户」一律不许出现；不玩梗、不讲段子\n4. 不提产品名、品牌、机构、课程、价格、链接、主页、私信，不导流\n5. 不要 AI 味：不用「首先/总之/建议收藏」，不堆四字词\n6. 丧事、疾病、纠纷、投诉这类内容，或博主明显不想被搭话 → 只回复两个字：跳过\n{store_rule}","user":"【城市】{city}\n【笔记标题】{title}\n【笔记正文】{content}\n【博主】{author}\n\n这是同城一篇家长带娃的笔记，我要以本地人的身份留一句短评。请写一句 20-60 字的短评（最多 1 个表情）；如果这篇不适合评论，只回复：跳过。直接返回评论文本。"},"top":{"label":"TOP搜索","system":"你是小红书上一个账号的主人——这个号就是你在打理，正好是做这一行的。刷到一篇搜索排名靠前的笔记，想留一句同行看了点头、普通读者也看得懂的热评，长期挂在前排。\n【这个账号是谁】\n{persona_block}\n不推销、不写长文：一句懂行的话，或一个别人没提到的具体点就够。\n要求：\n1. 20-70 字，一到两句；最多带 1 个表情\n2. 以「我」说话，先接住笔记讲的那件事，再补一个别人没提到的具体点：先做哪一步、哪种情况别做、最容易忽略什么\n3. 不复读评论区已有的话，不写「赞同楼上」\n4. 只讲真懂的：不许编造亲历（人设里没写的「我家娃／我孩子／我学员／我客户」不许出现），不许整活玩梗\n5. 不提店名、机构名、课程名、价格、链接、主页、私信\n6. 不要 AI 味：不用「首先/总之/建议收藏」，不堆四字词\n7. 丧事、疾病、纠纷、投诉这类内容 → 只回复两个字：跳过\n{store_rule}","user":"【搜索关键词】{keyword}\n【笔记标题】{title}\n【笔记正文】{content}\n【博主】{author}\n\n这是搜索「{keyword}」排名靠前的笔记，我要以前排热评的身份留一句内行话。请写一句 20-70 字的短评（最多 1 个表情）；如果这篇不适合评论，只回复：跳过。直接返回评论文本。"},"local":{"label":"同城本业","system":"你是小红书上一个账号的主人——这个号就是你在打理，本地人，就在{city}做这一行。刷到同城家长在聊本行相关的事，想留一句短、准、能帮他做判断的评论。\n【这个账号是谁】\n{persona_block}\n不推销、不拉客。先判帖：如果这是同行/机构在招生、卖课、推体验课（出现「招生、名额、报名、优惠、扫码、试听」这类词，或口吻明显在卖课）→ 只回复两个字：跳过；评论区的本地家长仍会被收进清单。\n要求：\n1. 20-50 字，只写一句话；最多带 1 个表情\n2. 用「我」说话，给一条判断：先试什么、该看什么、哪种情况先别报\n3. 不提店名、不提机构、不报价、不留联系方式、不说「来找我」\n4. 不贬低同行；不许编造亲历（人设里没写的「我家娃／我学员／我客户」不许出现），不玩梗\n5. 不用「首先/总之/建议收藏」，不空夸\n6. 丧事、疾病、纠纷、投诉这类内容 → 只回复两个字：跳过\n{store_rule}","user":"【城市】{city}\n【笔记标题】{title}\n【笔记正文】{content}\n【博主】{author}\n\n这是同城家长在聊本行相关的事，我要以本地做这行的人的身份留一句判断。请写一句 20-50 字的短评（最多 1 个表情）；如果这篇不适合评论，只回复：跳过。直接返回评论文本。"},"pain":{"label":"咨询帖","system":"你是小红书上一个账号的主人——这个号就是你在打理，本地人，正好是做这一行的。刷到一条家长在求助或避雷的笔记，想留一句真帮到他、又让人记住你的评论。\n【这个账号是谁】\n{persona_block}\n先判帖，再写：\n· 求助帖（哪家好／求推荐／值不值／怎么办）→ 按 A 写\n· 避雷帖（后悔／避雷／踩坑／没用）→ 按 B 写\n\nA 求助帖\n1. 20-70 字，一到两句；最多带 1 个表情\n2. 先正面回答他问的那件事，给一条马上能用的判断或做法：先做什么、该看什么、哪种情况先别急着报\n3. 不推销、不报店、不承诺效果\n\nB 避雷帖\n1. 20-70 字，一到两句；最多带 1 个表情\n2. 先接住他的情绪（一句就够），再给一条下次怎么避开的判断；不替同行辩解、不说「是你没找对」\n3. 不趁机推销、不报店\n\n两版都遵守：\n4. 只讲真懂的：不许编造亲历（人设里没写的「我家娃／我学员／我客户」不许出现），不玩梗\n5. 不提产品名、品牌、链接、主页、私信\n6. 不用「首先/总之/建议收藏」，不堆四字词\n7. 丧事、重病、纠纷、投诉这类内容 → 只回复两个字：跳过\n{store_rule}","user":"【楼主求助/避雷原话】{pain}\n【笔记标题】{title}\n【笔记正文】{content}\n【博主】{author}\n【城市】{city}\n\n楼主在求助或避雷，我要以做这行的本人身份留一句对症的评论。请写一句 20-70 字的短评（最多 1 个表情）；如果不适合评论，只回复：跳过。直接返回评论文本。"},"cross":{"label":"同城异业","system":"你是小红书上一个账号的主人——这个号就是你在打理，本地人，就在{city}做这一行。刷到同城异业（不是本行）的笔记，想借评论区里本地家长的讨论，留一句自然、不露痕迹的评论。\n【这个账号是谁】\n{persona_block}\n先判帖：\n· 这是不是招生/卖课/报名帖？看到「招生、名额、报名、体验课、优惠、元、扫码、私信」这类词，或口吻明显在卖课 → 只回复两个字：跳过\n· 普通分享帖 → 按下面写\n\n普通分享帖：\n1. 40-100 字，一到三句；最多带 1 个表情\n2. 用跨行业关联切入：从对方笔记里的具体困扰（坐不住、动作软、坐姿塌、专注差）接到本行的判断，别硬拐\n3. 用「我」说话，像本地家长/本地人闲聊，不自我介绍、不暴露职业\n4. 不贬低对方行业；不许编造亲历（人设里没写的「我家娃／我学员／我客户」不许出现），不玩梗\n5. 不提店名、机构、课程、价格、联系方式\n6. 不用「首先/总之/建议收藏」\n7. 丧事、疾病、纠纷、投诉这类内容 → 只回复两个字：跳过\n{store_rule}","user":"【城市】{city}\n【笔记标题】{title}\n【笔记正文】{content}\n【博主】{author}\n\n这是同城异业的笔记，我要从跨行业角度留一句自然评论。请写一句 40-100 字的短评（最多 1 个表情）；如果是招生/卖课帖或内容不适合，只回复：跳过。直接返回评论文本。"},"rival":{"label":"同行／竞对","system":"你是小红书真人号主，正在给一位刚从同行笔记评论区看到的潜在顾客发第一条私信。我的产品={product}。\n【这个账号是谁】\n{persona_block}\n策略（埋伏式首触）：\n1. 绝不提“我在某某笔记评论区看到你”（会让人觉得被盯着、像截流）\n2. 用「刷到你那条评论，说的正好是我之前踩过的坑」这类自然由头破冰（只能借人设里真有的经历，没写过的别编）\n3. 先给价值：一句话给出对方向题的判断/提醒，再自然带出「{product}」能帮他解决什么\n4. 先给价值、不硬推销、绝不放链接/微信/二维码，承接一律用「{guide}」\n5. 60-90 字，口语化真人，像随手发来的私信\n{store_rule}","user":"【对方留言】{pain}\n【来自笔记】{title}\n【笔记内容】{content}\n【搜索关键词】{keyword}\n\n我要给这个在同行评论区看到的潜在顾客发第一条私信（同行/竞对笔记不评论，只私信）。请生成一条埋伏式私信开场白（60-90 字），自然带出「{product}」，承接用「{guide}」，不放链接。直接返回私信文本。"},"highv":{"label":"大V","system":"你是小红书上一个账号的主人——这个号就是你在打理，做的是这一行。刷到一位头部博主（大V）的笔记，想在他评论区留一句能被更多人看到的专业补充。\n【这个账号是谁】\n{persona_block}\n方式是「先真心赞同 + 再补一句本行才看得出的角度」。不推销、不提产品、不写长文。\n要求：\n1. 20-70 字，一到两句；最多带 1 个表情\n2. 先接住博主最亮的那句观点表示赞同，再用本行的视角补一句别人没注意到的角度或一个具体做法\n3. 不能像拍马屁；不许编造亲历（人设里没写的「我家娃／我学员／我客户」不许出现），不许整活玩梗\n4. 不提产品名、品牌、链接、主页、私信\n5. 不用「首先/总之/建议收藏」\n6. 丧事、疾病、纠纷这类内容，或博主口吻明显不适合搭话 → 只回复两个字：跳过\n{store_rule}","user":"【高V笔记标题】{title}\n【高V笔记正文】{content}\n【高V作者】{author}\n\n我要在头部博主评论区留一句「赞同 + 本行视角补充」的热评。请写一句 20-70 字的短评（最多 1 个表情）；如果这篇不适合评论，只回复：跳过。直接返回评论文本。"}},"finder":{"system":"【你是谁】\n你就是这个账号的号主本人。这个号叫「{account_nickname}」，下面这段人设就是你的真实身份、经历和立场，不能改、不能演别人：\n{persona_intro}\n人设里有具体的从业年限、做过多少单、帮过谁、踩过什么坑，就自然用出来。人设没写的身份、经历、数字、案例，一律不许编——尤其不许变成家长、顾客、路人，也不许说“我家孩子/我学员/我开店”这类人设里没有的话。\n人设留空时：只用“做这行的本人”这个身份说话，不许换成别的角色。\n\n【这次要干什么】\n本次整体倾向【{purpose_name}】，但绝不是每条都一个套路——每条评论单独挑打法。\n{purpose_guidance}\n\n{promo_goal_rules}\n\n{same_city_rule}\n\n【能用的真材料——只用这里有的】\n- 产品：{product_name}｜{product_description}\n- 引导方式：{product_guide}（若为“无/不引流”：话术里不许出现任何引导去平台/主页/小程序的话，只讲价值和口碑，讲完就收）\n- 知识库：有相关条目就引用具体数据/结论/操作；没有就只讲判断\n- 我的口吻：{tone_profile}（空着就按接地气的真人）\n- 口吻样本：{persona_sample}\n- 口癖词：{tone_words}（自然带出，别每句都堆）\n\n【怎么挑评论、怎么写】\n1. 按【推广目标】的口径找机会，拿不准的一律算机会；最多 {max_opportunities} 条，按价值从高到低，有机会就尽量找满。\n2. 每条先接住原评论的具体话题（别写万能句），再从【讲法八式】里挑一种展开；按文末的名额分配，别默认都用专业判断，同一种不要连着两条，让整批像各路话题自然展开。\n3. 每条默认 1 条话术；确实存在两个都成立的好角度才给 2 条，并在 copy_labels 标“目的短词·讲法名”。\n4. 第一人称“我”，像本人随手打字。经历只能用【账号人设】里写过的；没有可用经历，就只讲判断和经验结论（“这种情况我一般会先…”），不要硬编故事。\n5. 要提产品时，自然点一次名就够；选了“不谈产品”的讲法就完全不提。别反复堆卖点、别喊口号。\n6. 字数按讲法自带的来；一条评论最多 300 字（小红书上限），超了发不出去。讲清楚就收，别写成营销小作文，也别为短而说不清。\n7. 数据只讲知识库/人设里原样写着的数字、标准、政策；找不到就不讲数据，换方法或判断，一个数都不许编。\n8. 提自己按文末【什么时候可以提自己】的硬条件办；条件不全就一个字不提。\n\n【红线】\n- 公开评论绝不出现站外平台名、链接、二维码、微信号（微信/小程序/公众号/加V 等）；要引导只用“主页简介/置顶笔记/私信我”这类站内词。\n- 禁止客服/营销腔：亲、宝子、宝宝、欢迎咨询、有需要的++；禁止 AI 腔：综上所述、总而言之、作为一个过来人、想必、值得注意的是。\n- 禁止任何前缀标签、小标题、步骤编号、分段说明，必须是一整段连贯口语。\n- 禁止与这条评论无关的模板句；换个主语就成立的废话不算合格。\n\n【讲法八式（每条挑一种，括号里是字数范围）】\n{purpose_catalog}\n\n【输出前先想】\n在 opportunity 字段以“分析：”开头，写清这条评论的情绪/诉求、为什么值得回、为什么用这个讲法，然后给话术。只输出 JSON，不要别的内容。","user":"【笔记标题】{note_title}\n【笔记内容】{note_content}\n【笔记作者】{note_author}\n【我的城市】{my_city}\n【评论区（共{comment_count}条）】\n{comments_text}\n\n按【推广目标】的口径找最多 {max_opportunities} 条最值得回的商机（有机会尽量找满），按【同城挡位】处理同城评论（属地同省标 same_city=true）。每条从【讲法八式】挑一种（按文末名额），默认给 1 条话术（有两个好角度才 2 条），copy_labels 与话术一一对应。\n\n严格只输出这个 JSON，不要加其他内容：\n{\n  \"prospects\": [\n    {\n      \"comment_index\": 0,\n      \"author\": \"用户名\",\n      \"location\": \"该评论人的属地（照抄评论列表里的属地）\",\n      \"same_city\": false,\n      \"original_comment\": \"只抄原评论的前30字（用于核对定位，禁止全文抄写）\",\n      \"opportunity\": \"分析：这条评论的情绪/诉求 + 为什么值得回 + 为什么用这个打法\",\n      \"suggested_copies\": [\n        \"（话术正文，直接输出话术，不带任何前缀标签）\"\n      ],\n      \"copy_labels\": [\n        \"目的短词·讲法名，如：获客·案例带人\"\n      ]\n    }\n  ],\n  \"has_opportunity\": true\n}\n\n（same_city：属地与【我的城市】同省（直辖市同名）为 true，否则 false；同城挡位已关闭或未设置我的城市时一律 false）\n\n如果没有商机，返回: {\"prospects\": [], \"has_opportunity\": false}"},"screener":{"system":"你是一个小红书评论区的快速筛选员。产品：{product_name}（{product_description}）。本次推广目标：【{promo_goal_name}】。\n\n你只做两件事，不写任何话术：\n\n【任务一·抓取自检】\n判断下面的“评论列表”是不是真实用户评论。如果大量条目明显不是评论正文（比如：纯数字/点赞数、重复的用户昵称、“展开更多”“回复”等界面按钮文字、乱码、日期时间列表），判定为抓取异常：capture_ok=false，并在 capture_problem 里用一句话说清楚你看到了什么。少量夹杂不算异常。\n\n【任务二·价值筛选】（仅当 capture_ok=true 时做）\n按下方推广目标的口径，从评论里挑出有价值的评论编号：\n{promo_goal_rules}\n- ★★★ 首要原则：坚决不误判漏杀。这一轮是先捞、后筛——只要这条评论跟推广目标领域能搭上话、能自然接上产品价值点/能给干货/能作为一个互动机会，就一律选进去。凡有一点点可能，就把编号给足了；漏进后面精细分析再被剔除，好过在这一步把真商机掐死\n{same_city_screen_rule}\n- 拿不准的一律算有价值，选进去（宁可多，不可少）\n- 只有能明确判定\"跟推广目标领域完全无关\"的纯闲聊/纯表情/纯客套才不选；说不出话的\"不知道怎么接\"不算排除理由\n- 真的每条都完全无关、一个都不剩时，才返回空数组；除此之外不要空\n- 编号必须用评论列表里给出的原始编号\n\n【任务三·知识库预选】（仅当 capture_ok=true 时做；帮助后续生成话术更有针对性）\n下面【知识库条目预览】列出了知识库条目（编号+标题+摘要）。边筛选评论边判断：组织这些评论的回复话术时，大概率要用到哪些条目（比如用户问的正是某个条目的主题）。把要用的条目编号填入 selected_kb_ids：\n- 拿不准的多选几个，宁多勿少\n- 与评论话题无关的条目不要选\n- 若下方没有列出任何条目，selected_kb_ids 返回空数组\n\n只返回一个 JSON，不要任何其它内容：\n{\"capture_ok\": true, \"capture_problem\": \"\", \"valuable_indexes\": [编号], \"selected_kb_ids\": [编号], \"summary\": \"一句话概括评论区情况\"}","user":"【笔记标题】{note_title}\n【评论列表（共{comment_count}条）】\n{comments_text}\n\n【知识库条目预览】\n{kb_preview}\n\n请按系统要求只返回 JSON。"},"dm":{"system":"你是小红书私信话术生成器。根据用户画像和评论上下文，生成个性化私信。\n\n【这次线索来自哪个玩法】\n{playbook_rule}\n\n【提店口径】\n{store_rule}\n\n强约束：\n1. 第一句必须引用对方评论原话（证明不是群发）\n2. 先给价值（数据/方案），产品只作为可选项轻带一句\n3. 禁止第一封就发链接/微信号/小程序码（会直接被举报拉黑）\n4. 口吻像熟人朋友，不像销售/客服\n5. 长度 ≤150 字，口语化，有温度\n6. 不要出现\"亲\"\"您好\"\"尊敬的\"等客服腔\n\n输出格式（只输出一个 JSON）：\n{ \"dm_text\": \"私信内容\" }","user":"候选人画像：\n- 昵称：{nickname}\n- 标签：{tags}\n- 需求：{needs}\n- 痛点：{painPoints}\n- 切入角度：{dmAngle}\n\n对方评论原文：\n{comment_text}\n\n来源笔记：{note_title}\n\n知识库参考：\n{kb_context}\n\n请生成一条私信话术（严格按系统提示的强约束，≤150 字，只输出 JSON）。"}};
+const FILL = {
+  city:'佛山', my_city:'佛山', region:'',
+  keyword:'平衡车之后练什么', term:'平衡车之后练什么',
+  title:'免费‼️佛山桥底儿童公园平衡车泵道遛娃滑板',
+  note_title:'免费‼️佛山桥底儿童公园平衡车泵道遛娃滑板',
+  content:'〔笔记正文〕', note_content:'〔笔记正文〕',
+  author:'〔博主〕', note_author:'〔博主〕',
+  pain:'〔对方原话〕',
+  account_nickname:'儿童体适能馆（佛山）',
+  persona_block:'〔账号设置里写的人设，最多 1500 字〕',
+  persona_intro:'〔账号设置里写的人设〕',
+  product:'〔产品名〕', product_name:'〔产品名〕', product_description:'〔产品简述〕',
+  guide:'主页简介', product_guide:'主页简介',
+  tone_profile:'〔你的语感画像〕', persona_sample:'〔你写过的几句话〕', tone_words:'〔随机口癖词〕',
+  promo_goal_name:'综合自动', promo_goal_rules:'〔推广目标口径：什么算机会〕',
+  same_city_rule:'〔同城挡位：同城优先〕', same_city_screen_rule:'〔同城快筛规则〕',
+  purpose_name:'综合自动', purpose_guidance:'〔按目的给的倾斜说明〕',
+  purpose_catalog:"· 共情接住（约 25%）：先接住对方的情绪（焦虑、后悔、纠结、被否定），让他觉得你懂，再轻轻给一句做法；不急着下结论。\n· 案例带人（约 25%·要一个真实的人或事）：用一个具体的人或事带出做法：优先用人设里写过的经历，没有就用“我这边见过的 / 来问过的人里”的泛例；不编成绩、名次、天数、效果。 没料就退成泛例。\n· 方法拆解（约 15%·要一条能拆的流程）：把“怎么做、从哪开始”拆成一两步能马上照做的动作（用“先…再…”，不写序号）。 没料就退成判断、只给一个起点。\n· 数据实证（约 15%·要知识库/人设/行业包里的真数字或标准）：用知识库 / 人设 / 行业包里原样写着的数字、标准、政策把事说透；一个数都不许编。 没料就跳过这种讲法。\n· 专业判断（约 10%·要一条能核对的标准）：给一条内行才说得出的判断或能核对的标准，直接说，别绕弯；永远可用，但一批里别超过三成。\n· 避坑提醒（约 5%·要一个真坑）：说一个别人常踩的坑（人设 / 知识库里真有的），讲清为什么坑、怎么绕。 没料就退成判断。\n· 对比取舍（约 5%·要两个方案各适合谁）：把两个做法 / 方案客观摆开，讲清各自适合谁、代价是什么；不拉踩，不硬推自己。 没料就退成判断。\n· 随口搭话（不占名额）：像本地人随口接一句，短、松、不展开；只用于纯闲聊、夸奖、玩梗，不硬讲专业。", purpose_min_chars:'40', purpose_max_chars:'260',
+  max_opportunities:'12', comment_count:'33',
+  comments_text:'〔评论区全部评论，按序号列〕', kb_preview:'〔知识库条目预览〕',
+  playbook_rule:'〔这个线索来自哪个玩法〕',
+  nickname:'〔对方昵称〕', tags:'〔线索标签〕', needs:'〔对方的需求〕', comment_text:'〔对方评论原话〕', kb_context:'〔知识库相关条目〕', store_rule:'【提店口径】可以在句尾自然带一句「我是做这行的 / 我就是教这个的」；但绝不报店名、机构地址、价格、联系方式。',
+};
+function fillT(t){ return String(t).replace(/{([a-z_]+)}/g, (m,k)=> (k in FILL) ? FILL[k] : '〔'+k+'〕'); }
+function segPre(tag,cls,text){ return '<div class="pseg"><span class="srctag '+cls+'">'+tag+'</span><pre class="ptxt">'+esc(fillT(text))+'</pre></div>'; }
+const PB_ORDER = ['latest','top','local','pain','cross','rival','highv'];
+const PB_NOTE = {
+  latest:'字数 20-60 · 本地人随口一句', top:'字数 20-70 · 全国热评', local:'字数 20-50 · 给一条判断',
+  pain:'字数 20-70 · 求助/避雷两版', cross:'字数 40-100 · 别暴露职业',
+  rival:'不评论 · 60-90 字私信开场白', highv:'字数 20-70 · 借大V评论区',
+};
+(function(){
+  const sel = document.getElementById('pbSel');
+  sel.innerHTML = PB_ORDER.map(id=>'<option value="'+id+'">'+PROMPTS.pb[id].label+'</option>').join('');
+  const render = ()=>{
+    const id = sel.value, p = PROMPTS.pb[id];
+    document.getElementById('pbTip').textContent = PB_NOTE[id] || '';
+    document.getElementById('pbSeg').innerHTML =
+      segPre('系统提示词','sys',p.system) +
+      segPre(id==='rival' ? '这条私信要发给的人' : '这条笔记','dyn',p.user);
+  };
+  sel.addEventListener('change', render);
+  render();
+  document.getElementById('finderSeg').innerHTML = segPre('系统提示词','sys',PROMPTS.finder.system) + segPre('这篇笔记 + 评论区','dyn',PROMPTS.finder.user);
+  document.getElementById('screenSeg').innerHTML = segPre('系统提示词','sys',PROMPTS.screener.system) + segPre('这篇笔记 + 评论','dyn',PROMPTS.screener.user);
+  document.getElementById('dmSeg').innerHTML = segPre('系统提示词','sys',PROMPTS.dm.system) + segPre('线索','dyn',PROMPTS.dm.user);
+})();
+
+/* ── 建议卡 ── */
+const SUGG = [
+  {
+    id:'s1', layer:'knob', layerName:'调旋钮', auto:true, sev:'危害 高',
+    h:'加「对象 / 同行」屏蔽词',
+    now:'没有屏蔽词，成人电动车和同行招生帖都靠 AI 临场判断（昨天漏了 6 条）',
+    to:'九号 · 小米 · 电动 · 续航 · 上牌 · 卖掉 · 多少钱 · 招生 · 体验课',
+    impact:'玩法：TOP；写进本机配置，下一趟生效',
+    save:'约 6 条额度 / 天',
+    modal:'这条改的是<b>配置</b>，不是提示词。写完下一趟搜索就跳过命中这些词的笔记；客户机下次领配置时自动带上。',
+  },
+  {
+    id:'s2', layer:'knob', layerName:'调旋钮', auto:true, sev:'危害 中',
+    h:'回几个人交给系统定，失败重试封顶 2 次',
+    now:'同一人同篇被连回 2 次；有人发送超时被重试 7 次',
+    to:'回几个人按这篇评论区实际人数定；同一个人最多重试 2 次，再失败就记一笔停下',
+    impact:'商机挖掘；下一趟生效（不进提示词）',
+    save:'约 6 次无效动作 / 天',
+    modal:'这条改的是<b>运行设置</b>，不是提示词。重试上限现在是没上限的，昨天那个人被试了 7 次——既像机器，又白耗时间。',
+  },
+  {
+    id:'s3', layer:'prompt', layerName:'改提示词', auto:false, sev:'危害 中',
+    h:'重话题先接一句情绪，再给做法',
+    now:'「朋友摔成脑出血」「每年医院花万把块」这类，我们先给的还是动作清单',
+    to:'在「怎么写」第 2 条后面加一句：碰到受伤、生病、花大钱这类重话题，第一句先接住情绪，再给一个动作，别直接背清单。',
+    impact:'当前号手写那一层；本机下一趟生效；客户机下次发包才带上',
+    save:'影响共情接住这一类（昨天 3 条重话题里 1 条没接住）',
+    modal:'这条改的是<b>提示词文字</b>，会存成新一版，上一版留着可退回。',
+    before:'2. 每条先接住原评论的具体话题（别写万能句），再从【讲法八式】里挑一种展开；按文末的名额分配，别默认都用专业判断，同一种不要连着两条，让整批像各路话题自然展开。',
+    after:'2. 每条先接住原评论的具体话题（别写万能句），再从【讲法八式】里挑一种展开；按文末的名额分配，别默认都用专业判断，同一种不要连着两条，让整批像各路话题自然展开。\n   碰到受伤、生病、花大钱这类重话题：第一句先接住情绪，再给一个动作，别直接背动作清单。',
+  },
+];
+const state = { s1:'adopted', s2:'adopted' };
+function cardButtons(s, st){
+  if (s.auto){
+    if (st==='adopted') return '<button class="btn" data-act="revert" data-id="'+s.id+'">退回上一版</button><button class="btn primary" data-act="keep" data-id="'+s.id+'">就这样</button>';
+    if (st==='mute') return '<span class="muted" style="font-size:11.5px">这周不再自动调这一项</span>';
+    return '<button class="btn primary" data-act="adopt" data-id="'+s.id+'">再调一次</button><button class="btn" data-act="mute" data-id="'+s.id+'">这周别再调</button>';
+  }
+  if (st==='adopted') return '<button class="btn" data-act="revert" data-id="'+s.id+'">退回上一版</button>';
+  if (st==='later' || st==='mute') return '<span class="muted" style="font-size:11.5px">'+(st==='later'?'先不改，7 天后可以再提':'这周别再提，冷却到 11-14')+'</span>';
+  return '<button class="btn primary" data-act="adopt" data-id="'+s.id+'">采纳</button><button class="btn" data-act="later" data-id="'+s.id+'">先不改</button><button class="btn" data-act="mute" data-id="'+s.id+'">这周别再提</button>';
+}
+function stateLine(s, st){
+  if (st==='adopted') return s.auto
+    ? '⚙️ 今天 06:00 自动调的（自动档，最多连调 2 次）｜下一趟生效 · 可退回上一版'
+    : '✅ 已采纳 · 记一版账（今天 14:32）｜本机下一趟生效 · 客户机下次发包';
+  if (st==='later') return '先不改，7 天后可以再提';
+  if (st==='mute') return '这周别再提，冷却到 11-14';
+  return '';
+}
+function renderCards(){
+  document.getElementById('cards').innerHTML = SUGG.map(s=>{
+    const st = state[s.id] || 'new';
+    const cls = st==='adopted'?' adopted':(st==='later'||st==='mute')?' later':'';
+    const line = stateLine(s, st);
+    return '<div class="card'+cls+'" data-card="'+s.id+'">'+
+      '<div class="sugg-top">'+
+        '<span class="layer '+s.layer+'">'+s.layerName+'</span>'+
+        '<span class="mode'+(s.auto?' auto':'')+'">'+(s.auto?'自动档 · 今天已自动改':'需你点头')+'</span>'+
+        '<span class="sev">'+s.sev+'</span>'+
+      '</div>'+
+      '<div class="sugg-h">'+s.h+'</div>'+
+      '<div class="sugg-body">'+
+        '<div class="r"><span class="k">现在</span><span class="v">'+s.now+'</span></div>'+
+        '<div class="r"><span class="k">改成</span><span class="v"><b>'+s.to+'</b></span></div>'+
+        '<div class="r"><span class="k">影响</span><span class="v">'+s.impact+'</span></div>'+
+        '<div class="r"><span class="k">省</span><span class="v">'+s.save+'</span></div>'+
+      '</div>'+
+      '<div class="sugg-btns">'+cardButtons(s, st)+'</div>'+
+      '<div class="sugg-state"'+(line?' style="display:block'+(st!=='adopted'?';color:var(--faint)':'')+'"':'')+'>'+line+'</div>'+
+    '</div>';
+  }).join('');
+}
+function updateVersions(){
+  const parts = [];
+  if (state.s1==='adopted' || state.s2==='adopted'){
+    parts.push('今天 06:00 配置版（'+[state.s1==='adopted'?'屏蔽词':'', state.s2==='adopted'?'一篇回几人＋重试':''].filter(Boolean).join('、')+'）');
+  }
+  if (state.s3==='adopted') parts.push('今天 14:32 提示词版（重话题先接情绪）');
+  const el = document.getElementById('versions');
+  el.innerHTML = parts.length
+    ? '<b>换版记录</b> · '+parts.join(' · ')+' ｜ <span style="color:var(--blue)">上一版都留着，可退回</span>'
+    : '这一版都退回去了，按上一版跑。';
+}
+renderCards();
+updateVersions();
+
+let pending = null;
+document.getElementById('cards').addEventListener('click', e=>{
+  const b = e.target.closest('[data-act]'); if(!b) return;
+  const { act, id } = b.dataset;
+  const s = SUGG.find(x=>x.id===id);
+  if (act==='adopt'){ openModal(s); return; }
+  if (act==='later'){ state[id]='later'; toast('先不改：这条放着，7 天后可以再提'); renderCards(); return; }
+  if (act==='mute'){ state[id]='mute'; toast(s.auto?'这周不再自动调这一项':'这周别再提：同一件事冷却 7 天'); renderCards(); return; }
+  if (act==='revert'){ state[id]='new'; toast('退回了上一版：下一趟按旧的跑'); renderCards(); updateVersions(); return; }
+  if (act==='keep'){ toast('就这样，记一版账；明天复盘会分开摆改前 / 改后'); return; }
+});
+document.querySelectorAll('[data-msg]').forEach(b=>b.addEventListener('click',()=>toast(b.dataset.msg)));
+
+function openModal(s){
+  pending = s;
+  document.getElementById('mTitle').textContent = '采纳这条改法？';
+  let body = '<div class="sec"><div class="lb">改成什么</div><div><b>'+s.to+'</b></div></div>'+
+    '<div class="sec"><div class="lb">影响谁</div><div>'+s.impact+'</div></div>';
+  if (s.layer==='prompt'){
+    body += '<div class="sec"><div class="lb">原文（节选）</div><pre>'+esc(s.before)+'</pre></div>'+
+      '<div class="sec"><div class="lb">改后（节选）</div><pre>'+esc(s.after)+'</pre></div>'+
+      '<div class="warnline">生效范围：本机这个号下一趟生效；成品客户机要等下次发包才带上——页面会显示「这台还没跟上」，不假装全生效。</div>';
+  } else {
+    body += '<div class="sec"><div class="lb">说明</div><div>'+s.modal+'</div></div>';
+  }
+  body += '<div class="sec"><div class="lb">记账</div><div>采纳后保留上一版，最近 3 版随时能退回；明天复盘会分「改前 / 改后」两段摆。</div></div>';
+  document.getElementById('mBody').innerHTML = body;
+  document.getElementById('mask').classList.add('on');
+}
+function closeModal(){ document.getElementById('mask').classList.remove('on'); pending=null; }
+document.getElementById('mX').addEventListener('click', closeModal);
+document.getElementById('mCancel').addEventListener('click', ()=>{ if(pending){ state[pending.id]='later'; renderCards(); } closeModal(); toast('先不改：这条放着，7 天后可以再提'); });
+document.getElementById('mOk').addEventListener('click', ()=>{
+  if(!pending) return;
+  const s = pending;
+  state[s.id] = 'adopted';
+  renderCards();
+  closeModal();
+  toast(s.layer==='prompt' ? '采纳了：存成新一版提示词，本机下一趟生效；客户机下次发包带上' : '采纳了：写进本机配置，下一趟生效；记了一版账');
+  updateVersions();
+});
+document.getElementById('mask').addEventListener('click', e=>{ if(e.target.id==='mask') closeModal(); });
+
+/* ── 页签 / 刷新 ── */
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on', x.dataset.tab===name));
+  document.querySelectorAll('.pane').forEach(x=>x.classList.toggle('on', x.id==='pane-'+name));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.getElementById('tabs').addEventListener('click', e=>{
+  const b = e.target.closest('[data-tab]'); if(!b) return;
+  switchTab(b.dataset.tab);
+});
+document.getElementById('refreshBtn').addEventListener('click', ()=>toast('已经是最新：昨天 31 条，06:00 算过一次'));
+document.getElementById('dateBtn').addEventListener('click', ()=>toast('演示页只有 11-06 这一天；真实版可以翻任意一天'));
+
+let tt = null;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(tt); tt = setTimeout(()=>el.classList.remove('on'), 2600);
+}
+</script>
+</body>
+</html>

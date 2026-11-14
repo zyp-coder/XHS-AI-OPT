@@ -265,6 +265,8 @@
       console.log('[Bot][' + timeStr + '] ' + msg);
     }
   }
+  /* 内核那段（搜索/换词/排序）不在这个页面里，写不进这条日志——给它个钩子，它自己会来拿 */
+  window.__xhsBotLog = botLog;
 
   /* ============================================================
      自动灌水机器人核心
@@ -293,7 +295,7 @@
         botLog('⏳ 机器人已在运行中', 'warn');
         return;
       }
-      // 🛡 账号安全：静默期 / 单休 / 起床前 / 发布占线 → 这趟不新起
+      // 🛡 账号安全：静默期 / 起床前 / 发布占线 → 这趟不新起
       //    （网页上手点的单会带一张「手点这一轮」的放行票，静默期照跑；票是否有效由 AccountGuard 判）
       try {
         if (typeof AccountGuard !== 'undefined') {
@@ -327,8 +329,17 @@
       botLog('🤖 ===== 自动灌水启动（口径：' + (this.scope === 'growing' ? '只追涨势' : '全部未灌过') +
         ' · 节奏：' + (this.pace === 'interval' ? '定时轮' : '一遍跑完') + (this.autoMode ? ' · 后台保底时钟拉起' : '') + '） =====', 'info');
       if (this.skipPlats.length) {
-        botLog('⏸ 这趟跳过「' + this.skipPlats.map(function (p) { return p === 'dy' ? '抖音' : '小红书'; }).join('、') +
-          '」那一头（后台按了暂停 / 还没认号）', 'warn');
+        /* 只提示今天队列里真被跳掉的那一头（2026-11-04）：跑小红书的趟别拿抖音的提示吓人 */
+        var _hasPlat = {};
+        try {
+          var _p0 = drainQueuePlan(await drainGetScanCfg(), await drainGetQueue(), Date.now(), await drainDailyCtx());
+          (_p0.todo || []).forEach(function (it) { if (it && it.plat) _hasPlat[it.plat] = true; });
+        } catch (_) { this.skipPlats.forEach(function (p) { _hasPlat[p] = true; }); }
+        var _hitPlats = this.skipPlats.filter(function (p) { return _hasPlat[p]; });
+        if (_hitPlats.length) {
+          botLog('⏸ 这趟跳过「' + _hitPlats.map(function (p) { return p === 'dy' ? '抖音' : '小红书'; }).join('、') +
+            '」那一头（后台按了暂停 / 还没认号）', 'warn');
+        }
       }
       this._updateUI(true);
       // 执行器状态：后台看门狗靠它判断"要不要再把窗口拉起来"（跑完/停掉都写回 false）
@@ -693,7 +704,7 @@
       if (skip) { await drainQueueFinish(item, { note: skip }); botLog('⏭ 这一轮跳过：' + skip, 'warn'); return { done: true }; }
       if (item.manual && !cfg.enabled) botLog('ℹ️ 日常浏览总开关是关的：这一轮是你手插的，照跑一次（队列不会自动排它）', 'info');
 
-      // 🛡 账号安全：静默期/单休/发布占线 → 这轮不跑；「打开浏览」额度用完 → 记欠账（下次接着跑）
+      // 🛡 账号安全：静默期/发布占线 → 这轮不跑；「打开浏览」额度用完 → 记欠账（下次接着跑）
       var _gw = null, _gLeft = Infinity;
       try {
         if (typeof AccountGuard !== 'undefined') {
@@ -901,8 +912,8 @@
       var _triesThisRun = 0;   // ★ 这一行实际点开的篇数（失败的也算，否则页面一坏会一路试到底盘 20 篇）
       var _awSch = await _awSchedule();
       var _dailyMax = Number(_awSch.dailyMax) || 0;
-      /* 2026-11-03 拆行：上限按「一行（一次搜索）」算；没设过＝3 篇，不在一行上耗到底 */
-      var _perRoundCap = Number(_awSch.perRound) || 3;
+      /* 2026-11-05 起不再给每行塞默认上限：没设过＝不限（0）；设置页填了数才拦 */
+      var _perRoundCap = Number(_awSch.perRound) || 0;
       self._allSkipped = false;
       var _seenNotes = 0, _skipNotes = 0;
       var notes = $$('#noteList .note-item');
@@ -941,7 +952,7 @@
         if (_perRoundCap > 0 && _triesThisRun >= _perRoundCap) {
           self._capHit = true;
           self._capKind = 'round';
-          botLog('⏹ 这一行（这次搜索）跑满 ' + _perRoundCap + ' 篇（打开失败也算，别在一行上耗到底；上限在「获客 → ⚙️ 设置 → 高级配置 → 每轮最多处理」里调），换下一行', 'warn');
+          botLog('⏹ 这一行（这次搜索）跑满 ' + _perRoundCap + ' 篇（打开失败也算；上限是你在「获客 → ⚙️ 设置 → 高级配置 → 每轮最多处理」里填的数），换下一行', 'warn');
           break;
         }
 
@@ -1418,6 +1429,21 @@
       });
     },
 
+    /* ─── 页面脚本还在不在：不在就补装一份（扩展重载、整页刷新会把上一份冲掉）。
+       返回 true＝页面这头确实能回话 ─── */
+    _ensureContentScript: async function (tabId) {
+      var ping = async function () {
+        try {
+          var r = await chrome.tabs.sendMessage(tabId, { action: 'checkSearchReady' });
+          return !!r;
+        } catch (_) { return false; }
+      };
+      if (await ping()) return true;
+      try { await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['content.js'] }); } catch (_) {}
+      await sleep(900);
+      return await ping();
+    },
+
     /* ─── 「我的账号名」（设置里维护）：防把自己刚发的评论当成商机再回一遍。
      *   读一次缓存 60s，不每条评论都问一次 background。 ─── */
     _myNames: async function () {
@@ -1436,6 +1462,11 @@
       var self = this;
       var tId = self.waterTabId || 0;
       if (!tId) return { count: 0, reason: 'failed', error: '没绑定灌水标签页' };
+      /* 2026-11-05：点开笔记后整页刷新会把页面脚本冲掉，评论就发不出去（报「Receiving end does not exist」）。
+         发之前先确页面这头能回话，不在就补装一份。 */
+      if (!(await self._ensureContentScript(tId))) {
+        botLog('  ⚠️ 详情页脚本没接上（补装后仍没回话），这条评论可能发不出去', 'warn');
+      }
       var sc = self._curScenario || 'latest';
       var label = (typeof drainPlaybookLabel === 'function') ? drainPlaybookLabel(sc) : sc;
 
@@ -1497,11 +1528,24 @@
         author: '笔记作者', ci: 0, cTotal: 1, sent: 0,
       });
       var res = null;
-      try {
-        res = await self._tabSend(tId, {
+      var _sendComment = async function () {
+        return await self._tabSend(tId, {
           action: 'sendNoteComment', text: text, title: noteTitle || '', noteId: noteId || '',
         }, 60000);
-      } catch (e) { res = { success: false, error: (e && e.message) || String(e) }; }
+      };
+      try { res = await _sendComment(); }
+      catch (e) { res = { success: false, error: (e && e.message) || String(e) }; }
+      /* 页面脚本掉线（整页刷新/扩展重载）→ 补装一份再发一次，别把这一条白扔掉 */
+      if (!res || !res.success) {
+        var _re0 = String((res && res.error) || '');
+        if (/Receiving end|Could not establish|message port|Extension context|页面无响应|内容脚本/i.test(_re0)) {
+          botLog('  🔁 详情页脚本掉线（' + (_re0 || '没回话') + '）→ 补装后重发一次', 'warn');
+          try { await chrome.scripting.executeScript({ target: { tabId: tId }, files: ['content.js'] }); } catch (_) {}
+          await sleep(1200);
+          try { res = await _sendComment(); }
+          catch (e2) { res = { success: false, error: (e2 && e2.message) || String(e2) }; }
+        }
+      }
       if (res && res.success) {
         try { if (typeof AccountGuard !== 'undefined') await AccountGuard.spend('comment', 1); } catch (_) {}
         botLog('  ✅ 已发一级评论（' + label + '）：' + text.slice(0, 60) + (text.length > 60 ? '…' : ''), 'success');
@@ -1585,12 +1629,21 @@
       // ★ 跑法表（按笔记类型的口径分派；sc 为空=老入口，按原样走"评论区找人+回复"）
       var sc = self._curScenario || '';
       var pb = (sc && typeof drainPlaybookOf === 'function') ? drainPlaybookOf(sc) : null;
+      // ★ 「玩法配置」里这一玩法的评论策略（2026-11-04）：没配过就跑现网那套（评＋回评、每篇 3 人、收人）
+      var plan = null;
+      try {
+        if (sc && typeof drainGetScanCfg === 'function' && typeof drainPbPlan === 'function') {
+          plan = drainPbPlan(await drainGetScanCfg(), sc);
+        }
+      } catch (_) {}
       var ncCount = 0;   // 「评笔记本身」那一条的成绩（0/1）
-      var replyCommenters = !pb || pb.send === 'both';   // 六个玩法现在全走 both（评笔记＋回评论区）；只有同行／竞对不逐条回复
+      var postNote = pb ? (plan ? (plan.mode === 'both' || plan.mode === 'note') : pb.send !== 'none') : true;
+      var replyCommenters = pb ? (plan ? (plan.mode === 'both' || plan.mode === 'reply') : pb.send === 'both') : true;
       var scanCommenters = !pb || pb.find === 'commenters';   // 本地不扫评论区，其余类型都扫
+      var collectOn = plan ? plan.collect !== false : true;
 
       // ① 对笔记本身发一条一级评论（最新=抢位 / TOP=活水 / 本地 / 高V=借势 / 求助=对楼主）
-      if (pb && pb.send !== 'none') {
+      if (pb && postNote) {
         botLog('  ' + pb.icon + ' 跑法「' + pb.name + '」：' + pb.tip, 'info');
         var ncRes = await self._postNoteComment(noteTitle, noteId, pb);
         ncCount = (ncRes && ncRes.count) || 0;
@@ -1602,9 +1655,10 @@
           botLog('  ⏭ 一级评论没发出去（' + ncWhy + '），继续按评论区找商机...', 'warn');
         }
       }
-      // ② 竞对（埋伏）：一个字都不发，扫出来的商机直接进清单待私信
-      if (pb && pb.send === 'none') {
-        botLog('  ' + pb.icon + ' 跑法「' + pb.name + '」：' + pb.tip, 'info');
+      // ② 不在笔记下面露面（只回评论区 / 只收人）：这一条一级评论不发
+      if (pb && !postNote) {
+        botLog('  ' + pb.icon + ' 跑法「' + pb.name + '」：' + pb.tip
+          + (plan && plan.mode === 'reply' ? '（这一趟只回评论区，不在笔记下面评）' : ''), 'info');
       }
       botLog('  ⏳ 等待 AI 分析（约 15~90 秒）...期间页面保持轻微划动（防后台节流），AI 完成后自动停止', 'info');
       var nudgeStopped = false;
@@ -1691,9 +1745,13 @@
         botLog('  → 笔记 "' + noteTitle + '" 无待发送评论，返回列表', 'info');
         return { count: ncCount, reason: ncCount > 0 ? 'sent' : 'nobtns' };
       }
-      // ★ 只收人不回复：只有同行／竞对（埋伏，一个字都不评论）走这条，其余玩法评完笔记接着回评论区
+      // ★ 不逐条回评论区（只评笔记 / 只收人）：扫出来的人按「收不收人」决定进不进清单
       if (!replyCommenters) {
-        var pbNone = !!(pb && pb.send === 'none');
+        var pbNone = !!(plan ? plan.mode === 'people' : (pb && pb.send === 'none'));
+        if (!collectOn) {
+          botLog('  ⏭ 这个玩法配的是「不收人」：扫到的 ' + sendBtns.length + ' 个人不写入清单', 'info');
+          return { count: ncCount, reason: ncCount > 0 ? 'sent' : 'lurk' };
+        }
         botLog('  ' + (pbNone ? '🕵️ 发现 ' : '📥 发现 ') + sendBtns.length + ' 个有商机的评论者（'
           + (pbNone ? '只埋伏不评论' : '只收进获客清单，不逐条回复') + '）', 'success');
         return await self._collectProspects(noteTitle, sendBtns, ncCount);
@@ -1701,10 +1759,16 @@
       botLog('  💬 发现 ' + sendBtns.length + ' 个潜在顾客', 'success');
 
       var sentCount = 0;
+      var capHit = false;
       var toProfile = []; // ★ 收集本篇新入清单的商机，结尾批量跑 AI 画像（获客逻辑）
       var myNames = await self._myNames();   // ★ 防自回复：一级评论刚发出去可能被扫成候选
+      if (plan && sendBtns.length > plan.cap) {
+        botLog('  🎯 这一篇最多回 ' + plan.cap + ' 个人，超出的只收进清单', 'info');
+      }
       for (var si = 0; si < sendBtns.length; si++) {
         await self._checkStop();
+        // 到数就停：这篇已回够 N 个人（设置里的「每篇回几个人」）
+        if (plan && sentCount >= plan.cap) { capHit = true; break; }
 
         // ★ 自动评论条间发送间隔（手动逐条发送不加此间隔）：
         //   优先用设置里的 batchItemGap 区间随机；未配置时默认 3~8s；自用版(_noDelayApplied) 为 0 零等待
@@ -1804,9 +1868,9 @@
             try { if (typeof AccountGuard !== 'undefined') await AccountGuard.spend('comment', 1); } catch (_) {}
             // 💬 评论条队列：成功一条 → 刷新"本篇已发 N/M"
             await self._cqLive({ kw: self._curKw, scenario: self._curScenario, title: noteTitle, idx: (self._cqNoteIdx || 0), total: (self._cqNoteTotal || 0), author: author, ci: si + 1, cTotal: sendBtns.length, sent: sentCount });
-            // ★ 自动把成功发送的商机写入获客清单（去重按 userId）
+            // ★ 自动把成功发送的商机写入获客清单（去重按 userId）；这个玩法配「不收人」就跳过
             //   ★ 非阻塞 + 3秒超时兜底：写入清单绝不许卡住“返回列表”主流程
-            try {
+            if (collectOn) try {
               // ★ 修正 userId 提取：userLink 形如 /user/profile/5f_abc 或 /user/5f_abc。
               //   （旧正则 /user/(\w+) 会错把 "profile" 当 userId，导致所有人并成一条 → 清单只显示一个）
               var uidM = (sendBtn.dataset.userlink || '').match(/\/user\/(?:profile\/)?([\w-]+)/);
@@ -1849,6 +1913,19 @@
           }
         } catch (e) {
           botLog('  ⚠️ @' + author + ' 发送' + e.message + '，继续下一个', 'warn');
+        }
+      }
+
+      // 到数就停之后：剩下的评论者按「收不收人」处理（只收进清单，不再回复）
+      if (capHit) {
+        var restBtns = $$('#mainContent .send-btn:not(.watered)').filter(function (b) { return !b.dataset.sendDone; });
+        if (!restBtns.length) {
+          botLog('  ✅ 这一篇已回够 ' + plan.cap + ' 个人，没有剩下的人', 'info');
+        } else if (collectOn) {
+          botLog('  📥 这一篇已回够 ' + plan.cap + ' 个人，剩下 ' + restBtns.length + ' 个只收进清单', 'info');
+          await self._collectProspects(noteTitle, restBtns, 0);
+        } else {
+          botLog('  ⏭ 这一篇已回够 ' + plan.cap + ' 个人，剩下 ' + restBtns.length + ' 个（这个玩法不收人，不再处理）', 'info');
         }
       }
 

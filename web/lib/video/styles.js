@@ -68,7 +68,7 @@
     // 下面两旋钮只管混剪那一路的声音（画面＝混剪实拍时才摆出来），照旧跟配置行走、按篇存
     bgm: 'piano', sfx: 'word',
     // 音色不参与画面渲染，但跟着同一条配置行走：出片时按它配音、并把分幕时间轴按这条音色重算
-    voice: 'zh-CN-XiaoxiaoNeural',
+    voice: 'zh_male_liufei_uranus_bigtts',
   };
 
   const FIELDS = [

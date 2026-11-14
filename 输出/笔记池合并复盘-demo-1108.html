@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>笔记池合并复盘 · demo</title>
+<style>
+  :root{
+    --brand:#d81e3f; --brand-soft:#fdecef; --brand-line:#f6d5dc; --brand-ink:#a3122c;
+    --ink:#1f2937; --sub:#6b7280; --muted:#9ca3af; --line:#eceef0; --bg:#f6f7fb;
+    --green:#0a8f4c; --green-soft:#e9fcf2; --blue:#2563eb; --blue-soft:#eff6ff;
+    --red:#dc2626; --red-soft:#fef2f2; --amber:#b45309; --amber-soft:#fdf3e3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}
+  .page{max-width:1180px;margin:0 auto;padding:18px 16px 60px;}
+  .demo-note{border:1px dashed #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.8;margin-bottom:14px;}
+  .demo-note b{color:#312e81}
+  .demo-ctrl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;margin-bottom:14px;font-size:12px;color:var(--sub);}
+  .demo-ctrl label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none;}
+  .demo-ctrl input{accent-color:var(--brand);}
+  .demo-ctrl .sp{margin-left:auto;color:#c1c6cf;}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 3px rgba(16,24,40,.05);padding:14px 16px;}
+  .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;}
+  .bar .t{font-size:14px;font-weight:800;}
+  .sel{font-size:12px;padding:5px 8px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:var(--ink);outline:none;}
+  .count{font-size:12px;color:var(--sub);}
+  .src{font-size:11.5px;color:var(--muted);line-height:1.7;margin:2px 0 10px;}
+  .src b{color:var(--sub);font-weight:600;}
+  .btn{border:1px solid #e5e7eb;background:#fff;color:#374151;font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer;}
+  .btn:hover{border-color:var(--brand-line);color:var(--brand-ink);}
+  .btn.primary{border:0;background:var(--brand);color:#fff;font-weight:700;}
+  .btn.primary:hover{background:#c01435;color:#fff;}
+  .btn:disabled{opacity:.55;cursor:default;}
+
+  /* 复盘汇总条 */
+  .sum{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(180deg,#fff 0%,#fff8f9 100%);border:1px solid var(--brand-line);border-radius:12px;padding:10px 12px;margin-bottom:8px;}
+  .sum .big{font-size:12.5px;color:#374151;}
+  .sum .big b{font-size:18px;color:var(--brand-ink);font-variant-numeric:tabular-nums;margin:0 2px;}
+  .sum .g{color:var(--green);font-weight:700;}
+  .sum .o{color:var(--blue);font-weight:700;}
+  .sum .r{color:var(--red);font-weight:700;}
+  .sum .w{color:var(--muted);font-weight:700;}
+  .sum .sub2{font-size:11.5px;color:var(--sub);}
+  .sum .sub2 b{color:var(--red);}
+  .sum .sp{flex:1}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  .chip{font-size:11px;border-radius:20px;padding:2px 9px;background:#f6f8fa;border:1px solid var(--line);color:var(--sub);}
+  .chip.bad{background:var(--red-soft);border-color:#fad4d4;color:#b91c1c;}
+  .chip.warn{background:var(--amber-soft);border-color:#f6e0bd;color:var(--amber);}
+
+  /* 建议条 */
+  .sugg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px;background:#fff;}
+  .sugg-h{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:800;margin-bottom:8px;}
+  .sugg-h span{font-size:11px;font-weight:400;color:var(--muted);}
+  .sugg-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .sc{border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:9px;padding:8px 10px;background:#fffdfd;}
+  .sc.done{border-left-color:var(--green);background:#fbfffd;}
+  .sc-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;}
+  .sc-sev{font-size:10px;border-radius:20px;padding:1px 7px;background:var(--red-soft);color:#b91c1c;font-weight:600;}
+  .sc-sev.mid{background:var(--amber-soft);color:var(--amber);}
+  .sc-now{font-size:11.5px;color:var(--sub);margin:3px 0;}
+  .sc-to{font-size:11.5px;color:#374151;background:#f8fafc;border-radius:6px;padding:4px 7px;margin:4px 0;}
+  .sc-to b{color:var(--brand-ink);}
+  .sc-foot{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted);}
+  .sc-foot .sp{flex:1}
+  .sc .okline{font-size:11px;color:var(--green);font-weight:700;}
+
+  /* 表 */
+  .tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;min-width:980px;}
+  thead th{position:sticky;top:0;background:#f8fafc;color:var(--sub);font-size:11px;font-weight:600;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2;}
+  tbody td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:12px;}
+  tbody tr:last-child td{border-bottom:0;}
+  tbody tr:hover td{background:#fafafa;}
+  .c-type{width:104px;}
+  .c-note{width:250px;}
+  .c-num{width:92px;text-align:right;font-variant-numeric:tabular-nums;color:#374151;}
+  .c-judge{width:118px;}
+  .c-cmt{width:auto;}
+  .chip-sel{font-size:11px;padding:1px 4px;border-radius:20px;border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand-ink);font-weight:600;outline:none;max-width:92px;}
+  .type-sub{font-size:10.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .note-t{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .note-t a{color:inherit;text-decoration:none;}
+  .note-t a:hover{color:var(--brand-ink);text-decoration:underline;}
+  .note-sub{font-size:10.5px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .note-sub .del{float:right;border:0;background:none;color:#c1c6cf;cursor:pointer;font-size:11px;padding:0 2px;}
+  .note-sub .del:hover{color:var(--red);}
+  .num2{font-size:12px;color:#374151;}
+  .nums-empty{color:#c7ccd4;}
+  .judge{display:inline-block;font-size:10px;padding:2px 8px;border-radius:20px;font-weight:600;white-space:nowrap;}
+  .judge.g{background:var(--green-soft);color:var(--green);}
+  .judge.b{background:var(--blue-soft);color:var(--blue);}
+  .judge.gray{background:#f3f4f6;color:var(--sub);}
+  .judge.p{background:#f5f3ff;color:#7c3aed;}
+  .mc{font-size:10.5px;color:var(--muted);margin-top:4px;}
+  .mc .hit{color:var(--green);font-weight:600;}
+
+  /* 评论块 */
+  .cmt{border:1px solid #f0f2f5;border-radius:9px;padding:7px 9px;background:#fcfcfd;}
+  .cmt+.cmt{margin-top:7px;}
+  .cmt-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);}
+  .pos{font-size:10px;border-radius:20px;padding:1px 7px;background:#f2f4f7;color:#4b5563;}
+  .pos.reply{background:#eef2ff;color:#3730a3;}
+  .badge{font-size:10px;border-radius:20px;padding:1px 8px;font-weight:700;}
+  .badge.good{background:var(--green-soft);color:var(--green);}
+  .badge.ok{background:var(--blue-soft);color:var(--blue);}
+  .badge.bad{background:var(--red-soft);color:var(--red);}
+  .badge.wait{background:#f3f4f6;color:var(--sub);}
+  .tg{font-size:9.5px;border-radius:4px;padding:0 5px;background:var(--red-soft);color:#b91c1c;}
+  .tg.soft{background:var(--amber-soft);color:var(--amber);}
+  .cmt p{margin:3px 0 0;font-size:11.5px;line-height:1.6;}
+  .cmt .peer{color:#6b7280;}
+  .cmt .peer b,.cmt .ours b{font-weight:600;color:#9ca3af;}
+  .cmt .ours{color:#1f2937;}
+  .cmt .vd{font-size:11px;color:#4b5563;margin-top:3px;}
+  .cmt .vd .fx{color:var(--brand-ink);}
+  .cmt-foot{display:flex;gap:8px;align-items:center;margin-top:5px;}
+  .adopt-sm{border:1px solid var(--brand-line);background:#fff;color:var(--brand-ink);font:inherit;font-size:10.5px;padding:2px 8px;border-radius:20px;cursor:pointer;}
+  .adopt-sm:hover{background:var(--brand-soft);}
+  .adopt-sm:disabled{border-color:var(--line);color:var(--muted);background:#f8fafc;cursor:default;}
+  .cmt-none{font-size:11px;color:#c1c6cf;padding:2px 0;}
+
+  .ver{margin-top:10px;font-size:11px;color:var(--muted);line-height:1.8;}
+  .ver b{color:var(--sub);}
+  .foot{margin-top:10px;font-size:10.5px;color:var(--muted);line-height:1.8;}
+  .readonly{border:1px solid #d8e3fb;background:#eaf0fd;color:#2f5597;border-radius:9px;padding:7px 10px;font-size:11.5px;margin-bottom:10px;}
+  .empty-day{border:1px dashed #d6dae0;border-radius:9px;padding:8px 10px;font-size:11.5px;color:var(--muted);margin-bottom:10px;}
+  .dayline{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--sub);background:#fbfbfc;border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-bottom:10px;}
+  .dayline b{color:var(--ink);font-variant-numeric:tabular-nums;}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#059669;color:#fff;padding:8px 14px;border-radius:8px;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,.15);opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:99;}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(-4px);}
+  @media (max-width:900px){.sugg-list{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="demo-note">
+    <b>这是 demo，只验“并成一张表”的摆法。</b><br>
+    字段、列名、按钮文案、只读规则逐字照现在的笔记池和复盘页；扫笔记、打开、移除这些真动作这里不跑（点「打开」只弹提示），AI 判分用一秒假进度代替。<br>
+    <b>怎么试：</b>① 改上面的类型下拉，看行跟着筛；② 点「AI 判一遍」，待判那条变成可用；③ 点建议条或评论里的「采纳」，看换版记录；④ 勾上“演示号只读”，采纳按钮全消失；⑤ 勾上“模拟没发评论”，看空态。
+  </div>
+
+  <div class="demo-ctrl">
+    <label><input type="checkbox" id="ckReadonly"> 演示号只读</label>
+    <label><input type="checkbox" id="ckEmpty"> 模拟昨天没发评论</label>
+    <button class="btn" id="btnReset">↺ 重置 demo</button>
+    <span class="sp">demo 控制条 · 正式页面没有这一行</span>
+  </div>
+
+  <div class="card">
+    <div class="bar">
+      <span class="t">📋 笔记列表</span>
+      <select class="sel" id="selType">
+        <option value="all">全部类型</option>
+        <option value="local">🏠 本地本业</option>
+        <option value="local2">📍 同城本业</option>
+        <option value="highv">👤 高V蹲人</option>
+      </select>
+      <span class="count" id="countTx"></span>
+      <span style="flex:1"></span>
+      <span class="count" id="aiHint">1 条待判</span>
+      <button class="btn primary" id="btnGrade">AI 判一遍</button>
+    </div>
+    <div class="src">来源：搜过的词 <b>少儿钢琴</b> · <b>丰台 琴行</b> ｜ 队列按排班扫到笔记后自动进来</div>
+
+    <div id="roBox"></div>
+    <div id="sumArea"></div>
+    <div id="suggArea"></div>
+    <div class="dayline">
+      <span>这几天：昨天处理 <b>6</b> 篇 · 发评论 <b>6</b> 条</span>
+      <span>前天处理 <b>4</b> 篇 · 发评论 <b>4</b> 条</span>
+    </div>
+
+    <div class="tblwrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="c-type">类型</th>
+            <th class="c-note">笔记 · 跑了什么</th>
+            <th class="c-num" title="打开这篇时从评论区数到的：点赞 / 一级评论 / 二级评论">赞/评/回</th>
+            <th class="c-judge">判定 · 我的评论</th>
+            <th class="c-cmt">我们回的（最近 3 天，摊开）</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <div class="ver" id="verArea"></div>
+    <div class="foot">不删已发评论、不改账本；建议只动「这个号自己的扫描屏蔽词 / 这一层提示词」，内置和行业包一个字不动。数据来自灌水明细、灌水历史、每篇留痕和笔记池。</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var DAY = 86400000;
+  var initialNotes = function () {
+    return [
+      {
+        id: 'n1', type: 'local', typeName: '🏠 本地本业', playbook: '本业·评论+回评论区',
+        title: '5岁孩子学钢琴，先买琴还是先租琴？', author: '果果妈', added: '11-07 19:42',
+        likes: 128, comments: 46, sub: 210, judge: { t: '还在前排', tone: 'g' }, mc: '第 3 位 👍12',
+        cmts: [
+          { ts: '11-07 21:30', pos: '笔记留言', peer: '我家孩子坐不住，老师一说就哭，是不是不适合学琴', ours: '先别急着换老师，先看看是怕难还是没兴趣，从每天十分钟开始试', grade: '可用', tags: [], type: '方法拆解', verdict: '给了起步做法，但没接住对方说的具体情形，偏通用', fix: '先问一句：是怕被批评还是内容太难？再给每天十分钟的做法' },
+          { ts: '11-07 21:32', pos: '评论回复', peer: '租琴一个月多少钱？', ours: '', grade: '待判', tags: [], type: '', verdict: '', fix: '' }
+        ]
+      },
+      {
+        id: 'n2', type: 'local2', typeName: '📍 同城本业', playbook: '同城·只回评论区',
+        title: '丰台这家琴行试听课踩坑记录', author: '丰台宝妈群', added: '11-07 18:10',
+        likes: 342, comments: 88, sub: 156, judge: { t: '沉了', tone: 'gray' }, mc: '没找到',
+        cmts: [
+          { ts: '11-07 20:12', pos: '评论回复', peer: '我们机构春季班还有3个名额，欢迎预约试听', ours: '可以先带孩子来感受一下上课氛围，不急着报', grade: '差', tags: ['同行招生', '对象错'], type: '随口搭话', verdict: '在同行招生帖下揽客，对象错', fix: '同行帖不留言，只收人去私信', block: ['招生', '预约试听'] }
+        ]
+      },
+      {
+        id: 'n3', type: 'highv', typeName: '👤 高V蹲人', playbook: '高V·只收人',
+        title: '孩子学琴三年，我最后悔的三件事', author: '琴童妈妈', added: '11-07 17:05',
+        likes: 23000, comments: 380, sub: 1200, judge: { t: '还在前排', tone: 'g' }, mc: '—',
+        cmts: []
+      },
+      {
+        id: 'n4', type: 'local', typeName: '🏠 本地本业', playbook: '本业·评论+回评论区',
+        title: '成人零基础学琴一个月能弹成什么样', author: '打工人小林', added: '11-07 15:20',
+        likes: 88, comments: 12, sub: 33, judge: { t: '还在前排', tone: 'g' }, mc: '第 6 位',
+        cmts: [
+          { ts: '11-07 18:05', pos: '笔记留言', peer: '下班晚，每天只有半小时练', ours: '孩子小的话每天十分钟也够，坚持比时长重要', grade: '差', tags: ['对象错'], type: '方法拆解', verdict: '把成人当孩子，答非所问', fix: '成人就按成人答：半小时也能练，先练左手', block: ['成人'] }
+        ]
+      },
+      {
+        id: 'n5', type: 'local2', typeName: '📍 同城本业', playbook: '同城·评论+回评论区',
+        title: '周末带娃去哪？丰台这家琴行有体验课', author: '遛娃日记', added: '11-07 11:40',
+        likes: 61, comments: 9, sub: 24, judge: { t: '还在前排', tone: 'g' }, mc: '第 2 位 👍4',
+        cmts: [
+          { ts: '11-07 14:22', pos: '笔记留言', peer: '体验课收费吗？孩子五岁', ours: '五岁正好，体验课不收钱，先让他摸摸琴看喜不喜欢，别急着报', grade: '好', tags: [], type: '共情接住', verdict: '接住了年龄和收费两个具体点，像真人随口说的', fix: '' }
+        ]
+      }
+    ];
+  };
+  var outsideNote = {
+    id: 'x1', type: 'out', typeName: '—', playbook: '已移出池子',
+    title: '朝阳少儿钢琴体验课怎么样', author: '朝阳家长', added: '11-06 20:10',
+    likes: null, comments: null, sub: null, judge: { t: '已移出池子', tone: 'p' }, mc: '—',
+    cmts: [
+      { ts: '11-06 19:20', pos: '笔记留言', peer: '我们家孩子也是坐不住，愁死了', ours: '孩子小的话每天十分钟也够，坚持比时长重要', grade: '差', tags: ['重复'], type: '方法拆解', verdict: '跟 21:32 那条开头六个字一样，像复制', fix: '开头换个说法，先接住“坐不住”', block: [] }
+    ]
+  };
+  var initialCards = function () {
+    return [
+      {
+        id: 'block', kind: 'block', sev: '危害 高',
+        h: '加「对象 / 同行」屏蔽词',
+        now: '昨天有 3 条评到了不该评的（对象错 2 / 同行招生 1）',
+        to: ['成人', '招生', '预约试听'],
+        impact: '队列扫描时，标题或博主名命中这些词的笔记直接跳过；本机下一趟生效',
+        save: '少打开约 3 篇 / 天'
+      },
+      {
+        id: 'dedup', kind: 'prompt', sev: '危害 中',
+        h: '近三天说过的开头别再说',
+        now: '昨天有 1 条重复（「每天十分钟」这类说法反复出现）',
+        to: ['写新评论前先看近三天账本：开头 6 个字不能重复；「每天十分钟」这类反复出现的说法，一条里最多用一次；同一个检查点整批最多 2 条。'],
+        impact: '写话术时追加进这个号的获客提示词（不动内置和行业包）；本机下一趟生效',
+        save: '少 1 条模板话'
+      }
+    ];
+  };
+
+  var state = null;
+  function fresh() {
+    return {
+      notes: initialNotes(), outside: outsideNote, cards: initialCards(),
+      adopted: {}, inline: {}, versions: [], filter: 'all', readonly: false, empty: false, busy: false
+    };
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+  function num(v) { return v == null ? '<span class="nums-empty">—</span>' : (Number(v) >= 10000 ? (Number(v) / 10000).toFixed(1).replace(/\.0$/, '') + '万' : v); }
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast'); el.textContent = msg; el.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('on'); }, 2200);
+  }
+  function nowText() {
+    var d = new Date();
+    return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function allRows() {
+    var out = [];
+    var pool = state.notes.map(function (n) { return Object.assign({ inPool: true }, n); });
+    if (state.empty) pool.forEach(function (n) { n.cmts = []; });
+    out = pool.concat([Object.assign({ inPool: false }, state.outside)]);
+    if (state.empty) out[out.length - 1].cmts = [];
+    return out;
+  }
+  function visibleRows() {
+    var rows = allRows();
+    if (state.filter !== 'all') rows = rows.filter(function (r) { return r.type === state.filter; });
+    return rows;
+  }
+  function commentsOf(rows) {
+    var list = [];
+    rows.forEach(function (r) { (r.cmts || []).forEach(function (c) { list.push(Object.assign({ note: r }, c)); }); });
+    return list;
+  }
+
+  function summaryHtml(rows) {
+    var cs = commentsOf(rows);
+    var good = cs.filter(function (c) { return c.grade === '好'; }).length;
+    var ok = cs.filter(function (c) { return c.grade === '可用'; }).length;
+    var bad = cs.filter(function (c) { return c.grade === '差'; }).length;
+    var wait = cs.filter(function (c) { return c.grade === '待判'; }).length;
+    var obj = cs.filter(function (c) { return (c.tags || []).indexOf('对象错') >= 0; }).length;
+    var peer = cs.filter(function (c) { return (c.tags || []).indexOf('同行招生') >= 0; }).length;
+    var dup = cs.filter(function (c) { return (c.tags || []).indexOf('重复') >= 0; }).length;
+    var fake = 0;
+    var noteN = cs.filter(function (c) { return c.pos === '笔记留言'; }).length;
+    var replyN = cs.filter(function (c) { return c.pos === '评论回复'; }).length;
+    if (!cs.length) {
+      return '<div class="sum"><div class="big">最近 3 天没有发出去的评论。</div><div class="sp"></div><div class="sub2">笔记列表照常显示，评论格写「最近没发」。</div></div>';
+    }
+    var heroSub = '最该先修的：' +
+      (obj ? '<b>对象错 ' + obj + ' 条</b> → 先加屏蔽词' : '对象错 0 条') + ' · ' +
+      (dup ? '<b>重复 ' + dup + ' 条</b> → 先看是不是同一句' : '重复 0 条') + ' · ' +
+      '<span>' + (fake ? '假记录 ' + fake + ' 条' : '假记录 0 条') + '</span>';
+    return '<div class="sum">' +
+      '<div class="big">最近 3 天发了 <b>' + cs.length + '</b> 条 · <span class="g">好 ' + good + '</span> <span class="o">可用 ' + ok + '</span> <span class="r">差 ' + bad + '</span>' + (wait ? ' <span class="w">待判 ' + wait + '</span>' : '') + '</div>' +
+      '<div class="sp"></div>' +
+      '<div class="sub2">' + heroSub + '</div>' +
+      '<div class="chips" style="margin:0;width:100%;">' +
+        '<span class="chip bad">对象错 ' + obj + ' 条</span>' +
+        '<span class="chip bad">同行招生 ' + peer + ' 条</span>' +
+        '<span class="chip bad">假记录 0 条</span>' +
+        '<span class="chip warn">重复 ' + dup + ' 条</span>' +
+        '<span class="chip">笔记留言 ' + noteN + ' · 评论回复 ' + replyN + '</span>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function suggHtml() {
+    if (state.seenAllCards) return '';
+    var cards = state.cards.filter(function (c) { return !state.adopted[c.id]; });
+    var adoptedN = Object.keys(state.adopted).length;
+    var head = '<div class="sugg-h">今天最该改的 ' + (cards.length + adoptedN) + ' 件事<span>' + (state.readonly ? '演示号只看不改' : '点「采纳」才真改，改之前会给你看原文') + '</span></div>';
+    var list = cards.map(function (c) {
+      return '<div class="sc" data-card="' + c.id + '">' +
+        '<div class="sc-h">' + esc(c.h) + '<span class="sc-sev' + (c.sev.indexOf('中') >= 0 ? ' mid' : '') + '">' + esc(c.sev) + '</span></div>' +
+        '<div class="sc-now">' + esc(c.now) + '</div>' +
+        '<div class="sc-to">' + (c.kind === 'block' ? '加进屏蔽词：<b>' + c.to.map(esc).join(' · ') + '</b>' : esc(c.to[0])) + '</div>' +
+        '<div class="sc-foot"><span>' + esc(c.impact) + ' · ' + esc(c.save) + '</span><span class="sp"></span>' +
+          (state.readonly ? '' : '<button class="btn adopt" data-adopt="' + c.id + '" style="font-size:11px;padding:3px 9px;">采纳</button>') +
+        '</div>' +
+      '</div>';
+    }).join('');
+    var done = Object.keys(state.adopted).map(function (id) {
+      var c = state.cards.filter(function (x) { return x.id === id; })[0];
+      if (!c) return '';
+      return '<div class="sc done">' +
+        '<div class="sc-h">' + esc(c.h) + '<span class="okline">✅ 已采纳 · 记一版账</span></div>' +
+        '<div class="sc-now">' + (c.kind === 'block' ? '已加屏蔽词：<b>' + c.to.map(esc).join(' · ') + '</b>' : '已写进这个号的提示词') + '</div>' +
+        '<div class="sc-foot"><span>下一趟搜索生效</span><span class="sp"></span>' +
+          (state.readonly ? '' : '<button class="btn" data-revert="' + c.id + '" style="font-size:11px;padding:3px 9px;">退回上一版</button>') +
+        '</div>' +
+      '</div>';
+    }).join('');
+    return '<div class="sugg">' + head + '<div class="sugg-list">' + list + done + '</div></div>';
+  }
+
+  function cmtHtml(r, c, ci) {
+    var cls = c.grade === '好' ? 'good' : c.grade === '可用' ? 'ok' : c.grade === '差' ? 'bad' : 'wait';
+    var tags = (c.tags || []).map(function (t) {
+      return '<span class="tg' + (t === '重复' ? ' soft' : '') + '">' + esc(t) + '</span>';
+    }).join('');
+    var vd = '';
+    if (c.verdict) vd = '<div class="vd">' + esc(c.verdict) + (c.fix ? '<span class="fx">｜照这个改：' + esc(c.fix) + '</span>' : '') + '</div>';
+    else if (c.grade === '待判') vd = '<div class="vd" style="color:#9ca3af;">还没判——点上面「AI 判一遍」。</div>';
+    var key = r.id + ':' + ci;
+    var act = '';
+    if (c.grade === '差' && !state.readonly) {
+      if (state.inline[key]) {
+        act = '<div class="cmt-foot"><span class="okline" style="font-size:10.5px;color:#0a8f4c;font-weight:700;">✅ 已采纳 · 下一趟生效</span></div>';
+      } else {
+        var label = (c.block && c.block.length) ? ('采纳：屏蔽「' + c.block.join('」「') + '」') : '采纳：写进这个号的规矩';
+        act = '<div class="cmt-foot"><button class="adopt-sm" data-inline="' + key + '">' + esc(label) + '</button></div>';
+      }
+    }
+    return '<div class="cmt">' +
+      '<div class="cmt-h"><span>' + esc(c.ts) + '</span><span class="pos' + (c.pos === '评论回复' ? ' reply' : '') + '">' + esc(c.pos) + '</span>' +
+        '<span class="badge ' + cls + '">' + esc(c.grade) + '</span>' + tags +
+        (c.type ? '<span style="color:#c1c6cf;">· ' + esc(c.type) + '</span>' : '') + '</div>' +
+      '<p class="peer"><b>对方：</b>' + esc(c.peer || '（备注本没记原话）') + '</p>' +
+      '<p class="ours"><b>我们：</b>' + esc(c.ours || '（空，没发出去）') + '</p>' +
+      vd + act +
+    '</div>';
+  }
+
+  function rowsHtml(rows) {
+    if (!rows.length) return '<tr><td colspan="5"><div class="cnt" style="text-align:center;color:#9ca3af;padding:26px 10px;">这个类型下没有笔记。<br>队列按排班扫到笔记后会自动进来。</div></td></tr>';
+    return rows.map(function (r) {
+      var cm = (r.cmts || []).slice(0, 20);
+      var cmt;
+      if (!cm.length) cmt = '<div class="cmt-none">最近 3 天没发评论</div>';
+      else cmt = cm.map(function (c, i) { return cmtHtml(r, c, i); }).join('');
+      var typeCell = r.inPool
+        ? '<select class="chip-sel" data-type="' + r.id + '">' +
+            '<option value="local"' + (r.type === 'local' ? ' selected' : '') + '>🏠 本地</option>' +
+            '<option value="local2"' + (r.type === 'local2' ? ' selected' : '') + '>📍 同城</option>' +
+            '<option value="highv"' + (r.type === 'highv' ? ' selected' : '') + '>👤 高V</option>' +
+          '</select><div class="type-sub" title="跑法">' + esc(r.playbook) + '</div>'
+        : '<span class="judge p">池外</span><div class="type-sub">' + esc(r.playbook) + '</div>';
+      var del = r.inPool ? '<button class="del" title="从笔记池移除（只把这条从监控列表拿掉，不删笔记）" data-del="' + r.id + '">✕</button>' : '';
+      var subLine = '<div class="note-sub"><span>' + esc([r.author, '入列 ' + r.added].join(' · ')) + '</span>' + del + '</div>';
+      return '<tr' + (r.inPool ? '' : ' style="opacity:.78;background:#fcfcfd;"') + '>' +
+        '<td class="c-type">' + typeCell + '</td>' +
+        '<td class="c-note"><div class="note-t"><a href="javascript:void(0)" data-open="' + r.id + '" title="' + esc(r.title) + '">' + esc(r.title) + '</a></div>' + subLine + '</td>' +
+        '<td class="c-num"><span class="num2">' + num(r.likes) + ' / ' + num(r.comments) + ' / ' + num(r.sub) + '</span></td>' +
+        '<td class="c-judge"><span class="judge ' + r.judge.tone + '">' + esc(r.judge.t) + '</span><div class="mc">我的评论 ' + (r.mc && r.mc.indexOf('第') === 0 ? '<span class="hit">' + esc(r.mc) + '</span>' : '<span style="color:#c7ccd4;">' + esc(r.mc || '—') + '</span>') + '</div></td>' +
+        '<td class="c-cmt">' + cmt + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function verHtml() {
+    var list = state.versions;
+    if (!list.length) return '';
+    return '<b>换版记录</b> · ' + list.map(function (v) {
+      return esc(v.at) + ' ' + v.kind + '（' + esc(v.label) + '）';
+    }).join(' · ') + ' ｜ 上一版都留着，可退回';
+  }
+
+  function paint() {
+    state.filter = $('selType').value;
+    var rows = visibleRows();
+    var all = allRows();
+    $('countTx').textContent = '共 ' + all.length + ' 篇 · 当前 ' + rows.length + ' 篇';
+    var cs = commentsOf(rows);
+    var wait = cs.filter(function (c) { return c.grade === '待判'; }).length;
+    $('aiHint').textContent = wait ? wait + ' 条待判' : (cs.length ? '都判完了' : '没有记录');
+    var gradeBtn = $('btnGrade');
+    gradeBtn.disabled = state.busy || !wait;
+    gradeBtn.textContent = state.busy ? 'AI 正在判…' : 'AI 判一遍';
+
+    $('roBox').innerHTML = state.readonly ? '<div class="readonly">演示号只看不改：清单和建议都能看，采纳按钮不出现。</div>' : '';
+    $('sumArea').innerHTML = summaryHtml(rows);
+    $('suggArea').innerHTML = state.empty ? '' : suggHtml();
+    if (state.empty) {
+      $('sumArea').innerHTML += '<div class="empty-day">最近 3 天没有发出去的评论——笔记列表照常显示，每行评论格写「最近没发评论」。</div>';
+    }
+    $('rows').innerHTML = rowsHtml(rows);
+    $('verArea').innerHTML = verHtml();
+  }
+
+  function pushVersion(kind, label) {
+    state.versions.unshift({ at: nowText(), kind: kind, label: label });
+    if (state.versions.length > 3) state.versions.length = 3;
+  }
+
+  function bind() {
+    $('selType').onchange = paint;
+    $('ckReadonly').onchange = function () { state.readonly = this.checked; paint(); toast(state.readonly ? '已切到演示号：只读' : '已切回真实号：可采纳'); };
+    $('ckEmpty').onchange = function () { state.empty = this.checked; paint(); toast(state.empty ? '已模拟：最近没发评论' : '已恢复：有评论'); };
+    $('btnReset').onclick = function () { state = fresh(); $('ckReadonly').checked = false; $('ckEmpty').checked = false; $('selType').value = 'all'; paint(); toast('demo 已重置'); };
+
+    $('btnGrade').onclick = function () {
+      if (state.busy) return;
+      var rows = visibleRows();
+      var waitList = [];
+      rows.forEach(function (r) { (r.cmts || []).forEach(function (c) { if (c.grade === '待判') waitList.push(c); }); });
+      if (!waitList.length) return;
+      state.busy = true; paint();
+      setTimeout(function () {
+        waitList.forEach(function (c) {
+          c.grade = '可用';
+          c.type = '方法拆解';
+          c.verdict = '补上了价格这个具体点，但没说清租金区间，偏泛';
+          c.fix = '给一个区间：普通立式一个月一百多，押金另算';
+        });
+        state.busy = false;
+        paint();
+        toast('AI 判完 ' + waitList.length + ' 条（demo 用固定结果）');
+      }, 1200);
+    };
+
+    document.getElementById('rows').onclick = function (e) {
+      var t = e.target.closest ? e.target : null;
+      var a = e.target.closest('[data-adopt]');
+      if (a) {
+        var id = a.getAttribute('data-adopt');
+        var c = state.cards.filter(function (x) { return x.id === id; })[0];
+        state.adopted[id] = true;
+        pushVersion(c.kind === 'block' ? '配置版' : '提示词版', c.kind === 'block' ? '加 ' + c.to.length + ' 个屏蔽词' : '补一条规矩');
+        paint(); toast('已采纳：' + c.h);
+        return;
+      }
+      var rv = e.target.closest('[data-revert]');
+      if (rv) {
+        var rid = rv.getAttribute('data-revert');
+        delete state.adopted[rid];
+        pushVersion('回退版', '退回上一版');
+        paint(); toast('已退回上一版');
+        return;
+      }
+      var inl = e.target.closest('[data-inline]');
+      if (inl) {
+        state.inline[inl.getAttribute('data-inline')] = true;
+        pushVersion('配置版', '按这条评论改');
+        paint(); toast('已采纳这条评论的改法');
+        return;
+      }
+      var del = e.target.closest('[data-del]');
+      if (del) { toast('demo 不做真移除（正式页面会从池里拿掉，不删笔记）'); return; }
+      var op = e.target.closest('[data-open]');
+      if (op) { toast('demo 不打开真笔记（正式页面会打开这篇去截流）'); return; }
+    };
+    document.getElementById('rows').onchange = function (e) {
+      var sel = e.target.closest('[data-type]');
+      if (!sel) return;
+      var id = sel.getAttribute('data-type');
+      var n = state.notes.filter(function (x) { return x.id === id; })[0];
+      if (!n) return;
+      n.type = sel.value;
+      n.typeName = sel.value === 'local' ? '🏠 本地本业' : sel.value === 'local2' ? '📍 同城本业' : '👤 高V蹲人';
+      paint(); toast('已改为 ' + n.typeName);
+    };
+    $('suggArea').onclick = function (e) {
+      var a = e.target.closest('[data-adopt]');
+      if (a) {
+        var id = a.getAttribute('data-adopt');
+        var c = state.cards.filter(function (x) { return x.id === id; })[0];
+        state.adopted[id] = true;
+        pushVersion(c.kind === 'block' ? '配置版' : '提示词版', c.kind === 'block' ? '加 ' + c.to.length + ' 个屏蔽词' : '补一条规矩');
+        paint(); toast('已采纳：' + c.h);
+        return;
+      }
+      var rv = e.target.closest('[data-revert]');
+      if (rv) {
+        delete state.adopted[rv.getAttribute('data-revert')];
+        pushVersion('回退版', '退回上一版');
+        paint(); toast('已退回上一版');
+      }
+    };
+  }
+
+  state = fresh();
+  bind();
+  paint();
+})();
+</script>
+</body>
+</html>

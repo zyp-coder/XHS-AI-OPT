@@ -1,0 +1,176 @@
+/* 执行器 · 三块进度窗（?bench=1）
+   发笔记 / 获客 / AI客服 各一栏：在干什么、接下来干什么是、刚干完什么、哪件事等你。
+   只读展示：队列和排班都是公网那份，这里不落地、不改配置。 */
+body.bench { background: #f2f5f8 !important; overflow: hidden; }
+body.bench .header,
+body.bench #pageHero,
+body.bench .app-row,
+body.bench #wbLoadOverlay,
+body.bench .modal-mask { display: none !important; }
+body.bench #benchRoot { display: flex !important; }
+
+#benchRoot {
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: none; flex-direction: column;
+  background: #f2f5f8; color: #1f2329;
+  font: 13px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+#benchRoot .bn-top {
+  flex: none; height: 52px; display: flex; align-items: center; gap: 10px;
+  padding: 0 16px; background: #fff; border-bottom: 1px solid #e3e8ef;
+}
+#benchRoot .bn-brand { font-weight: 700; font-size: 14px; letter-spacing: .2px; }
+#benchRoot .bn-acct { color: #4b5563; font-size: 12.5px; }
+#benchRoot .bn-tier {
+  font-size: 11px; font-weight: 700; color: #0f766e; background: #e6f7f4;
+  border: 1px solid #c7ece6; border-radius: 999px; padding: 1px 8px;
+}
+#benchRoot .bn-spacer { flex: 1 1 auto; }
+#benchRoot .bn-link { font-size: 12px; color: #6b7280; display: flex; align-items: center; gap: 6px; }
+#benchRoot .bn-link i {
+  width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block;
+}
+#benchRoot .bn-link.warn i { background: #f59e0b; }
+#benchRoot .bn-link.bad i { background: #ef4444; }
+#benchRoot .bn-refresh {
+  border: 1px solid #d8dee7; background: #fff; border-radius: 8px;
+  padding: 5px 10px; font-size: 12px; color: #4b5563; cursor: pointer;
+}
+#benchRoot .bn-refresh:hover { background: #f7f9fc; }
+
+#benchRoot .bn-alert {
+  flex: none; margin: 10px 14px 0; padding: 8px 12px;
+  background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px;
+  color: #b91c1c; font-size: 12.5px; font-weight: 600;
+  display: flex; align-items: center; gap: 8px;
+}
+#benchRoot .bn-alert[hidden] { display: none !important; }
+#benchRoot .bn-alert .grow { flex: 1 1 auto; }
+#benchRoot .bn-alert button {
+  border: 1px solid #fca5a5; background: #fff; color: #b91c1c;
+  border-radius: 7px; padding: 3px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+
+#benchRoot .bn-cols {
+  flex: 1 1 auto; min-height: 0; display: flex; gap: 12px; padding: 12px 14px;
+}
+#benchRoot .bn-col {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
+  background: #fff; border: 1px solid #e3e8ef; border-radius: 14px;
+  overflow: hidden; box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+  transition: box-shadow .15s, border-color .15s;
+}
+#benchRoot .bn-col.run { border-color: var(--mc); box-shadow: 0 0 0 3px var(--mc-soft); }
+#benchRoot .bn-col.attn { border-color: #fca5a5; box-shadow: 0 0 0 3px #fef2f2; }
+
+#benchRoot .bn-col header {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 12px 14px 10px; border-bottom: 1px solid #f0f3f7;
+  background: var(--mc-bg);
+}
+#benchRoot .bn-col header .ico { font-size: 16px; }
+#benchRoot .bn-col header h2 { margin: 0; font-size: 14px; font-weight: 700; }
+#benchRoot .bn-pill {
+  margin-left: auto; font-size: 11px; font-weight: 700; color: #6b7280;
+  background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 2px 9px;
+  white-space: nowrap;
+}
+#benchRoot .bn-col.run .bn-pill { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+#benchRoot .bn-col.attn .bn-pill { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+
+#benchRoot .bn-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 10px;
+}
+#benchRoot .bn-body::-webkit-scrollbar { width: 8px; }
+#benchRoot .bn-body::-webkit-scrollbar-thumb { background: #dbe2ea; border-radius: 8px; }
+
+#benchRoot .bn-big { font-size: 15px; font-weight: 700; color: #111827; line-height: 1.5; }
+#benchRoot .bn-big b { font-size: 26px; color: var(--mc); margin-right: 2px; }
+#benchRoot .bn-big .dim { font-weight: 500; color: #6b7280; font-size: 12.5px; }
+
+#benchRoot .bn-bar { height: 6px; border-radius: 4px; background: #eef1f5; overflow: hidden; margin-top: -2px; }
+#benchRoot .bn-bar > i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--mc); transition: width .3s; }
+
+#benchRoot .bn-sub { font-size: 11.5px; color: #8a929e; margin-top: -3px; }
+
+#benchRoot .bn-live {
+  border: 1px solid var(--mc-line); background: var(--mc-bg);
+  border-radius: 10px; padding: 8px 10px;
+}
+#benchRoot .bn-live .t { font-size: 12px; font-weight: 700; color: var(--mc); }
+#benchRoot .bn-live .d { font-size: 11.5px; color: #4b5563; margin-top: 2px; }
+#benchRoot .bn-live .bar { height: 5px; border-radius: 3px; background: #fff; margin-top: 6px; overflow: hidden; }
+#benchRoot .bn-live .bar > i { display: block; height: 100%; background: var(--mc); width: 0; transition: width .3s; }
+#benchRoot .bn-live[hidden] { display: none !important; }
+
+#benchRoot .bn-sec {
+  font-size: 11px; font-weight: 700; color: #9aa2ad; letter-spacing: .5px;
+  margin-top: 2px;
+}
+#benchRoot .bn-q, #benchRoot .bn-log { list-style: none; margin: 0; padding: 0; }
+#benchRoot .bn-q li, #benchRoot .bn-log li {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 5px 0; border-bottom: 1px dashed #eef1f5; font-size: 12px;
+}
+#benchRoot .bn-q li:last-child, #benchRoot .bn-log li:last-child { border-bottom: none; }
+#benchRoot .bn-q .t, #benchRoot .bn-log .t {
+  flex: none; width: 58px; color: #6b7280; font-variant-numeric: tabular-nums;
+}
+#benchRoot .bn-q .x { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #253041; }
+#benchRoot .bn-q .c { flex: none; font-size: 11px; color: #6b7280; }
+#benchRoot .bn-q .c.wait { color: #b45309; }
+#benchRoot .bn-q .c.go { color: #047857; }
+#benchRoot .bn-q .c.auto { color: #2563eb; }
+#benchRoot .bn-q .c.bad { color: #dc2626; font-weight: 700; }
+#benchRoot .bn-q .c.link { color: #dc2626; text-decoration: underline; cursor: pointer; }
+#benchRoot .bn-log .x { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #4b5563; }
+#benchRoot .bn-log .c { flex: none; font-size: 11px; color: #059669; }
+#benchRoot .bn-log .c.bad { color: #dc2626; }
+#benchRoot .bn-empty { color: #a3aab4; font-size: 12px; padding: 4px 0; }
+
+#benchRoot .bn-hold {
+  border: 1px solid #fecaca; background: #fff7f7; border-radius: 10px; padding: 8px 10px;
+}
+#benchRoot .bn-hold .h { font-size: 12px; font-weight: 700; color: #b91c1c; }
+#benchRoot .bn-hold .m { font-size: 11.5px; color: #7f1d1d; margin-top: 2px; }
+#benchRoot .bn-hold button {
+  margin-top: 7px; border: 1px solid #ef4444; background: #ef4444; color: #fff;
+  border-radius: 7px; padding: 4px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+#benchRoot .bn-hold button.ghost { background: #fff; color: #b91c1c; border-color: #fca5a5; margin-left: 6px; }
+
+#benchRoot .bn-col footer {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 9px 14px; border-top: 1px solid #f0f3f7; background: #fbfcfd;
+  font-size: 12px; color: #6b7280;
+}
+#benchRoot .bn-col footer .n { font-weight: 700; color: #9aa2ad; }
+#benchRoot .bn-col footer .n.bad { color: #dc2626; }
+#benchRoot .bn-col footer .grow { flex: 1 1 auto; }
+#benchRoot .bn-col footer button {
+  border: 1px solid #d8dee7; background: #fff; border-radius: 7px;
+  padding: 4px 10px; font-size: 12px; color: #4b5563; cursor: pointer;
+}
+#benchRoot .bn-col footer button:hover { background: #f7f9fc; }
+#benchRoot .bn-col footer button.stop { color: #b91c1c; border-color: #fca5a5; }
+#benchRoot .bn-col footer button[hidden] { display: none !important; }
+
+#benchRoot .bn-foot {
+  flex: none; padding: 0 16px 10px; font-size: 11.5px; color: #8a929e;
+  display: flex; align-items: center; gap: 8px;
+}
+#benchRoot .bn-foot .grow { flex: 1 1 auto; }
+
+#benchRoot .bn-toast {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+  background: #111827; color: #fff; font-size: 12.5px;
+  padding: 8px 14px; border-radius: 9px; box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 5;
+}
+#benchRoot .bn-toast.on { opacity: 1; }
+
+@media (max-width: 900px) {
+  #benchRoot .bn-cols { flex-direction: column; overflow-y: auto; }
+  #benchRoot .bn-col { flex: none; min-height: 340px; }
+}

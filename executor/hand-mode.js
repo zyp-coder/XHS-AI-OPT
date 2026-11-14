@@ -32,7 +32,23 @@
     return;
   }
 
+  /* ?bench=1：给客户看的只读三块进度窗（发笔记 / 获客 / AI客服）。
+     它不是干活宿主——只撤掉遮挡，__XHS_HAND__ 留在 false，
+     机器人不会因为打开这一页就自己跑起来。 */
+  if (q.get('bench') === '1') {
+    window.__XHS_HAND__ = false;
+    return;
+  }
+
   /* ── 最外层：先藏起来，验票通过才显示（防"先闪一眼产品界面"） ── */
+  /* 极简进度页赶在验票前装上：验完票会把网址上的 t 抹掉，后加载的脚本就认不出来了 */
+  if (q.get('host') === '1') {
+    try {
+      const s = document.createElement('script');
+      s.src = chrome.runtime.getURL('work-min.js');
+      (document.head || document.documentElement).appendChild(s);
+    } catch (_) {}
+  }
   const hide = document.createElement('style');
   hide.id = '__hm_hide';
   hide.textContent = 'html{visibility:hidden !important;background:#f6f7f9 !important}';

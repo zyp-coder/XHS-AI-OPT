@@ -7,7 +7,6 @@
 // 必须赶在首帧前生效——本文件是 parser-blocking 的尾脚本，在 paint 之前执行，不会闪一下侧栏。
 if (/[?&]embed=1/.test(location.search)) document.documentElement.dataset.embed = '1';
 // 内嵌时禁用本页的「切换租户」：切换只在弹窗顶栏那个下拉框里做（避免两处入口各切一半）
-const _EMBED = document.documentElement.dataset.embed === '1';
 
 // 本会话内是否已完成账号绑定验证（成功即置位，防止验证后仍判断为未验证）
 let _accountVerifiedInSession = false;
@@ -50,9 +49,18 @@ document.querySelectorAll('.tab-item').forEach(item => {
 
 // 深链：弹窗的 ⚙️ / 业务页「去配置」都是 settings.html#aics 这样打开的；
 // 已经开着设置页时再点，hash 变化同样触发切页
+// 账号安全 / 日志统计 2026-11-13 从侧栏撤下：老深链指过来时落到第一个还在的页
+const _HIDDEN_TABS = ['guard', 'logs'];
+function _openFirstVisibleTab() {
+  if (document.querySelector('.tab-panel.active')) return;
+  const first = document.querySelector('.tab-item');
+  if (first) settingsOpenTab(first.dataset.tab);
+}
 function _applyHash() {
-  const t = (location.hash || '').replace(/^#/, '');
-  if (t) settingsOpenTab(t);
+  let t = (location.hash || '').replace(/^#/, '');
+  if (_HIDDEN_TABS.indexOf(t) >= 0) t = '';
+  if (t && settingsOpenTab(t)) return;
+  _openFirstVisibleTab();
 }
 window.addEventListener('hashchange', _applyHash);
 // 首次深链要等整份脚本跑完再切：TAB_MOUNT 里那些 load* 会读本文件后面才声明的 const（DEFAULT_CONFIG 等），
@@ -146,265 +154,6 @@ function deepMerge(base, over) {
 function copyText(t) {
   return navigator.clipboard ? navigator.clipboard.writeText(t).catch(() => {}) : Promise.resolve();
 }
-
-// ══════════════════════════════════════════════════════════════
-// AI 配置
-// ══════════════════════════════════════════════════════════════
-/* AI 服务商 / 模型清单 / 常用模型：都在 lib/ai-providers.js（与弹窗、首次设置向导、后台共用一份） */
-
-function populateModelSelect(provider, selectedModel, selId) {
-  const sel = document.getElementById(selId || 'apiModel');
-  if (!sel) return;
-  sel.innerHTML = '';
-  const cfg = PROVIDER_CONFIG[provider];
-  if (!cfg || provider === 'custom') {
-    // 自定义模式：当前模型 + 非推理/推理两组推荐（中转站也能直接选，不用手敲）
-    populateCustomModelSelect(selectedModel || '', selId || 'apiModel');
-    return;
-  }
-  cfg.models.forEach(m => {
-    const opt = document.createElement('option');
-    opt.value = m.value;
-    opt.textContent = m.label;
-    if (m.value === selectedModel) opt.selected = true;
-    sel.appendChild(opt);
-  });
-}
-
-/* 自定义模式下拉：当前模型置顶选中 + 非推理/推理两组推荐 */
-function populateCustomModelSelect(currentModel, selId) {
-  const sel = document.getElementById(selId || 'apiModel');
-  if (!sel) return;
-  sel.innerHTML = '';
-  const cur = document.createElement('option');
-  cur.value = currentModel || '';
-  cur.textContent = currentModel ? `当前：${currentModel}` : '（请选择下方模型，或手动输入模型名）';
-  cur.selected = true;
-  sel.appendChild(cur);
-  const used = new Set([currentModel]);
-  [
-    { label: '非推理模型（快、省，推荐）', list: QUICK_MODELS.normal },
-    { label: '推理模型（思考深、慢、费 token）', list: QUICK_MODELS.reasoning },
-  ].forEach(g => {
-    const items = g.list.filter(m => !used.has(m.value));
-    if (items.length === 0) return;
-    const grp = document.createElement('optgroup');
-    grp.label = g.label;
-    items.forEach(m => {
-      const opt = document.createElement('option');
-      opt.value = m.value;
-      opt.textContent = m.label;
-      grp.appendChild(opt);
-    });
-    sel.appendChild(grp);
-  });
-}
-
-function onProviderChange() {
-  const provider = document.getElementById('apiProvider').value;
-  const customGroup = document.getElementById('customBaseUrlGroup');
-  if (provider === 'custom') {
-    customGroup.style.display = 'block';
-    populateModelSelect('custom', '');
-  } else {
-    customGroup.style.display = 'none';
-    const cfg = PROVIDER_CONFIG[provider];
-    if (cfg) {
-      document.getElementById('apiBaseUrlCustom').value = cfg.baseUrl;
-      populateModelSelect(provider, cfg.models[0]?.value);
-    }
-  }
-}
-
-document.getElementById('apiProvider')?.addEventListener('change', onProviderChange);
-
-/* 备用 / 看图模型：提供商切换时同步 Base URL + 模型下拉 */
-document.getElementById('fallbackApiProvider')?.addEventListener('change', () => {
-  const provider = document.getElementById('fallbackApiProvider').value;
-  const customGroup = document.getElementById('fallbackCustomBaseUrlGroup');
-  if (provider === 'custom') {
-    customGroup.style.display = 'block';
-    populateModelSelect('custom', '', 'fallbackApiModel');
-  } else {
-    customGroup.style.display = 'none';
-    const cfg = PROVIDER_CONFIG[provider];
-    if (cfg) {
-      document.getElementById('fallbackApiBaseUrlCustom').value = cfg.baseUrl;
-      populateModelSelect(provider, cfg.models[0]?.value, 'fallbackApiModel');
-    }
-  }
-});
-
-/* 根据 Base URL 反推提供商（与主模型逻辑一致） */
-function detectProviderByBaseUrl(baseUrl) {
-  for (const [key, pCfg] of Object.entries(PROVIDER_CONFIG)) {
-    if (key !== 'custom' && pCfg.baseUrl === baseUrl) return key;
-  }
-  return 'custom';
-}
-
-async function loadAiConfig() {
-  const cfg = deepMerge(DEFAULT_CONFIG, (await getStorage('config')) || {});
-  document.getElementById('apiKey').value = cfg.ai.apiKey || '';
-
-  // 确定 provider
-  const savedBaseUrl = cfg.ai.apiBaseUrl || 'https://api.deepseek.com/v1';
-  const savedModel = cfg.ai.model || 'deepseek-v4-flash';
-  let detectedProvider = 'custom';
-  for (const [key, pCfg] of Object.entries(PROVIDER_CONFIG)) {
-    if (key !== 'custom' && pCfg.baseUrl === savedBaseUrl) {
-      detectedProvider = key;
-      break;
-    }
-  }
-  document.getElementById('apiProvider').value = detectedProvider;
-
-  if (detectedProvider === 'custom') {
-    document.getElementById('customBaseUrlGroup').style.display = 'block';
-    document.getElementById('apiBaseUrlCustom').value = savedBaseUrl;
-    // 自定义模式：当前模型置顶 + 常用模型快捷选择
-    populateCustomModelSelect(savedModel);
-  } else {
-    document.getElementById('customBaseUrlGroup').style.display = 'none';
-    document.getElementById('apiBaseUrlCustom').value = PROVIDER_CONFIG[detectedProvider]?.baseUrl || savedBaseUrl;
-    populateModelSelect(detectedProvider, savedModel);
-  }
-
-  document.getElementById('temperature').value = String(cfg.ai.temperature ?? 0.8);
-  document.getElementById('maxTokens').value = String(cfg.ai.maxTokens || 2000);
-
-  // 备用 / 看图模型
-  document.getElementById('fallbackApiKey').value = cfg.ai.fallbackApiKey || '';
-  const fbBase = cfg.ai.fallbackApiBaseUrl || '';
-  const fbModel = cfg.ai.fallbackModel || '';
-  const fbProvider = detectProviderByBaseUrl(fbBase);
-  document.getElementById('fallbackApiProvider').value = fbProvider;
-  if (fbProvider === 'custom') {
-    document.getElementById('fallbackCustomBaseUrlGroup').style.display = 'block';
-    document.getElementById('fallbackApiBaseUrlCustom').value = fbBase;
-    populateCustomModelSelect(fbModel, 'fallbackApiModel');
-  } else {
-    document.getElementById('fallbackCustomBaseUrlGroup').style.display = 'none';
-    document.getElementById('fallbackApiBaseUrlCustom').value = PROVIDER_CONFIG[fbProvider]?.baseUrl || fbBase;
-    populateModelSelect(fbProvider, fbModel, 'fallbackApiModel');
-  }
-}
-
-document.getElementById('toggleApiKey')?.addEventListener('click', () => {
-  const input = document.getElementById('apiKey');
-  input.type = input.type === 'password' ? 'text' : 'password';
-});
-
-document.getElementById('toggleFallbackApiKey')?.addEventListener('click', () => {
-  const input = document.getElementById('fallbackApiKey');
-  input.type = input.type === 'password' ? 'text' : 'password';
-});
-
-document.getElementById('saveAiBtn')?.addEventListener('click', async () => {
-  // 服务商域名授权必须在点击手势里、其他 await 之前要（火山方舟没写进 manifest host_permissions）
-  const grantedMain = await ensureProviderHostGranted(document.getElementById('apiProvider').value);
-  const grantedFb = await ensureProviderHostGranted(document.getElementById('fallbackApiProvider').value);
-  const granted = grantedMain && grantedFb;
-  const cfg = deepMerge(DEFAULT_CONFIG, (await getStorage('config')) || {});
-  cfg.ai.apiKey = document.getElementById('apiKey').value.trim();
-  const provider = document.getElementById('apiProvider').value;
-  if (provider === 'custom') {
-    cfg.ai.apiBaseUrl = document.getElementById('apiBaseUrlCustom').value.trim() || 'https://api.deepseek.com/v1';
-  } else {
-    cfg.ai.apiBaseUrl = PROVIDER_CONFIG[provider]?.baseUrl || 'https://api.deepseek.com/v1';
-  }
-  cfg.ai.model = document.getElementById('apiModel').value.trim() || 'deepseek-v4-flash';
-  // ★ 用户显式保存过模型：自动迁移不再覆盖（尊重手动选择），也不再自动回退旧模型
-  cfg.ai._modelLocked = true;
-  delete cfg.ai._prevModel;
-  cfg.ai.temperature = parseFloat(document.getElementById('temperature').value) || 0.8;
-  cfg.ai.maxTokens = parseInt(document.getElementById('maxTokens').value) || 2000;
-  // 备用 / 看图模型
-  cfg.ai.fallbackApiKey = document.getElementById('fallbackApiKey').value.trim() || '';
-  const fbProvider = document.getElementById('fallbackApiProvider').value;
-  if (fbProvider === 'custom') {
-    cfg.ai.fallbackApiBaseUrl = document.getElementById('fallbackApiBaseUrlCustom').value.trim() || '';
-  } else {
-    cfg.ai.fallbackApiBaseUrl = PROVIDER_CONFIG[fbProvider]?.baseUrl || '';
-  }
-  cfg.ai.fallbackModel = document.getElementById('fallbackApiModel').value.trim() || '';
-  // 备用 key/model 三选一：key 有但缺 base 或 model 时清空，避免半配置
-  if (cfg.ai.fallbackApiKey && (!cfg.ai.fallbackApiBaseUrl || !cfg.ai.fallbackModel)) {
-    cfg.ai.fallbackApiKey = cfg.ai.fallbackApiBaseUrl = cfg.ai.fallbackModel = '';
-  }
-  await setStorage('config', cfg);
-  showMsg('aiSaveMsg',
-    granted ? '✅ 已保存' + (cfg.ai.fallbackApiKey ? '（含备用模型）' : '')
-            : '⚠️ 已保存，但服务商域名的访问授权没拿到——调用时会被浏览器拦下（再点一次保存，并在弹窗里选「允许」）',
-    granted ? 'ok' : 'err');
-});
-
-document.getElementById('testAiBtn')?.addEventListener('click', async () => {
-  const btn = document.getElementById('testAiBtn');
-  const resultEl = document.getElementById('testResult');
-  btn.disabled = true;
-  btn.textContent = '测试中...';
-  resultEl.style.display = 'none';
-
-  // 域名授权必须在点击手势里、其他 await 之前要（没授权的话下面只会测出「网络错误」）
-  const grantedTest = await ensureProviderHostGranted(document.getElementById('apiProvider').value);
-
-  const cfg = deepMerge(DEFAULT_CONFIG, (await getStorage('config')) || {});
-  // 先用页面上当前选择的值（可能尚未保存）
-  const provider = document.getElementById('apiProvider').value;
-  let baseUrl;
-  if (provider === 'custom') {
-    baseUrl = document.getElementById('apiBaseUrlCustom').value.trim() || cfg.ai.apiBaseUrl;
-  } else {
-    baseUrl = PROVIDER_CONFIG[provider]?.baseUrl || cfg.ai.apiBaseUrl;
-  }
-  const primary = {
-    apiKey: document.getElementById('apiKey').value.trim() || cfg.ai.apiKey,
-    apiBaseUrl: baseUrl,
-    model: document.getElementById('apiModel').value.trim() || cfg.ai.model,
-    temperature: 0, maxTokens: 512,
-  };
-
-  // 备用 / 看图模型（若已填）
-  const fbKey = document.getElementById('fallbackApiKey').value.trim() || cfg.ai.fallbackApiKey;
-  let fallback = null;
-  if (fbKey) {
-    const fbProvider = document.getElementById('fallbackApiProvider').value;
-    let fbBase;
-    if (fbProvider === 'custom') {
-      fbBase = document.getElementById('fallbackApiBaseUrlCustom').value.trim() || cfg.ai.fallbackApiBaseUrl;
-    } else {
-      fbBase = PROVIDER_CONFIG[fbProvider]?.baseUrl || cfg.ai.fallbackApiBaseUrl;
-    }
-    const fbModel = document.getElementById('fallbackApiModel').value.trim() || cfg.ai.fallbackModel;
-    if (fbBase && fbModel) {
-      fallback = { apiKey: fbKey, apiBaseUrl: fbBase, model: fbModel, temperature: 0, maxTokens: 512 };
-    }
-  }
-
-  const tryOne = async (label, aiConfig) => {
-    try {
-      const resp = await chrome.runtime.sendMessage({ action: 'testAiConnection', data: { aiConfig } });
-      if (resp?.ok) return `✅ ${label}：${resp.message || '连接成功'}`;
-      return `❌ ${label}：${resp?.error || resp?.message || '连接失败'}`;
-    } catch (e) {
-      return `❌ ${label}：${e.message}`;
-    }
-  };
-
-  const lines = [await tryOne('Chat 模型', primary)];
-  if (fallback) lines.push(await tryOne('备用（看图）模型', fallback));
-  if (!grantedTest) {
-    lines.unshift('⚠️ 未拿到该服务商域名的访问授权，下面的失败多半是被浏览器跨域拦下——先点「保存 AI 配置」并在弹窗里选「允许」，再回来测');
-  }
-
-  resultEl.style.display = 'block';
-  resultEl.className = 'test-result ' + (lines.some(l => l.includes('✅')) ? 'ok' : 'err');
-  resultEl.innerHTML = lines.join('<br>');
-
-  btn.disabled = false;
-  btn.textContent = '🔌 测试连接';
-});
 
 // ══════════════════════════════════════════════════════════════
 // 🔔 线索（弹窗「线索」下面的两页）
@@ -547,13 +296,6 @@ document.getElementById('ltToneSaveBtn')?.addEventListener('click', async () => 
   showMsg('ltToneMsg', '✅ 已保存', 'ok');
 });
 
-// 内嵌在弹窗里时，本页只留「新建 / 改名 / 删除」，切换当前产品统一走弹窗顶栏下拉框（改的是问号气泡里的字）
-function applyTenantIntro() {
-  if (!_EMBED) return;
-  const intro = document.getElementById('tenantIntro');
-  if (intro) intro.setAttribute('data-tip', '一个租户 = 一个产品。这一页负责新建 / 改名 / 删除；切换当前产品请点弹窗顶栏那个下拉框（🏢），切完整套配置、知识库、记录一起换。新建的租户是一张白纸（空知识库 / 默认提示词），建完在顶栏下拉框里选它即可切过去。');
-}
-
 // ══════════════════════════════════════════════════════════════
 // 日志统计
 // ══════════════════════════════════════════════════════════════
@@ -609,13 +351,13 @@ document.getElementById('clearLogsBtn')?.addEventListener('click', async () => {
 // ══════════════════════════════════════════════════════════════
 const NT_DEFAULT_CONFIG = { maxPerRound: 20, maxPerNote: 2, cooldownHours: 24, checkedHours: 2, scanIntervalMin: 10 };
 const NT_EL_IDS = { maxPerRound: 'ntMaxPerRound', maxPerNote: 'ntMaxPerNote', cooldownHours: 'ntCooldownHours', checkedHours: 'ntCheckedHours', scanIntervalMin: 'ntScanIntervalMin' };
-// 「每轮最多处理」现在住在「⚙️ 高级配置」弹窗里：主页面那行「每轮处理」在弹窗关着时读这份缓存
+// 「每轮最多处理」住在「⚙️ 高级配置 → 灌水频率与去重」：弹窗关着时读不到输入框，用 loadWaterFreq 缓存的那份
 let _ntRoundCache = NT_DEFAULT_CONFIG.maxPerRound;
 
 async function loadWaterFreq() {
   try {
     const cfg = Object.assign({}, NT_DEFAULT_CONFIG, (await getStorage('note_trend_config')) || {});
-    _ntRoundCache = Math.max(0, parseInt(cfg.maxPerRound, 10) || 0);   // 挡位卡上的「每轮处理 xx 篇」用
+    _ntRoundCache = Math.max(0, parseInt(cfg.maxPerRound, 10) || 0);   // 挡位卡上的「预计灌完」用
     Object.entries(NT_EL_IDS).forEach(([k, id]) => {
       const el = document.getElementById(id);
       if (el) el.value = cfg[k];
@@ -807,8 +549,6 @@ function renderPreset(level, cfg) {
   if (nameEl) nameEl.textContent = '挡位 ' + p.level + ' · ' + p.name;
   if (descEl) descEl.textContent = '每日建议 ' + p.daily + ' 篇 ｜ ' + p.desc;
   const roundVal = _roundPerValue();
-  const roundEl = document.getElementById('delayPresetRound');
-  if (roundEl) roundEl.textContent = (roundVal <= 0 ? '不限（以每日上限为准）' : '≤ ' + roundVal + ' 篇');
   if (estEl) estEl.textContent = (roundVal > 0 ? _fmtMin(_estimateRoundSec(cfg || _presetCfgFromInputs(), roundVal)) : '每轮不限，无法预估');
 }
 async function presetOnLoad() {
@@ -834,13 +574,16 @@ document.getElementById('delayPreset')?.addEventListener('input', async (e) => {
 document.getElementById(DELAY_PRESET_ROUND_ID)?.addEventListener('input', () => {
   renderPreset(_presetLevel(), _presetCfgFromInputs());
 });
-
 // ══════════════════════════════════════════════════════════════
 // 初始化
 // ══════════════════════════════════════════════════════════════
 async function init() {
-  applyTenantIntro();
   await applyEditionToSettings();
+  // 开通获客的档会把「跑活节奏」这条侧栏撤掉——默认停的那页没了就落到还留着的第一个页
+  if (!document.querySelector('.tab-item.active')) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    _openFirstVisibleTab();
+  }
   await applyAccountVerifyToSettings();
   // ★ 其它入口(弹窗/向导)验证通过后，本设置页立即解锁，无需重开
   try {
@@ -855,8 +598,6 @@ async function init() {
     });
   } catch (_) {}
   await Promise.all([
-    loadTenants(),
-    loadAiConfig(),
     loadLogs(),
     loadDelayConfig(),
     loadLeadTouch(),
@@ -881,8 +622,6 @@ async function applyEditionToSettings() {
 
   // 到期：全屏遮罩锁死
   if (status.expired) { showSettingsExpiredMask(ed); return; }
-
-  // 租户模式：三档全开（tenant 恒为 true），不再做灰显锁定
 
   // 一键灌水（未开通时收起）：节奏/停留全版本都有（① 基础版靠设置页这条兜底改），只有「灌水频率与去重」那半页跟着灌水走
   if (!ed.features || !ed.features.autoWater) {
@@ -933,14 +672,14 @@ function lockSettingsTab(o) {
       if (list) { list.style.opacity = '0.5'; list.style.pointerEvents = 'none'; }
     }
   }
-  // 若被锁 Tab 原本是激活态，改为激活「租户 / 产品」（settings 页里唯一恒在的一页）
+  // 若被锁 Tab 原本是激活态，改为激活侧栏第一页（settings 页里恒在的一页）
   if (tabItem && tabItem.classList.contains('active')) {
     tabItem.classList.remove('active');
     if (panel) panel.classList.remove('active');
-    const basicTab = document.querySelector('.tab-item[data-tab="tenant"]');
-    const basicPanel = document.getElementById('tab-tenant');
-    if (basicTab) basicTab.classList.add('active');
-    if (basicPanel) basicPanel.classList.add('active');
+    const firstTab = document.querySelector('.tab-item');
+    const firstPanel = firstTab && document.getElementById('tab-' + firstTab.dataset.tab);
+    if (firstTab) firstTab.classList.add('active');
+    if (firstPanel) firstPanel.classList.add('active');
   }
 }
 
@@ -1060,244 +799,11 @@ function showSettingsExpiredMask(edition) {
 /** 无网络锁定遮罩 */
 init().catch(console.error);
 
-// ═════════════════════════════════════════════════════════
-// 租户 / 产品管理
-// ═════════════════════════════════════════════════════════
-let _tenants = [], _currentTenantId = null;
-
-async function loadTenants() {
-  try {
-    const resp = await chrome.runtime.sendMessage({ action: 'listTenants' });
-    _tenants = (resp && resp.tenants) || [];
-    _currentTenantId = resp && resp.currentId;
-  } catch (e) {
-    _tenants = []; _currentTenantId = null;
-  }
-  renderTenantList();
-}
-
-async function renderTenantList() {
-  const box = document.getElementById('tenantList');
-  if (!box) return;
-  box.innerHTML = '';
-  if (_tenants.length === 0) {
-    box.innerHTML = '<div style="color:#999;font-size:12px;">暂无租户</div>';
-    return;
-  }
-  // 预取每个租户的数据量：卖点 / 知识库 / 获客清单（当前租户读活动数据，其余读快照）
-  const snapKey = t => 'tenant_data__' + t.id;
-  const stats = {};
-  for (const t of _tenants) {
-    let cfg, kb, pl;
-    if (t.id === _currentTenantId) {
-      cfg = (await getStorage('config')) || {};
-      kb = await getStorage('knowledge_base');
-      pl = await getStorage('prospect_list');
-    } else {
-      const snap = (await getStorage(snapKey(t))) || {};
-      const inner = snap[snapKey(t)] || {};
-      cfg = await DataPrivacy.unlockConfig(inner.config || {});
-      kb = await DataPrivacy.unlock('knowledge_base', inner.knowledge_base);
-      pl = await DataPrivacy.unlock('prospect_list', inner.prospect_list);
-    }
-    stats[t.id] = {
-      sell: (cfg.product && Array.isArray(cfg.product.sellPoints)) ? cfg.product.sellPoints.length : 0,
-      kb: Array.isArray(kb) ? kb.length : 0,
-      pl: Array.isArray(pl) ? pl.length : 0,
-    };
-  }
-  _tenants.forEach(t => {
-    const isCur = t.id === _currentTenantId;
-    const s = stats[t.id];
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;border:1px solid ' +
-      (isCur ? 'var(--c-brand)' : '#e0e0e0') + ';border-radius:6px;background:' + (isCur ? 'var(--c-brand-soft)' : '#fff') + ';';
-    const left = document.createElement('div');
-    left.style.cssText = 'flex:1;min-width:0;';
-    const name = document.createElement('div');
-    name.style.cssText = 'font-size:13px;font-weight:500;';
-    name.textContent = t.name + (isCur ? '  ✅ 当前' : '');
-    left.appendChild(name);
-    const stat = document.createElement('div');
-    stat.style.cssText = 'font-size:11px;color:#888;margin-top:2px;display:flex;gap:10px;flex-wrap:wrap;';
-    stat.innerHTML =
-      '<span title="产品卖点数">🏷️ <b style="color:' + (s.sell > 0 ? 'var(--c-brand-text)' : '#bbb') + '">' + s.sell + '</b> 卖点</span>' +
-      '<span title="知识库条目数">📚 <b style="color:' + (s.kb > 0 ? 'var(--c-brand-text)' : '#bbb') + '">' + s.kb + '</b> 知识库</span>' +
-      '<span title="获客清单人数">👥 <b style="color:' + (s.pl > 0 ? 'var(--c-brand-text)' : '#bbb') + '">' + s.pl + '</b> 获客</span>';
-    left.appendChild(stat);
-    row.appendChild(left);
-
-    if (!isCur && !_EMBED) {
-      const useBtn = document.createElement('button');
-      useBtn.className = 'btn-primary';
-      useBtn.style.cssText = 'padding:3px 10px;font-size:12px;';
-      useBtn.textContent = '切换';
-      useBtn.onclick = () => switchTenant(t.id);
-      row.appendChild(useBtn);
-    }
-    const renameBtn = document.createElement('button');
-    renameBtn.style.cssText = 'padding:3px 10px;font-size:12px;border:1px solid #d0d0d0;background:#fff;border-radius:4px;cursor:pointer;';
-    renameBtn.textContent = '重命名';
-    renameBtn.onclick = () => renameTenant(t.id, t.name);
-    row.appendChild(renameBtn);
-
-    const delBtn = document.createElement('button');
-    delBtn.style.cssText = 'padding:3px 10px;font-size:12px;border:1px solid #e57373;background:#fff;color:#c62828;border-radius:4px;cursor:pointer;';
-    delBtn.textContent = '删除';
-    delBtn.disabled = _tenants.length <= 1;
-    if (delBtn.disabled) { delBtn.style.opacity = '0.4'; delBtn.style.cursor = 'not-allowed'; delBtn.title = '至少保留一个租户'; }
-    delBtn.onclick = () => deleteTenant(t.id, t.name);
-    row.appendChild(delBtn);
-
-    box.appendChild(row);
-  });
-}
-
-async function switchTenant(id) {
-  showMsg('tenantSaveMsg', '正在切换租户…', 'ok', 0);
-  try {
-    const r = await chrome.runtime.sendMessage({ action: 'switchTenant', data: { id } });
-    if (r && r.ok === false) throw new Error(r.error || '切换失败');
-    showMsg('tenantSaveMsg', '✅ 已切换，重新加载配置…', 'ok', 0);
-    setTimeout(() => location.reload(), 400); // 重载设置页 → 各 Tab 显示新租户数据
-  } catch (e) {
-    showMsg('tenantSaveMsg', '❌ ' + (e.message || e), 'err');
-  }
-}
-
-async function renameTenant(id, oldName) {
-  const name = prompt('重命名租户：', oldName);
-  if (name === null) return;
-  const trimmed = name.trim();
-  if (!trimmed) { showMsg('tenantSaveMsg', '名称不能为空', 'err'); return; }
-  try {
-    const r = await chrome.runtime.sendMessage({ action: 'renameTenant', data: { id, name: trimmed } });
-    if (r && r.ok === false) throw new Error(r.error || '重命名失败');
-    await loadTenants();
-    showMsg('tenantSaveMsg', '✅ 已重命名', 'ok');
-  } catch (e) {
-    showMsg('tenantSaveMsg', '❌ ' + (e.message || e), 'err');
-  }
-}
-
-async function deleteTenant(id, name) {
-  if (!confirm('确定删除租户「' + name + '」？\n该产品的配置、知识库、话术、已灌水记录将全部删除，无法恢复！')) return;
-  try {
-    const r = await chrome.runtime.sendMessage({ action: 'deleteTenant', data: { id } });
-    if (r && r.ok === false) throw new Error(r.error || '删除失败');
-    if (id === _currentTenantId) {
-      showMsg('tenantSaveMsg', '✅ 已删除，重新加载…', 'ok', 0);
-      setTimeout(() => location.reload(), 400);
-    } else {
-      await loadTenants();
-      showMsg('tenantSaveMsg', '✅ 已删除', 'ok');
-    }
-  } catch (e) {
-    showMsg('tenantSaveMsg', '❌ ' + (e.message || e), 'err');
-  }
-}
-
-document.getElementById('createTenantBtn')?.addEventListener('click', async () => {
-  const inp = document.getElementById('newTenantName');
-  const name = (inp.value || '').trim();
-  if (!name) { showMsg('tenantSaveMsg', '请先填写产品名称', 'err'); return; }
-  try {
-    const r = await chrome.runtime.sendMessage({ action: 'createTenant', data: { name } });
-    if (r && r.ok === false) throw new Error(r.error || '新建失败');
-    inp.value = '';
-    await loadTenants();
-    showMsg('tenantSaveMsg', '✅ 已新建「' + name + '」' + (_EMBED ? '，到弹窗顶栏下拉框里选它即可切过去' : '，点“切换”可切到该产品'), 'ok');
-  } catch (e) {
-    showMsg('tenantSaveMsg', '❌ ' + (e.message || e), 'err');
-  }
-});
-
 // 日志 / AI客服 的刷新都挂 TAB_MOUNT（见文件头），这里不再重复挂 click
 
 // ═══════════ AI客服：设置镜像（场景A + 问答B + 导入导出 + 试问答） ═══════════
 let _aics = null;
 const _ae = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-// ═══════════ 整机备份 / 恢复（导出全部租户 + 运行数据 / 合并导入） ═══════════
-TAB_MOUNT.backup = renderBackup;
-
-function renderBackup() {
-  const box = document.getElementById('backupBody'); if (!box) return;
-  box.innerHTML = `
-    <div style="background:var(--c-brand-soft);border:1px solid var(--c-brand-line);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--c-brand-ink);line-height:1.7;margin-bottom:12px;">
-      ⚠️ 备份文件包含 <b>API Key、账号绑定信息、获客清单/私信历史</b> 等敏感数据，导出时用你设置的<b>口令整体加密</b>，恢复时要输入同一口令；<b>口令无法找回</b>，请连同文件一起妥善保存、不要外传。
-    </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <button id="backupExport" style="font-size:13px;padding:10px 18px;border:none;border-radius:8px;background:var(--c-brand);color:var(--c-brand-on);cursor:pointer;font-weight:600;">⬇ 整机导出（所有产品 · 加密）</button>
-      <button id="backupImport" style="font-size:13px;padding:10px 18px;border:1px solid #0e7490;background:#ecfeff;color:#0e7490;border-radius:8px;cursor:pointer;font-weight:600;">⬆ 整机导入（合并保留）</button>
-      <input type="file" id="backupFile" accept=".json,application/json" style="display:none;">
-    </div>
-    <div id="backupMsg" style="font-size:12px;color:#0a7b5a;margin-top:10px;"></div>
-    <label style="display:flex;align-items:flex-start;gap:6px;font-size:12px;color:#555;margin-top:10px;cursor:pointer;line-height:1.7;">
-      <input type="checkbox" id="backupNoThumb" style="margin:3px 0 0;">
-      <span><b>不含素材缩略图</b>：备份小一点——素材库里「我传的本机图」只留文件名，不带走那张 ≤160px 的预览小图（原图本来就不在库里，导入后重新传一张就能看回预览）。</span>
-    </label>
-    <div style="font-size:12px;color:#888;margin-top:10px;line-height:1.8;">导出（加密）：把<b>所有产品(租户)</b>的完整配置 + 获客清单/私信历史/已灌水/内容规划打成一份<b>口令加密</b>的文件。<br>导入（合并保留）：备份数据<b>并入</b>本地——备份里的配置会覆盖本地同名 key，本地独有的产品保留，备份里的新产品追加进来，不会清空现有配置。适合换版本/换机后还原（也支持早期未加密的旧备份）。</div>`;
-  document.getElementById('backupExport')?.addEventListener('click', backupExport);
-  document.getElementById('backupImport')?.addEventListener('click', () => { document.getElementById('backupFile')?.click(); });
-  document.getElementById('backupFile')?.addEventListener('change', backupImportFile);
-}
-
-async function backupExport() {
-  const msg = document.getElementById('backupMsg'); if (msg) msg.textContent = '正在打包全部数据…';
-  const noThumb = !!(document.getElementById('backupNoThumb') || {}).checked;
-  try {
-    const r = await chrome.runtime.sendMessage({ action: 'exportAllData', data: { noThumb } });
-    if (!r || !r.ok) throw new Error((r && r.error) || '导出失败');
-    const pw = await CryptoBox.askPassword({
-      title: '设置导出加密口令',
-      hint: '备份文件包含 API Key、获客清单、私信与评论记录，将用这个口令整体加密。<b>口令无法找回</b>，请自行记牢；恢复时要用同一个口令。',
-      okText: '加密导出', confirm: true,
-    });
-    if (!pw.ok) { if (msg) msg.textContent = ''; return; }
-    const enc = await CryptoBox.encryptFile(JSON.stringify(r.backup), pw.password);
-    const blob = new Blob([enc], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-    a.download = 'xhs-ai-backup-' + new Date().toISOString().slice(0, 10) + '.enc.json';
-    a.click(); URL.revokeObjectURL(a.href);
-    if (msg) {
-      const sm = (r.backup && r.backup.summary) || {};
-      const lines = Object.entries(sm).map(([name, s]) =>
-        `${name}：卖点${s.卖点数} · 话术库${s.话术库条数} · 知识库${s.知识库条数} · 获客${s.获客清单数} · 笔记档案${s.笔记档案数}` +
-        (s.素材数 ? ` · 素材${s.素材数}` : '')).join('；');
-      msg.textContent = '✅ 已加密导出 ' + (r.backup.tenants.length) + ' 个产品的完整备份' +
-        (lines ? '　（' + lines + '）' : '') + (noThumb ? '　· 素材缩略图未含' : '') + '，请连同口令一起妥善保存。';
-      msg.style.color = '#0a7b5a';
-    }
-  } catch (e) { if (msg) { msg.style.color = '#c62828'; msg.textContent = '❌ 导出失败：' + (e.message || e); } }
-}
-
-async function backupImportFile(e) {
-  const file = e.target.files && e.target.files[0]; if (!file) return;
-  const msg = document.getElementById('backupMsg'); if (msg) msg.textContent = '读取备份文件…';
-  const raw = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result || '')); r.onerror = () => reject(new Error('读取失败')); r.readAsText(file, 'utf-8'); });
-  let text = raw;
-  if (CryptoBox.isFileEnvelope(raw)) {
-    const pw = await CryptoBox.askPassword({
-      title: '输入备份口令',
-      hint: '这个备份是加密文件，请输入导出时设置的口令。',
-      okText: '解密导入',
-    });
-    if (!pw.ok) { if (msg) msg.textContent = ''; e.target.value = ''; return; }
-    if (msg) msg.textContent = '解密中…';
-    try { text = await CryptoBox.decryptFile(raw, pw.password); }
-    catch (err) { if (msg) { msg.style.color = '#c62828'; msg.textContent = '❌ ' + (err.message || err); } e.target.value = ''; return; }
-  }
-  let backup;
-  try { backup = JSON.parse(text); } catch (_) { if (msg) { msg.style.color = '#c62828'; msg.textContent = '❌ 文件不是合法的 JSON 备份'; } e.target.value = ''; return; }
-  if (!backup || !backup.tenants || !backup.data) { if (msg) { msg.style.color = '#c62828'; msg.textContent = '❌ 不是有效的备份文件（缺 tenants/data）'; } e.target.value = ''; return; }
-  try {
-    const r = await chrome.runtime.sendMessage({ action: 'importAllData', data: { backup } });
-    if (r && r.ok) { if (msg) { msg.style.color = '#0a7b5a'; msg.textContent = '✅ 导入完成：合并 ' + r.importedTenants + ' 个备份产品，本地现有 ' + r.tenants + ' 个产品已保留。'; } if (msg) msg.textContent += ' 刷新页面以加载全部数据…'; setTimeout(function () { location.reload(); }, 900); }
-    else if (msg) { msg.style.color = '#c62828'; msg.textContent = '❌ 导入失败：' + ((r && r.error) || '未知'); }
-  } catch (err) { if (msg) { msg.style.color = '#c62828'; msg.textContent = '❌ 导入失败：' + (err.message || err); } }
-  e.target.value = '';
-}
 
 /* 切到「🗨 话术配置」那一 tab 才画；画过一次就复用（每次重画会把没点保存的编辑冲掉，也多烧一次读盘） */
 let _aicsMounted = false;
@@ -1581,7 +1087,7 @@ async function testAics() {
    配色本身在 theme.js（预设表 + 由基色推浅底/淡边/悬停深一档）。
    这一页只负责「选」：点预设或填一个自定义色 → Theme.save() → 本页立刻变，
    已经开着的弹窗 / 字效编辑器靠 chrome.storage.onChanged 自己跟上，不用重开。
-   主题值存在 ui_theme（在 lib/tenant.js 的 TENANT_SCOPED_KEYS 里：跟着租户走，也进备份）。 */
+   主题值存在 ui_theme（跟着这台机器的界面走）。 */
 let _themeWired = false;
 function _themeMsg(txt, kind) { showMsg('themeSaveMsg', txt, kind || 'ok'); }
 
@@ -1645,24 +1151,16 @@ function _themeWire() {
   }
 }
 
-/* ── 🛡 账号安全（镜像 demo ?v=63）：总挡位 / 额度墙 / 静默期 / 单休 / 体检卡 ──
-   真源在 lib/account-guard.js（后台闹钟与各自动化的执行闸读同一份账本）；
-   本页只做「看与调」：点挡位卡 / 点休息日 / 记体检卡 → AccountGuard.saveCfg / record。 */
+/* ── 🛡 账号安全（2026-11-09 每日额度全删）：只讲什么时候不跑 + 今天实际干了多少 + 体检记录 ──
+   真源在 lib/account-guard.js（只记账）；闸在公网 server/exec-guard.mjs。
+   本页只做「看」：记体检卡 → AccountGuard.record。 */
 const GD_ROWS = [
   ['open', '📖 打开 / 浏览笔记'], ['like', '👍 点赞'], ['save', '⭐ 收藏'],
   ['comment', '💬 评论 + 回复'], ['follow', '➕ 关注'], ['dm', '✉️ 私信'],
   ['post', '📝 发笔记'],
 ];
-// 周一..周日 的显示序；dow 是 JS getDay()（0=周日）
-const GD_DAYS = [['周一', 1], ['周二', 2], ['周三', 3], ['周四', 4], ['周五', 5], ['周六', 6], ['周日', 0]];
 let _gdRecKind = '警告';
 let _gdWired = false;
-
-function _gdActText(r) {
-  if (r.floor) return r.kind === '处罚' ? '已在最保守档——建议先把自动化停几天' : '已在最保守档——再收就是停一停（建议手动全停几天）';
-  if (r.kind === '处罚') return '挡位已自动落到「保守」（原「' + r.before + '」）';
-  return '挡位已自动降一级：「' + r.before + '」→「' + r.after + '」';
-}
 
 async function renderGuardSettings() {
   const box = document.getElementById('guardBody');
@@ -1670,65 +1168,43 @@ async function renderGuardSettings() {
   if (typeof AccountGuard === 'undefined') { box.innerHTML = '<div class="empty-tip">账号安全组件没加载上，刷新一下这页试试。</div>'; return; }
   _gdWire();
   const st = await AccountGuard.status();
-  const cards = AccountGuard.LEVELS.map(l => {
-    const on = l.name === st.level;
-    const c = l.cap;
-    return '<div class="gd-card' + (on ? ' on' : '') + '" data-level="' + esc(l.name) + '">' +
-      '<div class="gd-name">' + (on ? '✅ ' : '') + esc(l.name) + '</div>' +
-      '<div class="gd-tag">' + esc(l.sub) + '</div>' +
-      '<div class="gd-nums">📖 打开 ' + c.open + ' · 👍 点赞 ' + c.like + ' · ⭐ 收藏 ' + c.save + '<br>💬 评论+回复 ' + c.comment + ' · ➕ 关注 ' + c.follow + '<br>✉️ 私信 ' + c.dm + ' · 📝 发笔记 ' + c.post + '</div></div>';
-  }).join('');
   const byKind = {};
   st.rows.forEach(r => { byKind[r.kind] = r; });
-  const wall = GD_ROWS.map(row => {
-    const r = byKind[row[0]] || { used: 0, cap: 0 };
-    const raw = r.used || 0, cap = r.cap || 0;
-    const full = cap > 0 && raw >= cap;
-    const pct = cap > 0 ? Math.min(100, Math.round(raw / cap * 100)) : 0;
-    const cls = full ? ' full' : (pct >= 80 ? ' hot' : '');
+  const used = GD_ROWS.map(row => {
+    const r = byKind[row[0]] || { used: 0 };
     return '<div class="gd-wallrow"><div class="wl">' + row[1] + '</div>' +
-      '<div class="gd-bar"><i class="gd-fill' + cls + '" style="width:' + (full ? 100 : pct) + '%;"></i></div>' +
-      '<div class="wn' + (full ? ' full' : '') + '">' + raw + ' / ' + cap + (full ? ' · 停手' : ' · 余 ' + (cap - raw)) + '</div></div>';
+      '<div style="flex:1;"></div><div class="wn">' + (r.used || 0) + ' 次</div></div>';
   }).join('');
-  const days = GD_DAYS.map(d => '<button type="button" class="gd-day' + (d[1] === st.rest.day ? ' rest' : '') + '" data-dow="' + d[1] + '">' + d[0] + (d[1] === st.rest.day ? ' · 休' : '') + '</button>').join('');
   const health = st.health.slice().reverse();
   const recs = health.length ? health.map(r =>
     '<div class="gd-rec"><div class="rt">' + esc(r.t) + '<span class="rk ' + (r.kind === '处罚' ? 'rk-pun' : 'rk-warn') + '">' + esc(r.kind) + '</span></div>' +
-    '<div class="rn">' + esc(r.note || '（没写详情）') + '</div>' +
-    '<div class="ra ' + (r.floor ? 'floor' : 'down') + '">' + esc(_gdActText(r)) + '</div></div>').join('')
-    : '<div class="gd-note" style="margin-top:2px;">还没记过——收到平台的警告 / 限流 / 处罚时，来这儿记一笔（挡位会自动收紧）。</div>';
+    '<div class="rn">' + esc(r.note || '（没写详情）') + '</div></div>').join('')
+    : '<div class="gd-note" style="margin-top:2px;">还没记过——收到平台的警告 / 限流 / 处罚时，来这儿记一笔。</div>';
   box.innerHTML =
     '<div class="gd-wrap">' +
-    '<div class="gd-sec"><h4>① 总挡位 · 点一张卡＝那天所有自动化的合计上限</h4>' +
-    '<div class="gd-cards">' + cards + '</div>' +
-    '<div class="gd-wave">今日额度 ＝ 挡位基准 × <b>今日波动 ' + st.wave.toFixed(1) + '</b>（每天凌晨随机抽 0.6~1.0——同样「' + esc(st.level) + '」，有的日子只跑六成。）</div>' +
-    '<div id="gdSaveMsg" class="save-msg"></div></div>' +
-    '<div class="gd-sec"><h4>② 今天各动作还剩多少（一天合计：灌水 / 获客 / 截流 / 日常浏览 / 私信 / 发笔记…一起算）</h4>' + wall +
-    '<div class="gd-note">到量就停手、剩下的等明天——各功能不再各算各的，合计封顶。</div></div>' +
-    '<div class="gd-sec"><h4>🌙 静默期 21:00 – 09:00 · 一律不跑</h4>' +
+    '<div class="gd-sec"><h4>① 今天实际做了多少（只记账，不设上限）</h4>' + used +
+    '<div class="gd-note">这些数随每段回执交给公网，只当账看。两段之间由公网随机歇 3~10 分钟；一圈跑完接着下一圈，一直跑到 21:00 静默期。</div></div>' +
+    '<div class="gd-sec"><h4>🌙 什么时候不跑</h4>' +
     '<div class="gd-tl"><span class="seg-off" style="flex:0 0 37.5%;"></span><span class="seg-on" style="flex:1;"></span><span class="seg-off" style="flex:0 0 12.5%;"></span></div>' +
     '<div class="gd-tlx"><span style="left:0;">00:00</span><span style="left:37.5%;transform:translateX(-50%);">09:00 · 开工（再随机等 0~40 分钟才动）</span><span style="left:87.5%;transform:translateX(-50%);">21:00 · 收工</span><span style="right:0;">24:00</span></div>' +
-    '<div class="gd-note">到 21:00 自动停下，早上 9 点前一律不动。<b>发布队列到点撞上静默期 → 自动顺延到第二天 9 点后</b>（工作台回执注明「因静默期顺延」）；存量功能里超出的时段（如日常浏览）自动钳进 09:00–21:00。</div>' +
-    '<div class="gd-note">白天也不是一直动：<b>每小时最多自动动 30 分钟</b>，剩下半小时歇着——「连着干」比「干得多」更扎眼。</div></div>' +
-    '<div class="gd-sec"><h4>🛌 每周单休 · 点一天就是那天的休息日</h4>' +
-    '<div class="gd-days">' + days + '</div>' +
-    '<div class="gd-note">每周随机抽 1 天整个停（这周是 <b>' + (st.rest.day >= 0 ? esc(st.rest.name) : '还没定') + '</b>）——那天不发笔记、不灌水、不获客，什么都不跑。想换天，点一下就是它。</div></div>' +
-    '<div class="gd-sec"><h4>🩺 账号体检卡 <span class="badge ' + (st.level === '保守' ? 'ok' : 'warn') + '" style="margin-left:6px;">当前挡位：' + esc(st.level) + '</span> <span style="font-size:var(--fs-xs);color:var(--c-ink-3);">记过 ' + st.health.length + ' 笔</span></h4>' +
+    '<div class="gd-note">到 21:00 自动停下，早上 9 点前一律不动。<b>发布队列到点撞上静默期 → 自动顺延到第二天 9 点后</b>；<b>发笔记前 15 分钟、发完后 15 分钟</b>不派别的活。</div></div>' +
+    '<div class="gd-sec"><h4>🩺 账号体检卡 <span style="font-size:var(--fs-xs);color:var(--c-ink-3);">记过 ' + st.health.length + ' 笔</span></h4>' +
     recs +
     '<div style="margin-top:10px;"><button class="btn-primary btn-sm" id="gdRecOpen">＋ 记一笔</button></div>' +
-    '<div class="gd-note">收到警告 / 限流：挡位自动降一级；收到处罚：直接落到「保守」；已在「保守」再收到 → 红字提醒（建议先停几天）。<b>恢复要手动</b>——觉得稳了想跑多点，到上面点卡自己调。</div></div>' +
-    '<div class="gd-foot">这一页和「拟人化与频率」页各管各的：那边管每一步停多久，这边管一天能干多少、什么时候不许干。所有功能（灌水 / 获客 / 截流 / 日常浏览 / 私信 / 发布台）跑之前都过这一道闸：额度没了等明天，静默 / 休息日顺延。</div>' +
+    '<div id="gdSaveMsg" class="save-msg"></div>' +
+    '<div class="gd-note">收到警告 / 限流 / 处罚就记一笔，<b>只作记录，不再自动限流</b>——要不要停几天自己定。</div></div>' +
+    '<div class="gd-foot">这一页和「拟人化与频率」页各管各的：那边管每一步停多久，这边管什么时候不许干。静默期 / 起床延迟 / 发布前后缓冲都由公网判，本机只记账。</div>' +
     // 记一笔弹层（默认收着；.modal 自带 display:flex，用行内 none 盖掉）
     '<div class="modal" id="gdRecModal" style="display:none;">' +
       '<div class="modal-box">' +
         '<div class="modal-header"><h3>🩺 记一笔平台动作</h3><button class="modal-close" id="gdRecClose">✕</button></div>' +
-        '<div style="font-size:var(--fs-sm);color:var(--c-ink-2);line-height:1.8;">收到平台的警告 / 限流 / 处罚，记在这里——挡位自动收紧，不用自己盯：<b>警告、限流降一级；处罚直接落到「保守」</b>。</div>' +
+        '<div style="font-size:var(--fs-sm);color:var(--c-ink-2);line-height:1.8;">收到平台的警告 / 限流 / 处罚，记在这里留个底（只作记录，不再自动限流）：</div>' +
         '<div class="gd-radios" id="gdKinds" style="margin-top:12px;">' +
           ['警告', '限流', '处罚'].map(k => '<button type="button" class="gd-radio' + (k === _gdRecKind ? ' on' : '') + '" data-k="' + k + '">' + k + '</button>').join('') +
         '</div>' +
         '<div class="gd-recdate"><span>发生日期</span><input type="date" id="gdRecDate"><span style="font-size:var(--fs-xs);color:var(--c-ink-3);">补记历史日期时改这里（默认今天）</span></div>' +
         '<textarea id="gdNote" class="gd-recbox" rows="3" placeholder="平台怎么说这个的、原文、时间范围（可不填）"></textarea>' +
-        '<div class="gd-modalfoot"><span class="gd-mf-hint">记完就按新挡位跑，从下一个动作开始生效</span>' +
+        '<div class="gd-modalfoot"><span class="gd-mf-hint">记完只是一条记录，不影响跑动</span>' +
         '<span style="display:flex;gap:8px;"><button class="btn-secondary btn-sm" id="gdRecCancel">取消</button><button class="btn-primary btn-sm" id="gdRecSave">保存</button></span></div>' +
       '</div>' +
     '</div>' +
@@ -1763,11 +1239,8 @@ async function _gdSaveRec() {
   try { r = await AccountGuard.record({ kind: _gdRecKind, note: (note && note.value) || '', t }); } catch (_) {}
   _gdCloseRec();
   await renderGuardSettings();
-  if (r) {
-    const act = r.floor
-      ? '已在最保守档——建议先把自动化停几天'
-      : (_gdRecKind === '处罚' ? '挡位已落到「保守」' : '挡位已降一级到「' + r.level + '」');
-    showMsg('gdSaveMsg', '记下了——' + act);
+  if (r && r.ok) {
+    showMsg('gdSaveMsg', '记下了（只作记录，不影响跑动）');
   } else {
     showMsg('gdSaveMsg', '没记上（存储写入失败），再试一次', 'err');
   }
@@ -1779,23 +1252,6 @@ function _gdWire() {
   if (!panel) return;
   _gdWired = true;
   panel.addEventListener('click', async (e) => {
-    const card = e.target.closest('.gd-card');
-    if (card && typeof AccountGuard !== 'undefined') {
-      if (card.classList.contains('on')) return;   // 点已选中的卡不动（同 demo）
-      await AccountGuard.saveCfg({ level: card.dataset.level });
-      await renderGuardSettings();
-      showMsg('gdSaveMsg', '挡位切到「' + card.dataset.level + '」——今天各功能的额度上限跟着换了（体检卡降挡后想放宽，也在这手动调）');
-      return;
-    }
-    const day = e.target.closest('.gd-day');
-    if (day && typeof AccountGuard !== 'undefined') {
-      const dow = parseInt(day.dataset.dow, 10);
-      const nm = (GD_DAYS.find(d => d[1] === dow) || [''])[0];
-      await AccountGuard.saveCfg({ restDay: dow });
-      await renderGuardSettings();
-      showMsg('gdSaveMsg', '这周的休息日改成' + nm + '了——那天所有自动化不跑');
-      return;
-    }
     if (e.target.closest('#gdRecOpen')) { _gdOpenRec(); return; }
     if (e.target.closest('#gdRecClose') || e.target.closest('#gdRecCancel')) { _gdCloseRec(); return; }
     const k = e.target.closest('#gdKinds .gd-radio');

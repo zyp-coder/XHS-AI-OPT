@@ -11,6 +11,8 @@
  *     /api/exec/poll       拉命令（长轮询挂住 25 秒）{handId,token} → {cmd} | {cmd:null}
  *     /api/exec/ack        干完回执 {handId,token,cmdId,ok,note,detail}
  *     /api/exec/report     报句话（进度/异常）{handId,token,text}
+ *     /api/exec/notesnap   一篇跑完留痕：{handId,token,snap}（正文＋读到的评论＋为什么评/不评）
+ *     /api/exec/notesnap/get 网页点开某篇/复制某天：{id} 或 {all:1} → {snap,snaps}
  *     /api/exec/ai         AI 出门口 {handId,token,system,user,maxTokens} → {content,usage}
  *                          （执行器自己不落 AI Key；要 AI 说话的动作都发到这儿，服务器拿真 Key 出网）
  *     /api/exec/blob       素材取回 {handId,token,blobId} → {name,mime,b64}
@@ -94,6 +96,8 @@ const EXEC_CFG_KEYS = [
   'config', 'knowledge_base', 'script_library', 'note_plan', 'note_columns',
   'delay_config', 'account_guard', 'ui_theme',
   'drain_scan_cfg', 'auto_water_config', 'daily_browse_config',
+  /* 队列那本账（2026-11-13）：公网这份是真源——干活前整本发给机器，机器每走一步整本推回来 */
+  'drain_queue',
 ];
 const EXEC_CFG_ENC = new Set(['knowledge_base', 'script_library']);
 const CB_PEPPER = 'xhs-local-vault-2026-09';
@@ -126,7 +130,8 @@ const HOLD_MS = 25000;          // 长轮询挂住的秒数
 const ONLINE_MS = 35000;        // 多久没心跳算离线
 const CMD_KEEP = 200;           // 订单流水保留条数
 const LOG_KEEP = 500;           // 事件流水保留条数
-const REPORT_KEEP = 400;        // 每只手的进度播报保留条数（网页工作台的「操作日志」读它：一趟活几十句，80 条只够看尾巴）
+const REPORT_KEEP = 2000;       // 每只手的进度播报保留条数（网页工作台的「操作日志」读它；2026-11-05 起公网有「运行日志」页，按天往回翻，400 条只够看一晚）
+const NOTE_SNAP_KEEP = 240;     // 每只手保留多少篇「正文＋评论＋决定」快照（2026-11-05）
 const PENDING_CAP = 3;          // 下单防连点：一个账号手上最多压几条没跑完的（D 期）
 const PENDING_STALE_MS = 6 * 3600000;   // 超过这么久还在飞＝当没派成，不占防连点的名额
 const DEMO_NO_EXEC_MSG = '演示号只逛不真发——这类活得注册自己的号、挂上执行器';
@@ -223,8 +228,10 @@ export function createExecChannel(ctx) {
     store.exec_cmds = store.exec_cmds || {};
     store.exec_log = store.exec_log || [];
     store.exec_reports = store.exec_reports || {};   // 每一只手的进度播报（网页上那根"实时进度"读它）
+    store.exec_note_snaps = store.exec_note_snaps || {};   // 每一篇的「正文＋读到的评论＋为什么这么决定」（网页「运行日志」逐篇展开）
     store.exec_chains = store.exec_chains || {};     // 搜索链：这个词后面还没跑的几类（一类一轮，约 10 分钟派下一类）
     store.exec_last_search = store.exec_last_search || {};   // 每个号最新那一单搜索（旧单晚到的回执不立新链）
+    store.exec_bench = store.exec_bench || {};       // 队列跑动摘要（执行器本机那本队列账，按账号存最近一份：正在跑哪个词/今天跑过几项）
     if (typeof store.exec_killed !== 'boolean') store.exec_killed = false;
     ensureTierStore(store);   // 档位表（唯一真源）：缺就按初始矩阵补，已有值不动
   }
@@ -488,11 +495,52 @@ export function createExecChannel(ctx) {
     };
   }
 
-  function publicCmd(c) {
+  /* 队列跑动摘要（2026-11-10）：客户机那本队列账只在本机，公网工作台看不到「正在跑哪个词、
+     今天跑过几项、卡在哪」。执行器随播报/回执捎一份上来，这里按账号存最近一份（只留展示要用的字段，剪短）。 */
+  function sanitizeBench(b) {
+    if (!b || typeof b !== 'object') return null;
+    const s = (v, n) => String(v == null ? '' : v).slice(0, n);
+    const n = (v) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
+    const item = (x) => (x && typeof x === 'object') ? {
+      k: s(x.k, 60), label: s(x.label, 80), scenario: s(x.scenario, 24),
+      plat: (x.plat === 'dy') ? 'dy' : 'xhs',
+      passId: s(x.passId, 40), passLabel: s(x.passLabel, 40), at: n(x.at),
+    } : null;
+    const list = (arr, cap, extra) => (Array.isArray(arr) ? arr : []).slice(0, cap)
+      .map((x) => Object.assign(item(x) || {}, extra(x && typeof x === 'object' ? x : {})));
+    /* 这一趟的整批名单（2026-11-14）：状态只认这五个词，别的当排队中 */
+    const planState = (v) => (['wait', 'run', 'skip', 'done', 'err'].includes(v) ? v : 'wait');
+    const planNote = (x) => (x && typeof x === 'object') ? {
+      i: n(x.i), id: s(x.id, 40), t: s(x.t, 80), st: planState(x.st),
+      why: s(x.why, 80), c: n(x.c), s: n(x.s),
+      cc: (x.cc == null ? -1 : n(x.cc)), dec: s(x.dec, 80), tm: s(x.tm, 8),
+    } : null;
+    const plan = (b.plan && typeof b.plan === 'object') ? {
+      at: n(b.plan.at), live: !!b.plan.live, done: !!b.plan.done,
+      k: s(b.plan.k, 60), label: s(b.plan.label, 80), scenario: s(b.plan.scenario, 24),
+      seq: n(b.plan.seq), total: n(b.plan.total), why: s(b.plan.why, 100),
+      notes: (Array.isArray(b.plan.notes) ? b.plan.notes : []).slice(0, 240).map(planNote).filter(Boolean),
+    } : null;
+    return {
+      at: n(b.at) || Date.now(),
+      running: item(b.running),
+      lastStop: (b.lastStop && typeof b.lastStop === 'object')
+        ? Object.assign(item(b.lastStop) || {}, { why: s(b.lastStop.why, 100) }) : null,
+      done: list(b.done, 20, (x) => ({
+        foundN: n(x.foundN), commentN: n(x.commentN), allSkipped: !!x.allSkipped, note: s(x.note, 100),
+      })),
+      carry: list(b.carry, 8, (x) => ({ day: s(x.day, 20), note: s(x.note, 100) })),
+      blocked: list(b.blocked, 8, (x) => ({ why: s(x.why, 100), n: n(x.n) })),
+      ...(plan ? { plan } : {}),
+    };
+  }
+
+  function publicCmd(c, withLog) {
     return {
       id: c.id, kind: c.kind, kindLabel: KIND_LABEL[c.kind] || c.kind, state: c.state,
       params: c.params || {}, createdAt: c.createdAt, sentAt: c.sentAt || 0, doneAt: c.doneAt || 0,
       ok: c.ok, note: c.note || '', detail: c.detail || '',
+      log: withLog ? (c.log || '') : '',   // 给人看的日志尾巴（机器那份 detail 不摊给网页）
       needLogin: !!c.needLogin,
     };
   }
@@ -500,7 +548,8 @@ export function createExecChannel(ctx) {
   const cmdsOf = (accountId) => Object.values(store.exec_cmds)
     .filter((c) => c.accountId === accountId)
     .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 50).map(publicCmd);
+    .slice(0, 50)
+    .map((c, i) => publicCmd(c, i < 8));   // 只有最近 8 单带日志尾巴（每单最多 3KB，50 单全带上会把轮询拖重）
 
   /* ── 手上还压着几条活（D 期·下单防连点用）──
      排队中 + 已送达没回执；超 PENDING_STALE_MS 还在飞的当"没派成"，不占名额。 */
@@ -508,6 +557,14 @@ export function createExecChannel(ctx) {
     const t = now || Date.now();
     return Object.values(store.exec_cmds || {}).filter((c) =>
       c.accountId === accountId && (c.state === 'queued' || c.state === 'sent')
+      && (t - (c.sentAt || c.createdAt || 0)) < PENDING_STALE_MS);
+  }
+
+  /* 手上还有一趟真在跑（已送达没回执）——「排到队尾」的单要等它跑完才许递过去 */
+  function inFlightOf(accountId, now) {
+    const t = now || Date.now();
+    return Object.values(store.exec_cmds || {}).some((c) =>
+      c.accountId === accountId && c.state === 'sent' && !c.voided
       && (t - (c.sentAt || c.createdAt || 0)) < PENDING_STALE_MS);
   }
 
@@ -618,12 +675,29 @@ export function createExecChannel(ctx) {
         dirty = true;
         continue;
       }
-      const isSearch = c.kind === 'acquire' && String((c.params && c.params.op) || '') === 'search';
+      /* 搜索单、分段单都按 20 分钟算：2026-11-13 实锤一条分段单回执丢了、挂在「sent」3 小时，
+         整台机器所有排期都被它一个人堵死（一个号同时只放一条）。分段单里一串笔记挨着跑，
+         最久也就十几分钟；真跑着的会一直往 exec_reports 里播报，所以再看一眼「最近 10 分钟有没有真干活的播报」。
+         只认 🤖 开头的行（执行器转过来的干活日志）、而且必须晚于这单派出的时刻——
+         「🟢 执行器已就位」这类系统口信不算进度，否则死单会被一次重载刷出来的就位播报救活（11-13 实锤）。 */
+      const cp = c.params || {};
+      const isSearch = c.kind === 'acquire' && (String(cp.op || '') === 'search' || 'seg' in cp);
       const limit = isSearch ? SEARCH_SWEEP_MS : SWEEP_MS;
       if ((t - (c.sentAt || c.createdAt || 0)) < limit) continue;
+      if (isSearch) {
+        const ring = (store.exec_reports && store.exec_reports[c.accountId]) || [];
+        const sentAt = c.sentAt || c.createdAt || 0;
+        let lastWork = 0;
+        for (let i = ring.length - 1; i >= 0; i--) {
+          const r = ring[i] || {};
+          const at = Number(r.at) || 0;
+          if (at > sentAt && String(r.text || '').indexOf('🤖') === 0) { lastWork = at; break; }
+        }
+        if (lastWork && (t - lastWork) < 10 * 60 * 1000) continue;
+      }
       c.state = 'failed'; c.ok = false;
       c.note = isSearch
-        ? '作废：搜索单 20 分钟没回执（执行器卡住或断线了）——可以重新点搜索'
+        ? '作废：搜索/分段单 20 分钟没回执、也没播报（执行器卡住或断线了）——可以重新开始'
         : '作废：派出去 3 小时没回执（机器关了 / 断线了）';
       c.doneAt = t;
       log('SRV', `🧹 超时没回执的单自动作废（${KIND_LABEL[c.kind] || c.kind}）`);
@@ -752,6 +826,9 @@ export function createExecChannel(ctx) {
      真递出去就得记成「已送达」：原先进长轮询这条通路不改状态，单子一直挂在 queued，
      既躲过 sweepStale（只看 sent），又按 6 小时占着防连点名额——搜索卡住时后面点重试一直被挡。 */
   function deliver(cmd, onlyHandId) {
+    /* 排到队尾的单（老板在机器正忙时点的那一下）：手上那趟没跑完就先压着，别递过去让人回一句"上一趟还没跑完" */
+    const held = cmd && cmd.id ? store.exec_cmds[cmd.id] : null;
+    if (held && held.queueBehind && inFlightOf(held.accountId)) return 0;
     let n = 0;
     for (let i = waiters.length - 1; i >= 0; i--) {
       const w = waiters[i];
@@ -927,12 +1004,25 @@ export function createExecChannel(ctx) {
       if (busy) return { ok: false, error: '那台电脑正在干活——等这一趟跑完再点去登录' };
     }
     /* 下单防连点（D 期）：同类活还排着一条就不重复排；手上压着的活最多 PENDING_CAP 条。
-       （排期自动下单不会撞这道闸——exec-sched 只在账号"没有在飞的单"时才派。） */
+       （排期自动下单不会撞这道闸——exec-sched 只在账号"没有在飞的单"时才派。）
+       2026-11-06 单脑搬家：机器正跑着时手点「开始」＝排到队尾（那一下带 queueBehind），
+       正在跑的那段不许打断，但同一类可以排一条在后面；队尾同时只许排一条。 */
     const pending = pendingOf(acc.id);
     const key = orderKey(kind, params);
-    if (pending.some((c) => orderKey(c.kind, c.params) === key)) {
+    const behind = !!(params && params.queueBehind);
+    const same = pending.filter((c) => orderKey(c.kind, c.params) === key);
+    if (!behind && same.length) {
       const label = KIND_LABEL[kind] || kind;
       return { ok: false, error: `「${label}」还排着一条没跑完——等它跑完再点（不重复下单）` };
+    }
+    if (behind) {
+      if (pending.some((c) => c.queueBehind && c.state === 'queued')) {
+        return { ok: false, error: '已经排着一条了（同时只排一条）——等它跑完再点' };
+      }
+      if (same.some((c) => c.state === 'queued')) {
+        const label = KIND_LABEL[kind] || kind;
+        return { ok: false, error: `「${label}」还排着一条没跑完——等它跑完再点（不重复下单）` };
+      }
     }
     if (pending.length >= PENDING_CAP) {
       return { ok: false, error: `手上排的活太多了（最多 ${PENDING_CAP} 条没跑完）——等跑完再点` };
@@ -971,14 +1061,19 @@ export function createExecChannel(ctx) {
       store.exec_last_search[acc.id] = id;
       dropChain(acc.id, '新的搜索/队列开始了');
     }
-    const cmd = { id, accountId: acc.id, handId: h.handId, kind, params: params || {}, state: 'queued', createdAt: Date.now(), by: tag };
+    const cmd = {
+      id, accountId: acc.id, handId: h.handId, kind, params: params || {}, state: 'queued', createdAt: Date.now(), by: tag,
+      queueBehind: !!(params && params.queueBehind),   // 手点在机器正忙时下的单：排到队尾，等手上那趟跑完
+    };
+    /* 手点排到队尾时，网页要说清"前面还有几条"（2026-11-06：点了不置灰，排到最后） */
+    const ahead = cmd.queueBehind ? pending.length : 0;
     store.exec_cmds[id] = cmd;
     trimCmds();
     if (tag === 'sched') reportBy(acc.id, `⏰ 排期到点自动下单：${KIND_LABEL[kind] || kind}`);
     else log('WEB', `🖱 下单：${acc.name} → ${KIND_LABEL[kind] || kind}`);
     await persist();
-    deliver({ id, type: 'run', kind, params: cmd.params, tier: accTier(acc), tierRank: rank, edition: editionOf(acc, store) }, h.handId);   // 在线就当场送达
-    return { ok: true, cmdId: id, delivered: online(h) };
+    const handed = deliver({ id, type: 'run', kind, params: cmd.params, tier: accTier(acc), tierRank: rank, edition: editionOf(acc, store) }, h.handId);   // 在线就当场送达；忙时 queueBehind 那单先压着
+    return { ok: true, cmdId: id, delivered: handed > 0, ahead };
   }
 
   /* 发布回执落账（2026-10-24 并行批）：执行器在 detail 里带的是每家各自的结果
@@ -1074,7 +1169,7 @@ export function createExecChannel(ctx) {
   function execConfigVersion(accountId) {
     const bag = (typeof ctx.bookBagFor === 'function' ? ctx.bookBagFor(accountId) : null) || {};
     const raw = {};
-    for (const k of EXEC_CFG_KEYS) if (k in bag) raw[k] = bag[k];
+    for (const k of EXEC_CFG_KEYS) if (k in bag && k !== 'drain_queue') raw[k] = bag[k];   // 队列每走一步都在变，别算进配置指纹
     return createHash('sha256').update(JSON.stringify(raw)).digest('hex').slice(0, 16);
   }
 
@@ -1121,7 +1216,7 @@ export function createExecChannel(ctx) {
       store.exec_hands[handId] = h;
       log('EXT', `🔗 执行器挂线：${acc.name}（${tier}档 · ${h.version ? 'v' + h.version : '旧版未报版本'} · ${h.caps.length} 项能力）`);
       await persist();
-      return done(res, 200, { ok: true, handId, token, account: { name: acc.name }, bindings: bindingsOf(acc), serverName: 'AI雕兄 · 服务器', tier, tierRank: rankOf(tier), edition: editionOf(acc, store), rulesVersion: rulesPack().version, configVersion: execConfigVersion(acc.id), expectVersion: expectedHandVersion() });
+      return done(res, 200, { ok: true, handId, token, account: { name: acc.name }, bindings: bindingsOf(acc), serverName: '客满来 · 服务器', tier, tierRank: rankOf(tier), edition: editionOf(acc, store), rulesVersion: rulesPack().version, configVersion: execConfigVersion(acc.id), expectVersion: expectedHandVersion() });
     }
 
     /* 认号（执行器侧）：挂线后各平台各认一次；空着＝绑上，同一个＝刷新，不同＝拒绝（换绑只能老板做） */
@@ -1204,8 +1299,11 @@ export function createExecChannel(ctx) {
       const verMismatch = !!needVer && String(c.h.version || '') !== needVer;
       /* 有排队中的活就先发（拉取即发）。
          排队期间这只手换了旧版/能力对不上：不会的活当场作废，不硬派（换手 12A）。 */
+      /* 「排到队尾」的单：手上那趟还在跑就先不给它（等回执落地后下一轮拉取自然接上） */
+      const busy = inFlightOf(c.acc.id);
       const queued = Object.values(store.exec_cmds)
         .filter((x) => !verMismatch && x.accountId === c.acc.id && x.state === 'queued')
+        .filter((x) => !(x.queueBehind && busy))
         .sort((a, b) => a.createdAt - b.createdAt);
       let next = null;
       let dropped = false;
@@ -1237,15 +1335,41 @@ export function createExecChannel(ctx) {
       return true;
     }
 
+    /* 队列那本账（2026-11-13）：机器只执行，公网那本才是真源。
+       op='get' → 整本给它；否则整本收下（机器开跑一行 / 翻完一篇 / 一行跑完都会推一次）。 */
+    if (path === '/api/exec/queue') {
+      const c = checkCred(body);
+      if (!c.ok) return done(res, 200, { ok: false, error: c.reason });
+      const bag = (typeof ctx.bookBagFor === 'function' ? ctx.bookBagFor(c.acc.id) : null) || {};
+      if (String(body.op || '') === 'get') {
+        const q0 = bag.drain_queue;
+        return done(res, 200, { ok: true, queue: (q0 && typeof q0 === 'object') ? JSON.parse(JSON.stringify(q0)) : null, at: (q0 && Number(q0.__at)) || 0 });
+      }
+      const q = body.queue;
+      if (!q || typeof q !== 'object' || Array.isArray(q)) return done(res, 200, { ok: false, error: '队列格式不对' });
+      let out;
+      try { out = JSON.parse(JSON.stringify(q)); } catch (_) { return done(res, 200, { ok: false, error: '队列带不上来' }); }
+      out.__at = Date.now();
+      bag.drain_queue = out;
+      await persist();
+      return done(res, 200, { ok: true, at: out.__at });
+    }
+
     if (path === '/api/exec/ack') {
       const c = checkCred(body);
       if (!c.ok) return done(res, 200, { ok: false, error: c.reason });
       const cmd = store.exec_cmds[String(body.cmdId || '')];
       if (!cmd || cmd.accountId !== c.acc.id) return done(res, 200, { ok: false, error: '没这个单' });
+      const wasVoided = !!cmd.voided;   // 「停这一趟」已经作废过：迟到的回执只落结果，不再把搜索链拉起来
       cmd.state = body.ok ? 'done' : 'failed';
       cmd.ok = !!body.ok;
       cmd.note = String(body.note || '').slice(0, 300);
       cmd.detail = String(body.detail || '').slice(0, 2000);
+      /* 给人看的那份日志尾巴（不是 JSON）：网页画逐篇记录/这一趟干了什么用它，不去摊机器那份 detail */
+      cmd.log = String(body.log || '').slice(0, 3000);
+      /* 队列跑动摘要跟着回执一起落地（这一单跑完，队列里的「今天跑过」要立刻跟上） */
+      const ab = sanitizeBench(body.bench);
+      if (ab) store.exec_bench[c.acc.id] = ab;
       /* 登录过期：这一单失败，但要让网页醒目提醒「去扫码」——执行器那边已经停手了 */
       cmd.needLogin = !body.ok && !!body.needLogin;
       cmd.doneAt = Date.now();
@@ -1254,7 +1378,7 @@ export function createExecChannel(ctx) {
       /* 发布单：按 detail 里每家各自的结果落账（流水 / 已发 / 补发账 / 等您接手） */
       try { await recordPublishAck(c.acc, cmd); } catch (e) { log('SRV', '发布回执落账失败：' + ((e && e.message) || e)); }
       /* 搜索链：首轮立链 / 后续轮推进 / 失败停手（网页从 /api/exec/orders 的 chain 读） */
-      applyChainAck(c.acc, cmd, body);
+      if (!wasVoided) applyChainAck(c.acc, cmd, body);
       log('EXT', `${body.ok ? '✅' : '⚠️'} 回执（${KIND_LABEL[cmd.kind] || cmd.kind}）：${c.acc.name}${cmd.note ? ' — ' + cmd.note : ''}${cmd.needLogin ? '（要扫码登录）' : ''}`);
       await persist();
       return done(res, 200, { ok: true });
@@ -1269,7 +1393,66 @@ export function createExecChannel(ctx) {
       const ring = (store.exec_reports[c.acc.id] = store.exec_reports[c.acc.id] || []);
       ring.push({ t: stamp(), at: Date.now(), text });   // at：毫秒时刻，网页按它认「是不是今天的」
       if (ring.length > REPORT_KEEP) ring.splice(0, ring.length - REPORT_KEEP);
+      const rb = sanitizeBench(body.bench);
+      if (rb) store.exec_bench[c.acc.id] = rb;
       markWord(c.acc.id);   // 这只手出声了＝接住了（发笔记单不再判「没回话」）
+      await persist();
+      return done(res, 200, { ok: true });
+    }
+
+    /* 🖊 每一篇的「正文＋读到的评论＋为什么这么决定」快照（2026-11-05）。
+       和进度播报分两本账：播报是一行行日志，快照是一篇篇记录——老板要按篇回看、判断哪些该评。 */
+    if (path === '/api/exec/notesnap') {
+      const c = checkCred(body);
+      if (!c.ok) return done(res, 200, { ok: false, error: c.reason });
+      const s = (body.snap && typeof body.snap === 'object') ? body.snap : null;
+      if (!s) return done(res, 200, { ok: false, error: '缺快照' });
+      const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
+      const clipNum = (v, max) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0; };
+      const snap = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        t: stamp(), at: Date.now(),
+        noteId: clip(s.noteId, 64),
+        title: clip(s.title, 120),
+        scenario: clip(s.scenario, 24),
+        mode: clip(s.mode, 24),
+        body: clip(s.body, 4000),
+        bodyLen: clipNum(s.bodyLen, 100000),
+        totalComments: clipNum(s.totalComments, 10000),
+        comments: (Array.isArray(s.comments) ? s.comments : []).slice(0, 10).map(x => ({
+          a: clip(x && x.a, 24),
+          t: clip(x && x.t, 120),
+          l: clip(x && x.l, 24),
+          rp: clip(x && x.rp, 24),
+          hot: !!(x && x.hot),
+        })),
+        hotNames: (Array.isArray(s.hotNames) ? s.hotNames : []).slice(0, 20).map(x => clip(x, 24)),
+        readErr: clip(s.readErr, 80),
+        decide: clip(s.decide, 200),
+        reason: clip(s.reason, 300),
+        sent: clipNum(s.sent, 100),
+        noteComment: clip(s.noteComment, 200),
+        replies: (Array.isArray(s.replies) ? s.replies : []).slice(0, 20).map(x => ({
+          a: clip(x && x.a, 24),
+          t: clip(x && x.t, 120),
+        })),
+        result: clip(s.result, 24),
+        // 🧠 先挖后评的笔记层结论（老板要回看「这篇为什么评/不评」）
+        noteReview: (s.noteReview && typeof s.noteReview === 'object') ? {
+          matched: clip(s.noteReview.matched, 12),
+          verdict: clip(s.noteReview.verdict, 12),
+          reason: clip(s.noteReview.reason, 200),
+          fallback: !!s.noteReview.fallback,
+          action: clip(s.noteReview.action, 12),
+          text: clip(s.noteReview.text, 80),
+          why: clip(s.noteReview.why, 160),
+        } : null,
+        ts: Number(s.ts) || Date.now(),
+      };
+      const ring = (store.exec_note_snaps[c.acc.id] = store.exec_note_snaps[c.acc.id] || []);
+      ring.push(snap);
+      if (ring.length > NOTE_SNAP_KEEP) ring.splice(0, ring.length - NOTE_SNAP_KEEP);
+      markWord(c.acc.id);
       await persist();
       return done(res, 200, { ok: true });
     }
@@ -1447,10 +1630,26 @@ export function createExecChannel(ctx) {
       return done(res, 200, r);
     }
 
+    /* 逐篇记录点开再看正文/评论（网页侧）：只取一条，按 id 找 */
+    if (path === '/api/exec/notesnap/get') {
+      const acc = resolveAccount(req);
+      if (!acc) return done(res, 200, { ok: false, error: '先登录', demo: 'need-account' });
+      const id = String(body.id || '');
+      /* 不带 id、带 all：一次把最近这批全文给出去（网页上「复制逐篇记录」用，点一次才取） */
+      if (!id && body.all) {
+        const arr = (store.exec_note_snaps[acc.id] || []).slice(-60);
+        return done(res, 200, { ok: true, snaps: arr });
+      }
+      const s = id ? (store.exec_note_snaps[acc.id] || []).find(x => x && x.id === id) : null;
+      if (!s) return done(res, 200, { ok: false, error: '这条记录已经不在了（服务器只留最近一批）' });
+      return done(res, 200, { ok: true, snap: s });
+    }
+
     if (path === '/api/exec/orders') {
       const acc = resolveAccount(req);
       if (!acc) return done(res, 200, { ok: false, error: '先登录', demo: 'need-account' });
       const h = findHandByAccount(acc.id);
+      const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
       return done(res, 200, {
         ok: true, killed: !!store.exec_killed,
         expectVersion: expectedHandVersion(),   /* 公网发出去的包是什么版本（网页可拿来提醒升级） */
@@ -1461,7 +1660,29 @@ export function createExecChannel(ctx) {
         orders: cmdsOf(acc.id),
         botPause: { on: !!(h && h.pauseOn), at: (h && h.pauseAt) || 0 },   // 工作台上的「暂停/继续」（不是平台暂停）
         chain: publicChain(acc.id),   // 搜索链：这一轮 / 后面还有哪几类 / 下一类几点 / 停手原因
+        bench: store.exec_bench[acc.id] || null,   // 队列跑动摘要（哪个词正在跑/今天跑过几项/卡在哪）
+        /* 队列那本账最后一笔书面时间（2026-11-13）：机器每走一步推一次，网页按它重画队列条 */
+        qAt: (function () {
+          const bag = (typeof ctx.bookBagFor === 'function' ? ctx.bookBagFor(acc.id) : null) || {};
+          const q = bag.drain_queue;
+          return (q && Number(q.__at)) || 0;
+        })(),
         reports: (store.exec_reports[acc.id] || []).slice(-REPORT_KEEP),   // 网页上那根实时进度
+        /* 逐篇记录只发「目录」：正文/评论另点开再取（全量塞进 8 秒一次的轮询会把慢网拖死） */
+        noteSnaps: (store.exec_note_snaps[acc.id] || []).slice(-60).map(s => ({
+          id: s.id, at: s.at, t: s.t, title: s.title, decide: s.decide, reason: s.reason,
+          mode: s.mode, sent: s.sent, bodyLen: s.bodyLen, totalComments: s.totalComments, readErr: s.readErr,
+          /* 每篇的「笔记层结论」小摘要：大V/竞对 · 有没有话题 · 本篇怎么做（正文/原因另点开取全文） */
+          noteReview: (s.noteReview && typeof s.noteReview === 'object') ? {
+            matched: clip(s.noteReview.matched, 12),
+            verdict: clip(s.noteReview.verdict, 12),
+            reason: clip(s.noteReview.reason, 200),
+            fallback: !!s.noteReview.fallback,
+            action: clip(s.noteReview.action, 12),
+            text: clip(s.noteReview.text, 80),
+            why: clip(s.noteReview.why, 160),
+          } : null,
+        })),
       });
     }
 
@@ -1500,10 +1721,16 @@ export function createExecChannel(ctx) {
         c.doneAt = Date.now();
         dropped++;
       }
+      /* ★ 已经派出去、但早就不会回执的单（执行器重载/关窗打断）也一起作废：
+         不然网页会一直拿它算「正在跑」，按钮卡在「停止」，再点开就变成误停。 */
+      const killed = failInFlight(acc.id, '作废：点了「停这一趟」，这一单已经没人接着跑、不会再有回执');
+      for (const c of Object.values(store.exec_cmds || {})) {
+        if (c.accountId === acc.id && c.state === 'failed' && c.note && c.note.indexOf('作废：点了「停这一趟」') === 0) c.voided = true;
+      }
       const n = deliver({ type: 'stop', reason: '网页点了「停这一趟」', at: h.stopAt }, h.handId);
-      log('WEB', `⏹ 网页让「${acc.name}」停这一趟（${n ? '当场送达' : '等心跳补'}${dropped ? '，撤掉还没派的 ' + dropped + ' 单' : ''}）`);
+      log('WEB', `⏹ 网页让「${acc.name}」停这一趟（${n ? '当场送达' : '等心跳补'}${dropped ? '，撤掉还没派的 ' + dropped + ' 单' : ''}${killed ? '，作废在飞的 ' + killed + ' 单' : ''}）`);
       await persist();
-      return done(res, 200, { ok: true, delivered: n });
+      return done(res, 200, { ok: true, delivered: n, dropped, killed });
     }
 
     /* 「⏸ 暂停 / ▶ 继续」（网页工作台上点）——只让机器人停在下一个检查点，不结束这一趟、不丢队列进度。
@@ -1547,8 +1774,12 @@ export function createExecChannel(ctx) {
       if (!h) return done(res, 200, { ok: false, error: '这个号还没挂执行器' });
       h.stopAt = Date.now();
       dropChain(acc.id, '老板在发放页点了「停这一趟」（不弹横幅）');
+      const killed = failInFlight(acc.id, '作废：点了「停这一趟」，这一单已经没人接着跑、不会再有回执');
+      for (const c of Object.values(store.exec_cmds || {})) {
+        if (c.accountId === acc.id && c.state === 'failed' && c.note && c.note.indexOf('作废：点了「停这一趟」') === 0) c.voided = true;
+      }
       const n = deliver({ type: 'stop', reason: '老板在发放页点了「停这一趟」', at: h.stopAt }, h.handId);
-      log('WEB', `⏹ 老板让「${acc.name}」停这一趟（${n ? '当场送达' : '等心跳补'}）`);
+      log('WEB', `⏹ 老板让「${acc.name}」停这一趟（${n ? '当场送达' : '等心跳补'}${killed ? '，作废在飞的 ' + killed + ' 单' : ''}）`);
       await persist();
       return done(res, 200, { ok: true, delivered: n });
     }

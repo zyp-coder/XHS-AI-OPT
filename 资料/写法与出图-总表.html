@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四种写法 × 出图拆解（重排版）</title>
+<style>
+  :root{--ink:#1b2430;--mute:#5b6675;--line:#dfe5ec;--bg:#f4f6f9;--main:#0f766e;--soft:#e6f4f1;--bad:#b42318;--badbg:#fdecec;--card:#fffdf8;--gold:#a16207;--blue:#3b4fa8;--bluebg:#eef2ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:30px 20px 70px}
+  h1{font-size:22px;margin:0 0 6px}
+  .lead{color:var(--mute);font-size:13px;margin:0 0 22px}
+  h2.sec{font-size:17px;margin:34px 0 10px;padding-left:10px;border-left:4px solid var(--main)}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:0 0 16px}
+  table.grid{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.grid th{background:var(--soft);color:var(--main);text-align:left;font-weight:600;padding:8px 10px;border-bottom:1px solid #cfe6e1}
+  table.grid td{padding:9px 10px;border-bottom:1px solid #eef1f5;vertical-align:top}
+  table.grid tr:last-child td{border-bottom:0}
+  table.grid td b{color:#111}
+  .pill{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;background:#eef2f7;color:#405066;white-space:nowrap}
+  .pill.card{background:var(--soft);color:var(--main)}
+  .pill.scene{background:var(--bluebg);color:var(--blue)}
+  .pill.long{background:#fff4e5;color:#a16207}
+  .block{background:#fff;border:1px solid var(--line);border-radius:14px;margin:0 0 18px;overflow:hidden}
+  .block .hd{display:flex;align-items:baseline;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);background:#fbfcfe;flex-wrap:wrap}
+  .block .hd .no{font-size:12px;color:#fff;background:var(--main);border-radius:6px;padding:1px 8px}
+  .block .hd h3{margin:0;font-size:16px}
+  .block .hd .sub{font-size:12.5px;color:var(--mute)}
+  .block .bd{display:flex;gap:20px;padding:16px 18px 18px;flex-wrap:wrap}
+  .block .txt{flex:1 1 400px;min-width:290px}
+  .block .vis{flex:0 1 620px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+  .kv{font-size:13px;margin:0 0 8px}
+  .kv b{display:inline-block;min-width:70px;color:#111}
+  ul.tight{margin:6px 0 0;padding-left:18px;font-size:12.8px}
+  ul.tight li{margin:3px 0}
+  .mock{width:186px;background:var(--card);border:1px solid #e8e2d4;border-radius:9px;padding:12px 11px;box-shadow:0 1px 6px rgba(20,30,45,.05)}
+  .mock.wide{width:300px}
+  .mock .kk{font-size:9.5px;color:var(--main);background:var(--soft);border-radius:999px;padding:1px 6px;display:inline-block}
+  .mock h4{font-size:13px;line-height:1.3;margin:7px 0 8px}
+  .mock .ln{font-size:10px;line-height:1.45;padding:2.5px 0;border-bottom:1px solid #f1ece2}
+  .mock .ln:last-child{border-bottom:0}
+  .mock .ln b{color:#111}
+  .mock .tbl{display:grid;font-size:9px;line-height:1.4;border-top:1px solid #e5dfd3}
+  .mock .tbl.div2{grid-template-columns:1fr 1fr}
+  .mock .tbl.div3{grid-template-columns:52px 1fr 1fr}
+  .mock .tbl .h{background:var(--soft);color:var(--main);font-weight:600;padding:3px 4px;border-bottom:1px solid #cfe6e1}
+  .mock .tbl .h.k{background:#f2f4f7;color:var(--mute)}
+  .mock .tbl .c{padding:3px 4px;border-bottom:1px solid #efeae0;border-right:1px solid #f4efe6}
+  .mock .tbl .c.k{background:#faf7f0;color:#111;font-weight:600;border-right:1px solid #efeae0}
+  .mock .big{font-size:20px;font-weight:700;line-height:1.25;margin:10px 0 6px;letter-spacing:-.3px}
+  .mock .bigsub{font-size:10.5px;color:var(--mute);line-height:1.5}
+  .mock .q{font-size:14px;font-weight:700;line-height:1.4;margin:6px 0}
+  .mock .yesno{font-size:10.5px;background:var(--soft);color:var(--main);border-radius:5px;padding:2px 6px;display:inline-block;margin:2px 0 6px}
+  .mock.longtext{width:300px;background:#fff;border-color:#dde3ea}
+  .mock.longtext .lt{font-size:10.5px;line-height:1.6;color:#2a3441}
+  .mock.longtext .lt b{color:#111}
+  .chg{border-left:3px solid var(--gold);background:#fffbef;padding:10px 14px;border-radius:0 8px 8px 0;margin:0 18px 16px;font-size:12.8px}
+  .chg b{color:var(--gold)}
+  .ask{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .ask ol{margin:6px 0 0;padding-left:20px;font-size:13px}
+  .ask li{margin:7px 0}
+  .ask .rec{color:var(--main);font-size:12.5px}
+  .map td s{color:#9aa0ac}
+  .arrow{color:var(--mute);font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>四种写法 × 出图拆解（按你说的重排）</h1>
+  <p class="lead">七档收成四套：清单走长文；对比按维度拆，一页一个维度；问答按问题拆，一问两页；只有讲故事和吐槽用分幕。下面每种都配了图。</p>
+
+  <div class="panel">
+    <table class="grid map">
+      <tr><th style="width:150px">以前</th><th style="width:40px"></th><th style="width:120px">现在</th><th>出图</th></tr>
+      <tr><td><s>清单（图文卡片）</s></td><td class="arrow">→</td><td><b>清单</b></td><td><span class="pill long">长文</span> 不配卡片图，正文分条写</td></tr>
+      <tr><td><s>比档位 / 比错对 / 比对象</s></td><td class="arrow">→</td><td><b>对比</b></td><td><span class="pill card">对照表</span> 一页一个维度，维度由 AI 按题定</td></tr>
+      <tr><td><s>问答 / 测评</s></td><td class="arrow">→</td><td><b>问答</b></td><td><span class="pill card">问答卡</span> 一个问题两页：问题＋原因 / 解决方法</td></tr>
+      <tr><td>讲故事 / 现场记录</td><td class="arrow">→</td><td><b>讲故事</b></td><td><span class="pill scene">分幕</span> 一张一拍</td></tr>
+      <tr><td>吐槽</td><td class="arrow">→</td><td><b>吐槽</b></td><td><span class="pill scene">分幕</span> 一张一拍</td></tr>
+    </table>
+  </div>
+
+  <h2 class="sec">一、清单 → 长文</h2>
+  <div class="block">
+    <div class="hd"><span class="no">01</span><h3>清单</h3><span class="sub">几条能数出来的事，做成一篇能存下来慢慢看的长文</span></div>
+    <div class="bd">
+      <div class="txt">
+        <p class="kv"><b>什么题用它</b>6 个问题、5 个动作、20 条避坑——条数多、每条都要说透。</p>
+        <p class="kv"><b>载体</b>长文，不配卡片图。清单的价值在「一条能写透」，塞进一张卡就只剩标题。</p>
+        <p class="kv"><b>正文怎么写</b>开头一句说清「看完能拿到什么」；一条一条写，每条先给结论再给理由；条数按题里的数字，不多不少。</p>
+        <p class="kv"><b>出图</b>不出卡片。要配图就配一张封面图（发的时候用），正文照常。</p>
+      </div>
+      <div class="vis">
+        <div class="mock longtext">
+          <span class="kk">长文正文</span>
+          <h4>报班前必问的 6 句</h4>
+          <div class="lt">
+            <b>1. 教练证</b>　问编号，能不能在官网查到。查不到的不算，挂墙上的照片不算。<br>
+            <b>2. 一班几个孩子</b>　超过 8 个，一节课 45 分钟，每个孩子分不到 5 分钟。<br>
+            <b>3. 退费</b>　写进合同的才算，口头承诺不算；问清楚几天内能退。<br>
+            <b>4. 试听</b>　不要只看孩子笑没笑，看下课时有没有出汗、第二天腿酸不酸。<br>
+            <b>5. 课时长度</b>　一节课低于 45 分钟算短；问清中间休息几分钟。<br>
+            <b>6. 换教练</b>　能不能换、换要不要加钱，这两句写在合同里。
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="chg"><b>要改：</b>清单从「图文卡片」改成「长文」，题表里这类题的载体跟着改成只发长文。</div>
+  </div>
+
+  <h2 class="sec">二、对比 → 一页一个维度</h2>
+  <div class="block">
+    <div class="hd"><span class="no">02</span><h3>对比</h3><span class="sub">不比「档位/错对/对象」这几套了，统一按维度拆</span></div>
+    <div class="bd">
+      <div class="txt">
+        <p class="kv"><b>什么题用它</b>两种砖、两种课、几岁各会啥、你一直做反了——本质都是「摆在一起看差别」。</p>
+        <p class="kv"><b>维度不写死</b>由 AI 按题现定：砖是耐磨 / 防滑 / 施工 / 价格；课是师资 / 班型 / 价格 / 距离；年龄题是大运动 / 精细动作 / 自理 / 语言。</p>
+        <p class="kv"><b>一页一个维度</b>每页只比一个维度；页里列＝比较对象（2~4 个），行＝这个维度下再拆的角度（3~6 个），每格一句带量。</p>
+        <p class="kv"><b>图怎么拆</b>封面 1 张＋维度页 3~6 张＋怎么选页 1 张。维度多就多出页，不硬塞。</p>
+        <ul class="tight">
+          <li>最后一张「怎么选页」：左列什么情况、右列选哪个，最后给一句「都拿不准就先……」。</li>
+          <li>一页最多 4 列；到 4 个对象就拆页，不许把字压小。</li>
+          <li>比错对也走这套：那一页的列就是「现在的做法 / 改成这样」。</li>
+        </ul>
+      </div>
+      <div class="vis">
+        <div class="mock">
+          <span class="kk">封面</span>
+          <div class="big">两种砖，差在哪儿</div>
+          <div class="bigsub">按四个维度，一块一块比</div>
+        </div>
+        <div class="mock">
+          <span class="kk">维度页 · 耐磨</span>
+          <h4>磨十年，谁先穿</h4>
+          <div class="tbl div3">
+            <div class="h k">看什么</div><div class="h">通体砖</div><div class="h">釉面砖</div>
+            <div class="c k">表面</div><div class="c">整块同料</div><div class="c">表面一层釉</div>
+            <div class="c k">磨十年</div><div class="c">磨不穿，只是发暗</div><div class="c">磨秃见底露坯</div>
+            <div class="c k">划痕</div><div class="c">划了不明显</div><div class="c">一道白印很明显</div>
+            <div class="c k">修补</div><div class="c">单块换掉就行</div><div class="c">换一块色差大</div>
+          </div>
+        </div>
+        <div class="mock">
+          <span class="kk">维度页 · 防滑</span>
+          <h4>泼杯水，谁更稳</h4>
+          <div class="tbl div3">
+            <div class="h k">看什么</div><div class="h">通体砖</div><div class="h">釉面砖</div>
+            <div class="c k">干地</div><div class="c">踩上去发涩</div><div class="c">平整</div>
+            <div class="c k">见水</div><div class="c">更涩</div><div class="c">发滑</div>
+            <div class="c k">老人小孩</div><div class="c">能直接跑</div><div class="c">得铺垫子</div>
+            <div class="c k">自己试</div><div class="c">泼一杯水踩一下</div><div class="c">同一招，看脚底</div>
+          </div>
+        </div>
+        <div class="mock">
+          <span class="kk">怎么选页</span>
+          <h4>你家选哪个</h4>
+          <div class="tbl div2">
+            <div class="h">什么情况</div><div class="h">选哪个</div>
+            <div class="c">有老人小孩、客厅常跑</div><div class="c">通体砖，防滑优先</div>
+            <div class="c">只贴墙、不踩</div><div class="c">釉面砖，花色多</div>
+            <div class="c">预算紧、面积大</div><div class="c">釉面为主，门口一圈通体</div>
+            <div class="c">都拿不准</div><div class="c">拿两块样砖泼水踩一下</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="chg"><b>要改：</b>对比三档合成一套；卡片数据加「列名」，每页带一个维度名；页数按维度数走，不再固定 3~4 张。</div>
+  </div>
+
+  <h2 class="sec">三、问答 → 一个问题两页</h2>
+  <div class="block">
+    <div class="hd"><span class="no">03</span><h3>问答</h3><span class="sub">先数出读者会问几个问题，一问两页</span></div>
+    <div class="bd">
+      <div class="txt">
+        <p class="kv"><b>什么题用它</b>读者嘴边的话：「跳绳会不会影响长个」「几岁学游泳合适」。</p>
+        <p class="kv"><b>先数问题</b>从这一题里拆出 2~3 个读者真会问的问题，一页一个问题往下走。</p>
+        <p class="kv"><b>一问两页</b>第一页：问题原话＋为什么大家会这么想（原因）；第二页：怎么解决／怎么做（结论＋步骤）。</p>
+        <p class="kv"><b>图怎么拆</b>封面 1 张＋（问题页＋解法页）×2~3。顺序是问 1 两页、问 2 两页，不把问题混在一起。</p>
+        <ul class="tight">
+          <li>问题页：整张一句原话，下面 2~3 条原因，每条带一句具体表现。</li>
+          <li>解法页：先给结论（算 / 不算 / 先别急），下面 3~5 条做法，每条带量。</li>
+          <li>原来的「测评」并进来：解法页就是「在家怎么做＋看到什么算过」。</li>
+        </ul>
+      </div>
+      <div class="vis">
+        <div class="mock">
+          <span class="kk">问题页 · 第 1 问</span>
+          <div class="q">「每天跳绳，会不会影响长个？」</div>
+          <div class="ln">担心一：听说跳多了压个子</div>
+          <div class="ln">担心二：孩子说膝盖疼，不敢让跳</div>
+          <div class="ln">担心三：别人家孩子跳完反而长慢了</div>
+        </div>
+        <div class="mock">
+          <span class="kk">解法页 · 第 1 问</span>
+          <div class="yesno">结论：不会，跳对了还有帮助</div>
+          <div class="ln">每天 10~15 分钟，超过 30 分钟伤膝盖</div>
+          <div class="ln">跳完拉伸小腿 2 分钟</div>
+          <div class="ln">前脚掌落地，脚跟砸地才伤</div>
+          <div class="ln">别在睡前 1 小时内跳</div>
+        </div>
+        <div class="mock">
+          <span class="kk">问题页 · 第 2 问</span>
+          <div class="q">「膝盖疼了还能不能跳？」</div>
+          <div class="ln">担心一：一疼就停，怕前功尽弃</div>
+          <div class="ln">担心二：不停又怕越跳越坏</div>
+        </div>
+        <div class="mock">
+          <span class="kk">解法页 · 第 2 问</span>
+          <div class="yesno">结论：先停三天，看疼在哪儿</div>
+          <div class="ln">膝盖下方一个点疼：多半是跳太多</div>
+          <div class="ln">整个膝盖肿：别自己练，去看</div>
+          <div class="ln">停三天不疼了：从每天 5 分钟重新起</div>
+        </div>
+      </div>
+    </div>
+    <div class="chg"><b>要改：</b>问答从固定「问题页 / 答案页」两张，改成按问题数出页（2~3 问，每问两页）；测评并进来。</div>
+  </div>
+
+  <h2 class="sec">四、讲故事 / 吐槽 → 分幕</h2>
+  <div class="block">
+    <div class="hd"><span class="no">04</span><h3>讲故事 / 吐槽</h3><span class="sub">只有这两种用分幕，一张一拍往下讲</span></div>
+    <div class="bd">
+      <div class="txt">
+        <p class="kv"><b>什么题用它</b>有一个具体的孩子、一件完整的事；或者一句不讨喜的实话。</p>
+        <p class="kv"><b>图怎么拆</b>按正文切分幕，3~8 张。先定起点和最后的变化，中间按「动作发生」切，不按段落切。</p>
+        <ul class="tight">
+          <li>每张只写一句图上文字（≤16 字），其余靠画面：谁、在哪、在做什么。</li>
+          <li>封面就是第一拍，不单独做大字卡。</li>
+          <li>不排卡片、不做对照表——故事的力量在顺序上。</li>
+        </ul>
+      </div>
+      <div class="vis">
+        <div class="mock">
+          <span class="kk">第 1 拍（封面）</span>
+          <h4>早上七点五十，门口站了六个人</h4>
+          <div class="bigsub">画面：馆门口、卷帘门半开、家长拎着书包站着</div>
+        </div>
+        <div class="mock">
+          <span class="kk">第 2 拍</span>
+          <h4>这个孩子一直抓着门框不进去</h4>
+          <div class="bigsub">画面：孩子手抓门框、脚往后缩、教练蹲下来</div>
+        </div>
+        <div class="mock">
+          <span class="kk">第 3 拍</span>
+          <h4>十分钟后，他自己走进了垫子区</h4>
+          <div class="bigsub">画面：孩子走到垫子边、回头看了教练一眼</div>
+        </div>
+      </div>
+    </div>
+    <div class="chg"><b>不动：</b>分幕这套保持原样，只是明确「只有讲故事和吐槽用」。</div>
+  </div>
+
+  <h2 class="sec">要你点头的四件</h2>
+  <div class="ask">
+    <ol>
+      <li><b>清单全部走长文、不再出图文卡片</b> —— 对吗？<span class="rec">这样每条能写透；代价是清单类以后没有卡片图。</span></li>
+      <li><b>对比的维度由 AI 按题现定、一页一个维度、页数不固定（3~6 页）</b> —— 对吗？<span class="rec">不再写死「比档位 / 比错对 / 比对象」，同一套拆法通吃。</span></li>
+      <li><b>问答按问题数出页：2~3 个问题，一问两页（问题＋原因 / 解决方法）</b> —— 对吗？<span class="rec">问题数超过 3 个就挑最常问的三个。</span></li>
+      <li><b>原来的「测评」并进问答、「比错对」并进对比</b> —— 同意吗？</li>
+    </ol>
+    <p style="margin:14px 0 0;font-size:12.5px;color:var(--mute)">点头后我按这个改：题表里每种写法只留一套出图口径，卡片数据加「维度名＋列名」，本机先真跑一篇对比、一篇问答给你看，再谈推公网。</p>
+  </div>
+</div>
+</body>
+</html>

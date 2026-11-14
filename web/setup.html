@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>装执行器 · AI运营工具</title>
+<title>装执行器 · 客满来</title>
 <!-- ============================================================
   装执行器页（/setup）——登录后的专属装机页（2026-10-29 改）
   ------------------------------------------------------------
@@ -19,22 +19,22 @@
           专属包走 /download/customers/<账号 id>.zip（一账号一包，配对号已预填）；
           服务器缺包会自己现打（server/seat-pack.mjs 拿 web/download/_proto 母版出包）。
           挂线凭据＝配对号（一个号一个码，一号一台）。
-  颜色：跟起始页 / 引导页 / 执行器介绍页同一套蓝调（主色 #2b7fb8、版心 1040）。
+  颜色：跟起始页 / 引导页 / 执行器介绍页同一套蓝调（主色 #E8413C、版心 1040）。
   ============================================================ -->
 <script src="gate.js"></script>
 <style>
   :root {
-    --ink: #22303c; --ink2: #5a6b7a; --ink3: #8b9aa8;
-    --line: #dbe4ec; --bg: #f1f6fa; --card: #fff;
-    --brand: #2b7fb8; --brand-deep: #16527c; --brand-soft: #eaf3f9; --brand-on: #fff;
+    --ink: #241F1C; --ink2: #6E635C; --ink3: #9C8F87;
+    --line: #E9E0DA; --bg: #FBF7F4; --card: #fff;
+    --brand: #E8413C; --brand-deep: #C9322D; --brand-soft: #FDEDEA; --brand-on: #fff;
     --ok: #0a7b5a; --ok-soft: #ecfdf5; --ok-line: #a7f3d0;
     --warn: #b45309; --warn-soft: #fdf6e7; --warn-line: #f0e0b8;
     --err: #c62828;
-    --tint1: #eef6fb; --tint1-line: #cfe4f1; --tint1-ink: #1f6ea0;
+    --tint1: #FDEDEA; --tint1-line: #F0C3BE; --tint1-ink: #B52E26;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: linear-gradient(180deg, #e9f2f9, var(--bg) 260px) fixed;
+    background: linear-gradient(180deg, #FBEDEA, var(--bg) 260px) fixed;
     color: var(--ink);
     font: 14px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
     padding: 0 18px 70px;
@@ -58,13 +58,13 @@
   .card {
     background: var(--card); border: 1px solid var(--line); border-radius: 14px;
     padding: 18px 20px; margin-bottom: 14px;
-    box-shadow: 0 2px 10px rgba(22, 82, 124, .06);
+    box-shadow: 0 2px 10px rgba(201, 50, 45, .06);
   }
   .card h2 { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
   .card h2 .sec { color: var(--ink3); font-weight: 400; font-size: 12.5px; margin-left: 8px; }
 
   /* 顶上那张：现在什么状态，下一步做什么 */
-  .state-card { border-color: var(--tint1-line); background: linear-gradient(180deg, #fbfdff, #fff); }
+  .state-card { border-color: var(--tint1-line); background: linear-gradient(180deg, #FFFDFB, #fff); }
   .state-loading { color: var(--ink2); font-size: 13px; }
   .state-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
   .state-card h2 { margin-bottom: 0; }
@@ -92,7 +92,7 @@
     width: 100%; font: inherit; font-size: 14px; padding: 9px 11px;
     border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink);
   }
-  .fld input:focus { outline: none; border-color: #a8cee5; box-shadow: 0 0 0 3px var(--brand-soft); }
+  .fld input:focus { outline: none; border-color: #E9B7B2; box-shadow: 0 0 0 3px var(--brand-soft); }
   .form-err { color: var(--err); font-size: 12.5px; margin-top: 8px; line-height: 1.7; }
 
   .btn {
@@ -100,10 +100,10 @@
     border: none; border-radius: 10px; padding: 10px 18px; font: inherit; font-size: 13.5px; font-weight: 700;
     cursor: pointer; text-decoration: none; white-space: nowrap;
   }
-  .btn.primary { background: var(--brand); color: var(--brand-on); box-shadow: 0 3px 10px rgba(43, 127, 184, .25); }
+  .btn.primary { background: var(--brand); color: var(--brand-on); box-shadow: 0 3px 10px rgba(232, 65, 60, .25); }
   .btn.primary:hover { background: var(--brand-deep); }
   .btn.ghost { background: #fff; border: 1px solid var(--line); color: var(--ink2); font-weight: 500; }
-  .btn.ghost:hover { border-color: #a8cee5; color: var(--ink); background: var(--brand-soft); }
+  .btn.ghost:hover { border-color: #E9B7B2; color: var(--ink); background: var(--brand-soft); }
   .btn.small { padding: 6px 12px; font-size: 12.5px; }
   .btn[disabled] { cursor: not-allowed; }
   .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
@@ -145,7 +145,7 @@
 
   .toast {
     position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(8px);
-    background: #22303c; color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 10px;
+    background: #241F1C; color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 10px;
     opacity: 0; pointer-events: none; transition: .18s; z-index: 100;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -244,7 +244,7 @@
       </div>
       <p class="state-note hidden" id="noCodeHint">配对号还没生成——找给你开通的人点一下「换码」发一个。</p>
       <div class="actions">
-        <a class="btn primary" id="downloadBtn" href="#" download="小红书助手-执行器.zip">⬇️ 下载我的安装包（zip）</a>
+        <a class="btn primary" id="downloadBtn" href="#" download="客满来-执行器.zip">⬇️ 下载我的安装包（zip）</a>
         <button class="btn ghost" id="refreshState" type="button">刷新状态</button>
       </div>
       <p class="state-note" id="pkgNote">这个包只给你这台电脑用（约 1.4 MB），配对号已经填好。</p>
@@ -265,7 +265,7 @@
         <div class="step"><div class="no">1</div>
           <div><div class="t">先解锁，再解压到一个自己记得住的文件夹</div>
             <div class="d">右键下载好的 zip →「<b>属性</b>」→ 最下面勾「<b>解除锁定</b>」→「确定」，<b>再</b>右键 →「全部解压」，
-              解到一个固定的地方，比如 <b>D:\小红书助手-执行器\</b>。
+              解到一个固定的地方，比如 <b>D:\客满来-执行器\</b>。
               <span class="dim">不勾「解除锁定」，里面的装我.bat 会带着“来自网络”的记号被 Windows 拦。这个解压出来的文件夹<b>别删、别挪</b>——以后更新、卸载都要回到它里面双击。</span></div>
             <div class="ok">✓ 解压出来的文件夹里，直接看得见 <code>manifest.json</code> 和 <b>装我.bat</b>。</div></div>
         </div>
@@ -287,7 +287,7 @@
             <div class="d">扩展页一般已经自动打开了；没打开就在地址栏输 <kbd>edge://extensions</kbd>（Chrome 输 <kbd>chrome://extensions</kbd>）回车。
               <br>① 打开页面<b>右上角</b>的「开发者模式」开关——变成蓝色才算开，开了下面才会多出按钮；
               <br>② 点「加载解压缩的扩展程序」→ 选文件夹的窗口里按 <kbd>Ctrl</kbd>+<kbd>V</kbd>（路径已复制）→ 点「选择文件夹」。</div>
-            <div class="ok">✓ 列表里出现「小红书助手 · 执行器」那张卡片，带一长串 ID，＝装好了。</div>
+            <div class="ok">✓ 列表里出现「客满来 · 执行器」那张卡片，带一长串 ID，＝装好了。</div>
             <div class="warn">✗ 没出现卡片：多半选错层级了——要选的那个文件夹里得<b>直接</b>看得见 <code>manifest.json</code>，不是它的上一层，也不是里面的子文件夹。</div></div>
         </div>
         <div class="step"><div class="no">4</div>

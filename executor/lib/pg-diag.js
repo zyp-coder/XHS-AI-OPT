@@ -1,4 +1,4 @@
-/* B档·按需加载：🧭 诊断&配置：6 个节点（基础配置[产品名称+账号类型+抓主页+昵称/同城]→问卷→人设[含说话
+/* B档·按需加载：🧭 诊断&配置：6 个节点（基础配置[产品名称+账号类型+昵称/同城]→问卷→人设[含说话
    从 popup.js 拆出来，popup.html 末尾的加载器在你点开这一页时才下载。 */
 var DIAG_UNIFIED_QUESTIONS = DIAG_QUIZ.map(function (x) { return x.q; });
 // 把已存答案拆成「命中选项的」与「剩下的原文」——原样往返，用户自己在补充里打了分号也不会丢
@@ -109,7 +109,8 @@ function _diagBaseSavedAtOf(cfg) {
   const p = c.product || {};
   if ((Array.isArray(p.names) && p.names.length) || (p.name && p.name !== '我的产品')) return 1;
   if ((c.myAccountNames || []).length) return 1;
-  if (c.myCity && (c.myCity.city || c.myCity.ipLocation)) return 1;
+  if (c.myCity && (c.myCity.city || c.myCity.ipLocation || c.myCity.district || c.myCity.poi)) return 1;
+  if (c.topicIndustry) return 1;
   if (c.diagnosis && String(c.diagnosis.accountType || '').trim()) return 1;
   return 0;
 }
@@ -161,7 +162,7 @@ function diagGo(n, restoreView) {
   if (typeof draw === 'function') draw(body);
 }
 
-/* ── 基础配置（产品名称 + 账号类型 + 昵称 + 同城 + 抓主页：账号与产品的基本盘）
+/* ── 基础配置（产品名称 + 账号类型 + 昵称 + 同城：账号与产品的基本盘）
       推广目标 & 评论区承接 2026-09-25 搬去「获客 → 任务配置 → 🎯 推广目标」（词池 / 盯人之后第三个 tab） ── */
 function diagStepBase(body) {
   if (!body) return;
@@ -191,20 +192,23 @@ function diagStepBase(body) {
         return '<button type="button" class="diag-acct-chip" data-v="' + _dEsc(ty) + '">' + _dEsc(ty) + '</button>';
       }).join('') + '</div>' +
       '<input id="diagAcctCustom" type="text" placeholder="其他类型可自填，留空由 AI 判断" style="width:100%;box-sizing:border-box;"></div>' +
-      '<div class="diag-s1-sec"><div class="diag-s1-h">同城挡位 &amp; 城市 <span class="qhelp" tabindex="0" data-tip="对截流决策的影响：这一挡决定「读到同城的真人评论时，回不回、往不往前排」。同城就回＝不挑商机，同城一律回（含看不出需求的）；同城优先＝同城往前排，话术尽量走同城案例角度，不强制回；关闭＝属地不参与判断，不单独对同城评论。城市是比对基准：抓主页会自动读下来，也可以手填；留空＝不做同城判断。">?</span></div>' +
-      '<select id="diagSameCity" style="width:100%;box-sizing:border-box;">' +
-      '<option value="force">同城就回</option>' +
-      '<option value="priority">同城优先</option>' +
-      '<option value="off">关闭</option>' +
-      '</select>' +
-      '<div class="diag-s1-lab">📍 城市</div>' +
+      '<div class="diag-s1-sec"><div class="diag-s1-h">📍 城市 / 区 / 门店 <span class="qhelp" tabindex="0" data-tip="这里只记事实：你在哪个城市、哪个区、门店叫什么。评论里怎么用同城（不筛 / 优先 / 全收）在「获客 → 配置 → 玩法配置」里按玩法单独选。城市是比对的基准，留空＝判断不了同城。">?</span></div>' +
       '<div style="display:flex;gap:6px;align-items:center;">' +
-      '<input id="diagCityInp" style="flex:1;box-sizing:border-box;" placeholder="城市或省份，如：深圳"></div>' +
+      '<input id="diagCityInp" style="flex:1;box-sizing:border-box;" placeholder="城市，如：成都"></div>' +
+      '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;">' +
+      '<input id="diagDistrictInp" style="flex:1;box-sizing:border-box;" placeholder="区/县，如：高新区">' +
+      '<input id="diagPoiInp" style="flex:1;box-sizing:border-box;" placeholder="门店名（可不填）"></div>' +
       '<div id="diagCityHint" class="diag-s1-tip"></div></div>' +
-      '<div class="diag-s1-sec"><div class="diag-s1-h">抓主页 <span class="qhelp" tabindex="0" data-tip="会把昵称、简介、发过的笔记标题和同城城市一起读下来；需已在小红书网页版登录">?</span></div>' +
-      '<div id="diagS1Profile"></div></div>'
+      '<div class="diag-s1-sec"><div class="diag-s1-h">行业选题表 <span class="qhelp" tabindex="0" data-tip="选了以后，「发笔记 → 笔记规划」直接出这个行业的选题表：一条一行，标好组、载体和写法。不选＝还是由 AI 自己排产。">?</span></div>' +
+      '<select id="diagTopicIndustry" style="width:100%;box-sizing:border-box;">' +
+      '<option value="">不用（AI 自己排）</option>' +
+      ((typeof TopicTable !== 'undefined' && TopicTable.list) ? TopicTable.list().map(function (x) {
+        return '<option value="' + _dEsc(x.key) + '">' + _dEsc(x.name) + '</option>';
+      }).join('') : '') +
+      '</select>' +
+      '<div class="diag-s1-tip">选了以后，笔记规划页直接出这个行业的选题表。</div></div>' +
+      ''
     );
-  diagRenderProfile(document.getElementById('diagS1Profile'));
   const chips = document.getElementById('diagAcctChips');
   if (chips) chips.querySelectorAll('.diag-acct-chip').forEach(function (b) {
     b.onclick = function () {
@@ -231,7 +235,7 @@ function _diagAcctPaint(type, keepInput) {
     el.style.borderColor = selected ? 'var(--xhs-red)' : '#dfe3ea';
   });
 }
-/* 预填整页：产品名称 + 账号类型 + 昵称 + 同城挡位与城市（页顶一个 💾 全存） */
+/* 预填整页：产品名称 + 账号类型 + 昵称 + 城市（页顶一个 💾 全存） */
 async function diagBasePrefill() {
   try {
     const cfg = await _diagGetCfg();
@@ -240,7 +244,7 @@ async function diagBasePrefill() {
     _diagState.accountType = _diagState.accountType || (cfg.diagnosis || {}).accountType || '';
     _diagAcctPaint(_diagState.accountType);
     setV('diagAccountNames', (cfg.myAccountNames || []).join('\n'));
-    setV('diagSameCity', ['force', 'priority', 'off'].includes(cfg.sameCityMode) ? cfg.sameCityMode : 'priority');
+    setV('diagTopicIndustry', String(cfg.topicIndustry || ''));
     await diagCityPaint();
   } catch (_) {}
 }
@@ -269,13 +273,18 @@ async function diagCityPaint() {
   const shown = mc.city || mc.ipLocation || '';
   inp.value = shown;
   inp.dataset.init = shown;   // 保存时拿它判「用户动过没」：没动过就保留抓主页记下的 source
+  const dInp = document.getElementById('diagDistrictInp');
+  const pInp = document.getElementById('diagPoiInp');
+  if (dInp) { dInp.value = String(mc.district || ''); dInp.dataset.init = dInp.value; }
+  if (pInp) { pInp.value = String(mc.poi || ''); pInp.dataset.init = pInp.value; }
   const hint = document.getElementById('diagCityHint'); if (!hint) return;
   const src = mc.source === 'manual' ? '你手填的' : (mc.updatedAt ? '从主页读到的' : '');
-  hint.textContent = (src ? '当前：' + (mc.city || '-') + '（' + src + '）' : '还没记录城市——可手填，或点下方「抓取我的主页」读一次') +
+  const locNow = [mc.city, mc.district, mc.poi].filter(Boolean).join(' · ');
+  hint.textContent = (src ? '当前：' + (locNow || '-') + '（' + src + '）' : '还没记录定位——填城市和区，正文与发布定位都用它') +
     (mc.ipLocation ? ' · 主页 IP 属地：' + mc.ipLocation : '') +
-    (!inp.value ? ' · 留空＝不做同城判断' : '');
+    (!inp.value ? '' : ' · 城市留空＝不做同城判断');
 }
-/* 一次保存整页：产品名称 + 账号类型 + 昵称 + 同城挡位与城市（推广目标/承接在 获客 → 任务配置） */
+/* 一次保存整页：产品名称 + 账号类型 + 昵称 + 城市（评论里的同城用法在玩法配置） */
 async function diagBaseSave() {
   const btn = document.getElementById('diagS1Save');
   if (!btn || _diagState.busy) return;
@@ -287,19 +296,32 @@ async function diagBaseSave() {
     _diagProdSetNames(cfg, ((document.getElementById('diagProdName') || {}).value || ''));
     cfg.myAccountNames = String(((document.getElementById('diagAccountNames') || {}).value || ''))
       .split(/[\n,，;；]/).map(function (s) { return s.trim(); }).filter(Boolean);
-    const scm = ((document.getElementById('diagSameCity') || {}).value || '');
-    if (['force', 'priority', 'off'].includes(scm)) cfg.sameCityMode = scm;
-    // 城市：只有手填改动过才写（没动过就保留抓主页记下的 auto 值和 IP 属地）
+    // 城市 / 区 / 门店：任一格手填改动过才写（没动过就保留抓主页记下的 auto 值和 IP 属地）
     let cityNote = '';
     const cityInp = document.getElementById('diagCityInp');
+    const dInp = document.getElementById('diagDistrictInp');
+    const pInp = document.getElementById('diagPoiInp');
     if (cityInp) {
       const val = String(cityInp.value || '').trim();
-      if (val !== String(cityInp.dataset.init || '')) {
+      const dVal = dInp ? String(dInp.value || '').trim() : '';
+      const pVal = pInp ? String(pInp.value || '').trim() : '';
+      const changed = val !== String(cityInp.dataset.init || '')
+        || (dInp && dVal !== String(dInp.dataset.init || ''))
+        || (pInp && pVal !== String(pInp.dataset.init || ''));
+      if (changed) {
         const old = (cfg.myCity && typeof cfg.myCity === 'object') ? cfg.myCity : {};
-        cfg.myCity = { city: val, ipLocation: old.ipLocation || '', source: 'manual', updatedAt: Date.now() };
+        cfg.myCity = { city: val, district: dVal, poi: pVal, ipLocation: old.ipLocation || '', source: 'manual', updatedAt: Date.now() };
         cityInp.dataset.init = val;
-        cityNote = val ? ('同城城市记为你手填的「' + val + '」') : '同城城市已清空（不再做同城判断）';
+        if (dInp) dInp.dataset.init = dVal;
+        if (pInp) pInp.dataset.init = pVal;
+        cityNote = val ? ('发布定位记为「' + [val, dVal, pVal].filter(Boolean).join(' · ') + '」') : '同城城市已清空（不再做同城判断）';
       }
+    }
+    const indSel = document.getElementById('diagTopicIndustry');
+    if (indSel) {
+      const iv = String(indSel.value || '');
+      const keep = (typeof TopicTable !== 'undefined' && TopicTable.industry && TopicTable.industry(iv)) || iv === '';
+      if (keep) cfg.topicIndustry = iv;
     }
     cfg.baseSavedAt = Date.now();
     const type = ((document.getElementById('diagAcctCustom') || {}).value || '').trim();
@@ -570,7 +592,7 @@ function _diagRefreshQuizStatus() {
   document.querySelectorAll('.diagQuiz_chip').forEach(function (el) { el.disabled = busy; el.style.opacity = busy ? '.5' : ''; el.style.pointerEvents = busy ? 'none' : ''; });
   _diagPaintNav();
 }
-/* ── 问卷（唯一生成口；不依赖抓主页，随时可填） ── */
+/* ── 问卷（唯一生成口；随时可填） ── */
 function diagStepQuiz(body) {
   if (!body) return;
   body.innerHTML = _diagCard(
@@ -2045,6 +2067,7 @@ function _diagBkBuild(cfg, stored, entries) {
     persona: (cfg && cfg.persona) || null,
     scriptStyle: (cfg && cfg.scriptStyle) || null,
     product: (cfg && cfg.product) || null,
+    topicIndustry: (cfg && cfg.topicIndustry) || '',
     knowledgeBase: Array.isArray(entries) ? entries : [],
     notePlan: (stored && stored.note_plan) || null,
     deepReport: (stored && stored.deep_report) || null,
@@ -2070,12 +2093,12 @@ function _diagBkDigest(b) {
   const points = (b.product && Array.isArray(b.product.sellPoints)) ? b.product.sellPoints.length : 0;
   const kb = Array.isArray(b.knowledgeBase) ? b.knowledgeBase.length : 0;
   return '问卷 ' + answers + ' 题、人设' + ((b.persona && b.persona.text) ? '已生成' : '未生成') + '、卖点 ' + points + ' 条、知识库 ' + kb +
-    ' 条、规划' + (b.notePlan ? '已生成' : '未生成') + '、评估报告' + (b.deepReport ? '已生成' : '未生成');
+    ' 条、排产表' + (b.notePlan ? '已生成' : '未生成');
 }
 function _diagBkAny(b) {
   const acc = b.account || {};
   return !!((b.diagnosis && (((b.diagnosis.answers || []).length) || b.diagnosis.profile)) || (b.persona && b.persona.text) ||
-    b.product || b.scriptStyle || b.notePlan || b.deepReport || (b.knowledgeBase || []).length || (acc.myCity && acc.myCity.city));
+    b.product || b.scriptStyle || b.notePlan || b.deepReport || b.topicIndustry || (b.knowledgeBase || []).length || (acc.myCity && acc.myCity.city));
 }
 /** 写回账号资料：合并只补本机没有的资料，覆盖整份替换；知识库仍走 saveKnowledgeBase（合并按标题 / 覆盖整库） */
 async function _diagBkApply(bundle, mode) {
@@ -2094,6 +2117,7 @@ async function _diagBkApply(bundle, mode) {
   take('产品卖点', bundle.product, !!(cfg.product && (((cfg.product.sellPoints || []).length) || cfg.product.name)), function () { cfg.product = bundle.product; });
   take('话术风格', bundle.scriptStyle, !!(cfg.scriptStyle && Object.keys(cfg.scriptStyle).length), function () { cfg.scriptStyle = bundle.scriptStyle; });
   take('同城城市', (acc.myCity && acc.myCity.city) ? acc.myCity : null, !!(cfg.myCity && cfg.myCity.city), function () { cfg.myCity = acc.myCity; });
+  take('行业选题表', bundle.topicIndustry || null, !!cfg.topicIndustry, function () { cfg.topicIndustry = bundle.topicIndustry; });
   take('我的账号名', acc.myAccountNames, !!(Array.isArray(cfg.myAccountNames) && cfg.myAccountNames.length), function () { cfg.myAccountNames = acc.myAccountNames; });
   take('内容规划', bundle.notePlan, !!stored.note_plan, function () { write.note_plan = bundle.notePlan; });
   take('评估报告', bundle.deepReport, !!stored.deep_report, function () { write.deep_report = bundle.deepReport; });
@@ -2734,14 +2758,6 @@ function _diagLinesHtml(embed) {
   const st = _ntCfgSt();
   const ns = _diagState.noteStyle || {};
   const mixTop = NotePlan.stageTopLines(_ntStageKey(), null, 12);
-  const shapeCell = function (target, sh, hasCustom) {
-    return '<div style="display:flex;align-items:center;gap:8px;">' +
-      '<span style="flex:none;font-size:11px;font-weight:700;color:#8a93a6;">铺垫 <b id="shb_' + target + '" style="font-size:12.5px;color:#1f2329;">' + sh.build + '%</b></span>' +
-      '<input type="range" min="0" max="100" step="5" value="' + sh.build + '" class="ntShapeDrag" data-target="' + target + '" style="flex:1;accent-color:var(--c-brand);">' +
-      '<span style="flex:none;font-size:11px;font-weight:700;color:var(--c-brand-text);">广告 <b id="shs_' + target + '" style="font-size:12.5px;color:var(--c-brand-text);">' + sh.sell + '%</b></span>' +
-      (hasCustom ? '<button type="button" class="btn btn-sm ntShapeReset" data-target="' + target + '" style="padding:1px 6px;font-size:10px;flex:none;" title="恢复默认——这条线不再覆盖，跟阶段那套走">↺</button>' : '') +
-    '</div>';
-  };
   const wordsCell = function (target, wd) {
     return '<div style="display:flex;gap:4px;flex-wrap:wrap;">' +
       NotePlan.WORDS.map(function (w) {
@@ -2771,8 +2787,6 @@ function _diagLinesHtml(embed) {
   const toneCard = function (t) {
     if (!t) return '';
     const mix = mixTop.filter(function (r) { return r.type === t.key; })[0];
-    const custom = (ns.lines || {})[t.key] || null;
-    const sh = (custom && NotePlan.normShape(custom.shape)) || NotePlan.talkShape(_ntTalkAdvice().talk);
     const wd = NotePlan.wordsOf(NotePlan.wordsBaseOf(t.key, '', ns)) || NotePlan.wordsOf(NotePlan.WORDS_DEFAULT);
     const kinds = NotePlan.kindsOfType(t.key) || [];
     const open = !!st.kindsOpen[t.key];
@@ -2786,21 +2800,15 @@ function _diagLinesHtml(embed) {
         (kinds.length ? '<button type="button" class="npar-filter ntToneFold" data-t="' + t.key + '" style="padding:2px 9px;font-size:10.5px;' + (open ? 'border-color:#6d28d9;background:#f5f0ff;color:#6d28d9;' : '') + '">' + (open ? '▾' : '▸') + ' ' + kinds.length + ' 种写法</button>' : '') +
       '</div>' +
       '<div class="ntWhat" style="margin-top:3px;">' + esc(t.what || '') + '</div>' +
-      '<div style="margin-top:8px;">' + shapeCell('t:' + t.key, sh, !!custom) + '</div>' +
       '<div style="margin-top:8px;display:flex;gap:8px;align-items:flex-start;">' +
         '<span style="flex:none;font-size:11px;font-weight:700;color:#8a93a6;padding-top:3px;">🖋 字数</span>' +
         '<div style="flex:1;">' + wordsCell('t:' + t.key, wd) + '</div></div>' +
       (open ? '<div style="margin-top:8px;background:#fafbfd;border-radius:8px;padding:2px 10px;">' + kindRowsHtml(t) + '</div>' : '') +
     '</div>';
   };
-  const ad = _ntTalkAdvice();
-  const talkLine =
-    '<div style="margin-top:10px;padding:8px 10px;background:#fafbfc;border-radius:8px;font-size:11px;color:#6b7280;line-height:1.8;">' +
-    '🎚 <b style="color:#374151;">广告占比跟账号阶段走</b>：冷启动期一成 · 成长期两三成 · 成熟期五成——这篇现在按「<b style="color:#374151;">' + esc(_ntStageName()) + '</b>」走「<b style="color:#374151;">' + esc(ad.talk.name) + '</b>」' +
-    '。哪种基调想不一样，拖那条卡的条；就一篇的临时拨在 ④ 挑稿页。</div>';
   const head = embed ? '' :
     '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><b style="font-size:12.5px;color:#1f2329;">📄 内容基调 · 热点 / 热梗 / 情绪 / 感悟</b>' +
-    '<span class="qhelp" tabindex="0" data-tip="' + _dEsc('全系统内容基调就 4 种：热点 / 热梗 / 情绪 / 感悟。一张卡一条基调＝账号默认：铺垫/广告拖主行那根条（每种写法全跟主行走，只单独拨字数）；广告占比跟阶段话术走。引流起笔挑「料」（料挂在对应基调上），写法跟着料自动配。发笔记 ③④⑤ 全按这里走。') + '">?</span>' +
+    '<span class="qhelp" tabindex="0" data-tip="' + _dEsc('全系统内容基调就 4 种：热点 / 热梗 / 情绪 / 感悟。一张卡一条基调＝账号默认，卡上只拨这一条写多长（每种写法还可以单独拨字数）。引流起笔挑「料」（料挂在对应基调上），写法跟着料自动配。发笔记 ③④⑤ 全按这里走。') + '">?</span>' +
     '<span style="flex:1;"></span>' +
     '<button type="button" class="btn btn-sm" id="diagLinesToggle">' + (st.linesOpen ? '收起' : '展开看') + '</button></div>';
   const errLine = st.err ? '<div style="font-size:11px;color:#c62828;margin-top:4px;">' + _dEsc(st.err) + '</div>' : '';
@@ -2808,8 +2816,7 @@ function _diagLinesHtml(embed) {
   if (!embed && !st.linesOpen) return '<div style="margin-top:10px;">' + head + errLine + '</div>';
   return '<div style="margin-top:' + (embed ? '0' : '10px') + ';">' + head + errLine +
     TONE_ORDER.map(function (k) { return toneCard(NotePlan.typeOf(k)); }).join('') +
-    toneCard(NotePlan.typeOf('howto')) +
-    talkLine + '</div>';
+    toneCard(NotePlan.typeOf('howto')) + '</div>';
 }
 /** 账号默认覆盖的唯一写法：entry 里没内容就把这一格整条删掉（删掉＝回退到上一级默认） */
 async function _diagStylePatch(target, entry) {

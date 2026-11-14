@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>片头封面卡 · 样例（11-12）</title>
+<style>
+  :root{--ink:#1f2328;--ink2:#5b6470;--ink3:#8a929e;--line:#e8eaee;--brand:#e0554f;--bg:#f4f5f7;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);}
+  .wrap{max-width:1060px;margin:0 auto;padding:22px 20px 60px;display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap;}
+  h1{font-size:19px;margin:0 0 4px;}
+  .sub{font-size:12.5px;color:var(--ink2);line-height:1.8;margin:0 0 16px;}
+  .panel{flex:1 1 420px;min-width:320px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;}
+  .lab{font-size:12px;font-weight:700;color:var(--ink2);margin:14px 0 6px;}
+  .lab:first-child{margin-top:0;}
+  input[type=text]{width:100%;height:36px;border:1px solid var(--line);border-radius:9px;padding:0 11px;font-size:14px;font-family:inherit;color:var(--ink);}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-size:12.5px;cursor:pointer;font-family:inherit;color:var(--ink2);}
+  .chip.on{border-color:var(--brand);background:#fdf2f2;color:#b23b3b;font-weight:700;box-shadow:0 0 0 1px var(--brand);}
+  .count{font-size:11px;color:var(--ink3);margin-top:5px;}
+  .go{margin-top:18px;width:100%;height:40px;border:none;border-radius:10px;background:var(--brand);color:#fff;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;}
+  .notes{margin-top:18px;border-top:1px dashed var(--line);padding-top:12px;font-size:12px;color:var(--ink2);line-height:1.9;}
+  .notes b{color:var(--ink);}
+  .phone{flex:0 0 auto;width:340px;border-radius:30px;background:#0d0f12;padding:10px;box-shadow:0 18px 46px rgba(15,23,42,.22);}
+  .screen{position:relative;width:320px;height:568px;border-radius:22px;overflow:hidden;background:#000;}
+  canvas{width:320px;height:568px;display:block;}
+  .tag{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.5);color:#fff;font-size:11px;padding:4px 9px;border-radius:999px;letter-spacing:.5px;}
+  .cap{width:320px;margin:9px 0 0;font-size:11px;color:#9aa3ad;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel">
+    <h1>片头封面卡 · 样例</h1>
+    <p class="sub">这是「1A 2A 3A」按你选的做的：视频最前面一张封面卡，压这篇的标题（≤14 字），时长 2 秒，然后切进引言。下面能改标题、时长、版式，右边直接能播。</p>
+
+    <div class="lab">封面标题（最多 14 字）</div>
+    <input id="title" type="text" maxlength="14" value="先看动作再上强度">
+    <div class="count" id="count">8 / 14</div>
+
+    <div class="lab">卡片停多久</div>
+    <div class="chips" id="secs">
+      <button class="chip" data-s="1.5">1.5 秒</button>
+      <button class="chip on" data-s="2">2 秒（推荐）</button>
+      <button class="chip" data-s="2.5">2.5 秒</button>
+    </div>
+
+    <div class="lab">标题版式（跟「做封面」那三种一样）</div>
+    <div class="chips" id="lay">
+      <button class="chip on" data-l="big">大字压中</button>
+      <button class="chip" data-l="side">左上竖排</button>
+      <button class="chip" data-l="band">底部白条</button>
+    </div>
+
+    <button class="go" id="play">▶ 播一遍看看</button>
+
+    <div class="notes">
+      <b>用的是哪张图：</b>你在「做封面」里挑的那张；没做过，就自动取场馆类素材的第一帧（这版样例用的是「场馆现场 · 全景空镜」）。<br>
+      <b>字怎么来：</b>这篇的笔记标题，超 14 字自动截断，不另起副标题。<br>
+      <b>成片影响：</b>整条视频前面多停 2 秒，字幕从引言第一句开始，不会提前。<br>
+      <b>做完之后：</b>「做封面」那张 3:4 的图照旧能下载，两者不打架。
+    </div>
+  </div>
+
+  <div class="phone">
+    <div class="screen"><canvas id="cv" width="1080" height="1920"></canvas><div class="tag" id="tag">封面卡</div></div>
+    <div class="cap">9:16 · 真素材画面 + 标题</div>
+  </div>
+</div>
+
+<script>
+const V_PLACE = '../输出/体适能素材-1109/场馆现场/01_场馆现场_全景空镜.mp4';
+const V_WORK  = '../输出/体适能素材-1109/干活的事/03_干活的事_孩子跳软箱.mp4';
+const SUBS = ['今天重点就练跳软箱，', '果果蹲下看了看，我扶着她的手，', '让她自己往上蹦。'];
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = 1080, H = 1920;
+const titleEl = document.getElementById('title');
+const countEl = document.getElementById('count');
+const tag = document.getElementById('tag');
+
+let lay = 'big', secs = 2;
+let va = document.createElement('video'), vb = document.createElement('video');
+for (const v of [va, vb]) { v.muted = true; v.playsInline = true; v.preload = 'auto'; v.loop = true; }
+va.src = V_PLACE; vb.src = V_WORK;
+
+const cover = (v) => {
+  const vw = v.videoWidth || 1080, vh = v.videoHeight || 1920;
+  const sc = Math.max(W / vw, H / vh);
+  ctx.drawImage(v, (W - vw * sc) / 2, (H - vh * sc) / 2, vw * sc, vh * sc);
+};
+
+/* 跟 popup 里 npcCvTitleOn 同一套写法，只是画幅换成 9:16 */
+function titleOn(text) {
+  const t = String(text || '').trim();
+  if (!t) return;
+  const ff = '"Microsoft YaHei","PingFang SC",sans-serif';
+  const wrap = (s, maxW, maxLines) => {
+    const lines = []; let line = '';
+    for (const ch of s) {
+      if (ctx.measureText(line + ch).width > maxW && line) {
+        lines.push(line); line = ch;
+        if (lines.length >= maxLines) break;
+      } else line += ch;
+    }
+    if (line && lines.length < maxLines) lines.push(line);
+    return lines.slice(0, maxLines);
+  };
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (lay === 'big') {
+    const fs = Math.round(W * 0.082), lh = Math.round(fs * 1.3);
+    ctx.font = 'bold ' + fs + 'px ' + ff;
+    const lines = wrap(t, W * 0.86, 2);
+    const boxH = lh * lines.length + Math.round(H * 0.05);
+    const top = Math.round(H * 0.40 - boxH / 2);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, top, W, boxH);
+    ctx.fillStyle = '#fff';
+    lines.forEach((ln, i) => ctx.fillText(ln, W / 2, top + Math.round(H * 0.025) + lh * (i + 0.5)));
+  } else if (lay === 'side') {
+    const fs = Math.round(W * 0.064);
+    const chars = Array.from(t).slice(0, 7);
+    ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fillRect(W * 0.05, H * 0.05, Math.round(fs * 1.7), H * 0.52);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold ' + fs + 'px ' + ff;
+    chars.forEach((ch, i) => ctx.fillText(ch, W * 0.05 + fs * 0.85, H * 0.09 + i * fs * 1.35));
+  } else {
+    const fs = Math.round(W * 0.062);
+    ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.fillRect(0, H * 0.85, W, H * 0.15);
+    ctx.fillStyle = '#14181f'; ctx.font = 'bold ' + fs + 'px ' + ff;
+    ctx.fillText(t.slice(0, 16), W / 2, H * 0.925);
+  }
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+function subOn(text) {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold 58px "Microsoft YaHei","PingFang SC",sans-serif';
+  ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = '#fff';
+  ctx.strokeText(text, W / 2, H * 0.82);
+  ctx.fillText(text, W / 2, H * 0.82);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+
+let running = false, raf = 0;
+function play() {
+  if (running) return;
+  running = true; tag.textContent = '封面卡';
+  const t0 = performance.now();
+  try { vb.currentTime = 1.2; va.play(); vb.play(); } catch (_) {}
+  const tick = () => {
+    const t = (performance.now() - t0) / 1000;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (t < secs) {
+      /* 卡片：画面轻微推近，标题压字 */
+      const z = 1 + 0.03 * (t / secs);
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
+      if (va.readyState >= 2) cover(va); else { ctx.fillStyle = '#1b1f24'; ctx.fillRect(0, 0, W, H); }
+      ctx.restore();
+      titleOn(titleEl.value);
+      const left = Math.max(0, secs - t);
+      tag.textContent = '封面卡 · 还剩 ' + left.toFixed(1) + 's';
+    } else {
+      if (tag.textContent !== '进正片') tag.textContent = '进正片';
+      if (vb.readyState >= 2) cover(vb); else { ctx.fillStyle = '#1b1f24'; ctx.fillRect(0, 0, W, H); }
+      const k = Math.min(SUBS.length - 1, Math.floor((t - secs) / 2.2));
+      subOn(SUBS[k]);
+    }
+    if (t < secs + 6.6) raf = requestAnimationFrame(tick);
+    else { running = false; tag.textContent = '播完 · 再点一次'; }
+  };
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+}
+/* 静态预览：先画一张卡，别一进来是黑的 */
+function preview() {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (va.readyState >= 2) cover(va);
+  titleOn(titleEl.value);
+}
+va.addEventListener('loadeddata', () => { try { va.currentTime = 1.4; } catch (_) {} });
+va.addEventListener('seeked', () => { if (!running) preview(); });
+vb.addEventListener('loadeddata', () => { try { vb.currentTime = 1.2; } catch (_) {} });
+
+titleEl.addEventListener('input', () => {
+  countEl.textContent = titleEl.value.length + ' / 14';
+  if (!running) preview();
+});
+document.getElementById('secs').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  secs = Number(b.dataset.s);
+  [].forEach.call(e.currentTarget.children, x => x.classList.toggle('on', x === b));
+});
+document.getElementById('lay').addEventListener('click', e => {
+  const b = e.target.closest('[data-l]'); if (!b) return;
+  lay = b.dataset.l;
+  [].forEach.call(e.currentTarget.children, x => x.classList.toggle('on', x === b));
+  if (!running) preview();
+});
+document.getElementById('play').addEventListener('click', play);
+setTimeout(preview, 300);
+</script>
+</body>
+</html>

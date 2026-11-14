@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>帮助说明改版 · 可点 demo · 2026-11-13</title>
+<style>
+:root{
+  --rose:#E8413C; --rose-d:#c9312c; --rose-l:#fdeceb;
+  --ink:#2b2320; --mut:#7c6f66; --mut2:#a3948a;
+  --line:#eadfd6; --line2:#f1e8e0;
+  --paper:#fdfaf6; --paper2:#f7f0e7; --paper3:#f2e9df;
+  --ok:#2f7d5b; --ok-l:#e8f4ee;
+  --amber:#a8641a; --amber-l:#fdf3e3;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font:13px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(1200px 600px at 12% -10%, #fff8ef 0%, transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, #fdeeee 0%, transparent 55%),
+    #e9e2d8;
+  padding:14px 14px 40px;
+}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--rose-d)}
+
+/* ============ 演示外壳 ============ */
+.stage{max-width:1000px;margin:0 auto}
+.demo-bar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  background:rgba(43,35,32,.92);color:#fdf7f1;
+  border-radius:12px;padding:9px 12px;margin-bottom:8px;
+  box-shadow:0 6px 20px rgba(43,35,32,.18);
+}
+.demo-bar b{font-size:13px;letter-spacing:.2px}
+.demo-bar .v{font-size:11px;color:#cdbfb4;border-left:1px solid rgba(255,255,255,.18);padding-left:8px}
+.demo-bar .sp{flex:1}
+.dbtn{
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+  color:#fdf7f1;border-radius:8px;padding:5px 10px;font-size:12px;
+}
+.dbtn:hover{background:rgba(255,255,255,.18)}
+.dbtn.primary{background:var(--rose);border-color:var(--rose)}
+.dbtn.primary:hover{background:var(--rose-d)}
+.dbtn.on{background:#fff;color:#2b2320;border-color:#fff}
+.demo-tip{
+  display:flex;gap:8px;align-items:flex-start;
+  font-size:12px;color:#6c5f56;background:#fffaf3;
+  border:1px dashed #dccbbd;border-radius:10px;padding:8px 11px;margin-bottom:12px;
+}
+.demo-tip b{color:var(--rose-d)}
+
+/* ============ 模拟弹窗 ============ */
+.win{
+  position:relative;display:flex;flex-direction:column;
+  width:640px;max-width:100%;height:min(830px,calc(100vh - 150px));min-height:560px;
+  margin:0 auto;background:#fff;border:1px solid #d9ccc0;border-radius:14px;
+  overflow:hidden;box-shadow:0 18px 50px rgba(60,45,35,.22);
+  transition:width .18s ease;
+}
+.win.w390{width:390px}
+.win.w960{width:960px}
+
+.topbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:9px;
+  height:44px;padding:0 11px;background:#fffdfa;border-bottom:1px solid var(--line);
+}
+.ver{font-size:11px;color:var(--mut);background:var(--paper2);border:1px solid var(--line);border-radius:6px;padding:2px 7px;white-space:nowrap}
+.prod{font-size:12px;font-weight:600;white-space:nowrap}
+.prod small{color:var(--mut2);font-weight:400;margin-left:2px}
+.topbar .sp{flex:1}
+.tb{background:none;border:0;padding:4px 6px;border-radius:6px;font-size:12px;color:var(--mut)}
+.tb:hover{background:var(--paper2);color:var(--ink)}
+.help-link{color:var(--rose-d);font-weight:600}
+.help-link:hover{background:var(--rose-l)}
+
+.app{flex:1;display:flex;min-height:0}
+
+/* 左栏 */
+.rail{
+  flex:0 0 auto;width:158px;background:var(--paper);border-right:1px solid var(--line);
+  overflow-y:auto;padding:8px 7px 14px;
+}
+.m-tab{
+  width:100%;display:flex;align-items:center;gap:7px;text-align:left;
+  background:none;border:0;border-radius:8px;padding:8px 8px;margin-bottom:1px;
+  font-size:12.5px;font-weight:600;color:#4b3f37;
+}
+.m-tab:hover{background:var(--paper2)}
+.m-tab.on{background:var(--rose-l);color:var(--rose-d)}
+.m-tab .em{font-size:14px;width:18px;text-align:center}
+.m-tab .tier{margin-left:auto;font-size:9.5px;font-weight:400;color:var(--mut2);white-space:nowrap}
+.subs{display:none;margin:1px 0 6px 14px;border-left:1px solid var(--line2);padding-left:6px}
+.subs.show{display:block}
+.s-tab{
+  width:100%;display:flex;align-items:center;gap:6px;text-align:left;
+  background:none;border:0;border-radius:6px;padding:6px 7px;margin:1px 0;
+  font-size:11.5px;color:#5d5047;
+}
+.s-tab:hover{background:var(--paper2);color:var(--ink)}
+.s-tab.on{background:#fff;color:var(--rose-d);font-weight:600;box-shadow:inset 0 0 0 1px #f3d3d1}
+.s-tab .em{width:15px;text-align:center;font-size:12px}
+.rail-sep{height:1px;background:var(--line);margin:7px 6px}
+.m-tab.acct{margin-top:2px}
+
+/* 页面区 */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--paper)}
+.hero{
+  flex:0 0 auto;padding:12px 16px 10px;border-bottom:1px solid var(--line2);
+  background:linear-gradient(180deg,#fffdfa,var(--paper));
+}
+.hero .nm{font-size:15px;font-weight:700}
+.hero .sb{font-size:11.5px;color:var(--mut);margin-top:2px}
+.pagebody{flex:1;overflow:auto;padding:14px 16px}
+.skel{border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px}
+.skel .cap{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mut);margin-bottom:10px}
+.skel .cap b{color:var(--ink);font-size:12.5px}
+.skel .bar{height:9px;border-radius:5px;background:linear-gradient(90deg,#f1e8e0,#faf5ef);margin:8px 0}
+.skel .bar.w70{width:70%}.skel .bar.w45{width:45%}.skel .bar.w88{width:88%}
+.skel .ghost{
+  margin-top:12px;border:1px dashed #dccbbd;border-radius:8px;
+  padding:10px;font-size:11.5px;color:var(--mut);background:#fffaf3;
+}
+.skel .ghost b{color:var(--rose-d)}
+
+/* ============ 弹层 ============ */
+.ov{
+  position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+  padding:9px;background:rgba(38,26,20,.34);backdrop-filter:blur(1.5px);
+}
+.ov[hidden]{display:none}
+.panel{
+  display:flex;flex-direction:column;width:100%;max-width:900px;height:100%;
+  background:#fffdf9;border:1px solid #e2d3c6;border-radius:13px;overflow:hidden;
+  box-shadow:0 20px 60px rgba(40,26,18,.35);
+  animation:pop .16s ease-out;
+}
+@keyframes pop{from{transform:translateY(8px) scale(.985);opacity:.6}to{transform:none;opacity:1}}
+.ov-head{
+  flex:0 0 auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:10px 13px;border-bottom:1px solid var(--line);background:#fffdfa;
+}
+.ov-head .ttl{font-size:14px;font-weight:700;white-space:nowrap}
+.ov-head .sub{font-size:10.5px;color:var(--mut2);white-space:nowrap}
+.ov-head .sp{flex:1}
+.tabs{display:flex;gap:4px;background:var(--paper2);border:1px solid var(--line);border-radius:8px;padding:3px}
+.tabs button{
+  border:0;background:none;border-radius:6px;padding:5px 11px;font-size:12px;color:#6b5d53;white-space:nowrap;
+}
+.tabs button.on{background:#fff;color:var(--rose-d);font-weight:700;box-shadow:0 1px 4px rgba(80,50,35,.12)}
+.xbtn{border:0;background:var(--paper2);border-radius:7px;width:27px;height:27px;font-size:13px;color:#6b5d53}
+.xbtn:hover{background:#f0e2d7;color:var(--ink)}
+.ov-body{flex:1;min-height:0;overflow:auto;background:#fffdf9}
+.pane[hidden]{display:none}
+.pane{height:100%}
+
+/* 销售文档 */
+.sales-wrap{height:100%;display:flex;flex-direction:column}
+.sales-bar{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:7px 12px;background:#fff8f0;border-bottom:1px solid var(--line2);font-size:11.5px;color:var(--mut);
+}
+.sales-bar b{color:var(--ink)}
+.sales-bar .sp{flex:1}
+.sales-bar button{background:#fff;border:1px solid #e5d5c8;border-radius:7px;padding:4px 9px;font-size:11.5px;color:var(--rose-d)}
+.sales-bar button:hover{background:var(--rose-l)}
+.sales-frame{flex:1;min-height:0;width:100%;border:0;background:#fff}
+
+/* 功能说明 */
+.fp{padding:14px 16px 26px}
+.fp-intro h3{margin:0 0 3px;font-size:15px}
+.fp-intro p{margin:0 0 10px;font-size:12px;color:var(--mut);line-height:1.75}
+.map{
+  display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;
+}
+.map span{
+  font-size:11px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:#5d5047;
+}
+.map span b{color:var(--rose-d)}
+.tierline{
+  font-size:11px;color:var(--mut);background:var(--paper2);border-radius:8px;
+  padding:7px 10px;margin:0 0 14px;line-height:1.65;
+}
+.tierline b{color:var(--ink)}
+.tierline .chip{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:5px;padding:0 5px;margin:0 2px;font-size:10.5px}
+
+.sec-ttl{display:flex;align-items:center;gap:8px;margin:14px 0 8px}
+.sec-ttl b{font-size:12.5px;letter-spacing:.3px}
+.sec-ttl i{flex:1;height:1px;background:var(--line2)}
+.sec-ttl em{font-style:normal;font-size:10.5px;color:var(--mut2)}
+
+.dcard{
+  border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:8px;
+  overflow:hidden;scroll-margin-top:64px;
+}
+.dcard[open]{border-color:#f0cfcc;box-shadow:0 3px 14px rgba(160,80,60,.07)}
+.dcard>summary{
+  display:flex;align-items:center;gap:9px;padding:10px 12px;cursor:pointer;list-style:none;
+}
+.dcard>summary::-webkit-details-marker{display:none}
+.dcard>summary:hover{background:#fffaf6}
+.dno{
+  flex:0 0 auto;width:22px;height:22px;border-radius:6px;background:var(--rose-l);color:var(--rose-d);
+  font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;
+}
+.dtt{flex:1;min-width:0;font-size:13px;font-weight:700}
+.dtt em{font-style:normal;font-weight:400;font-size:10.5px;color:var(--mut2);margin-left:6px}
+.dtag{flex:0 0 auto;font-size:9.5px;color:var(--rose-d);background:var(--rose-l);border-radius:20px;padding:2px 7px;white-space:nowrap}
+.dcard[open] .dtag{background:#fff}
+.darrow{flex:0 0 auto;font-size:10px;color:var(--mut2);transition:transform .15s}
+.dcard[open] .darrow{transform:rotate(90deg)}
+.dbody{padding:2px 12px 12px 43px}
+.drow{margin:8px 0}
+.drow>b{display:block;font-size:11px;color:var(--mut);font-weight:600;margin-bottom:2px;letter-spacing:.3px}
+.drow p{margin:0;font-size:12px;line-height:1.78;color:#40342d}
+.drow ol{margin:3px 0 0;padding-left:17px}
+.drow ol li{font-size:12px;line-height:1.78;margin:3px 0;color:#40342d}
+.drow ol li b{color:var(--ink)}
+.dcare{background:var(--amber-l);border:1px solid #f2dfc2;border-radius:8px;padding:7px 9px}
+.dcare>b{color:var(--amber)}
+.dcare p{color:#6b4d24}
+.shot{
+  margin-top:10px;border:1px dashed #dccbbd;border-radius:8px;background:#fffaf3;
+  padding:12px;text-align:center;
+}
+.shot span{display:block;font-size:11.5px;color:#8a725d;font-weight:600}
+.shot em{display:block;font-style:normal;font-size:10.5px;color:var(--mut2);margin-top:2px}
+
+.ones{display:flex;flex-direction:column;gap:2px}
+.one-group{margin-top:10px}
+.one-group>h4{
+  margin:0 0 4px;font-size:11px;color:var(--mut2);font-weight:600;letter-spacing:.5px;
+  padding-left:2px;
+}
+.one{
+  display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:7px;
+  scroll-margin-top:64px;
+}
+.one:hover{background:#fff6f1}
+.one .nm{flex:0 0 auto;width:88px;font-size:11.5px;font-weight:700;color:#40342d}
+.one .nm em{display:block;font-style:normal;font-weight:400;font-size:9.5px;color:var(--mut2)}
+.one .tx{flex:1;font-size:11.5px;color:#5d5047;line-height:1.7}
+.one .tg{flex:0 0 auto;font-size:9.5px;color:var(--mut2);border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
+.flash{animation:flash 1.5s ease}
+@keyframes flash{
+  0%,100%{box-shadow:0 0 0 0 rgba(232,65,60,0)}
+  18%,60%{box-shadow:0 0 0 3px rgba(232,65,60,.28)}
+}
+
+/* ============ guide.html 预览 ============ */
+.gpanel .ov-head{border-bottom:0;background:#fffdfa}
+.gbody{background:#faf5ee;padding:0}
+.gwrap{max-width:760px;margin:0 auto;padding:20px 18px 34px}
+.gbrand{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-bottom:14px}
+.gbrand b{font-size:15px;color:var(--ink)}
+.gbrand .dot{width:6px;height:6px;border-radius:50%;background:var(--rose)}
+.ghero h2{margin:0 0 5px;font-size:21px;letter-spacing:.2px}
+.ghero p{margin:0 0 18px;font-size:12.5px;color:var(--mut)}
+.gcards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gcard{
+  background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;
+  display:flex;flex-direction:column;gap:8px;
+}
+.gcard .ic{font-size:22px;line-height:1}
+.gcard h3{margin:0;font-size:15px}
+.gcard p{margin:0;font-size:12px;color:var(--mut);line-height:1.75;flex:1}
+.gcard .go{
+  align-self:flex-start;background:var(--rose);border:0;border-radius:8px;color:#fff;
+  padding:7px 13px;font-size:12px;font-weight:600;
+}
+.gcard .go:hover{background:var(--rose-d)}
+.gcard.alt .go{background:#3c312b}
+.gm4{
+  margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:13px;
+  padding:14px 16px;scroll-margin-top:20px;
+}
+.gm4 h3{margin:0 0 4px;font-size:13.5px}
+.gm4 p{margin:0 0 10px;font-size:12px;color:var(--mut);line-height:1.7}
+.gm4 .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gm4 .row button{background:#fff;border:1px solid #e5d5c8;border-radius:8px;padding:6px 12px;font-size:12px;color:var(--rose-d);font-weight:600}
+.gm4 .row button:hover{background:var(--rose-l)}
+.gm4 .mini{
+  width:64px;height:64px;border:1px dashed #cdb9a7;border-radius:9px;background:#fffaf3;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  font-size:9px;color:var(--mut2);line-height:1.4;
+}
+.gfoot{margin-top:16px;font-size:11px;color:var(--mut2);line-height:1.8}
+.gfoot b{color:var(--mut)}
+
+/* 方案说明 */
+.notes{padding:16px 18px 24px;font-size:12.5px;line-height:1.8}
+.notes h3{margin:0 0 8px;font-size:15px}
+.notes h4{margin:16px 0 4px;font-size:12.5px;color:var(--rose-d)}
+.notes ul{margin:4px 0 0;padding-left:18px}
+.notes li{margin:3px 0}
+.notes .k{background:var(--paper2);border-radius:8px;padding:9px 11px;margin:8px 0;color:#594b41}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);
+  background:#2b2320;color:#fff;border-radius:9px;padding:8px 14px;font-size:12px;
+  opacity:0;pointer-events:none;transition:.2s;z-index:99;max-width:88vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+/* 390 演示：左栏收成图标栏（真实窄窗也是这样） */
+.win.w390 .rail{width:56px;padding:7px 5px}
+.win.w390 .rail .t,
+.win.w390 .m-tab .tier,
+.win.w390 .rail .subs{display:none!important}
+.win.w390 .m-tab{justify-content:center;padding:9px 0}
+.win.w390 .m-tab .em{font-size:16px;width:auto}
+.win.w390 .ov-head .sub{display:none}
+.win.w390 .ov-head .ttl{font-size:13px}
+
+/* ============ 窄屏适配 ============ */
+@media (max-width:720px){
+  body{padding:8px 8px 28px}
+  .win{width:100%!important;height:calc(100vh - 128px);min-height:520px}
+  .vmode{display:none}
+  .rail{width:56px;padding:7px 5px}
+  .rail .t,.m-tab .tier,.m-tab .t,.subs{display:none!important}
+  .subs.show{display:none!important}
+  .m-tab{justify-content:center;padding:9px 0}
+  .m-tab .em{font-size:16px}
+  .dbody{padding:2px 10px 12px 12px}
+  .one .nm{width:74px}
+  .gcards{grid-template-columns:1fr}
+  .demo-bar{gap:6px;padding:8px}
+  .demo-tip{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="demo-bar">
+    <b>帮助说明改版 · 可点 demo</b>
+    <span class="v">2026-11-13 · 只改本机预览，未推公网</span>
+    <span class="sp"></span>
+    <span class="vmode" id="curPageTip">当前页：我的笔记</span>
+    <button class="dbtn vmode" data-w="390">390</button>
+    <button class="dbtn vmode on" data-w="640">640 窄窗</button>
+    <button class="dbtn vmode" data-w="960">960 大窗</button>
+    <button class="dbtn primary" id="btnOpenHelp">❓ 打开帮助说明</button>
+    <button class="dbtn" id="btnGuide">看新 guide.html</button>
+    <button class="dbtn" id="btnNotes">方案说明</button>
+  </div>
+
+  <div class="demo-tip">
+    <span>☝️</span>
+    <div>先在左栏点一个页面（比如「今天获客」），再点右上角 <b>❓ 帮助说明</b>——弹层会直接落到这一页的用法，不用自己找。点遮罩、按 Esc、点 × 都能关，关掉还在原来那页。</div>
+  </div>
+
+  <!-- ================= 模拟弹窗 ================= -->
+  <div class="win" id="win">
+    <!-- 顶栏 -->
+    <div class="topbar">
+      <span class="ver">客满来 · v1.9.1</span>
+      <span class="prod">装修建材 <small>▾</small></span>
+      <span class="sp"></span>
+      <button class="tb help-link" id="helpLink" title="帮助说明：这套系统是干啥的 · 每一页怎么用">❓ 帮助说明</button>
+      <button class="tb" title="更多">⋯</button>
+    </div>
+
+    <div class="app">
+      <!-- 左栏（显示名按确认单 5A 改成新名） -->
+      <aside class="rail">
+        <button class="m-tab" data-group="note"><span class="em">📝</span><span class="t">发笔记</span><span class="tier">基础版</span></button>
+        <div class="subs" data-for="note">
+          <button class="s-tab" data-page="note-plan" data-name="发布排期"><span class="em">🗓</span>发布排期</button>
+          <button class="s-tab on" data-page="note-archive" data-name="我的笔记"><span class="em">📒</span>我的笔记</button>
+          <button class="s-tab" data-page="note-work" data-name="发布进度"><span class="em">🛠</span>发布进度</button>
+          <button class="s-tab" data-page="note-bench" data-name="素材"><span class="em">📚</span>素材</button>
+          <button class="s-tab" data-page="note-review" data-name="发布复盘"><span class="em">📈</span>发布复盘</button>
+        </div>
+
+        <button class="m-tab" data-group="huoke"><span class="em">🔥</span><span class="t">获客</span><span class="tier">399 起</span></button>
+        <div class="subs" data-for="huoke">
+          <button class="s-tab" data-page="huoke-plan" data-name="获客规划"><span class="em">🗂</span>获客规划</button>
+          <button class="s-tab" data-page="huoke-queue" data-name="今天获客"><span class="em">📜</span>今天获客</button>
+          <button class="s-tab" data-page="huoke-review" data-name="获客记录"><span class="em">📥</span>获客记录</button>
+          <button class="s-tab" data-page="huoke-cfg" data-name="获客 · 设置"><span class="em">🕒</span>设置</button>
+        </div>
+
+        <button class="m-tab" data-group="ai"><span class="em">💬</span><span class="t">AI客服</span><span class="tier">539 起</span></button>
+        <div class="subs" data-for="ai">
+          <button class="s-tab" data-page="ai-task" data-name="话术配置"><span class="em">🎤</span>话术配置</button>
+          <button class="s-tab" data-page="ai-notif" data-name="互动通知"><span class="em">🔔</span>互动通知</button>
+          <button class="s-tab" data-page="ai-msg" data-name="消息"><span class="em">📩</span>消息</button>
+          <button class="s-tab" data-page="ai-cfg" data-name="AI客服 · 设置"><span class="em">🤖</span>设置</button>
+        </div>
+
+        <button class="m-tab acct" data-group="diag"><span class="em">🧭</span><span class="t">账号规划</span></button>
+        <div class="subs" data-for="diag">
+          <button class="s-tab" data-page="diag-base" data-name="基础配置"><span class="em">👥</span>基础配置</button>
+          <button class="s-tab" data-page="diag-survey" data-name="问卷"><span class="em">📋</span>问卷</button>
+          <button class="s-tab" data-page="diag-persona" data-name="人设"><span class="em">👤</span>人设</button>
+          <button class="s-tab" data-page="diag-ip" data-name="IP 角色"><span class="em">🎭</span>IP 角色</button>
+          <button class="s-tab" data-page="diag-sell" data-name="产品卖点"><span class="em">💎</span>产品卖点</button>
+          <button class="s-tab" data-page="diag-kb" data-name="知识库"><span class="em">📚</span>知识库</button>
+        </div>
+
+        <div class="rail-sep"></div>
+        <button class="m-tab" data-group="set"><span class="em">🔧</span><span class="t">设置</span></button>
+        <div class="subs" data-for="set">
+          <button class="s-tab" data-page="set-taboo" data-name="写稿禁忌"><span class="em">✍</span>写稿禁忌</button>
+          <button class="s-tab" data-page="set-guard" data-name="账号安全"><span class="em">🔐</span>账号安全</button>
+          <button class="s-tab" data-page="set-delays" data-name="跑活节奏"><span class="em">🚶</span>跑活节奏</button>
+          <button class="s-tab" data-page="set-logs" data-name="日志统计"><span class="em">📊</span>日志统计</button>
+          <button class="s-tab" data-page="set-theme" data-name="界面主题"><span class="em">🎨</span>界面主题</button>
+        </div>
+      </aside>
+
+      <!-- 页面 -->
+      <main class="main">
+        <div class="hero">
+          <div class="nm" id="phName">我的笔记</div>
+          <div class="sb" id="phSub">写过的每一篇都留档；新建、继续写、做图出片都从这进</div>
+        </div>
+        <div class="pagebody">
+          <div class="skel">
+            <div class="cap"><b id="mockPageTitle">我的笔记</b><span id="mockCrumb">发笔记 · 我的笔记</span></div>
+            <div class="bar w88"></div><div class="bar w70"></div><div class="bar w45"></div>
+            <div class="ghost">这一页的真实界面 <b>demo 里没搭</b>——弹层里的功能说明才是这轮要看的东西。点右上角 <b>❓ 帮助说明</b>。</div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ================= 帮助弹层 ================= -->
+    <div class="ov" id="ov" hidden>
+      <div class="panel" role="dialog" aria-modal="true" aria-label="帮助说明">
+        <div class="ov-head">
+          <span class="ttl">帮助说明</span>
+          <span class="sub">不用跳页，看完关掉还在原地</span>
+          <div class="tabs" id="helpTabs">
+            <button data-tab="sales">这套系统是干啥的</button>
+            <button data-tab="features">功能怎么用</button>
+          </div>
+          <span class="sp"></span>
+          <button class="xbtn" id="ovClose" title="关闭（Esc）">✕</button>
+        </div>
+        <div class="ov-body">
+          <!-- 销售文档 -->
+          <div class="pane" id="paneSales" hidden>
+            <div class="sales-wrap">
+              <div class="sales-bar">
+                <span>📄 <b>这套系统是干啥的</b>：和商务介绍同一份，原样内嵌</span>
+                <span class="sp"></span>
+                <button id="btnPrice">看价格 →</button>
+                <a href="../web/intro.html" target="_blank" style="font-size:11.5px">新窗口打开</a>
+              </div>
+              <iframe class="sales-frame" id="salesFrame" src="../web/intro.html" title="客满来 · 系统介绍"></iframe>
+            </div>
+          </div>
+
+          <!-- 功能说明 -->
+          <div class="pane" id="paneFeatures" hidden>
+            <div class="fp">
+              <div class="fp-intro">
+                <h3>功能怎么用</h3>
+                <p>下面按左栏菜单一页一页讲：<b>这页干啥、什么时候用、怎么用、容易卡在哪</b>。平时最常用的 8 组讲细，其余每个一句带过。点标题展开。</p>
+                <div class="map">
+                  <span>销售文档说的「捞顾客」＝ <b>获客</b></span>
+                  <span>「立人设」＝ <b>发笔记</b></span>
+                  <span>「跟顾客」＝ <b>AI客服</b></span>
+                </div>
+                <div class="tierline">
+                  左栏一共 <b>24 个二级菜单</b>；开通获客的档位里「设置 · 跑活节奏」会收进「获客 · 设置」，那栏就不出现，实际 23 个。
+                  演示号<b>能看不能改</b>；你自己的号按买的档位开放——
+                  <span class="chip">基础版 · 发笔记＋账号规划</span><span class="chip">获客 399 起</span><span class="chip">AI客服 539 起</span><span class="chip">多平台 699</span>。
+                  菜单上没有的，就是这一档没开。
+                </div>
+              </div>
+
+              <div class="sec-ttl"><b>一、常用的 8 组，照着做</b><i></i><em>含 9 个菜单页</em></div>
+
+              <!-- 1 问卷 -->
+              <details class="dcard" id="d1">
+                <summary>
+                  <span class="dno">01</span>
+                  <span class="dtt">账号规划 · 问卷<em>整个系统的第一站</em></span>
+                  <span class="dtag">第一次用先来这</span>
+                  <span class="darrow">▶</span>
+                </summary>
+                <div class="dbody">
+                  <div class="drow"><b>这页干啥</b><p>一次问清账号的底子：你是谁、卖什么、客户是谁、店在哪、说话什么调。提交一次，系统把<b>人设卡、卖点、知识库、排产表</b>整套生成并保存。</p></div>
+                  <div class="drow"><b>什么时候用</b><p>第一次用必做；换产品、换门店、换主打人群时，回这页重填一次再提交。</p></div>
+                  <div class="drow"><b>怎么用</b>
+                    <ol>
+                      <li>左栏「账号规划 → 问卷」，13 个回答框，带选择题的直接点一下。</li>
+                      <li>尽量写具体：客户是谁、什么情况下来找你、你凭什么让他信。后面写稿越像你。</li>
+                      <li>填完点 <b>「保存问卷并同步账号资料」</b>。</li>
+                      <li>生成时失败的那几项会单独列出来，点那一项补一次就行。</li>
+                    </ol>
+                  </div>
+                  <div class="drow dcare"><b>容易卡住</b><p>单改「人设 / 卖点 / 知识库」某一页，不会回头改问卷。要重生成，就回问卷再提交一次；提交会覆盖对应那几份。</p></div>
+                  <div class="shot"><span>📷 这里放「问卷」真界面截图 ＋ 编号注释</span><em>demo 没搭，正式版重拍一张</em></div>
+                </div>
+              </details>
+
+              <!-- 2 我的笔记 -->
+              <details class="dcard" id="d2">
+                <summary>
+                  <span class="dno">02</span>
+                  <span class="dtt">我的笔记<em>原「笔记档案」· 发笔记的主页</em></span>
+                  <span class="dtag">每天从这里开工</span>
+                  <span class="darrow">▶</span>
+                </summary>
+                <div class="dbody">
+                  <div class="drow"><b>这页干啥</b><p>写过的每一篇都留档：草稿、代发、已发、已归档全在这。新建、继续写、做图、出片、发布，都从这一页进。</p></div>
+                  <div class="drow"><b>什么时候用</b><p>每天开工先看今天有什么要发；写完回来改；要做图、出片也从这进。</p></div>
+                  <div class="drow"><b>怎么用</b>
+                    <ol>
+                      <li>页顶 <b>「✍️ 新建笔记」</b> 起新篇：弹层里先选方向 × 形态，当场建一篇草稿。</li>
+                      <li>一行一篇：<b>「查看」</b>展开正文和素材；<b>「下一步」</b>按这篇做到哪直接送过去（写稿 / 做图 / 出片 / 预览）。</li>
+                      <li>发没发在<b>「状态」列</b>自己拨：草稿 → 代发 → 已发 → 已归档，只往前走。</li>
+                      <li>行尾 <b>「🚀 发布」</b> 立刻发这一篇；<b>「✕」</b> 从档案删掉。</li>
+                    </ol>
+                  </div>
+                  <div class="drow dcare"><b>容易卡住</b><p>状态不会自动认，发完要自己拨到「已发」；行里写「⚠ 还缺 N 张」＝素材没传齐，点进去补素材。写稿、出图、出片这些衍生页不单独讲，都算这一页的下游。</p></div>
+                  <div class="shot"><span>📷 这里放「我的笔记」真界面截图 ＋ 编号注释</span><em>demo 没搭，正式版重拍一张</em></div>
+                </div>
+              </details>
+
+              <!-- 3 发布排期 -->
+              <details class="dcard" id="d3">
+                <summary>
+                  <span class="dno">03</span>
+                  <span class="dtt">发布排期<em>原「笔记规划」· 多平台档位</em></span>
+                  <span class="dtag">多平台 699</span>
+                  <span class="darrow">▶</span>
+                </summary>
+                <div class="dbody">
+                  <div class="drow"><b>这页干啥</b><p>哪天发、发什么——三行平台 × 七天，一家一格。到点系统自己把稿子写好、进「我的笔记」标「代发」，料齐了就自动发。</p></div>
+                  <div class="drow"><b>什么时候用</b><p>想固定节奏（比如每周三条）时，一次排一周；只想临时发一篇，走「我的笔记 → 新建笔记」就行。</p></div>
+                  <div class="drow"><b>怎么用</b>
+                    <ol>
+                      <li>左栏「发笔记 → 发布排期」。</li>
+                      <li>在日历格里点一格，选平台和内容方向 / 栏目。</li>
+                      <li>排好就不管了：每天凌晨 02:00 自动写稿，写完在「我的笔记」能看到。</li>
+                      <li>想改某天，点那格改；不想自动发就把那格清掉。</li>
+                    </ol>
+                  </div>
+                  <div class="drow dcare"><b>容易卡住</b><p>同一天排两个栏目会提示撞车；栏目那条线没素材会提示「缺料没排」，去素材库补上。小红书图文 / 长文 / 视频，抖音、视频号只有视频。</p></div>
+                  <div class="shot"><span>📷 这里放「发布排期」真界面截图 ＋ 编号注释</span><em>demo 没搭，正式版重拍一张</em></div>
+                </div>
+              </details>
+
+              <!-- 4 素材 -->
+              <details class="dcard" id="d4">
+                <summary>
+                  <span class="dno">04</span>
+                  <span class="dtt">素材<em>切片台 ＋ 素材库</em></span>
+                  <span class="dtag">有原片就先来这</span>
+                  <span class="darrow">▶</span>
+                </summary>
+                <div class="dbody">
+                  <div class="drow"><b>这页干啥</b><p>把拍回来的原片切成能用的段、整理成素材；写稿、做图、出片都从这取料。页内两签：切片台 / 素材库。</p></div>
+                  <div class="drow"><b>什么时候用</b><p>拍完一批活、或者想给某一段单独起个名字备着的时候。</p></div>
+                  <div class="drow"><b>怎么用</b>
+                    <ol>
+                      <li>进「切片台」：导入这一批原片，系统归成一个<b>材料包</b>。</li>
+                      <li>挑片切段：一条原片切成几段，每段起名字、写一句说明。</li>
+                      <li>整批放进素材文件夹（按日期夹）；切完就在旁边「素材库」能看到。</li>
+                      <li>素材库按标签 / 名字 / 说明搜，跨文件夹也能找到。</li>
+                    </ol>
+                  </div>
+                  <div class="drow dcare"><b>容易卡住</b><p>切过的段会标「用过 N 次」，挑段时默认勾上；名字和说明不是必填，但写清楚后面好找。</p></div>
+                  <div class="shot"><span>📷 这里放「素材 / 切片台」真界面截图 ＋ 编号注释</span><em>demo 没搭，正式版重拍一张</em></div>
+                </div>
+              </details>
+
+              <!-- 5 获客规划 -->
+              <details class="dcard" id="d5">
+                <summary>
+                  <span class="dno">05</span>
+                  <span class="dtt">获客规划<em>去哪儿找 ＋ 怎么评</em></span>
+                  <span class="dtag">获客 399 起</span>
+                  <span class="darrow">▶</span>
+                </summary>
+                <div class="dbody">
+                  <div class="drow"><b>这页干啥</b><p>两件事：<b>去哪儿找</b>（关键词池、排班、盯的账号、同城搜索）；<b>怎么评</b>（笔记类型表、场景卡）。这是获客的总配置。</p></div>
+                  <div class="drow"><b>什么时候用</b><p>刚开始跑之前配一次；之后每周看复盘，缺什么词、哪种帖没接住，再回这补。</p></div>
+                  <div class="drow"><b>怎么用</b>
+                    <ol>
+                      <li><b>关键词池</b>：输入框回车加词；勾这一行「跑哪一类」；表头节奏下拉定这个类型多久跑一次。</li>
+                      <li><b>盯的账号</b>：粘主页链接（必须是 /user/profile/ 那种）或「📥 抓当前页主页」；标 👑高V 或 🕵️竞对。</li>
+                      <li><b>推广目标</b>：选一个（个人主页 / 工具 / 应用 / 品牌），承接话术会预填进「评论区承接」，改完<b>记得点保存</b>。</li>
+                      <li><b>怎么评</b>：类型表勾「评不评、什么动作、提不提店、收不收人」；场景卡勾适用哪种帖型。</li>
+                    </ol>
+                  </div>
+                  <div class="drow dcare"><b>容易卡住</b><p>关键词不限量；AI 找的词、话题词都是先进候选区，<b>勾了才入池</b>。换推广目标后不点「💾 保存」＝没换。品牌推广＝评论区承接清空。</p></div>
+                  <div class="shot"><span>📷 这里放「获客规划」真界面截图 ＋ 编号注释</span><em>demo 没搭，正式版重拍一张</em></div>
+                </div>
+              </details>
+
+              <!-- 6 今天获客 -->
+              <details class="dcard" id="d6">
+                <summary>
+                  <span class="dno">06</span>
+                  <span class="dtt">今天获客<em>原「获客 · 队列」· 干活主战场</em></span>
+                  <span class="dtag">每天看这页就够</span>
+                  <span class="darrow">▶</span>
+                </summary>
+                <div class="dbody">
+                  <div class="drow"><b>这页干啥</b><p>今天跑什么、跑到哪。页内三格：<b>现在这趟 / 周历 / 工作台</b>。跑的时候在工作台看评论分析、商机卡、操作日志。</p></div>
+                  <div class="drow"><b>什么时候用</b><p>每天干活第一站。开着自动跑的，也来这看一眼今天跑到哪、有没有卡住。</p></div>
+                  <div class="drow"><b>怎么用</b>
+                    <ol>
+                      <li>上面选<b>口径</b>（全部未灌过 / 只追涨势）和<b>节奏</b>（一遍跑完 / 定时轮）。</li>
+                      <li>点 <b>「开始」</b>，从队首一项一项串行跑；<b>「暂停」</b>是这一项做完就停，进度不丢。</li>
+                      <li>看额度行：待跑几项、今日评论用了多少 / 上限、这一圈约几天。</li>
+                      <li>想手动插一轮日常浏览，点 <b>「🌿 塞一轮日常流程」</b>。</li>
+                      <li>跑的时候切到 <b>「工作台」</b> 那格：看评论、找商机、一键发送。</li>
+                    </ol>
+                  </div>
+                  <div class="drow dcare"><b>容易卡住</b><p>运行中不能改口径和节奏（改了下回才生效）；「🕓 还没到点」是排期没到，不是坏了；行里「⤴」是拎到最前，「✕」是取消这一项。</p></div>
+                  <div class="shot"><span>📷 这里放「今天获客」真界面截图 ＋ 编号注释</span><em>demo 没搭，正式版重拍一张</em></div>
+                </div>
+              </details>
+
+              <!-- 7 获客记录 -->
+              <details class="dcard" id="d7">
+                <summary>
+                  <span class="dno">07</span>
+                  <span class="dtt">获客记录<em>原「获客 · 复盘」</em></span>
+                  <span class="dtag">第二天回来看成绩</span>
+                  <span class="darrow">▶</span>
+                </summary>
+                <div class="dbody">
+                  <div class="drow"><b>这页干啥</b><p>扫进来的笔记都在这，按类型判状态；最近 3 天发出去的评论逐条摊在表格里：哪条笔记、排第几、对方原话、你回的那句。建议就摆在表格上方。</p></div>
+                  <div class="drow"><b>什么时候用</b><p>跑过一轮之后，第二天回来看哪条接住了、哪条没人理；也是补词、换帖型的依据。</p></div>
+                  <div class="drow"><b>怎么用</b>
+                    <ol>
+                      <li>先看表格上方的建议：这轮哪类帖有效、下一轮加什么。</li>
+                      <li>看表格逐行：玩法、排名、对方怎么问、你回了什么。</li>
+                      <li>点某条笔记可以跳去工作台，接着截这条下面的评论。</li>
+                      <li>页尾 <b>「💬 评论记录」「💧 灌水历史」</b> 展开才拉明细。</li>
+                    </ol>
+                  </div>
+                  <div class="drow dcare"><b>容易卡住</b><p>演示号能看不能改；记录只记自己号真发出去的动作。同一条笔记不会反复说；近 3 天说过的人不重复。</p></div>
+                  <div class="shot"><span>📷 这里放「获客记录」真界面截图 ＋ 编号注释</span><em>demo 没搭，正式版重拍一张</em></div>
+                </div>
+              </details>
+
+              <!-- 8 话术配置 + 消息 -->
+              <details class="dcard" id="d8">
+                <summary>
+                  <span class="dno">08</span>
+                  <span class="dtt">话术配置 ＋ 消息<em>原「AI客服 · 任务配置」＋ 私信</em></span>
+                  <span class="dtag">AI客服 539 起</span>
+                  <span class="darrow">▶</span>
+                </summary>
+                <div class="dbody">
+                  <div class="drow"><b>这页干啥</b><p><b>话术配置</b>＝AI 说话的手册：渠道基调、成交引导、话术库、试问答。<b>消息</b>＝私信往来：对方进线等我回、我方触达等对方回。</p></div>
+                  <div class="drow"><b>什么时候用</b><p>第一次开通 AI客服先把话术配好；之后客户问了新问题，回来补一条。</p></div>
+                  <div class="drow"><b>怎么用 · 话术配置</b>
+                    <ol>
+                      <li>四个横签：<b>🎙 渠道基调 / 💰 成交引导 / 🗨 话术配置 / 🧪 试问答</b>。</li>
+                      <li>话术库点 <b>「➕ 新增一条」</b>：分类、触发词、话术、模式（模板 / AI）、处理（草拟 / 自动 / 关闭）。</li>
+                      <li>改完必须点 <b>「💾 保存全部」</b> 才落盘——启停、编辑、删除都只改内存。</li>
+                      <li>「🧪 试问答」里模拟客户问一句，看命中哪条、回什么。</li>
+                    </ol>
+                  </div>
+                  <div class="drow"><b>怎么用 · 消息</b>
+                    <ol>
+                      <li><b>「🔄 刷新消息」</b>读私信会话，未读标红。</li>
+                      <li><b>「▸ 我方触达」</b>展开运营会话，点 <b>「💬 去卖」</b> 打开这个会话。</li>
+                    </ol>
+                  </div>
+                  <div class="drow dcare"><b>容易卡住</b><p>价格这类敏感话术建议设成「草拟」，你过一眼再发；话术库不点保存＝白改。互动通知在隔壁「互动通知」那页。</p></div>
+                  <div class="shot"><span>📷 这里放「话术配置」真界面截图 ＋ 编号注释</span><em>demo 没搭，正式版重拍一张</em></div>
+                </div>
+              </details>
+
+              <div class="sec-ttl"><b>二、其余菜单，一句话</b><i></i><em>15 个</em></div>
+
+              <div class="ones">
+                <div class="one-group">
+                  <h4>发笔记</h4>
+                  <div class="one" id="o-note-work" data-page="note-work">
+                    <div class="nm">发布进度<em>原「工作台」</em></div>
+                    <div class="tx">现在发到哪一步（第几篇 / 改稿中 / 开页面 / 传素材 / 点发布）、最近发过什么、卡住要你接手的。</div>
+                  </div>
+                  <div class="one" id="o-note-review" data-page="note-review">
+                    <div class="nm">发布复盘<em>原「复盘」</em></div>
+                    <div class="tx">选题盘点（哪些讲过、哪些没讲）＋已发笔记的数字趋势。</div>
+                  </div>
+                </div>
+
+                <div class="one-group">
+                  <h4>获客</h4>
+                  <div class="one" id="o-huoke-cfg" data-page="huoke-cfg">
+                    <div class="nm">获客 · 设置</div>
+                    <div class="tx">跑活节奏：灌水跑多少、多久不重复、每一步停多久、关注这类互动开不开。</div>
+                    <span class="tg">399 起</span>
+                  </div>
+                </div>
+
+                <div class="one-group">
+                  <h4>AI客服</h4>
+                  <div class="one" id="o-ai-notif" data-page="ai-notif">
+                    <div class="nm">互动通知<em>原「通知」</em></div>
+                    <div class="tx">评论、赞藏、关注里露出的人，回评、生成话术、触达都在这。</div>
+                    <span class="tg">539 起</span>
+                  </div>
+                  <div class="one" id="o-ai-cfg" data-page="ai-cfg">
+                    <div class="nm">AI客服 · 设置</div>
+                    <div class="tx">只管 Bot：多久扫一次新线索、新消息监听开不开。</div>
+                    <span class="tg">539 起</span>
+                  </div>
+                </div>
+
+                <div class="one-group">
+                  <h4>账号规划</h4>
+                  <div class="one" id="o-diag-base" data-page="diag-base">
+                    <div class="nm">基础配置</div>
+                    <div class="tx">产品名称、账号类型、抓主页、昵称清单、同城挡位。</div>
+                  </div>
+                  <div class="one" id="o-diag-persona" data-page="diag-persona">
+                    <div class="nm">人设</div>
+                    <div class="tx">立住「你是谁」；页内两个人设 / 说话风格 tab，AI 写评论私信的口吻在这定。</div>
+                  </div>
+                  <div class="one" id="o-diag-ip" data-page="diag-ip">
+                    <div class="nm">IP 角色</div>
+                    <div class="tx">照片和视频里反复出现的这个人：建角色卡、出定妆照，出图时脸和衣服保持一致。</div>
+                  </div>
+                  <div class="one" id="o-diag-sell" data-page="diag-sell">
+                    <div class="nm">产品卖点</div>
+                    <div class="tx">卖点清单：可从问卷同步、文件导入或手工加，配图随卖点存。</div>
+                  </div>
+                  <div class="one" id="o-diag-kb" data-page="diag-kb">
+                    <div class="nm">知识库</div>
+                    <div class="tx">条目新增 / 编辑 / 启停，整套账号资料的备份与导入。</div>
+                  </div>
+                </div>
+
+                <div class="one-group">
+                  <h4>设置</h4>
+                  <div class="one" id="o-set-taboo" data-page="set-taboo">
+                    <div class="nm">写稿禁忌</div>
+                    <div class="tx">写案例时不能说的话、孩子起不起小名、默认写法。</div>
+                  </div>
+                  <div class="one" id="o-set-guard" data-page="set-guard">
+                    <div class="nm">账号安全</div>
+                    <div class="tx">一天所有自动化的总账 ＋ 静默期 ＋ 账号体检卡。</div>
+                  </div>
+                  <div class="one" id="o-set-delays" data-page="set-delays">
+                    <div class="nm">跑活节奏<em>开通获客后这栏不出现</em></div>
+                    <div class="tx">没开通获客的档位在这改操作节奏；开通后收进「获客 · 设置」。</div>
+                  </div>
+                  <div class="one" id="o-set-logs" data-page="set-logs">
+                    <div class="nm">日志统计</div>
+                    <div class="tx">运行次数与 AI 用量。</div>
+                  </div>
+                  <div class="one" id="o-set-theme" data-page="set-theme">
+                    <div class="nm">界面主题</div>
+                    <div class="tx">整个界面的配色（预设 / 自定义主色），选完立刻生效。</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="gfoot" style="margin-top:20px">
+                没有截图的页，正式版会补真界面截图＋编号注释；菜单名以左栏为准，括号里是旧名，方便对照你现在装的版本。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= guide.html 预览 ================= -->
+    <div class="ov" id="guideOv" hidden>
+      <div class="panel gpanel">
+        <div class="ov-head">
+          <span class="ttl">帮助中心 · guide.html</span>
+          <span class="sub">改版预览（新号首次进入自动弹这页）</span>
+          <span class="sp"></span>
+          <button class="xbtn" id="guideClose" title="关闭">✕</button>
+        </div>
+        <div class="ov-body gbody">
+          <div class="gwrap">
+            <div class="gbrand"><span class="dot"></span><b>客满来</b><span>帮助说明</span></div>
+            <div class="ghero">
+              <h2>先看哪一份？</h2>
+              <p>看这套系统能给你干什么，看左边；想知道哪一页怎么点，看右边。</p>
+            </div>
+            <div class="gcards">
+              <div class="gcard">
+                <div class="ic">📄</div>
+                <h3>这套系统是干啥的</h3>
+                <p>从三个痛点讲到两种打法、三大功能，最后算一笔账：一年 ¥6,468，回来一单就够。</p>
+                <button class="go" data-open-help="sales">打开销售文档 →</button>
+              </div>
+              <div class="gcard alt">
+                <div class="ic">🧩</div>
+                <h3>功能怎么用</h3>
+                <p>按左栏菜单逐页讲：这页干啥、什么时候用、怎么用、容易卡在哪。常用 8 组讲细，其余一句带过。</p>
+                <button class="go" data-open-help="features">打开功能说明 →</button>
+              </div>
+            </div>
+
+            <div class="gm4" id="gm4">
+              <h3>价格与开通</h3>
+              <p>价格和开通都写在销售文档最后一节（「再算一笔账」）。续费、升级点这里过去看。</p>
+              <div class="row">
+                <button id="btnGuidePrice">看价格 →</button>
+                <a href="../web/intro.html" target="_blank" style="font-size:11.5px">新窗口打开</a>
+                <span class="mini">微信二维码<br>（正式版放真图）</span>
+              </div>
+            </div>
+
+            <div class="gfoot">
+              <b>首次进入</b>：新号第一次进系统会弹这一页，看过一次就不再弹；之后从顶栏 <b>❓ 帮助说明</b> 随时打开，不跳页。<br>
+              <b>装执行器 / 首次设置</b>：不在这一页，走 <a href="#">安装说明</a>（正式版指向 setup.html / tutorial.html）。
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 方案说明 ================= -->
+    <div class="ov" id="notesOv" hidden>
+      <div class="panel" style="max-width:680px">
+        <div class="ov-head">
+          <span class="ttl">方案说明</span>
+          <span class="sub">这轮 demo 是怎么设计的</span>
+          <span class="sp"></span>
+          <button class="xbtn" id="notesClose" title="关闭">✕</button>
+        </div>
+        <div class="ov-body">
+          <div class="notes">
+            <h3>帮助说明改版 · 两份文档</h3>
+            <p>点顶栏「❓ 帮助说明」不跳页，就地盖一层，层顶两个签：一份讲这系统有啥用（销售文档），一份按左栏菜单讲每页怎么用。</p>
+
+            <h4>流程怎么走</h4>
+            <ul>
+              <li>从哪个 Tab 点进来，功能说明就直接落到那一页／那一组，并展开。</li>
+              <li>在写稿、出图、出片这类衍生页点帮助，落到上级「我的笔记」。</li>
+              <li>关：右上 ×、点遮罩、Esc，关掉还在原页。</li>
+              <li>第一次进系统仍弹 guide.html 帮助中心；之后不再自动弹。</li>
+            </ul>
+
+            <h4>状态怎么变</h4>
+            <ul>
+              <li>销售文档用现成的 <b>web/intro.html</b> 原样内嵌，不重写；只在价格那节加一个锚点 <code>id="price"</code>。</li>
+              <li>功能说明只详写 8 组常用页，其余 15 个每个一句；不按账号动态生成。</li>
+              <li>菜单改名只改显示名（左栏 / 页头 / title / 帮助），代码 id、函数名、存储键不动。</li>
+            </ul>
+
+            <h4>撞车怎么解</h4>
+            <ul>
+              <li><code>guide.html</code> 现在还被首次进入和续费链接 <code>#m4</code> 用着，不删、改成帮助中心。</li>
+              <li><code>#m4</code> 留一个小落点：一句「价格看销售文档最后一节」＋「看价格」＋二维码，不铺四档价格表。</li>
+              <li>演示号写明「能看不能改」；菜单上没的就是这一档没开，不假装有。</li>
+              <li>销售文档嵌在弹层里时，藏掉「回首页」，站内链接（领号试用）另开窗口，免得把弹层带走。</li>
+            </ul>
+
+            <h4>demo 没搭的</h4>
+            <ul>
+              <li>真实页面内容、8 张真界面截图（占位条标了位置）。</li>
+              <li>销售文档的价格锚点：正式版加 <code>id="price"</code> 后才跳得动；demo 里点「看价格」会提示。</li>
+              <li>真实二维码、安装说明链接（正式版指向 setup.html / tutorial.html）。</li>
+            </ul>
+
+            <div class="k">验收时重点看三件事：① 点帮助是否就地弹出、关掉还在原页；② 左栏不同页点帮助，落点是否换对；③ 功能说明里 24 个菜单是否都有名字和一句说明。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /win -->
+</div><!-- /stage -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(s, r){ return (r||document).querySelector(s); };
+  var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+
+  /* ---------- 页面数据 ---------- */
+  var PAGE = {
+    'note-plan':    {group:'note', gname:'发笔记', name:'发布排期', desc:'哪天发、发什么——三行平台 × 七天，一家一格'},
+    'note-archive': {group:'note', gname:'发笔记', name:'我的笔记', desc:'写过的每一篇都留档；新建、继续写、做图出片都从这进'},
+    'note-work':    {group:'note', gname:'发笔记', name:'发布进度', desc:'现在发到哪一步、最近发过什么、卡住要你接手的'},
+    'note-bench':   {group:'note', gname:'发笔记', name:'素材', desc:'切原片、整理成素材；切片台 ＋ 素材库两签'},
+    'note-review':  {group:'note', gname:'发笔记', name:'发布复盘', desc:'选题盘点（哪些讲过、哪些没讲）＋ 已发笔记的数字趋势'},
+
+    'huoke-plan':   {group:'huoke', gname:'获客', name:'获客规划', desc:'去哪儿找（词 · 排班 · 盯号）｜怎么评（类型表 · 场景卡）'},
+    'huoke-queue':  {group:'huoke', gname:'获客', name:'今天获客', desc:'今天跑什么、跑到哪；工作台（评论 · 商机）也在这页'},
+    'huoke-review': {group:'huoke', gname:'获客', name:'获客记录', desc:'扫进来的笔记都在这；最近 3 天评论逐条摊开'},
+    'huoke-cfg':    {group:'huoke', gname:'获客', name:'获客 · 设置', desc:'跑活节奏——灌水跑多少、多久不重复、每一步停多久'},
+
+    'ai-task':      {group:'ai', gname:'AI客服', name:'话术配置', desc:'渠道基调 / 成交引导 / 话术库 / 试问答'},
+    'ai-notif':     {group:'ai', gname:'AI客服', name:'互动通知', desc:'评论 / 赞藏 / 关注里露出的人，回评、生成话术、触达'},
+    'ai-msg':       {group:'ai', gname:'AI客服', name:'消息', desc:'私信往来——对方进线等我回、我方触达等对方回'},
+    'ai-cfg':       {group:'ai', gname:'AI客服', name:'AI客服 · 设置', desc:'多久扫一次新线索、新消息监听开不开'},
+
+    'diag-base':    {group:'diag', gname:'账号规划', name:'基础配置', desc:'产品名称、账号类型、抓主页、昵称清单、同城挡位'},
+    'diag-survey':  {group:'diag', gname:'账号规划', name:'问卷', desc:'一次问清——提交一次生成人设、卖点、知识库、排产表'},
+    'diag-persona': {group:'diag', gname:'账号规划', name:'人设', desc:'立住「你是谁」；人设 / 说话风格两个人设 tab'},
+    'diag-ip':      {group:'diag', gname:'账号规划', name:'IP 角色', desc:'照片和视频里反复出现的这个人；出图时脸和衣服保持一致'},
+    'diag-sell':    {group:'diag', gname:'账号规划', name:'产品卖点', desc:'卖点清单；可同步问卷 / 导入文件 / 手工加'},
+    'diag-kb':      {group:'diag', gname:'账号规划', name:'知识库', desc:'条目新增编辑启停 ＋ 整套资料备份导入'},
+
+    'set-taboo':    {group:'set', gname:'设置', name:'写稿禁忌', desc:'写案例时不能说的话、孩子起不起小名、默认写法'},
+    'set-guard':    {group:'set', gname:'设置', name:'账号安全', desc:'一天自动化的总账 ＋ 静默期 ＋ 账号体检卡'},
+    'set-delays':   {group:'set', gname:'设置', name:'跑活节奏', desc:'没开通获客的档位在这改操作节奏'},
+    'set-logs':     {group:'set', gname:'设置', name:'日志统计', desc:'运行次数与 AI 用量'},
+    'set-theme':    {group:'set', gname:'设置', name:'界面主题', desc:'整个界面的配色，选完立刻生效'}
+  };
+
+  /* 详写组（d1~d8）与「一句话」的落点 */
+  var DETAIL = {
+    'diag-survey':'d1', 'note-archive':'d2', 'note-plan':'d3', 'note-bench':'d4',
+    'huoke-plan':'d5', 'huoke-queue':'d6', 'huoke-review':'d7',
+    'ai-task':'d8', 'ai-msg':'d8'
+  };
+  var ONE = {
+    'note-work':'o-note-work', 'note-review':'o-note-review', 'huoke-cfg':'o-huoke-cfg',
+    'ai-notif':'o-ai-notif', 'ai-cfg':'o-ai-cfg',
+    'diag-base':'o-diag-base', 'diag-persona':'o-diag-persona', 'diag-ip':'o-diag-ip',
+    'diag-sell':'o-diag-sell', 'diag-kb':'o-diag-kb',
+    'set-taboo':'o-set-taboo', 'set-guard':'o-set-guard', 'set-delays':'o-set-delays',
+    'set-logs':'o-set-logs', 'set-theme':'o-set-theme'
+  };
+
+  var state = { page:'note-archive' };
+  var ov = $('#ov'), guideOv = $('#guideOv'), notesOv = $('#notesOv');
+
+  /* ---------- 左栏 / 页面 ---------- */
+  function setPage(key){
+    var m = PAGE[key];
+    if(!m) return;
+    state.page = key;
+    $$('.s-tab').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-page') === key); });
+    $$('.m-tab').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-group') === m.group); });
+    $$('.subs').forEach(function(s){ s.classList.toggle('show', s.getAttribute('data-for') === m.group); });
+    $('#phName').textContent = m.name;
+    $('#phSub').textContent = m.desc;
+    $('#mockPageTitle').textContent = m.name;
+    $('#mockCrumb').textContent = (m.name.indexOf(m.gname) === 0) ? m.gname : (m.gname + ' · ' + m.name);
+    $('#curPageTip').textContent = '当前页：' + m.name;
+  }
+  $$('.s-tab').forEach(function(b){
+    b.addEventListener('click', function(){ setPage(b.getAttribute('data-page')); });
+  });
+  $$('.m-tab').forEach(function(b){
+    b.addEventListener('click', function(){
+      var g = b.getAttribute('data-group');
+      var first = $('.s-tab[data-page]', $('.subs[data-for="'+g+'"]'));
+      /* 组内已有选中就保持，否则落组内第一页 */
+      var cur = $('.s-tab.on[data-page]', $('.subs[data-for="'+g+'"]'));
+      if(cur) setPage(cur.getAttribute('data-page'));
+      else if(first) setPage(first.getAttribute('data-page'));
+      else { $$('.subs').forEach(function(s){ s.classList.toggle('show', s.getAttribute('data-for') === g); }); }
+    });
+  });
+
+  /* ---------- 帮助弹层 ---------- */
+  function openOverlay(el){ el.hidden = false; document.body.style.overflow = 'hidden'; }
+  function closeOverlay(el){
+    el.hidden = true;
+    if(ov.hidden && guideOv.hidden && notesOv.hidden) document.body.style.overflow = '';
+  }
+  function switchTab(tab){
+    $$('#helpTabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
+    $('#paneSales').hidden = tab !== 'sales';
+    $('#paneFeatures').hidden = tab !== 'features';
+  }
+  function clearFlash(){
+    $$('.flash').forEach(function(e){ e.classList.remove('flash'); });
+  }
+  function flash(el){
+    if(!el) return;
+    el.classList.add('flash');
+    setTimeout(function(){ el.classList.remove('flash'); }, 1600);
+  }
+  function pointTo(key){
+    var d = DETAIL[key];
+    if(d){
+      var card = document.getElementById(d);
+      if(card){
+        card.open = true;
+        setTimeout(function(){
+          card.scrollIntoView({behavior:'smooth', block:'start'});
+          flash(card);
+        }, 70);
+        return true;
+      }
+    }
+    var o = ONE[key];
+    if(o){
+      var row = document.getElementById(o);
+      if(row){
+        setTimeout(function(){
+          row.scrollIntoView({behavior:'smooth', block:'center'});
+          flash(row);
+        }, 70);
+        return true;
+      }
+    }
+    /* 衍生页 / 找不到：落到「我的笔记」 */
+    var parent = document.getElementById('d2');
+    if(parent){
+      parent.open = true;
+      setTimeout(function(){
+        parent.scrollIntoView({behavior:'smooth', block:'start'});
+        flash(parent);
+      }, 70);
+    }
+    return false;
+  }
+  function openHelp(tab, key){
+    clearFlash();
+    openOverlay(ov);
+    switchTab(tab);
+    $('#paneSales').scrollTop = 0;
+    var body = $('.ov-body', ov);
+    if(body) body.scrollTop = 0;
+    if(tab === 'features') pointTo(key || state.page);
+  }
+  function openHelpForCurrentPage(){
+    var key = state.page;
+    if(DETAIL[key] || ONE[key]) openHelp('features', key);
+    else openHelp('sales');
+  }
+
+  $('#helpLink').addEventListener('click', function(e){ e.preventDefault(); openHelpForCurrentPage(); });
+  $('#btnOpenHelp').addEventListener('click', openHelpForCurrentPage);
+  $('#ovClose').addEventListener('click', function(){ closeOverlay(ov); });
+  $$('#helpTabs button').forEach(function(b){
+    b.addEventListener('click', function(){
+      var tab = b.getAttribute('data-tab');
+      switchTab(tab);
+      if(tab === 'features') pointTo(state.page);
+    });
+  });
+
+  /* 销售文档内嵌：藏掉「回首页」，站内链接另开窗口，别把弹层带走 */
+  function prepSalesFrame(){
+    var f = $('#salesFrame');
+    try{
+      var doc = f.contentDocument;
+      if(!doc) return;
+      if(!doc.getElementById('demoEmbedCss')){
+        var st = doc.createElement('style');
+        st.id = 'demoEmbedCss';
+        st.textContent = '.back{display:none!important}';
+        doc.head.appendChild(st);
+      }
+      if(!doc.__demoClickBound){
+        doc.__demoClickBound = true;
+        doc.addEventListener('click', function(e){
+          var a = e.target && e.target.closest ? e.target.closest('a') : null;
+          if(!a) return;
+          var h = a.getAttribute('href') || '';
+          if(h.indexOf('account.html') >= 0){
+            e.preventDefault();
+            window.open(h, '_blank', 'noopener');
+          }
+        }, true);
+      }
+    }catch(err){ /* 跨文件读不到就保持原样 */ }
+  }
+  $('#salesFrame').addEventListener('load', prepSalesFrame);
+  prepSalesFrame();
+
+  /* 销售文档：看价格 */
+  function jumpPrice(){
+    var f = $('#salesFrame');
+    try{
+      var doc = f.contentDocument;
+      if(doc){
+        var secs = Array.prototype.slice.call(doc.querySelectorAll('section'));
+        var sec = secs.filter(function(s){ return s.textContent.indexOf('再算一笔账') >= 0; })[0];
+        if(sec){ sec.scrollIntoView({behavior:'smooth', block:'start'}); toast('已跳到「09 · 再算一笔账」'); return; }
+      }
+    }catch(err){ /* 跨文件拿不到内容，走提示 */ }
+    toast('demo 里跨文件跳不动；正式版给价格那节加锚点后，点它直接到「09 · 再算一笔账」');
+  }
+  $('#btnPrice').addEventListener('click', jumpPrice);
+
+  /* ---------- guide.html 预览 ---------- */
+  function openGuide(atM4){
+    openOverlay(guideOv);
+    var body = $('.ov-body', guideOv);
+    if(atM4 && body) setTimeout(function(){ $('#gm4').scrollIntoView({behavior:'smooth', block:'center'}); }, 50);
+  }
+  $('#btnGuide').addEventListener('click', function(){ openGuide(false); });
+  $('#guideClose').addEventListener('click', function(){ closeOverlay(guideOv); });
+  $$('[data-open-help]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var tab = b.getAttribute('data-open-help');
+      closeOverlay(guideOv);
+      setTimeout(function(){ openHelp(tab, tab === 'features' ? state.page : null); }, 60);
+    });
+  });
+  $('#btnGuidePrice').addEventListener('click', function(){
+    closeOverlay(guideOv);
+    setTimeout(function(){
+      openHelp('sales');
+      setTimeout(jumpPrice, 500);
+    }, 60);
+  });
+
+  /* ---------- 方案说明 ---------- */
+  $('#btnNotes').addEventListener('click', function(){ openOverlay(notesOv); });
+  $('#notesClose').addEventListener('click', function(){ closeOverlay(notesOv); });
+
+  /* ---------- 关闭：遮罩 / Esc ---------- */
+  [ov, guideOv, notesOv].forEach(function(el){
+    el.addEventListener('click', function(e){ if(e.target === el) closeOverlay(el); });
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){
+      if(!notesOv.hidden) closeOverlay(notesOv);
+      else if(!guideOv.hidden) closeOverlay(guideOv);
+      else if(!ov.hidden) closeOverlay(ov);
+    }
+  });
+
+  /* ---------- 演示宽度 ---------- */
+  var win = $('#win');
+  $$('.dbtn[data-w]').forEach(function(b){
+    b.addEventListener('click', function(){
+      $$('.dbtn[data-w]').forEach(function(x){ x.classList.remove('on'); });
+      b.classList.add('on');
+      win.classList.remove('w390','w640','w960');
+      win.classList.add('w' + b.getAttribute('data-w'));
+    });
+  });
+
+  /* ---------- toast ---------- */
+  var toastEl = $('#toast'), toastTimer = null;
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2600);
+  }
+
+  /* 初始：落「我的笔记」，其余组收起 */
+  setPage('note-archive');
+})();
+</script>
+</body>
+</html>

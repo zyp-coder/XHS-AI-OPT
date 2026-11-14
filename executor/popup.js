@@ -66,7 +66,7 @@ async function getTargetTab() {
 
 let pageData = null;
 let kbImages = []; // 知识库匹配的图片
-/* 🧠 每篇的「笔记层结论」：先挖后评第一步的产物（大V/竞对认人、刚不刚起来、值不值得露面）
+/* 🧠 每篇的「笔记层结论」：先挖后评第一步的产物（大V/竞对认人、这篇有没有话题、值不值得露面）
    同一篇只判一次；广播给机器人、写进本篇记录都读它 */
 let _noteReview = null;
 let _noteReviewFor = '';
@@ -979,10 +979,10 @@ function openSettingsTab(tab) {
   catch (_) { chrome.runtime.openOptionsPage(); }
 }
 // 弹窗里的设置 iframe：首次进入才挂 src（免得每次开弹窗都白跑一遍设置页），之后直接换页
-let _setTab = 'tenant';    // 当前停在设置的哪一页（下次进设置还回这里）
+let _setTab = 'delays';    // 当前停在设置的哪一页（下次进设置还回这里；账号安全 / 日志统计 2026-11-13 已从侧栏撤下）
 let _setReady = false;
 function settingsFrameGo(tab) {
-  _setTab = tab || 'tenant';
+  _setTab = tab || 'delays';
   const f = document.getElementById('settingsFrame');
   if (!f) return;
   if (!f.getAttribute('src')) {
@@ -1033,8 +1033,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   document.getElementById('refreshBtn')?.addEventListener('click', refreshData);
   document.getElementById('rescanBtn')?.addEventListener('click', refreshData);
-  // ★ 首次设置：还没配 AI Key → 直接在 popup 内嵌两步面板（备份恢复 / 配置 AI），验证后在本人主页检测到缺 Key 即展示
-  ensureFirstSetup();
   // 一级导航（获客 / 线索 / 发笔记 / 诊断&配置）+ 获客二级（工作台 / 队列 / 笔记池 / 词池）
   document.getElementById('tabHuoke')?.addEventListener('click', () => switchMainTab(_huokeSub));
   document.getElementById('tabProspect')?.addEventListener('click', () => switchMainTab('prospect'));
@@ -1047,6 +1045,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('tabLeadCfg')?.addEventListener('click', () => switchMainTab('leadCfg'));
   // 获客的「设置」：拟人化与频率（挡位 / 灌水频率与去重 / 停留间隔 / 互动行为）
   document.getElementById('tabHuokeCfg')?.addEventListener('click', () => switchMainTab('huokeCfg'));
+  // 获客的「获客规划」：去哪儿找（词 · 排班 · 盯号 · 同城搜索）＋ 怎么评（笔记类型表 · 场景卡）
+  document.getElementById('tabPlan')?.addEventListener('click', () => switchMainTab('plan'));
+  // 工作台顶上那一行摘要 → 去队列页看完整清单
+  document.getElementById('bqMiniGo')?.addEventListener('click', (e) => { e.preventDefault(); switchMainTab('queue'); });
+  // 队列页脚注 → 回获客规划改排班和词
+  document.getElementById('qGoPlan')?.addEventListener('click', (e) => { e.preventDefault(); switchMainTab('plan'); });
   // 发笔记：点一级项落到「笔记档案」（这块的主页）；写稿 / 出图 / 出片都是它的衍生页，从档案里进
   document.getElementById('tabNotePublish')?.addEventListener('click', () => switchMainTab('noteArchive'));
   // 发笔记的二级：笔记规划（哪天发什么）+ 笔记档案（主入口）+ 工作台（发的动态）+ 素材 + 复盘
@@ -1125,10 +1129,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     await Promise.race([applyEditionToPopup(), new Promise((r) => setTimeout(r, 4000))]);
   } finally {
     const canHuoke = (typeof XhsEdition === 'undefined') || XhsEdition.has('autoWater');
-    switchMainTab(canHuoke ? 'comment' : 'noteArchive');
+    switchMainTab(canHuoke ? 'plan' : 'noteArchive');
   }
   // 初始化顶部租户切换器
-  initTenantSwitcher();
   initHeaderAccount();   // 顶栏账号胶囊：三盏平台灯 / 配对号 / 执行器 / 退出（2026-10-30 合并掉「⬇️ 执行器」那颗）
   // ★ 窗口形态分流：大窗 = 全部操作；小窗 = 只读状态卡
   if (MODE_BIG) {
@@ -1181,159 +1184,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   wbBootHidden();   // 第一屏画出来了——收首屏加载罩（罩子不在＝extension 副本，空转）
 });
 
-/* ─── 首次设置（内嵌在 popup）：验证后若缺 AI Key 直接展示；备份恢复 / 配置AI 分栏 ─── */
-/* 服务商 / 模型清单：lib/ai-providers.js 的 PROVIDER_CONFIG（与设置页、向导、后台共用一份） */
-function fsProviderOf(val, id) {
-  if (val === 'custom') return (document.getElementById(id)?.value || '').trim();
-  return (PROVIDER_CONFIG[val] && PROVIDER_CONFIG[val].baseUrl) || '';
-}
-function fsFillModel(prov, cur, selId) {
-  const sel = document.getElementById(selId); if (!sel) return;
-  sel.innerHTML = '';
-  const cfg = PROVIDER_CONFIG[prov];
-  if (!cfg || prov === 'custom') {
-    if (cur) { const o = new Option('当前：' + cur, cur, true, true); sel.appendChild(o); }
-    QUICK_MODELS.normal.forEach(m => sel.appendChild(new Option(m.label, m.value)));
-    return;
-  }
-  let has = !cur;
-  cfg.models.forEach(m => { if (m.value === cur) has = true; const o = new Option(m.label, m.value, false, m.value === cur); sel.appendChild(o); });
-  if (!has && cur) sel.insertBefore(new Option('当前：' + cur, cur, true, true), sel.firstChild);
-}
-function ensureFirstSetup() {
-  (async function () {
-    try {
-      const got = await readConfigPlain();
-      const ai = got.ai || {};
-      if (ai.apiKey || ai.fallbackApiKey) return; // 已配置 AI，不展示
-      if (document.getElementById('firstSetupPanel')) return;
-      const ROOT = document.createElement('div');
-      ROOT.id = 'firstSetupPanel';
-      ROOT.style.cssText = 'position:fixed;inset:0;z-index:99980;background:rgba(22,22,26,0.97);color:#fff;overflow:auto;padding:22px 24px;box-sizing:border-box;';
-      ROOT.innerHTML = `
-        <style>
-          .fs-col{background:#26262b;border:1px solid #33333a;border-radius:12px;padding:16px;}
-          .fs-col h3{font-size:14px;margin:0 0 4px;}
-          .fs-col .sub{font-size:12px;color:#a6a6b0;line-height:1.7;margin:0 0 12px;}
-          .fs-field{margin-bottom:12px;}
-          .fs-field label{display:block;font-size:12px;color:#a6a6b0;margin-bottom:5px;}
-          .fs-field select,.fs-field input[type=password],.fs-field input[type=text]{width:100%;background:#1a1a1f;border:1px solid #3a3a44;border-radius:8px;color:#fff;padding:8px 10px;font-size:13px;box-sizing:border-box;outline:none;}
-          .fs-field select:focus,.fs-field input:focus{border-color:#5b8dff;}
-          .fs-btn{width:100%;padding:10px;border:none;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;}
-          .fs-primary{background:#ff274b;color:#fff;}
-          .fs-import{background:transparent;border:1px dashed #5b8dff;color:#b9ceff;}
-          .fs-msg{font-size:12px;line-height:1.6;margin-top:10px;min-height:16px;color:#7bd88f;}
-          .fs-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:720px;margin:0 auto;}
-          @media(max-width:560px){.fs-grid{grid-template-columns:1fr;}}
-        </style>
-        <div style="max-width:720px;margin:0 auto;">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-            <span style="font-size:26px;">🎯</span><h2 style="margin:0;font-size:18px;">先完成首次设置，才能开干</h2>
-            <button id="fsClose" title="稍后再说" style="margin-left:auto;border:none;background:transparent;color:#aaa;font-size:18px;cursor:pointer;">✕</button>
-          </div>
-          <p style="font-size:12.5px;color:#a6a6b0;margin:0 0 16px;">两种方式任选一种：<b>新装填 AI</b>，<b>迁移从备份恢复</b>。选服务商即可自动带出地址和模型，不用手敲 URL。</p>
-          <div class="fs-grid">
-            <div class="fs-col">
-              <h3>🛡️ 从整机备份恢复</h3>
-              <p class="sub">导入之前「整机备份 / 恢复」导出的文件：所有产品 + 知识库 + 话术 + AI 配置一起还原（只想恢复某一个产品的资料，用「账号规划 → 知识库 → 📦 备份」）。</p>
-              <input type="file" id="fsRestoreFile" accept="application/json,.json" style="display:none;">
-              <label for="fsRestoreFile" id="fsRestoreBtn" class="fs-btn fs-import" style="display:block;text-align:center;cursor:pointer;">⬆ 选择备份文件导入</label>
-              <div class="fs-msg" id="fsRestoreMsg"></div>
-            </div>
-            <div class="fs-col">
-              <h3>配置 AI（日常对话 / 回复）</h3>
-              <p class="sub">选一个已注册的服务商，填它的 API Key。Key 只存在你本地浏览器。</p>
-              <div class="fs-field"><label>API 提供商</label><select id="fsProvider">
-                <option value="deepseek">DeepSeek</option>
-                <option value="ark">火山方舟 Coding Plan</option>
-                <option value="openai">OpenAI</option>
-                <option value="qwen">通义千问（阿里云）</option>
-                <option value="siliconflow">硅基流动 SiliconFlow</option>
-                <option value="qianfan">百度千帆 Qianfan</option>
-                <option value="gemini">Google Gemini（免费）</option>
-                <option value="openrouter">OpenRouter（免费路由）</option>
-                <option value="groq">Groq（免费快）</option>
-                <option value="zhipu">智谱 GLM（免费）</option>
-                <option value="custom">自定义（手动填写地址）</option>
-              </select></div>
-              <div class="fs-field" id="fsCustomUrlWrap" style="display:none;"><label>自定义 API Base URL</label><input type="text" id="fsCustomUrl" placeholder="https://your-api.com/v1"></div>
-              <div class="fs-field"><label>模型</label><select id="fsModel"><option value="" disabled selected>正在加载模型…</option></select></div>
-              <div class="fs-field"><label>API Key *</label><input type="password" id="fsApiKey" placeholder="sk-…" autocomplete="off" style="font-family:monospace;"></div>
-              <button class="fs-btn fs-primary" id="fsSave">保存并开始使用</button>
-              <div class="fs-msg" id="fsMsg"></div>
-            </div>
-          </div>
-        </div>`;
-      document.body.appendChild(ROOT);
-
-      const $ = (s) => ROOT.querySelector('#' + s);
-      const msg = (el, txt, ok) => { if (!el) return; el.style.color = ok === false ? '#ffb3c1' : ok === true ? '#7bd88f' : '#d3d3dc'; el.textContent = txt; };
-      $('fsClose').onclick = () => ROOT.remove();
-      // 提供商 → 模型联动
-      const syncProv = () => {
-        const p = $('fsProvider').value;
-        const pcfg = PROVIDER_CONFIG[p];
-        $('fsCustomUrlWrap').style.display = p === 'custom' ? '' : 'none';
-        if (pcfg && p !== 'custom') $('fsCustomUrl').value = pcfg.baseUrl || '';
-        fsFillModel(p, $('fsModel').value, 'fsModel');
-      };
-      $('fsProvider').addEventListener('change', syncProv);
-      syncProv();
-      // 从备份恢复
-      $('fsRestoreBtn').onclick = () => $('fsRestoreFile').click();
-      $('fsRestoreFile').onchange = async () => {
-        const f = $('fsRestoreFile').files && $('fsRestoreFile').files[0];
-        if (!f) return;
-        const m = $('fsRestoreMsg'); msg(m, '读取备份文件…', false);
-        let text = await f.text();
-        if (CryptoBox.isFileEnvelope(text)) {
-          const pw = await CryptoBox.askPassword({
-            title: '输入备份口令',
-            hint: '这个备份是加密文件，请输入导出时设置的口令。',
-            okText: '解密导入',
-          });
-          if (!pw.ok) { $('fsRestoreFile').value = ''; return msg(m, '', false); }
-          msg(m, '解密中…', false);
-          try { text = await CryptoBox.decryptFile(text, pw.password); }
-          catch (err) { $('fsRestoreFile').value = ''; return msg(m, '❌ ' + ((err && err.message) || err), false); }
-        }
-        let backup = null;
-        try { backup = JSON.parse(text); } catch (_) { return msg(m, '❌ 文件不是合法的 JSON 备份', false); }
-        if (!backup || !backup.tenants || !backup.data) return msg(m, '❌ 不是有效的备份文件（缺 tenants/data）', false);
-        msg(m, '合并导入中…', false);
-        let r = null;
-        try { r = await chrome.runtime.sendMessage({ action: 'importAllData', data: { backup } }); } catch (e) { r = null; }
-        if (!r || !r.ok) return msg(m, '❌ 导入失败：' + ((r && r.error) || '后台未响应'), false);
-        await chrome.storage.local.set({ wizard_done: Date.now() });
-        const cfg = (await readConfigPlain()).ai || {};
-        msg(m, '✅ 已导入 ' + (r.importedTenants || 0) + ' 个产品。' + ((cfg.apiKey || cfg.fallbackApiKey) ? 'AI 配置已就绪！' : '备份里没 AI Key，请在右侧填写。'), true);
-        $('fsRestoreFile').value = '';
-        if (cfg.apiKey || cfg.fallbackApiKey) setTimeout(() => ROOT.remove(), 900);
-      };
-      // 保存 AI
-      $('fsSave').onclick = async () => {
-        const key = $('fsApiKey').value.trim();
-        const m = $('fsMsg');
-        const p = $('fsProvider').value;
-        if (p === 'custom' && !/^https?:\/\//i.test($('fsCustomUrl').value.trim())) return msg(m, '请填正确的自定义 API 地址（以 http:// 开头），或改选服务商', false);
-        if (!key) return msg(m, '请填写 API Key', false);
-        // 服务商域名授权要在点击手势里、读写配置之前要（火山方舟没写进 manifest host_permissions）
-        const granted = await ensureProviderHostGranted(p);
-        const cfg = await readConfigPlain();
-        cfg.ai = cfg.ai || {};
-        cfg.ai.apiKey = key;
-        cfg.ai.apiBaseUrl = fsProviderOf(p, 'fsCustomUrl') || 'https://api.deepseek.com/v1';
-        cfg.ai.model = $('fsModel').value.trim() || 'deepseek-v4-flash';
-        await writeConfigPlain(cfg);
-        msg(m, granted ? '✅ 已保存，AI 已就绪！'
-                       : '⚠️ 已保存，但该服务商域名的访问授权没拿到——调用会被浏览器拦下，请再点一次「保存」并在弹窗里选「允许」', granted);
-        if (granted) setTimeout(() => ROOT.remove(), 700);
-        try { if (typeof applyEditionToPopup === 'function') applyEditionToPopup(); } catch (_) {}
-      };
-    } catch (e) { console.error('[首次设置] 面板初始化失败:', e); }
-    })();
-}
-
 /* ─── 主功能 Tab 切换：评论助手 / 队列 / 笔记池 / 用户清单(+AI客服) ─── */
 let _chatFollowLoaded = false;
 let _prospectListLoaded = false;
@@ -1346,7 +1196,7 @@ let _selectedIds = new Set();  // 用户清单多选：勾选删除
 let _outboundCollapsed = true; // 消息桶：我方触达分组默认折叠
 let _syncInFlight = false;     // 通知同步防重入
 const NOTIF_SYNC_CAP = 150;     // 单次同步新增上限（降为150，控制单次抓取体量以免动作过于集中）
-let _huokeSub = 'comment';      // 获客分组下最后停留的子页（队列 / 工作台 / 笔记池 / 设置）
+let _huokeSub = 'plan';      // 获客分组下最后停留的子页（队列 / 工作台 / 笔记池 / 设置）
 let _wbPlat = 'xhs';            // 工作台看哪边：xhs＝评论助手 / dy＝抖音线索（只切看哪边，配置不跟着切）
 /* ── 页头渐变带（demo 外壳）：当前页名 ＋ 一句这页干啥的 ──
    页名从左侧栏当前选中的导航项现取（一级，有二级就缀上二级）；那一句在下面这张表里维护，
@@ -1363,7 +1213,8 @@ const PAGE_HERO = {
   tabNoteWork: '发布跑到哪一步，谁卡住了要你接手',
   tabNoteBench: '切原片、整理成素材——切片台和素材库都在这一页',
   tabNoteReview: '回看哪类内容发得好',
-  tabQueue: '这一轮搜什么词、跑哪些号，排着一条条做',
+  tabPlan: '去哪儿找、怎么评——词和排班、笔记类型表都在这一页',
+  tabQueue: '今天跑什么、跑到哪：正在跑、还没跑、跑完了',
   tabCommentAssistant: '当前笔记的评论分析、商机、一键回复',
   tabPool: '搜到的笔记都在这，标着跑到哪一步',
   tabHuokeCfg: '一天跑多少、隔多久、动作有多慢',
@@ -1376,13 +1227,10 @@ const PAGE_HERO = {
   go3: '立住你是谁，含 AI 说话风格',
   go4: '卖点清单，可从问卷重新提炼',
   go5: '存你的资料，随时备份和导入',
-  'stab:tenant': '一个产品一套资料，新建、改名、删除',
-  'stab:ai': '用哪家的 AI，每种活分别用哪个',
   'stab:guard': '一天做多少、几点停、哪天歇、账号体检',
   'stab:delays': '跑多少、多久不重复、每一步停多久',
   'stab:logs': '运行次数与 AI 用量',
   'stab:theme': '整套配色，预设或自定义主色',
-  'stab:backup': '所有产品＋运行数据加密导出导入',
 };
 function pageHeroSync() {
   const nm = document.getElementById('phName'), sb = document.getElementById('phSub');
@@ -1457,6 +1305,7 @@ function switchMainTab(name, arg) {
   const tabNoteB = $('tabNoteBench');
   const tabDiag = $('tabDiagnose');
   const tabQueue = $('tabQueue');
+  const tabPlan = $('tabPlan');
   const tabPool = $('tabPool');
   const tabHuokeCfg = $('tabHuokeCfg');
   const tabHuoke = $('tabHuoke');
@@ -1480,6 +1329,7 @@ function switchMainTab(name, arg) {
   const dc = $('diagnoseContent');
   const src2 = $('drainContent');
   const dqc = $('drainQueueContent');
+  const dpc = $('drainPlanContent');
   const fmc = $('filmContent');
   const cqb = $('cqBar');   // 💬 评论条队列顶栏：只属于「工作台」页
   const wbpb = $('wbPlatBar');   // 工作台的平台页签（小红书 / 抖音 / 视频号占位）：也只属于「工作台」页
@@ -1488,14 +1338,14 @@ function switchMainTab(name, arg) {
   // 内容面板按 .content 泛收：别逐个列 id —— 内嵌 iframe 的宿主漏在清单外过一轮，切走后旧页会赖在屏上
   const _hideAll = () => {
     document.querySelectorAll('.content').forEach(x => { x.style.display = 'none'; });
-    [cqb, wbpb, leadTabs, diagSubTabs, noteTabs, setTabs].forEach(x => { if (x) x.style.display = 'none'; });
+    [cqb, wbpb, leadTabs, diagSubTabs, noteTabs, setTabs, $('benchQueueMini')].forEach(x => { if (x) x.style.display = 'none'; });
   };
   const _markTop = (on) => {
-    [tabComment, tabNote, tabDiag, tabQueue, tabPool, tabHuokeCfg, tabHuoke, tabProspect, tabSettings].forEach(t => { if (t) t.classList.remove('active'); });
+    [tabComment, tabNote, tabDiag, tabPlan, tabQueue, tabPool, tabHuokeCfg, tabHuoke, tabProspect, tabSettings].forEach(t => { if (t) t.classList.remove('active'); });
     if (on) on.classList.add('active');
   };
   const _markSub = (on) => {
-    [tabComment, tabQueue, tabPool, tabHuokeCfg].forEach(t => { if (t) t.classList.remove('active'); });
+    [tabComment, tabPlan, tabQueue, tabPool, tabHuokeCfg].forEach(t => { if (t) t.classList.remove('active'); });
     if (on) on.classList.add('active');
   };
   // 发笔记的二级＝（笔记规划 / 笔记档案 / 工作台 / 素材 / 复盘）；写稿 / 出图 / 出片都是从档案衍生的站内页，二级栏一律停在「笔记档案」那一档上。
@@ -1507,7 +1357,7 @@ function switchMainTab(name, arg) {
   };
   // 获客分组只剩「工作台」一个子页时（无灌水的版本 = ① 基础版）：整条二级栏隐藏，避免空条；
   // 这里的三个 tab 都要活查询——applyEditionToPopup 把二级页 remove 掉之后，init 时抓的 const 还是真值
-  const _showSub = () => { if (subTabs) subTabs.style.display = ($('tabQueue') || $('tabPool') || $('tabHuokeCfg')) ? '' : 'none'; };
+  const _showSub = () => { if (subTabs) subTabs.style.display = ($('tabPlan') || $('tabQueue') || $('tabPool') || $('tabHuokeCfg')) ? '' : 'none'; };
   const _hideSub = () => { if (subTabs) subTabs.style.display = 'none'; };
   // 线索页：通知 / 消息 / 任务配置 / 设置是四条二级线；页内胶囊只切「通知来自哪个渠道」
   const _showLead = (subId) => {
@@ -1693,6 +1543,14 @@ function switchMainTab(name, arg) {
     _markTop(tabSettings); _hideSub(); _hideAll();
     if (setTabs) setTabs.style.display = '';
     if (sc) sc.style.display = '';
+    // 默认停的那页被本档撤掉（如开通获客后「跑活节奏」）→ 落到还留着的第一个二级页
+    if (!arg) {
+      const wantEl = document.querySelector('#setTabs [data-stab="' + _setTab + '"]');
+      if (!wantEl || wantEl.classList.contains('xhs-ed-off')) {
+        const firstEl = document.querySelector('#setTabs [data-stab]:not(.xhs-ed-off)');
+        if (firstEl) _setTab = firstEl.getAttribute('data-stab');
+      }
+    }
     document.querySelectorAll('#setTabs [data-stab]').forEach(t => t.classList.toggle('active', t.getAttribute('data-stab') === (arg || _setTab)));
     _setPanelLeftVisible(false); _setToolbarMode('none'); _setProspectCleanMode(true);
     settingsFrameGo(arg);
@@ -1700,8 +1558,8 @@ function switchMainTab(name, arg) {
   }
   if (name === 'taskCfg') {
     // 旧名（任务配置已并成队列页右上角「⚙️ 批量」）：切过去并停在批量那一屏
-    if (dqc) dqc._qTab = 'bulk';
-    switchMainTab('queue');
+    if (dpc) dpc._qTab = 'bulk';
+    switchMainTab('plan');
     return;
   }
   if (name === 'scenarioDrain') {
@@ -1710,6 +1568,14 @@ function switchMainTab(name, arg) {
     _markTop(tabHuoke); _showSub(); _markSub(tabPool); _hideAll(); if (src2) src2.style.display = '';
     _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
     if (src2) wbLazyThen(function () { renderScenarioDrain(src2); });
+    return;
+  }
+  if (name === 'plan') {
+    // 获客规划：配置那一半——去哪儿找（词 · 排班 · 盯号 · 同城搜索）＋ 怎么评（笔记类型表 · 场景卡）
+    _huokeSub = 'plan';
+    _markTop(tabHuoke); _showSub(); _markSub(tabPlan); _hideAll(); if (dpc) dpc.style.display = 'flex';
+    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
+    if (dpc) wbLazyThen(function () { renderDrainPlan(dpc); });
     return;
   }
   if (name === 'queue') {
@@ -1765,11 +1631,15 @@ function wbPlatGo(plat) {
     _setPanelLeftVisible(false);
     _setProspectCleanMode(true);
     if (cb) cb.style.display = 'none';
+    const mini = document.getElementById('benchQueueMini');
+    if (mini) mini.style.display = 'none';
     wbDyLeadsPaint(dcp);
     return;
   }
   if (dcp) dcp.style.display = 'none';
   if (mc) mc.style.display = '';
+  const mini = document.getElementById('benchQueueMini');
+  if (mini) mini.style.display = '';
   _setPanelLeftVisible(true); _setToolbarMode('comment'); _setProspectCleanMode(false);
   renderCqBar();   // 💬 回到小红书这页：把本条商机的进度条按现场重新拉起来（切走时 _hideAll 已收起）
   try { if (typeof window.renderBenchQueueBar === 'function') window.renderBenchQueueBar(); } catch (_) {}
@@ -5754,6 +5624,18 @@ function npCasePack(g) {
     bgm: Number(g.bgm) || 0, cover: Number(g.cover) || 0,
     covers: (g.covers || []).slice(0, 3).map(String), coversAI: !!g.coversAI,
     subOn: !!g.subOn, voOn: !!g.voOn,
+    cover2: (g.cv2Saved && g.cv2Saved.thumb) ? {
+      title: String(g.cv2Saved.title || '').slice(0, 20),
+      sub: String(g.cv2Saved.sub || '').slice(0, 18),
+      lay: npcCvLayNorm(g.cv2Saved.lay),
+      at: Number(g.cv2Saved.at) || 0,
+      thumb: String(g.cv2Saved.thumb || ''),
+      b: !!g.cv2Saved.b,
+    } : undefined,
+    card: {
+      on: g.cardOn !== false,
+      dur: (Number(g.cardDur) === 1.5 || Number(g.cardDur) === 2.5) ? Number(g.cardDur) : 2,
+    },
     film: film, updatedAt: Date.now(),
   };
   if (g.libMode) {
@@ -5867,6 +5749,8 @@ async function npOpenCase(container, n) {
   // 拆档是用户级的（config 里存一份，所有案例篇共用）：进来先读，蒸环节轴按它拆
   let split = [3, 6];
   try { const c = await readConfigPlain(); split = npCaseSplitShape(c && c.product && c.product.caseSplit); } catch (_) {}
+  /* 定过的封面（标题＋版式＋小图）跟着这一篇走；大图本体在案例仓 ccover:<篇id> */
+  const c2 = (a.cover2 && a.cover2.thumb) ? a.cover2 : null;
   _npcPrev.t = 0;
   _npCase = {
     arId: rid, title: title, step: libMode ? 2 : 1,
@@ -5879,6 +5763,14 @@ async function npOpenCase(container, n) {
     coversAI: !!a.coversAI, coversBusy: false,
     cover: Number(a.cover) || 0, bgm: Number(a.bgm) || 0,
     subOn: a.subOn !== false, voOn: a.voOn !== false,
+    cv2Open: false, cv2Busy: false, cv2Frames: [], cv2Sel: -1, cv2Err: '',
+    cv2Title: c2 ? String(c2.title || '') : '',
+    cv2Sub: c2 ? String(c2.sub || '') : '',
+    cv2Lay: npcCvLayNorm(c2 && c2.lay),
+    cv2Saved: c2 ? { title: String(c2.title || ''), sub: String(c2.sub || ''), lay: npcCvLayNorm(c2.lay), at: Number(c2.at) || 0, thumb: String(c2.thumb || ''), b: !!c2.b } : null,
+    cardOn: !(a.card && a.card.on === false),
+    cardDur: (a.card && (Number(a.card.dur) === 1.5 || Number(a.card.dur) === 2.5)) ? Number(a.card.dur) : 2,
+    _cardImg: null, _cardImgB: null,
     queue: null, asmStep: -1, exp: { on: false, pct: 0, tx: '' },
     busyVo: null, film: film, saved: false,
     libMode: libMode, libClips: libRefs, libBrief: String(a.libBrief || ''),
@@ -5920,7 +5812,7 @@ function npcPageHtml() {
         '<b>🎞 素材来自素材库</b><span>共 ' + (g.libClips || []).length + ' 段 · 段序按挑段顺序，下面能上下调</span>' +
         '<span style="flex:1;"></span><button type="button" class="npc-qmini" data-npc="libpick">换几段</button></div>'
     : '';
-  return npcHeaderHtml() + '<div style="padding:0 14px 74px;">' + libBanner + npcStepbarHtml(g.step) + (g.step === 2 ? npcAsmHtml() : npcCutHtml()) + '</div>';
+  return npcHeaderHtml() + '<div style="padding:0 14px 74px;">' + libBanner + npcStepbarHtml(g.step) + (g.step === 2 ? npcAsmHtml() : npcCutHtml()) + '</div>' + npcCvHtml();
 }
 function npcSegDoneCount() {
   const g = _npCase;
@@ -5975,6 +5867,7 @@ function npCaseRender(container) {
     npcVidPump(false);
     npcPaintPrev();
     npcTtsWarm((g.queue || []).map(q => (q.s.stage === '🌫' || !g.voOn) ? '' : q.s.vo));   // ② 进场预热：播到哪段都有现成的嗓子
+    if (g.cv2Open) npcCvPaintPreview();
   }
 }
 /* ① 进料 · 剪切 · 定义 */
@@ -6283,6 +6176,21 @@ function npcAsmHtml() {
         '</div></div>' +
         '<div class="npc-optrow"><div class="olb">🖼 封面（' + (g.coversAI ? 'AI 提名三张' : '三张参考') + '）</div><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
           coverChips.map((c, i) => '<span class="chip' + (g.cover === i ? ' on' : '') + '" data-npc="cover" data-i="' + i + '">' + esc(c) + '</span>').join('') +
+        '</div></div>' +
+        '<div class="npc-optrow"><div class="olb">🖼 封面图</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+          npcCvThumbHtml() +
+          '<button type="button" class="btn btn-sm" data-npc="cvopen">' + (g.cv2Saved ? '改封面' : '🖼 做封面') + '</button>' +
+          (g.cv2Saved ? '<button type="button" class="npc-qmini" data-npc="cvdl" title="把这张封面下到电脑">⬇ 下载</button>' : '') +
+          '<span style="font-size:10.5px;color:var(--c-ink-3);">' + (g.cv2Saved ? esc(String(g.cv2Saved.title || '')) : '挑一帧、压标题；片子还没出也能先做') + '</span>' +
+        '</div></div>' +
+        '<div class="npc-optrow"><div class="olb">🎬 片头卡</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+          '<span class="chip' + (g.cardOn !== false ? ' on' : '') + '" data-npc="cardon" data-v="on">开</span>' +
+          '<span class="chip' + (g.cardOn === false ? ' on' : '') + '" data-npc="cardon" data-v="off">关</span>' +
+          '<span style="font-size:10.5px;color:var(--c-ink-3);">开头压</span>' +
+          '<span class="chip' + (g.cardDur !== 1.5 && g.cardDur !== 2.5 ? ' on' : '') + '" data-npc="carddur" data-v="2">2 秒</span>' +
+          '<span class="chip' + (g.cardDur === 1.5 ? ' on' : '') + '" data-npc="carddur" data-v="1.5">1.5 秒</span>' +
+          '<span class="chip' + (g.cardDur === 2.5 ? ' on' : '') + '" data-npc="carddur" data-v="2.5">2.5 秒</span>' +
+          '<span style="font-size:10.5px;color:var(--c-ink-3);">第一张＝封面：样式、主副标都跟封面走（按 9:16 重排），改封面就跟着变</span>' +
         '</div></div>' +
         '<p class="note-xs">段序 / 字幕 / 配音 / BGM 出片时实时合成——预览里看到什么样，出片就是什么样。封面这句是发布时挑封面的参考。</p>' +
         asmBtn + doneBox +
@@ -7137,9 +7045,10 @@ async function npCaseAssemble(container) {
     try { await npCasePut('film:' + g.arId, blob); } catch (_) {}
     if (_npCase !== g) return;
     if (g.film && g.film.url) { try { URL.revokeObjectURL(g.film.url); } catch (_) {} }
+    const cardD = npcCardConf(g).dur;
     g.film = {
       url: URL.createObjectURL(blob), blob: blob, name: npcFilmName(g),
-      dur: Math.round(npCaseQueueDur() * 10) / 10, at: Date.now(),
+      dur: Math.round((npCaseQueueDur() + cardD) * 10) / 10, at: Date.now(),
       segs: queue.map(q => ({ mi: q.mi, si: q.si })),
     };
     g.saved = false;
@@ -7278,11 +7187,779 @@ function npcKick(octx, dest, t0, dur) {
   o.start(t0); o.stop(t0 + dur + 0.03);
 }
 /** 照预览同一套绘制实时录一遍：原声 0.18 / 过渡与原声挡讲解、晓晓 TTS、BGM 0.13，都进混音 */
+const NPC_CV_LAYS = [
+  { k: 'boom', n: '① 综艺爆炸' },
+  { k: 'diag', n: '② 斜切黄条' },
+  { k: 'huge', n: '③ 巨字压脸' },
+  { k: 'danmu', n: '④ 弹幕气泡' },
+  { k: 'seal', n: '⑤ 印章价签' },
+  { k: 'versus', n: '⑥ 左右对比' },
+];
+function npcCvLayNorm(v) {
+  const k = String(v || '');
+  return NPC_CV_LAYS.some(l => l.k === k) ? k : 'boom';
+}
+/* 客户包没有正文三块：句子直接从段序的讲解词里取 */
+function npcCvSentences(g) {
+  const out = [];
+  ((g && g.queue) || []).forEach(q => {
+    if (!q || !q.s || q.s.stage === '🌫') return;
+    String(q.s.vo || '').split(/[。！？!?；;\r\n]+/).map(x => x.trim()).filter(Boolean).forEach(text => out.push({ text: text }));
+  });
+  if (!out.length) {
+    const t = String((g && g.title) || '').replace(/[（(]还没定名[)）]/g, '').trim();
+    if (t) out.push({ text: t });
+  }
+  return out;
+}
+function npcCvAutoTitle(g) {
+  const list = npcCvSentences(g);
+  const first = (list[0] || { text: '' }).text;
+  let s = String(first || '').replace(/^(大家好|哈喽|嗨|hello|hi)[，,。！!、\s]*/i, '');
+  const clauses = s.split(/[，,。！？!?；;：:、\s]/).filter(Boolean);
+  let out = '';
+  for (const c of clauses) { if (out.length >= 6) break; out += c; }
+  out = out.replace(/[^\u4e00-\u9fa5A-Za-z0-9%＋+]/g, '').slice(0, 14);
+  if (!out) out = String((g && g.title) || '案例成片').replace(/[（(]还没定名[)）]/g, '').trim().slice(0, 14);
+  return out;
+}
+/* 副标题默认取正文第二句；只有一句时，取第一句里主标题没用掉的那半 */
+function npcCvAutoSub(g) {
+  const list = npcCvSentences(g);
+  let out = '';
+  const second = list[1];
+  if (second) out = String(second.text || '');
+  if (!out) {
+    const first = (list[0] || { text: '' }).text;
+    const s = String(first || '').replace(/^(大家好|哈喽|嗨|hello|hi)[，,。！!、\s]*/i, '');
+    const clauses = s.split(/[，,。！？!?；;：:\s]/).filter(Boolean);
+    let used = 0, acc = '';
+    for (const c of clauses) { if (acc.length >= 6) break; acc += c; used++; }
+    if (clauses.length > used) out = clauses.slice(used).join('');
+  }
+  return out.replace(/[^\u4e00-\u9fa5A-Za-z0-9%＋+]/g, '').slice(0, 18);
+}
+function npcCvFont(fs, weight) {
+  return (weight || 900) + ' ' + Math.max(8, Math.round(fs)) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+}
+function npcCvSplit2(t) {
+  const s = String(t || '').replace(/\s+/g, '').replace(/[，,。！？!?；;：:、]+$/, '');
+  if (!s) return ['', ''];
+  const m = s.match(/^(.{1,7}?)[，,。！？!?；;：:、](.+)$/);
+  if (m) return [m[1], m[2].slice(0, 10)];
+  const n = Math.ceil(s.length / 2);
+  return [s.slice(0, n), s.slice(n)];
+}
+/* 一句白／一条字：黑描边＋粗字；maxW 超了就缩字号，不硬截 */
+function npcCvText(ctx, s, x, y, size, color, opt) {
+  if (!s) return;
+  opt = opt || {};
+  const u = opt.u || size / 6;
+  const weight = opt.weight || 900;
+  const maxW = opt.maxW || 1e9;
+  let fs = size;
+  ctx.font = npcCvFont(fs, weight);
+  const tw = ctx.measureText(s).width;
+  if (tw > maxW) { fs = Math.max(9, fs * maxW / tw); ctx.font = npcCvFont(fs, weight); }
+  ctx.textAlign = opt.align || 'center';
+  ctx.textBaseline = opt.baseline || 'middle';
+  if (opt.shadow) {
+    ctx.shadowColor = opt.shadow[3] || 'rgba(0,0,0,.45)';
+    ctx.shadowBlur = opt.shadow[2] || 0;
+    ctx.shadowOffsetX = opt.shadow[0] || 0;
+    ctx.shadowOffsetY = opt.shadow[1] || 0;
+  }
+  if (opt.outline !== false) {
+    ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+    ctx.lineWidth = Math.max(1.4, u * 1.15);
+    ctx.strokeStyle = opt.outlineColor || '#101010';
+    ctx.strokeText(s, x, y);
+  }
+  ctx.fillStyle = color || '#fff';
+  ctx.fillText(s, x, y);
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+function npcCvRoundRect(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, h / 2, w / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+function npcCvVText(ctx, s, cx, cy, size, color, gap) {
+  const chars = Array.from(String(s || ''));
+  if (!chars.length) return;
+  const step = size + (gap || size * 0.14);
+  const top = cy - (chars.length - 1) * step / 2;
+  chars.forEach((ch, i) => npcCvText(ctx, ch, cx, top + i * step, size, color, { outline: false }));
+}
+function npcCvDanmuLines(title, sub) {
+  const out = [];
+  const push = (s) => {
+    const x = String(s || '').replace(/[，,。！？!?；;：:\s]/g, '').slice(0, 10);
+    if (x && out.indexOf(x) < 0) out.push(x);
+  };
+  String(sub || '').split(/[，,。！？!?；;：:]/).forEach(push);
+  ['现场实拍', '没摆拍', '一次讲清'].forEach(push);
+  return out.slice(0, 3);
+}
+/* 底图：普通版式铺满＋暗角；巨字版左暗右亮；对比版上旧下新各半 */
+function npcCvCover(ctx, W, H, img, dx, dy, dw, dh, filter, zoom) {
+  if (!img) return;
+  const iw = img.videoWidth || img.naturalWidth || img.width || 0;
+  const ih = img.videoHeight || img.naturalHeight || img.height || 0;
+  if (!iw || !ih) return;
+  const sc = Math.max(dw / iw, dh / ih) * (Number(zoom) || 1);
+  try { if (filter) ctx.filter = filter; } catch (_) {}
+  ctx.save(); ctx.beginPath(); ctx.rect(dx, dy, dw, dh); ctx.clip();
+  ctx.drawImage(img, dx + (dw - iw * sc) / 2, dy + (dh - ih * sc) / 2, iw * sc, ih * sc);
+  ctx.restore();
+  try { ctx.filter = 'none'; } catch (_) {}
+}
+function npcCvDrawBase(ctx, W, H, img, imgB, lay, zoom) {
+  const u = W / 100;
+  ctx.save();
+  ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H);
+  if (lay === 'versus') {
+    const hh = H / 2;
+    npcCvCover(ctx, W, H, img, 0, 0, W, hh, 'saturate(.55) contrast(.95)', zoom);
+    npcCvCover(ctx, W, H, imgB || img, 0, hh, W, hh, 'saturate(1.3) contrast(1.08)', zoom);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, hh - u * 0.45, W, u * 0.9);
+  } else {
+    npcCvCover(ctx, W, H, img, 0, 0, W, H, 'saturate(1.3) contrast(1.08)', zoom);
+    if (lay === 'huge') {
+      const gd = ctx.createLinearGradient(0, 0, W, 0);
+      gd.addColorStop(0, 'rgba(0,0,0,.82)'); gd.addColorStop(.52, 'rgba(0,0,0,.45)'); gd.addColorStop(1, 'rgba(0,0,0,.18)');
+      ctx.fillStyle = gd; ctx.fillRect(0, 0, W, H);
+    } else {
+      const rg = ctx.createRadialGradient(W / 2, H * 0.42, W * 0.18, W / 2, H * 0.42, Math.max(W, H) * 0.78);
+      rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,.58)');
+      ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    }
+  }
+  ctx.restore();
+}
+/** 六套版式：主标题＋副标题压在画面上（只画字/贴纸，底图由 npcCvDrawBase 先铺） */
+function npcCvTitleOn(ctx, W, H, lay, title, sub, opt) {
+  const t = String(title || '').trim();
+  if (!t) return;
+  opt = opt || {};
+  const sb = String(sub || '').trim();
+  const u = W / 100;
+  const L = npcCvSplit2(t);
+  const s1 = L[0], s2 = L[1] || '';
+  const stamp = String(opt.stamp || '划重点').slice(0, 4);
+  ctx.save();
+  if (lay === 'boom') {
+    /* ① 综艺爆炸：黄底斜标签 + 红色爆炸贴 + 白黄两层描边大字 + 白底小副标 */
+    const bt = '现场 · 实拍';
+    ctx.font = npcCvFont(3.3 * u, 900);
+    const bw = ctx.measureText(bt).width + 8.2 * u, bh = 3.3 * u * 1.3 + 2.8 * u;
+    ctx.save(); ctx.translate(0, 6.4 * u); ctx.transform(1, 0, Math.tan(-9 * Math.PI / 180), 1, 0, 0);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 1.1 * u, bw, bh);
+    ctx.fillStyle = '#ffd400'; ctx.fillRect(0, 0, bw, bh);
+    npcCvText(ctx, bt, 5 * u, bh / 2, 3.3 * u, '#141414', { outline: false, align: 'left', u: u });
+    ctx.restore();
+    const stR = 13.5 * u, stX = W - 2.4 * u - stR, stY = 5 * u + stR;
+    ctx.save(); ctx.translate(stX, stY); ctx.rotate(13 * Math.PI / 180);
+    ctx.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const ang = -Math.PI / 2 + i * Math.PI / 12;
+      const rr = (i % 2 === 0) ? stR : stR * 0.78;
+      const px = Math.cos(ang) * rr, py = Math.sin(ang) * rr;
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    }
+    ctx.closePath(); ctx.fillStyle = '#ff3b2f'; ctx.fill();
+    npcCvText(ctx, stamp.slice(0, 2), 0, -2.4 * u, 4.3 * u, '#fff', { outline: false, u: u });
+    npcCvText(ctx, stamp.slice(2), 0, 2.2 * u, 4.3 * u, '#fff', { outline: false, u: u });
+    ctx.restore();
+    const fs1 = 10.6 * u, fs2 = 12.8 * u, lh1 = fs1 * 1.12, lh2 = fs2 * 1.1;
+    const blockH = lh1 + (s2 ? 1.4 * u + lh2 : 0);
+    ctx.save(); ctx.translate(W / 2, H - 22 * u - blockH / 2); ctx.rotate(-3 * Math.PI / 180);
+    let yy = -blockH / 2 + lh1 / 2;
+    npcCvText(ctx, s1, 0, yy, fs1, '#fff', { u: u, maxW: W * 0.9 });
+    if (s2) { yy += lh1 / 2 + 1.4 * u + lh2 / 2; npcCvText(ctx, s2, 0, yy, fs2, '#ffd400', { u: u, maxW: W * 0.9 }); }
+    ctx.restore();
+    if (sb) {
+      const fs = 3.9 * u;
+      ctx.font = npcCvFont(fs, 900);
+      const tw = Math.min(W * 0.92, ctx.measureText(sb).width + 6.8 * u), th = fs * 1.35 + 3 * u;
+      ctx.save(); ctx.translate(W / 2, H - 5.4 * u - th / 2); ctx.transform(1, 0, Math.tan(-8 * Math.PI / 180), 1, 0, 0);
+      ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(-tw / 2, 1 * u, tw, th);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-tw / 2, 0, tw, th);
+      npcCvText(ctx, sb, 0, th / 2, fs, '#141414', { outline: false, u: u, maxW: W * 0.86 });
+      ctx.restore();
+    }
+  } else if (lay === 'diag') {
+    /* ② 斜切黄条：上面一排白字，黄带斜着横切压黑字，下面黑底小副标 */
+    ctx.save(); ctx.translate(5.4 * u, 11 * u); ctx.rotate(-2 * Math.PI / 180);
+    npcCvText(ctx, s1, 0, 0, 9.4 * u, '#fff', { align: 'left', baseline: 'top', u: u, maxW: W * 0.88 });
+    ctx.restore();
+    const bandH = 4.8 * u + 14.6 * u * 1.05, cy = H * 0.41 + bandH / 2, rw = W * 1.3;
+    ctx.save(); ctx.translate(W / 2, cy); ctx.rotate(-7 * Math.PI / 180);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-rw / 2, -bandH / 2 + 1.8 * u, rw, bandH);
+    ctx.fillStyle = '#ffd400'; ctx.fillRect(-rw / 2, -bandH / 2, rw, bandH);
+    ctx.fillStyle = '#111';
+    ctx.fillRect(-rw / 2, -bandH / 2, rw, 0.9 * u);
+    ctx.fillRect(-rw / 2, bandH / 2 - 0.9 * u, rw, 0.9 * u);
+    npcCvText(ctx, s2 || s1, 0, 0.2 * u, 14.6 * u, '#111', { outline: false, u: u, maxW: W * 0.96 });
+    ctx.restore();
+    if (sb) {
+      const fs = 4.2 * u;
+      ctx.font = npcCvFont(fs, 800);
+      const tw = Math.min(W * 0.88, ctx.measureText(sb).width + 7.2 * u), th = fs * 1.35 + 3.2 * u;
+      ctx.save(); ctx.translate(W / 2, H - 12 * u - th / 2); ctx.rotate(2 * Math.PI / 180);
+      ctx.fillStyle = 'rgba(255,212,0,.9)'; ctx.fillRect(-tw / 2, 1 * u, tw, th);
+      ctx.fillStyle = '#111'; ctx.fillRect(-tw / 2, 0, tw, th);
+      npcCvText(ctx, sb, 0, th / 2, fs, '#fff', { outline: false, u: u, maxW: W * 0.82 });
+      ctx.restore();
+    }
+  } else if (lay === 'huge') {
+    /* ③ 巨字压脸：左上角黄标签，两行超大字，第二行垫红块，左下黄短线＋副标 */
+    const tag = '现场 · 实拍';
+    ctx.font = npcCvFont(3.2 * u, 900);
+    const tw = ctx.measureText(tag).width + 6.8 * u, th = 3.2 * u * 1.3 + 2.6 * u;
+    ctx.fillStyle = '#ffd400'; ctx.fillRect(0, 0, tw, th);
+    npcCvText(ctx, tag, 3.4 * u, th / 2, 3.2 * u, '#111', { align: 'left', outline: false, u: u });
+    const fsz = 12.2 * u, lh = fsz * 1.18;
+    const blockH = lh + (s2 ? lh + 1.2 * u : 0);
+    ctx.save(); ctx.translate(5.6 * u, H * 0.5 - blockH / 2); ctx.rotate(-2 * Math.PI / 180);
+    npcCvText(ctx, s1, 0, lh / 2, fsz, '#fff', { align: 'left', u: u, maxW: W * 0.86 });
+    if (s2) {
+      const y2 = lh + 1.2 * u + lh / 2;
+      ctx.font = npcCvFont(fsz, 900);
+      const w2 = Math.min(W * 0.86, ctx.measureText(s2).width + 2.8 * u);
+      ctx.fillStyle = '#ff3b2f';
+      ctx.save(); ctx.transform(1, 0, Math.tan(-6 * Math.PI / 180), 1, 0, 0);
+      ctx.fillRect(0, y2 - fsz * 0.62, w2, fsz * 1.24);
+      ctx.restore();
+      npcCvText(ctx, s2, 1.4 * u, y2, fsz, '#fff', { align: 'left', u: u, maxW: W * 0.83 });
+    }
+    ctx.restore();
+    if (sb) {
+      ctx.fillStyle = '#ffd400'; ctx.fillRect(5.6 * u, H - 8 * u - 0.7 * u, 6.4 * u, 0.9 * u);
+      npcCvText(ctx, sb, 14 * u, H - 8 * u, 4.2 * u, '#fff', { align: 'left', u: u, maxW: W * 0.8 });
+    }
+  } else if (lay === 'danmu') {
+    /* ④ 弹幕气泡：三句短话像弹幕，底下一排黄字收口 */
+    const lines = npcCvDanmuLines(t, sb);
+    const chips = [
+      { x: 5 * u, y: 7 * u, rot: -4, bg: '#fff', fg: '#15181d', right: false },
+      { x: 4 * u, y: 17 * u, rot: 3, bg: '#ffd400', fg: '#15181d', right: true },
+      { x: 8 * u, y: 27 * u, rot: -2, bg: '#111', fg: '#fff', right: false },
+    ];
+    chips.forEach((c, i) => {
+      const fs = 3.7 * u;
+      ctx.font = npcCvFont(fs, 800);
+      const bw = ctx.measureText(lines[i] || '').width + 5.6 * u, bh = fs * 1.35 + 2.8 * u;
+      const cx = c.right ? (W - c.x - bw / 2) : (c.x + bw / 2);
+      ctx.save(); ctx.translate(cx, c.y + bh / 2); ctx.rotate(c.rot * Math.PI / 180);
+      try { ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 2.6 * u; ctx.shadowOffsetY = 1 * u; } catch (_) {}
+      ctx.fillStyle = c.bg; npcCvRoundRect(ctx, -bw / 2, -bh / 2, bw, bh, bh / 2); ctx.fill();
+      try { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; } catch (_) {}
+      npcCvText(ctx, lines[i] || '', 0, 0, fs, c.fg, { outline: false, u: u, maxW: bw - 4 * u });
+      ctx.restore();
+    });
+    const fsA = 9.2 * u, fsB = 12.4 * u;
+    const blockH = fsA * 1.15 + (s2 ? 0.8 * u + fsB * 1.05 : 0);
+    ctx.save(); ctx.translate(W / 2, H - 13 * u - blockH / 2); ctx.rotate(-2 * Math.PI / 180);
+    npcCvText(ctx, s1, 0, -blockH / 2 + fsA * 1.15 / 2, fsA, '#fff', { u: u, maxW: W * 0.9 });
+    if (s2) {
+      ctx.font = npcCvFont(fsB, 900);
+      const bw = Math.min(W * 0.9, ctx.measureText(s2).width + 4 * u), bh = fsB * 1.05;
+      const y2 = -blockH / 2 + fsA * 1.15 + 0.8 * u + bh / 2;
+      ctx.save(); ctx.translate(0, y2); ctx.transform(1, 0, Math.tan(-7 * Math.PI / 180), 1, 0, 0);
+      ctx.fillStyle = '#111'; ctx.fillRect(-bw / 2 + 1 * u, -bh / 2 + 1 * u, bw, bh);
+      ctx.fillStyle = '#ffd400'; ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+      npcCvText(ctx, s2, 0, 0, fsB, '#111', { outline: false, u: u, maxW: bw - 2 * u });
+      ctx.restore();
+    }
+    ctx.restore();
+    if (sb) npcCvText(ctx, sb, W / 2, H - 6.2 * u, 3.9 * u, '#fff', { outline: false, u: u, maxW: W * 0.9 });
+  } else if (lay === 'seal') {
+    /* ⑤ 印章 + 价签：左上红圈章、中部黄价签、右侧红竖条、底部白底副标 */
+    const cx = 4.4 * u + 12.5 * u, cy = 5.4 * u + 12.5 * u, r = 12.5 * u;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-13 * Math.PI / 180);
+    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ff3b2f'; ctx.lineWidth = 0.9 * u; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,59,47,.55)'; ctx.lineWidth = 0.7 * u;
+    ctx.beginPath(); ctx.arc(0, 0, Math.max(1, r - 1.3 * u), 0, Math.PI * 2); ctx.stroke();
+    npcCvText(ctx, '亲测', 0, -2.6 * u, 5.4 * u, '#ff3b2f', { outline: false, u: u });
+    npcCvText(ctx, '有效', 0, 3.1 * u, 3.1 * u, '#ff3b2f', { outline: false, u: u });
+    ctx.restore();
+    const fs1 = 5.2 * u, fs2 = 11.4 * u;
+    const pH = 2.6 * u + fs1 * 1.1 + 0.6 * u + fs2 * 1.1 + 2.8 * u, pW = W - 8 * u, pTop = H * 0.38;
+    ctx.save(); ctx.translate(pW / 2, pTop + pH / 2); ctx.rotate(-4 * Math.PI / 180);
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(-pW / 2, -pH / 2 + 1.6 * u, pW, pH);
+    ctx.fillStyle = '#ffd400'; ctx.fillRect(-pW / 2, -pH / 2, pW, pH);
+    ctx.fillStyle = '#111';
+    ctx.fillRect(-pW / 2, -pH / 2, pW, 0.8 * u);
+    ctx.fillRect(-pW / 2, pH / 2 - 0.8 * u, pW, 0.8 * u);
+    ctx.fillRect(pW / 2 - 0.8 * u, -pH / 2, 0.8 * u, pH);
+    npcCvText(ctx, s1, -pW / 2 + 6 * u, -pH / 2 + 2.6 * u + fs1 * 0.55, fs1, '#111', { align: 'left', outline: false, u: u, maxW: pW - 9 * u });
+    npcCvText(ctx, s2 || s1, -pW / 2 + 6 * u, pH / 2 - 2.8 * u - fs2 * 0.55, fs2, '#c0271d', { align: 'left', outline: false, u: u, maxW: pW - 9 * u });
+    ctx.restore();
+    ctx.fillStyle = '#ff3b2f'; ctx.fillRect(W - 9.6 * u, 0, 9.6 * u, H);
+    npcCvVText(ctx, '现场实拍', W - 4.8 * u, H / 2, 4.6 * u, '#fff', 0.6 * u);
+    if (sb) {
+      const fs = 3.9 * u;
+      ctx.font = npcCvFont(fs, 900);
+      const tw = Math.min(W * 0.84, ctx.measureText(sb).width + 6 * u), th = fs * 1.35 + 2.6 * u;
+      ctx.save(); ctx.translate((W - 9.6 * u) / 2, H - 6 * u - th / 2);
+      ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(-tw / 2, 0.9 * u, tw, th);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-tw / 2, 0, tw, th);
+      npcCvText(ctx, sb, 0, th / 2, fs, '#111', { outline: false, u: u, maxW: W * 0.78 });
+      ctx.restore();
+    }
+  } else if (lay === 'versus') {
+    /* ⑥ 左右对比（上下两半）：上「以前」✕、下「这次」✓，底部黑渐变压主副标 */
+    const hh = H / 2;
+    const cap = (txt, y, bg) => {
+      const fs = 3.3 * u;
+      ctx.font = npcCvFont(fs, 900);
+      const w = ctx.measureText(txt).width + 5.2 * u, h = fs * 1.35 + 2.4 * u;
+      ctx.fillStyle = bg; ctx.fillRect(0, y, w, h);
+      npcCvText(ctx, txt, 2.6 * u, y + h / 2, fs, '#fff', { align: 'left', outline: false, u: u });
+    };
+    cap('以前', 0, 'rgba(0,0,0,.62)');
+    cap('这次', hh, '#20b15a');
+    const mark = (txt, cy, bg, rot) => {
+      const mr = 7 * u;
+      ctx.save(); ctx.translate(W / 2, cy); ctx.rotate(rot * Math.PI / 180);
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, mr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.8 * u; ctx.stroke();
+      npcCvText(ctx, txt, 0, 0.4 * u, 9.4 * u, '#fff', { outline: false, u: u });
+      ctx.restore();
+    };
+    mark('✕', hh * 0.34, 'rgba(30,30,30,.82)', -8);
+    mark('✓', hh + hh * 0.34, '#20b15a', 6);
+    const fsA = 6.4 * u, fsB = 8.4 * u;
+    const pillH = sb ? 3.1 * u * 1.35 + 2.4 * u + 1.4 * u : 0;
+    const tH = fsA * 1.1 + (s2 ? fsB * 1.08 : 0) + pillH + 6 * u + 4.2 * u;
+    const gd = ctx.createLinearGradient(0, H - tH * 1.5, 0, H);
+    gd.addColorStop(0, 'rgba(0,0,0,0)');
+    gd.addColorStop(0.55, 'rgba(0,0,0,.86)');
+    gd.addColorStop(1, 'rgba(0,0,0,.94)');
+    ctx.fillStyle = gd; ctx.fillRect(0, H - tH * 1.5, W, tH * 1.5);
+    let yy = H - 4.2 * u - (pillH ? pillH : 0);
+    if (sb) {
+      const fs = 3.1 * u;
+      ctx.font = npcCvFont(fs, 900);
+      const pw = Math.min(W * 0.86, ctx.measureText(sb).width + 5.6 * u), ph = fs * 1.35 + 2.4 * u;
+      const py = yy - ph;
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; npcCvRoundRect(ctx, W / 2 - pw / 2, py, pw, ph, ph / 2); ctx.fill();
+      npcCvText(ctx, sb, W / 2, py + ph / 2, fs, '#111', { outline: false, u: u, maxW: W * 0.8 });
+      yy = py - 1.4 * u;
+    }
+    if (s2) {
+      npcCvText(ctx, s2, W / 2, yy - fsB * 0.54, fsB, '#ffd400', { u: u, maxW: W * 0.92 });
+      yy -= fsB * 1.08;
+    }
+    npcCvText(ctx, s1, W / 2, yy - fsA * 0.55, fsA, '#fff', { u: u, maxW: W * 0.92 });
+  }
+  ctx.restore();
+}
+function npcCvLoadVid(url) {
+  return new Promise((res, rej) => {
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    const tm = setTimeout(() => { try { v.removeAttribute('src'); v.load(); } catch (_) {} rej(new Error('素材读太慢')); }, 12000);
+    v.addEventListener('loadeddata', () => { clearTimeout(tm); res(v); }, { once: true });
+    v.addEventListener('error', () => { clearTimeout(tm); rej(new Error('这条素材读不开')); }, { once: true });
+  });
+}
+function npcCvSeek(v, t) {
+  return new Promise((res) => {
+    let done = false;
+    const tm = setTimeout(() => { if (done) return; done = true; res(); }, 4000);
+    v.addEventListener('seeked', () => { if (done) return; done = true; clearTimeout(tm); res(); }, { once: true });
+    try { v.currentTime = Math.max(0, Math.min(t, Math.max(0, (v.duration || 0) - 0.05))); } catch (_) { if (!done) { done = true; clearTimeout(tm); res(); } }
+  });
+}
+/** 原帧 → 3:4 大图＋小图；顺带算平均亮度，太黑的那帧先跳过 */
+function npcCvDrawFrame(v) {
+  const W = 1080, H = 1440;
+  const vw = v.videoWidth || 0, vh = v.videoHeight || 0;
+  if (!vw || !vh) throw new Error('这一帧没画面');
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  const sc = Math.max(W / vw, H / vh);
+  c.drawImage(v, (W - vw * sc) / 2, (H - vh * sc) / 2, vw * sc, vh * sc);
+  let luma = 255;
+  try {
+    const sm = document.createElement('canvas'); sm.width = 32; sm.height = 42;
+    const sc2 = sm.getContext('2d');
+    sc2.drawImage(cv, 0, 0, 32, 42);
+    const d = sc2.getImageData(0, 0, 32, 42).data;
+    let n = 0, sum = 0;
+    for (let i = 0; i < d.length; i += 4) { sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114; n++; }
+    luma = n ? sum / n : 255;
+  } catch (_) {}
+  const th = document.createElement('canvas'); th.width = 270; th.height = 360;
+  th.getContext('2d').drawImage(cv, 0, 0, 270, 360);
+  return { full: cv.toDataURL('image/jpeg', 0.92), thumb: th.toDataURL('image/jpeg', 0.8), luma: luma };
+}
+/* 取帧用的段池：客户包按段序取，过渡段跳过；段序空时退回全部素材 */
+function npcCvClips(g) {
+  if (!g) return [];
+  if (!g.queue) g.queue = npCaseQueueBuild();
+  const out = [];
+  (g.queue || []).forEach(q => {
+    if (!q || !q.m || !q.m.url || !(Number(q.m.dur) > 0) || q.s.stage === '🌫') return;
+    const a = q.s.a / 100 * q.m.dur, b = q.s.b / 100 * q.m.dur;
+    if (b - a > 0.2) out.push({ m: q.m, a: a, b: b, cat: String(q.s.stage || '') });
+  });
+  if (!out.length) (g.mats || []).forEach(m => {
+    if (m && !m.missing && m.url && Number(m.dur) > 0) out.push({ m: m, a: 0, b: Number(m.dur), cat: String(m.cat || '') });
+  });
+  return out;
+}
+async function npcCvMake(container) {
+  const g = _npCase;
+  if (!g || g.cv2Busy) return;
+  if (!g.cv2Title) g.cv2Title = npcCvAutoTitle(g);
+  g.cv2Busy = true; g.cv2Err = '';
+  const own = (g.cv2Frames || []).filter(x => x && x.own);
+  g.cv2Frames = own.slice(); g.cv2Sel = own.length ? 0 : -1;
+  npCaseRender(container);
+  const clips = npcCvClips(g);
+  const plan = [];
+  const fracs = [0.5, 0.32, 0.68, 0.44, 0.6, 0.38, 0.56, 0.26];   // 素材少也要凑够 6 帧可挑
+  for (let ri = 0; ri < 8 && plan.length < 6 && clips.length; ri++) {
+    for (let ci = 0; ci < clips.length && plan.length < 6; ci++) plan.push({ c: clips[ci], f: fracs[(ri * clips.length + ci) % fracs.length] });
+  }
+  const vids = new Map();
+  try {
+    for (const p of plan) {
+      if (_npCase !== g || !g.cv2Open) break;
+      const key = String(p.c.m.id);
+      let v = vids.get(key);
+      if (!v) { v = await npcCvLoadVid(p.c.m.url); vids.set(key, v); }
+      const t = Math.max(0.05, Math.min(p.c.a + (p.c.b - p.c.a) * p.f, (v.duration || p.c.m.dur || 0) - 0.06));
+      await npcCvSeek(v, t);
+      if (_npCase !== g) break;
+      const fr = npcCvDrawFrame(v);
+      fr.t = +t.toFixed(1); fr.cat = String(p.c.cat || '');
+      if (fr.luma < 24 && g.cv2Frames.length >= 4) continue;
+      g.cv2Frames.push(fr);
+      if (g.cv2Sel < 0) g.cv2Sel = 0;
+      npCaseRender(container);
+    }
+  } catch (e) {
+    g.cv2Err = '取帧没成：' + String((e && e.message) || e) + '——可以「⬆ 传自己的图」';
+  }
+  vids.forEach(v => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (_) {} });
+  g.cv2Busy = false;
+  if (_npCase === g) npCaseRender(container);
+}
+function npcCvPick(container, i) {
+  const g = _npCase;
+  if (!g || isNaN(i) || !(g.cv2Frames || [])[i]) return;
+  g.cv2Sel = i;
+  npCaseRender(container);
+}
+async function npcCvUpload(input) {
+  const g = _npCase;
+  const f = input && input.files && input.files[0];
+  if (!g || !f) return;
+  try {
+    const url = URL.createObjectURL(f);
+    const img = await new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im); im.onerror = () => rej(new Error('这张图读不开'));
+      im.src = url;
+    });
+    const W = 1080, H = 1440;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d');
+    const iw = img.naturalWidth || W, ih = img.naturalHeight || H;
+    const sc = Math.max(W / iw, H / ih);
+    c.drawImage(img, (W - iw * sc) / 2, (H - ih * sc) / 2, iw * sc, ih * sc);
+    const th = document.createElement('canvas'); th.width = 270; th.height = 360;
+    th.getContext('2d').drawImage(cv, 0, 0, 270, 360);
+    try { URL.revokeObjectURL(url); } catch (_) {}
+    g.cv2Frames = [{ full: cv.toDataURL('image/jpeg', 0.92), thumb: th.toDataURL('image/jpeg', 0.8), t: 0, cat: '自己传的图', own: true }]
+      .concat((g.cv2Frames || []).filter(x => x && !x.own));
+    g.cv2Sel = 0;
+    npCaseRender(npActiveC());
+    if (typeof toast === 'function') toast('自己的图换上了——写标题、挑版式，再点「✓ 定这张」');
+  } catch (e) {
+    if (typeof toast === 'function') toast('这张图读不开：' + String((e && e.message) || e), 'error');
+  }
+}
+function npcCvLoadImg(src) {
+  return new Promise((res) => {
+    if (!src) return res(null);
+    const im = new Image();
+    im.onload = () => res(im); im.onerror = () => res(null);
+    im.src = src;
+  });
+}
+/* 左右对比只拿得到一帧时，用同一帧加灰当「以前」 */
+function npcCvFrameB(g) {
+  const list = (g && g.cv2Frames) || [];
+  const cur = list[g.cv2Sel];
+  const i = list.findIndex((f, k) => k !== g.cv2Sel && f && f.full && (!cur || f.full !== cur.full));
+  return i >= 0 ? list[i] : null;
+}
+/* 弹窗里正在编的这套（预览、定封面用）；片头卡读定下来的那套 */
+function npcCvDraft(g) {
+  return {
+    lay: npcCvLayNorm(g && g.cv2Lay),
+    title: String((g && g.cv2Title) || '').slice(0, 14),
+    sub: String((g && g.cv2Sub) || '').slice(0, 18),
+    stamp: '划重点',
+  };
+}
+function npcCvConf(g) {
+  const s = (g && g.cv2Saved && g.cv2Saved.thumb) ? g.cv2Saved : null;
+  const d = npcCvDraft(g);
+  const out = s ? {
+    lay: npcCvLayNorm(s.lay),
+    title: String(s.title || '').slice(0, 14),
+    sub: String(s.sub || '').slice(0, 18),
+  } : { lay: d.lay, title: d.title, sub: d.sub };
+  if (!out.title && g) out.title = npcCvAutoTitle(g);
+  if (!out.sub && g) out.sub = npcCvAutoSub(g);
+  out.stamp = d.stamp;
+  out.b = !!(s && s.b);
+  return out;
+}
+function npcCvPaintPreview() {
+  const g = _npCase;
+  const cv = document.getElementById('npcCvPrev');
+  if (!g || !cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const gen = (g._cvPrevGen = (g._cvPrevGen || 0) + 1);
+  ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H);
+  const fr = (g.cv2Frames || [])[g.cv2Sel] || null;
+  if (!fr) {
+    ctx.fillStyle = '#8b93a1'; ctx.font = '600 14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(g.cv2Busy ? '正在从素材里取帧…' : '左边先挑一帧', W / 2, H / 2);
+    ctx.textAlign = 'left';
+    return;
+  }
+  const d = npcCvDraft(g);
+  const frB = d.lay === 'versus' ? npcCvFrameB(g) : null;
+  Promise.all([npcCvLoadImg(fr.full), npcCvLoadImg(frB && frB.full)]).then(([im, imB]) => {
+    if (_npCase !== g || !cv.isConnected || gen !== g._cvPrevGen) return;
+    ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H);
+    try {
+      npcCvDrawBase(ctx, W, H, im, imB, d.lay, 1);
+      npcCvTitleOn(ctx, W, H, d.lay, d.title, d.sub, d);
+    } catch (_) {}
+  });
+}
+async function npcCvCompose() {
+  const g = _npCase;
+  const fr = g && (g.cv2Frames || [])[g.cv2Sel];
+  if (!fr) return null;
+  const d = npcCvDraft(g);
+  const frB = d.lay === 'versus' ? npcCvFrameB(g) : null;
+  const both = await Promise.all([npcCvLoadImg(fr.full), npcCvLoadImg(frB && frB.full)]);
+  const im = both[0], imB = both[1];
+  if (!im) throw new Error('这一帧读不开');
+  const W = 1080, H = 1440;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  npcCvDrawBase(ctx, W, H, im, imB, d.lay, 1);
+  npcCvTitleOn(ctx, W, H, d.lay, d.title, d.sub, d);
+  const blob = await new Promise(res => { try { cv.toBlob(b => res(b), 'image/jpeg', 0.92); } catch (_) { res(null); } });
+  return blob && blob.size ? { blob: blob, cv: cv } : null;
+}
+async function npcCvFix(container) {
+  const g = _npCase;
+  if (!g || g.cv2Busy) return;
+  if (!g.cv2Title) g.cv2Title = npcCvAutoTitle(g);
+  if (!g.cv2Sub) g.cv2Sub = npcCvAutoSub(g);
+  g.cv2Busy = true; npCaseRender(container);
+  try {
+    const out = await npcCvCompose();
+    if (!out) throw new Error('合不出来——换一帧再试，或传一张自己的图');
+    try { await npCasePut('ccover:' + g.arId, out.blob); } catch (_) {}
+    /* 片头卡要用同一张图（不带压上去的标题），原帧单独存一份；左右对比再存第二张 */
+    const frRaw = (g.cv2Frames || [])[g.cv2Sel] || null;
+    const d0 = npcCvDraft(g);
+    const frB = d0.lay === 'versus' ? npcCvFrameB(g) : null;
+    if (frRaw && frRaw.full) {
+      try { await npCasePut('ccoverraw:' + g.arId, await (await fetch(frRaw.full)).blob()); } catch (_) {}
+    }
+    if (frB && frB.full) {
+      try { await npCasePut('ccoverraw2:' + g.arId, await (await fetch(frB.full)).blob()); } catch (_) {}
+    }
+    g._cardImg = null; g._cardImgB = null;
+    const th = document.createElement('canvas'); th.width = 270; th.height = 360;
+    th.getContext('2d').drawImage(out.cv, 0, 0, 270, 360);
+    g.cv2Saved = {
+      title: d0.title, sub: d0.sub, lay: d0.lay, at: Date.now(), b: !!frB,
+      thumb: th.toDataURL('image/jpeg', 0.8),
+      t: Number(((g.cv2Frames || [])[g.cv2Sel] || {}).t) || 0,
+    };
+    g.cv2Busy = false;
+    await npCaseFlush();
+    if (_npCase !== g) return;
+    npCaseRender(container);
+    if (typeof toast === 'function') toast('封面定好了——存在这一篇里，重进还在；要图点「⬇ 下载封面」');
+  } catch (e) {
+    g.cv2Busy = false;
+    if (_npCase === g) npCaseRender(container);
+    if (typeof toast === 'function') toast(String((e && e.message) || e), 'error');
+  }
+}
+async function npcCvDownload() {
+  const g = _npCase;
+  if (!g) return;
+  if (!g.cv2Saved) { if (typeof toast === 'function') toast('还没定封面——先挑一帧定下来'); return; }
+  let blob = null;
+  try { blob = await npCaseGet('ccover:' + g.arId); } catch (_) {}
+  if (!blob || !blob.size) {
+    const out = await npcCvCompose();
+    blob = out && out.blob;
+  }
+  if (!blob) { if (typeof toast === 'function') toast('封面文件找不到了——重新定一次', 'error'); return; }
+  npcDownload(blob, '封面_' + String(g.title || '案例成片').replace(/[\\/:*?"<>|]/g, '').replace('（还没定名）', '').trim().slice(0, 20) + '.jpg');
+}
+function npcCvThumbHtml() {
+  const g = _npCase;
+  const s = g && g.cv2Saved;
+  return (s && s.thumb) ? '<img src="' + npArAttr(s.thumb) + '" alt="封面" style="width:27px;height:36px;object-fit:cover;border-radius:5px;border:1px solid var(--c-line);flex:none;">' : '';
+}
+/* ── 片头封面卡（2026-11-12）：整条片最前面压一段封面＋标题，发布后第一帧就是它 ── */
+const NPC_CARD_DURS = [1.5, 2, 2.5];
+function npcCardConf(g) {
+  const on = !(g && g.cardOn === false);
+  const d = Number(g && g.cardDur);
+  const dur = NPC_CARD_DURS.indexOf(d) >= 0 ? d : 2;
+  const c = npcCvConf(g);
+  return { on: on, dur: on ? dur : 0, lay: c.lay, title: c.title, sub: c.sub, stamp: c.stamp, b: c.b };
+}
+function npcImgOfBlob(blob) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob);
+    const im = new Image();
+    im.onload = () => { try { URL.revokeObjectURL(url); } catch (_) {} res(im); };
+    im.onerror = () => { try { URL.revokeObjectURL(url); } catch (_) {} rej(new Error('封面图读不开')); };
+    im.src = url;
+  });
+}
+/* 卡上那张图：先在「做封面」定过的那帧（原帧，不带已压的标题），没有就取段序第一段中间一帧 */
+async function npCaseCardImg(g) {
+  if (!g) return null;
+  if (g._cardImg) return g._cardImg;
+  let img = null;
+  try {
+    const b = await npCaseGet('ccoverraw:' + g.arId);
+    if (b && b.size) img = await npcImgOfBlob(b);
+  } catch (_) {}
+  if (!img) {
+    const clips = npcCvClips(g);
+    const c = clips[0] || null;
+    if (c) {
+      let v = null;
+      try {
+        v = await npcCvLoadVid(c.m.url);
+        await npcCvSeek(v, Math.max(0, Math.min(c.b - 0.06, c.a + (c.b - c.a) * 0.5)));
+        const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1440;
+        const cx = cv.getContext('2d');
+        const vw = v.videoWidth || 0, vh = v.videoHeight || 0;
+        if (vw && vh) {
+          const sc = Math.max(1080 / vw, 1440 / vh);
+          cx.drawImage(v, (1080 - vw * sc) / 2, (1440 - vh * sc) / 2, vw * sc, vh * sc);
+          img = cv;
+        }
+      } catch (_) {} finally { try { if (v) { v.pause(); v.removeAttribute('src'); v.load(); } } catch (_) {} }
+    }
+  }
+  if (img) g._cardImg = img;
+  return img || null;
+}
+/* 左右对比的第二张（封面定稿时另存的原帧）；没存过就返回 null，用同一张图加灰兜底 */
+async function npCaseCardImgB(g) {
+  if (!g) return null;
+  if (g._cardImgB) return g._cardImgB;
+  let img = null;
+  try {
+    const b = await npCaseGet('ccoverraw2:' + g.arId);
+    if (b && b.size) img = await npcImgOfBlob(b);
+  } catch (_) {}
+  if (img) g._cardImgB = img;
+  return img || null;
+}
+function npcCardDraw(ctx, W, H, img, card, zoom, imgB) {
+  npcCvDrawBase(ctx, W, H, img, imgB, card && card.lay, zoom);
+  if (card) npcCvTitleOn(ctx, W, H, card.lay, card.title, card.sub, card);
+}
+function npcCvHtml() {
+  const g = _npCase;
+  if (!g || !g.cv2Open) return '';
+  const s = g.cv2Saved;
+  const frames = g.cv2Frames || [];
+  const sel = g.cv2Sel;
+  const grid = frames.map((f, i) =>
+    '<button type="button" data-npc="cvpick" data-i="' + i + '" title="' + npArAttr(f.own ? '自己传的图' : (f.t ? '素材 ' + f.t.toFixed(1) + ' 秒这一帧' : '')) + '" style="position:relative;padding:0;border:2px solid ' + (i === sel ? 'var(--c-brand)' : 'transparent') + ';border-radius:9px;overflow:hidden;background:#111;cursor:pointer;width:118px;height:157px;flex:none;">' +
+      '<img src="' + npArAttr(f.thumb) + '" style="width:100%;height:100%;object-fit:cover;display:block;">' +
+      '<span style="position:absolute;left:3px;bottom:3px;background:rgba(0,0,0,.62);color:#fff;font-size:9px;border-radius:4px;padding:0 4px;">' + esc(f.own ? '自己的图' : (f.t ? f.t.toFixed(1) + 's' : '')) + '</span>' +
+    '</button>').join('');
+  const layOn = npcCvLayNorm(g.cv2Lay);
+  const lay = NPC_CV_LAYS.map(l => '<span class="chip' + (layOn === l.k ? ' on' : '') + '" data-npc="cvlay" data-v="' + l.k + '">' + esc(l.n) + '</span>').join('');
+  return '<div id="npcCvMask" style="position:fixed;inset:0;z-index:9990;background:rgba(15,20,30,.46);display:flex;align-items:center;justify-content:center;padding:16px;">' +
+    '<div style="width:940px;max-width:96vw;max-height:92vh;overflow:auto;background:var(--c-surface,#fff);border-radius:14px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.28);font-family:var(--font-ui);">' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">' +
+        '<div style="font-weight:700;font-size:15px;color:var(--c-ink);">🖼 做封面</div>' +
+        '<span style="font-size:11px;color:var(--c-ink-3);">从这条片子的素材里挑一帧，把标题压上去 · 3:4 · 1080×1440</span>' +
+        '<span style="flex:1;"></span>' +
+        '<button type="button" class="npc-qmini" data-npc="cvclose" title="关掉，回出片台">✕</button>' +
+      '</div>' +
+      '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;">' +
+        '<div style="flex:1.5;min-width:300px;">' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+            '<b style="font-size:12px;color:var(--c-ink-2);">从素材里挑一帧</b>' +
+            '<span style="font-size:10.5px;color:var(--c-ink-3);">' + (g.cv2Busy ? '正在取帧…' : ('共 ' + frames.length + ' 张')) + '</span>' +
+            '<span style="flex:1;"></span>' +
+            '<button type="button" class="btn btn-sm" data-npc="cvroll" ' + (g.cv2Busy ? 'disabled' : '') + '>🎲 换一批</button>' +
+            '<label class="btn btn-soft btn-sm" style="cursor:pointer;">⬆ 传自己的图<input type="file" accept="image/*" id="npcCvFile" style="display:none;"></label>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' + (grid || '<div style="font-size:12px;color:var(--c-ink-3);padding:22px 0;">' + (g.cv2Busy ? '正在取帧…' : '这条还没挑到可用的画面——可以传一张自己的图') + '</div>') + '</div>' +
+          (g.cv2Err ? '<div style="margin-top:8px;font-size:11px;color:var(--c-danger);">' + esc(g.cv2Err) + '</div>' : '') +
+          '<div style="margin-top:10px;font-size:10.5px;color:var(--c-ink-3);line-height:1.7;">取的是素材原帧——不带字幕、不带进度条。换一批 / 换样式 / 改标题副标都不花钱，封面是这台电脑上现合的。</div>' +
+        '</div>' +
+        '<div style="flex:1;min-width:250px;">' +
+          '<div style="display:flex;justify-content:center;">' +
+            '<canvas id="npcCvPrev" width="270" height="360" style="width:270px;height:360px;border-radius:10px;background:#111;display:block;"></canvas>' +
+          '</div>' +
+          '<div style="margin-top:10px;"><div style="font-size:11px;font-weight:700;color:var(--c-ink-3);margin-bottom:4px;">主标题（最多 14 字）</div>' +
+            '<input id="npcCvTitle" type="text" maxlength="14" value="' + npArAttr(g.cv2Title || '') + '" style="width:100%;box-sizing:border-box;border:1px solid var(--c-line);border-radius:9px;padding:8px 10px;font-size:13px;font-weight:700;outline:none;font-family:var(--font-ui);color:var(--c-ink);">' +
+            '<div style="font-size:10px;color:var(--c-ink-3);margin-top:3px;">默认取正文第一句，改哪写哪。</div></div>' +
+          '<div style="margin-top:8px;"><div style="font-size:11px;font-weight:700;color:var(--c-ink-3);margin-bottom:4px;">副标题（最多 18 字，可空着）</div>' +
+            '<input id="npcCvSub" type="text" maxlength="18" value="' + npArAttr(g.cv2Sub || '') + '" style="width:100%;box-sizing:border-box;border:1px solid var(--c-line);border-radius:9px;padding:8px 10px;font-size:13px;font-weight:700;outline:none;font-family:var(--font-ui);color:var(--c-ink);">' +
+            '<div style="font-size:10px;color:var(--c-ink-3);margin-top:3px;">默认取正文下一句。</div></div>' +
+          '<div class="npc-optrow" style="margin-top:10px;"><div style="font-size:11px;font-weight:700;color:var(--c-ink-3);margin-bottom:5px;">样式</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + lay + '</div></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">' +
+            '<button type="button" class="btn btn-primary btn-sm" data-npc="cvfix" ' + ((!frames.length || g.cv2Busy) ? 'disabled' : '') + '>✓ 定这张当封面</button>' +
+            (s ? '<button type="button" class="btn btn-sm" data-npc="cvdl">⬇ 下载封面</button>' : '') +
+          '</div>' +
+          (s && s.thumb ? '<div style="display:flex;align-items:center;gap:7px;margin-top:10px;padding-top:9px;border-top:1px solid var(--c-line);"><img src="' + npArAttr(s.thumb) + '" style="width:36px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--c-line);"><div style="font-size:10.5px;color:var(--c-ink-2);line-height:1.6;">这篇现在用的封面<br><b>' + esc(s.title || '') + '</b> · ' + esc((NPC_CV_LAYS.find(l => l.k === npcCvLayNorm(s.lay)) || {}).n || '') + (s.sub ? '<br>' + esc(s.sub) : '') + '</div></div>' : '') +
+          '<div style="font-size:10px;color:var(--c-ink-3);margin-top:7px;line-height:1.6;">片头第一张自动用这套封面，字和样式跟这里一样（按 9:16 重排）。</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
 async function npcRecordFilm(g, queue, voBufs, bgmBuf, pctCb) {
   const cv = document.createElement('canvas');
   cv.width = 1080; cv.height = 1920;
   const ctx = cv.getContext('2d');
   const D = npCaseQueueDur();
+  const card = npcCardConf(g);
+  const cardDur = card.on ? card.dur : 0;
+  const Drec = D + cardDur;
   const ac = npcAudioCtx();
   if (ac.state === 'suspended') { try { await ac.resume(); } catch (_) {} }
   const v = npcPVidMake();
@@ -7314,11 +7991,29 @@ async function npcRecordFilm(g, queue, voBufs, bgmBuf, pctCb) {
   const q0 = queue[0];
   if (!(await npcLoadSeg(q0))) throw new Error('第一条素材载不进画面——换 mp4 再试');
   await npcSeekVid(v, q0.s.a / 100 * q0.m.dur);
-  try { npcDrawFrameTo(ctx, cv.width, cv.height, g, q0, 0, 0, D); } catch (_) {}
+  let cardImg = null, cardImgB = null;
+  if (cardDur > 0.1) {
+    try { cardImg = await npCaseCardImg(g); } catch (_) {}
+    if (card.b) { try { cardImgB = await npCaseCardImgB(g); } catch (_) {} }
+  }
+  if (cardDur > 0.1) npcCardDraw(ctx, cv.width, cv.height, cardImg, card, 1, cardImgB);
+  else try { npcDrawFrameTo(ctx, cv.width, cv.height, g, q0, 0, 0, D); } catch (_) {}
   rec.start(250);
   if (bgmSrc) { try { bgmSrc.start(); } catch (_) {} }
   let base = 0;
   try {
+    /* 片头卡：静帧＋极轻的推近，卡上不出字幕、不出进度条 */
+    if (cardDur > 0.1) {
+      const wallT0 = performance.now();
+      const cardEnd = wallT0 + cardDur * 1000;
+      while (performance.now() < cardEnd) {
+        if (_npCase !== g) throw new Error('切页了——出片停下');
+        const el0 = Math.max(0, Math.min(cardDur, (performance.now() - wallT0) / 1000));
+        npcCardDraw(ctx, cv.width, cv.height, cardImg, card, 1 + 0.03 * (el0 / cardDur), cardImgB);
+        if (pctCb) pctCb(el0, Drec);
+        await npcNextFrame();
+      }
+    }
     for (let i = 0; i < queue.length; i++) {
       if (_npCase !== g) throw new Error('切页了——出片停下');
       const q = queue[i];
@@ -7340,7 +8035,7 @@ async function npcRecordFilm(g, queue, voBufs, bgmBuf, pctCb) {
         if (cur >= t2 - 0.035 || v.ended) break;
         const t = base + (cur - t1);
         npcDrawFrameTo(ctx, cv.width, cv.height, g, q, i, t, D);
-        if (pctCb) pctCb(t, D);
+        if (pctCb) pctCb(cardDur + t, Drec);
         await npcNextFrame();
       }
       try { v.pause(); } catch (_) {}
@@ -7561,6 +8256,40 @@ function npCaseClick(ev, container) {
     case 'cover': if (!isNaN(i)) { g.cover = i; npCaseTouch(); npCaseRender(container); } break;
     case 'subon': g.subOn = !g.subOn; npCaseTouch(); npCaseRender(container); break;
     case 'voon': g.voOn = !g.voOn; npCaseTouch(); npCaseRender(container); break;
+    case 'cvopen': {
+      g.cv2Open = true;
+      if (!g.cv2Title) g.cv2Title = npcCvAutoTitle(g);
+      if (!g.cv2Sub) g.cv2Sub = npcCvAutoSub(g);
+      npCaseRender(container);
+      if (!(g.cv2Frames || []).length && !g.cv2Busy) npcCvMake(container);
+      break;
+    }
+    case 'cvclose': g.cv2Open = false; npCaseRender(container); break;
+    case 'cvroll': npcCvMake(container); break;
+    case 'cvpick': npcCvPick(container, i); break;
+    case 'cvlay': {
+      const lv = String(el.getAttribute('data-v') || '');
+      if (!NPC_CV_LAYS.some(l => l.k === lv)) break;
+      g.cv2Lay = lv;
+      npCaseRender(container);
+      break;
+    }
+    case 'cvfix': npcCvFix(container); break;
+    case 'cvdl': npcCvDownload().catch(() => {}); break;
+    case 'cardon': {
+      const v1 = String(el.getAttribute('data-v') || '');
+      if (v1 !== 'on' && v1 !== 'off') break;
+      g.cardOn = v1 === 'on';
+      npCaseTouch(); npCaseRender(container);
+      break;
+    }
+    case 'carddur': {
+      const d1 = Number(el.getAttribute('data-v'));
+      if (NPC_CARD_DURS.indexOf(d1) < 0) break;
+      g.cardDur = d1;
+      npCaseTouch(); npCaseRender(container);
+      break;
+    }
     case 'fitcontain': npcFitContain(container); break;
     case 'fitreset': npcFitReset(container); break;
     case 'prevplay': npCasePrevPlay(); break;
@@ -11405,6 +12134,17 @@ function ensureNpDelegation() {
     if (t && t.classList && t.classList.contains('np-dv-prompt')) { npDvPromptInput(parseInt(t.getAttribute('data-i'), 10) || 0, t.value); return; }
     // 🎬 视频生成台环节轴那一行的名字格同理（_npCase 自己一份）
     if (t && t.classList && t.classList.contains('npc-se-name')) { npCaseSeName(t); return; }
+    // 🖼 做封面弹窗：改主/副标题当场重画预览（这一份挂在 _npCase 上，不走档案半篇）
+    if (t && t.id === 'npcCvTitle') {
+      const g = _npCase;
+      if (g) { g.cv2Title = String(t.value || '').slice(0, 14); npcCvPaintPreview(); }
+      return;
+    }
+    if (t && t.id === 'npcCvSub') {
+      const g = _npCase;
+      if (g) { g.cv2Sub = String(t.value || '').slice(0, 18); npcCvPaintPreview(); }
+      return;
+    }
     const w = npS();
     if (!t || !w) return;
     if (t.id === 'npResult' && w.draft) { w.draft.content = t.value; npArchiveTouch(w); }
@@ -11572,6 +12312,7 @@ function ensureNpDelegation() {
     if (t && t.classList && t.classList.contains('np-img-motif')) npImgMotifChange(npActiveC(), t.getAttribute('data-id'), String(t.value || ''));
     // 🎬 视频生成台：进料选文件 / 段卡挑别条知识 / 环节轴那一行挂知识
     if (t && t.id === 'npcFile') npCaseAddFiles(t.files);
+    if (t && t.id === 'npcCvFile') { const fs = Array.prototype.slice.call(t.files || []); t.value = ''; if (fs[0]) npcCvUpload({ files: fs }); return; }
     if (t && t.classList && t.classList.contains('npc-kb-pick')) { const v = String(t.value || ''); t.value = ''; if (v) npCaseGKb(parseInt(t.getAttribute('data-i'), 10), v, npActiveC()); return; }
     if (t && t.classList && t.classList.contains('npc-st-kbadd')) { npCaseSeKbAdd(t); return; }
   });
@@ -11603,6 +12344,8 @@ function ensureNpDelegation() {
     }
     const nc = npActiveC();
     if (!nc) return;
+    // 🖼 做封面弹窗：点遮罩空白处＝关掉（跟 ✕ 一样）
+    if (t && t.id === 'npcCvMask' && _npCase) { _npCase.cv2Open = false; npCaseRender(nc); return; }
     // 🎬 视频生成台（案例流）：这一页所有交互都是 data-npc 一个口——先于别的分支接住
     if (t && t.closest('[data-npc]')) { npCaseClick(ev, nc); return; }
     if (t && t.closest('.np-wiz-save')) { npSaveNow(nc); return; }   // 💾 保存：这半篇存进档案
@@ -32565,7 +33308,6 @@ function wireAccountGuardWatcher() {
         _acctVerifiedInSession = true;
         const b = document.getElementById('accountLockBanner'); if (b) b.remove();
         const msg = document.getElementById('acctPopVerifyMsg'); if (msg) msg.textContent = '';
-        if (typeof ensureFirstSetup === 'function') ensureFirstSetup(); // 验证通过且缺 AI → 直接在 popup 展示首次设置
         if (typeof applyAccountBindToPopup === 'function') applyAccountBindToPopup();
       }
     });
@@ -32589,7 +33331,6 @@ async function verifyAccountNow() {
   await new Promise(res => setTimeout(res, wait));
   if (r && r.ok) {
     _acctVerifiedInSession = true;
-    if (typeof ensureFirstSetup === 'function') ensureFirstSetup(); // 验证通过且缺 AI → 直接在 popup 展示首次设置
     if (msg) { msg.textContent = '✅ 验证通过，已解锁'; msg.style.color = '#7bd88f'; }
     if (btn) { btn.dataset.loading = '0'; btn.disabled = false; btn.innerHTML = '✓ 已通过'; }
     setTimeout(() => {
@@ -32613,62 +33354,7 @@ async function applyEditionToPopup() {
 }
 
 /* ─── 租户切换器（顶部下拉框）─── */
-let _tenantWatchWired = false;
-async function initTenantSwitcher() {
-  const sel = document.getElementById('tenantSwitcher');
-  if (!sel) return;
-  if (sel.dataset.locked === '1') return; // 版本限制已锁定，不再填充租户列表
-  try {
-    const resp = await chrome.runtime.sendMessage({ action: 'listTenants' });
-    const tenants = (resp && resp.tenants) || [];
-    const currentId = resp && resp.currentId;
-    sel.innerHTML = '';
-    tenants.forEach(t => {
-      const opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = t.name;
-      if (t.id === currentId) opt.selected = true;
-      sel.appendChild(opt);
-    });
-    sel.dataset.current = currentId || '';
-  } catch (e) {
-    console.warn('[租户] 加载列表失败:', e);
-  }
-  sel.onchange = async () => {
-    const id = sel.value;
-    if (!id || id === sel.dataset.current) return;
-    sel.disabled = true;
-    addLog('🏢 正在切换租户…', 'info');
-    try {
-      const r = await chrome.runtime.sendMessage({ action: 'switchTenant', data: { id } });
-      if (r && r.ok !== false) {
-        // 切换后整个数据集都变了，直接重载弹窗最干净（重跑 startup + 左侧面板）
-        location.reload();
-      } else {
-        throw new Error(r && r.error || '切换失败');
-      }
-    } catch (e) {
-      addLog('❌ 切换租户失败：' + (e.message || e), 'error');
-      sel.value = sel.dataset.current || '';
-      sel.disabled = false;
-    }
-  };
-  // 顶栏这个下拉是切换产品的唯一入口 → 在设置页（iframe 里）新建/改名/删除后要跟着刷新，
-  // 否则刚建好的产品在下拉里选不到。
-  if (!_tenantWatchWired) {
-    _tenantWatchWired = true;
-    try {
-      chrome.storage.onChanged.addListener((changes, area) => {
-        if (area !== 'local' || !changes['tenants']) return;
-        if (sel.dataset.locked === '1') return;
-        initTenantSwitcher();
-      });
-    } catch (_) {}
-  }
-}
 
-// ★ 驱动网页上那条红色状态栏（内容脚本在小红书页里），让它反映 AI 分析/已完成
-//   这些发生在 popup/background、内容脚本本身不知道的阶段。
 async function _setTabStatusBar(text) {
   try {
     const t = await getTargetTab();
@@ -32702,8 +33388,8 @@ async function _restorePopupFocus() {
 
 /* 🧠 先挖后评第一步：笔记层结论。
    —— 大V/竞对只认「👤 盯的账号」名单（按主页 id，认不上再按昵称），认上就整篇改口径；
-   —— 「刚起来」只认发布时间＋赞＋评论三条，发布时间读不到就不判，不猜；
-   —— 值不值得露面交给 AI；AI 没回来就保留玩法原样，但绝不判「抢首评」。 */
+   —— 这篇有没有话题交给 AI（看标题＋正文＋评论区状态）：没话题的普通笔记整篇跳过；
+   —— AI 没回来就判不出话题：不在笔记下评论，评论区的人照回/照收。 */
 async function ensureNoteReview(meta) {
   const nid = (meta && meta.noteId) || _scanCurNoteId || '';
   if (_noteReview && nid && _noteReviewFor === nid) return _noteReview;
@@ -32716,7 +33402,6 @@ async function ensureNoteReview(meta) {
     verdict: '', reason: '', block: '',
     strategy: '', strategyFrom: '', noteType: '',
     noteTypes: [], mainType: '', typeMode: '', typeAct: '', typeStore: '', typeCollect: null,
-    fresh: false, freshWhy: '', hours: null,
     meta: null, fallback: true, at: Date.now(),
   };
   _noteReview = rv; _noteReviewFor = nid;   // 先挂上：重入时不重复烧 AI
@@ -32729,9 +33414,6 @@ async function ensureNoteReview(meta) {
     commentsCount: (meta && meta.commentsCount != null) ? meta.commentsCount : null,
   };
   rv.meta = nm;
-  let fresh = { fresh: false, why: '发布时间没读到', hours: null };
-  try { fresh = drainJudgeFresh(nm, cfg); } catch (_) {}
-  rv.fresh = !!fresh.fresh; rv.freshWhy = fresh.why || ''; rv.hours = fresh.hours;
   let matched = null;
   try { matched = drainMatchWatchAccount(cfg, rv.authorUid, rv.authorName); } catch (_) {}
   if (matched) {
@@ -32741,7 +33423,6 @@ async function ensureNoteReview(meta) {
     addLog('👤 这篇作者在「盯的账号」名单里（' + (matched.label || rv.authorName || '？') + '），整篇改按'
       + (matched.scenario === 'rival' ? '「同行／竞对 · 只蹲人不评论」' : '「大V · 借势」') + '处理', 'warn');
   }
-  addLog('🔎 笔记层先判：' + (fresh.known ? (fresh.fresh ? fresh.why : ('不算刚起来——' + fresh.why)) : '发布时间没读到，不判新'), 'info');
   if (rv.matched === 'rival') {
     rv.verdict = 'none'; rv.reason = '竞对笔记：只蹲人不评论'; rv.fallback = false;
     return rv;
@@ -32778,7 +33459,7 @@ async function ensureNoteReview(meta) {
     if (rv.typeMode) {
       addLog('📝 判成「' + (rv.mainType || '普通帖') + (rv.noteTypes.length > 1 ? '（同时中 ' + rv.noteTypes.length + ' 类）' : '')
         + '」：' + (rv.typeMode === 'rate' ? ('动作 ' + (rv.typeAct || 'note') + ' · 提店 ' + (rv.typeStore || 'none') + ' · ' + (rv.typeCollect !== false ? '收人' : '不收人'))
-          : (rv.typeMode === 'silent' ? '不留言 · 只收人' : '完全不碰')) + '（类型表）', 'info');
+          : (rv.typeMode === 'silent' ? '不留言 · 只收人' : (rv.typeMode === 'ignore' ? '没话题 · 整篇跳过' : '完全不碰'))) + '（类型表）', 'info');
     }
     /* 2026-11-10：AI 觉得这篇该按另一套口径跑 → 整篇换（回谁、提店台阶、同城都跟着走）。
        次数仍算搜它的那个玩法（服务端按 cmd 记），这里只换这一篇怎么跑。 */
@@ -32794,11 +33475,11 @@ async function ensureNoteReview(meta) {
       rv.strategy = _picked || '';
     }
     rv.fallback = false;
-    addLog('🧠 笔记结论：' + ({ grab: '值得抢首评', worth: '可以评一句', none: '不值得评', blocked: '不适合露面' }[rv.verdict] || rv.verdict)
+    addLog('🧠 笔记结论：' + ({ grab: '有话题 · 去抢第一条', worth: '有话题 · 评一句', none: '有话题 · 我们不接', ignore: '没话题 · 整篇跳过', blocked: '不适合露面' }[rv.verdict] || rv.verdict)
       + (rv.reason ? '（' + rv.reason + '）' : ''), rv.verdict === 'blocked' ? 'warn' : 'success');
   } else {
     rv.reason = (resp && resp.error) || 'AI 笔记判断没回来';
-    addLog('⚠️ 笔记层判断没成：' + rv.reason + ' → 这篇按玩法原样处理，不抢首评', 'warn');
+    addLog('⚠️ 笔记层判断没成：' + rv.reason + ' → 这篇不在笔记下评论，评论区的人照回/照收', 'warn');
   }
   return rv;
 }
@@ -32996,9 +33677,9 @@ async function startup() {
   // 🏷 话题采集：笔记正文里的 #话题 入池（供「关键词维护 · 话题」一键转搜索词）
   try { if (window.NoteTags) window.NoteTags.recordFromPage(pageData); } catch (_) {}
 
-  // 🧠 先挖后评第一步：不管评论多少（0 条也要判），先把「这篇值不值得露面」判出来
+  // 🧠 先挖后评第一步：不管评论多少（0 条也要判），先把「这篇有没有话题」判出来
   if (!result || !result.comments || result.comments.length === 0) {
-    setStatus('<span class="loading-spinner"></span> 这条还没评论，先判笔记值不值得抢首评…', '');
+    setStatus('<span class="loading-spinner"></span> 这条还没评论，先判这篇有没有话题…', '');
     try { await ensureNoteReview(pageData); } catch (e) { addLog('⚠️ 笔记层判断异常：' + (e.message || e), 'warn'); }
     await _finishTabStatusBar();
     setStatus('⚠️ 未找到评论，请确认在笔记页面', 'error');
@@ -36459,7 +37140,7 @@ function todayRender(snap) {
         const menu = document.getElementById('hdrTodayMenu');
         if (menu) menu.style.display = 'none';
         if (el.getAttribute('data-qact') === 'cfg') {
-          try { if (typeof switchMainTab === 'function') switchMainTab('queue'); } catch (_) {}
+          try { if (typeof switchMainTab === 'function') switchMainTab('plan'); } catch (_) {}
           return;
         }
         todayStartQueue();

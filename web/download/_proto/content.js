@@ -580,6 +580,11 @@
       sendResponse(extractPageData());
       return true;
     }
+    // ★ 轻量读笔记元信息（不滚动、不采集评论）：打开笔记后先认作者/发布时间，再决定整篇按哪个玩法走
+    if (request.action === 'extractNoteMeta') {
+      try { sendResponse(extractNoteMeta()); } catch (e) { sendResponse({ ok: false, error: e.message }); }
+      return true;
+    }
     if (request.action === 'loadMoreComments') {
       runExclusive('loadMoreComments', () => loadMoreComments(request.maxRounds))
         .then(r => sendResponse(r))
@@ -826,6 +831,11 @@
         .catch(e => sendResponse({ ok: false, error: e.message }));
       return true;
     }
+    // ── 一键灌水：页面现在搜的是哪个词、结果卡片签名（换词后先核对，别读旧列表） ──
+    if (request.action === 'getSearchState') {
+      sendResponse(searchPageState());
+      return true;
+    }
     // ── 截流活水：查我的评论在评论区的位置/点赞 ──
     if (request.action === 'extractMyComment') {
       extractMyComment(request.names || [])
@@ -896,6 +906,13 @@
     // ── 一键灌水：在搜索页点击笔记链接 ──
     if (request.action === 'clickNoteLink') {
       sendResponse(clickNoteLink(request.title, request.noteId, request.rawLinkIndex));
+      return true;
+    }
+    // ── 一键灌水：按笔记 ID 滚动查找（虚拟列表里屏幕外的卡片不在 DOM）
+    if (request.action === 'findNoteByScroll') {
+      findNoteByScroll(request.noteId, request.maxScreens)
+        .then(sendResponse)
+        .catch(e => sendResponse({ ok: false, found: false, error: (e && e.message) || String(e) }));
       return true;
     }
     // ── 打开笔记（稳健通路）：当前页没这张卡片时，搜「笔记名」→ 匹配作者名 → 再点开 ──
@@ -1076,6 +1093,196 @@
     return { success: true, commentCount: countComments() };
   }
 
+  /* ─── 笔记元信息：作者主页 ID / 发布时间 / 赞评藏 ───
+     大V识别只认作者主页 ID；「刚起来」只认发布时间＋赞＋评论三条同时成立。
+     任何一项读不到就留空/留 null，上层按「不判断」处理——不拿看起来像的线索凑数。 */
+  function _uidFromProfileHref(href) {
+    const m = String(href || '').match(/\/user\/profile\/([^/?#]+)/);
+    return m ? m[1] : '';
+  }
+  function _cnCount(s) {
+    const t = String(s == null ? '' : s).replace(/[,，\s]/g, '').trim();
+    if (!t) return null;
+    const m = t.match(/([\d.]+)\s*(万|w|k)?/i);
+    if (!m) return null;
+    let n = parseFloat(m[1]);
+    if (!Number.isFinite(n)) return null;
+    const u = String(m[2] || '').toLowerCase();
+    if (u === '万' || u === 'w') n *= 10000;
+    else if (u === 'k') n *= 1000;
+    return Math.round(n);
+  }
+  function _noteTimeFromText(s) {
+    const text = String(s || '').replace(/\s+/g, ' ').trim();
+    if (!text) return { at: 0, text: '', isEdit: false };
+    const isEdit = /编辑于/.test(text);
+    const now = Date.now();
+    let m = text.match(/刚刚|刚才/);
+    if (m) return { at: now, text, isEdit };
+    m = text.match(/(\d+)\s*分钟前/);
+    if (m) return { at: now - Number(m[1]) * 60000, text, isEdit };
+    m = text.match(/(\d+)\s*小时前/);
+    if (m) return { at: now - Number(m[1]) * 3600000, text, isEdit };
+    m = text.match(/(\d+)\s*天前/);
+    if (m) return { at: now - Number(m[1]) * 86400000, text, isEdit };
+    if (/昨天/.test(text)) return { at: now - 86400000, text, isEdit };
+    if (/前天/.test(text)) return { at: now - 2 * 86400000, text, isEdit };
+    m = text.match(/(20\d{2})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/);
+    if (m) {
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+      return { at: isNaN(d.getTime()) ? 0 : d.getTime(), text, isEdit };
+    }
+    m = text.match(/(\d{1,2})\s*[-/.]\s*(\d{1,2})(?!\s*[-/.]\s*\d)/);
+    if (m) {
+      const d = new Date(new Date().getFullYear(), Number(m[1]) - 1, Number(m[2]), 12, 0, 0);
+      if (d.getTime() > Date.now() + 86400000) d.setFullYear(d.getFullYear() - 1);
+      return { at: isNaN(d.getTime()) ? 0 : d.getTime(), text, isEdit };
+    }
+    return { at: 0, text, isEdit };
+  }
+  function _noteStateInfo() {
+    try {
+      const st = window.__INITIAL_STATE__;
+      if (!st) return null;
+      const map = (st.note && (st.note.noteDetailMap || st.note.note_detail_map)) || st.noteDetailMap;
+      if (!map || typeof map !== 'object') return null;
+      const pathId = (location.pathname.match(/\/explore\/([^/?#]+)/) || [])[1] || '';
+      let node = pathId && map[pathId] ? map[pathId] : null;
+      if (!node) {
+        for (const k in map) {
+          if (map[k] && (map[k].note || map[k].noteId || map[k].note_id)) { node = map[k]; break; }
+        }
+      }
+      if (!node) return null;
+      const note = node.note || node;
+      const user = note.user || note.userInfo || note.user_info || {};
+      let at = Number(note.time || note.publishTime || note.publish_time || 0) || 0;
+      if (at > 0 && at < 1e12) at *= 1000;   // 秒级时间戳归一成毫秒
+      const ii = note.interactInfo || note.interact_info || {};
+      const pick = (a, b) => (a != null ? a : (b != null ? b : null));
+      return {
+        noteId: String(note.noteId || note.note_id || pathId || ''),
+        authorUid: String(user.userId || user.user_id || user.id || ''),
+        authorName: String(user.nickname || user.nickName || user.nick_name || ''),
+        publishAt: at,
+        likes: _cnCount(pick(ii.likedCount, ii.liked_count)),
+        commentsCount: _cnCount(pick(ii.commentCount, ii.comment_count)),
+        collects: _cnCount(pick(ii.collectedCount, ii.collected_count)),
+        fromState: true,
+      };
+    } catch (_) { return null; }
+  }
+  function _noteDomInfo(authorName) {
+    const qText = (sels) => {
+      for (const s of sels) {
+        const el = document.querySelector(s);
+        const t = el ? String(el.textContent || el.getAttribute('content') || '').replace(/\s+/g, ' ').trim() : '';
+        if (t) return t;
+      }
+      return '';
+    };
+    // 作者主页链接：先认作者区，再按 og:author 昵称在主页链接里精确对
+    let authorUid = '', authorHref = '';
+    const authorSels = [
+      '.author-wrapper a[href*="/user/profile/"]',
+      '.author-container a[href*="/user/profile/"]',
+      '.note-author a[href*="/user/profile/"]',
+      '.note-user a[href*="/user/profile/"]',
+      '[class*="author"] a[href*="/user/profile/"]',
+    ];
+    for (const s of authorSels) {
+      const a = document.querySelector(s);
+      const id = _uidFromProfileHref(a && a.getAttribute('href'));
+      if (id) { authorUid = id; authorHref = a.getAttribute('href') || ''; break; }
+    }
+    if (!authorUid && authorName) {
+      const norm = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
+      const target = norm(authorName);
+      for (const a of document.querySelectorAll('a[href*="/user/profile/"]')) {
+        const t = norm(a.textContent);
+        if (!t) continue;
+        if (t === target || (target && t.includes(target)) || (t.length >= 3 && target.includes(t))) {
+          const id = _uidFromProfileHref(a.getAttribute('href'));
+          if (id) { authorUid = id; authorHref = a.getAttribute('href') || ''; break; }
+        }
+      }
+    }
+    // 发布时间：优先笔记头的时间元素；再扫笔记内容区里的日期样文本
+    let timeText = qText([
+      '.note-content .date', '.bottom-container .date', '.note-detail .date', '.note-info .date',
+      '[class*="publish-time"]', '[class*="publishDate"]', '[class*="publish-date"]',
+    ]);
+    if (!timeText) {
+      const scope = document.querySelector('.note-content, .note-detail, .note-container, #noteContainer') || document.body;
+      const nodes = scope.querySelectorAll('span, div');
+      for (const n of nodes) {
+        if (n.children.length) continue;
+        const t = String(n.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!t || t.length > 30) continue;
+        if (/^((编辑于|发布于)\s*)?(\d{1,2}[-/.]\d{1,2}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d+\s*(分钟|小时|天)前|刚刚|今天|昨天)/.test(t)) {
+          timeText = t; break;
+        }
+      }
+    }
+    const tm = _noteTimeFromText(timeText);
+    const likeText = qText(['.like-wrapper .count', '.engage-bar .like .count', '[class*="like-wrapper"] .count', '[class*="like"] .count']);
+    const commentText = qText(['.chat-wrapper .count', '.engage-bar .comment .count', '[class*="chat-wrapper"] .count', '[class*="comment-wrapper"] .count', '[class*="comment"] .count']);
+    const collectText = qText(['.collect-wrapper .count', '.engage-bar .collect .count', '[class*="collect-wrapper"] .count', '[class*="collect"] .count']);
+    return {
+      authorUid,
+      authorHref,
+      publishAt: tm.at,
+      publishText: tm.text,
+      publishIsEdit: tm.isEdit,
+      likes: _cnCount(likeText),
+      commentsCount: _cnCount(commentText),
+      collects: _cnCount(collectText),
+      fromState: false,
+    };
+  }
+  function _noteBodyText() {
+    const sels = ['#detail-desc', '.note-text', '.note-content .desc', '.note-scroller .desc', '.note-content'];
+    for (const s of sels) {
+      const el = document.querySelector(s);
+      if (!el) continue;
+      let t = String(el.innerText || '').trim();
+      if (t.length < 10) continue;
+      // 去掉时间/属地/关注等单行，留下正文
+      t = t.split('\n').map(x => x.trim()).filter(x => x &&
+        !/^(编辑于|发布于|关注|点赞|收藏|评论|分享|展开|\d+[分钟小时天]前|今天|昨天|\d{1,2}[-/.]\d{1,2})/.test(x)
+      ).join('\n').trim();
+      if (t.length >= 10) return t.slice(0, 4000);
+    }
+    return '';
+  }
+  /** 笔记元信息（不滚动、不点赞）：给「大V识别」和「刚起来」判断用 */
+  function extractNoteMeta() {
+    let authorName = '';
+    try {
+      const am = document.querySelector('meta[name="author"]');
+      authorName = am ? String(am.getAttribute('content') || '').trim() : '';
+      if (!authorName) {
+        for (const s of ['.author-wrapper .name', '.author-container .name', '.note-author .name', '[class*="author"] [class*="name"]']) {
+          const el = document.querySelector(s);
+          if (el && el.textContent && el.textContent.trim()) { authorName = el.textContent.trim(); break; }
+        }
+      }
+    } catch (_) {}
+    const st = _noteStateInfo();
+    const dom = _noteDomInfo(authorName);
+    return Object.assign({ ok: true, authorName }, dom, st ? {
+      authorUid: st.authorUid || dom.authorUid,
+      publishAt: st.publishAt || dom.publishAt,
+      publishText: st.publishAt ? '' : dom.publishText,
+      publishIsEdit: st.publishAt ? false : dom.publishIsEdit,
+      likes: st.likes != null ? st.likes : dom.likes,
+      commentsCount: st.commentsCount != null ? st.commentsCount : dom.commentsCount,
+      collects: st.collects != null ? st.collects : dom.collects,
+      noteId: st.noteId || '',
+      fromState: true,
+    } : {}, { body: _noteBodyText() });
+  }
+
   function extractPageData() {
     const ogTitle = document.querySelector('meta[property="og:title"]');
     const ogDesc = document.querySelector('meta[property="og:description"]');
@@ -1106,9 +1313,23 @@
     // 卡片很多、又既无回复框也无有效评论 → 判为非详情页
     const notNotePage = cardLinkCount >= 3 && !hasReplyInput && !hasScroller && commentCount < 2;
 
+    // 作者主页 ID / 发布时间 / 赞评数：大V识别与「刚起来」判断要用（读不到就留空，不猜）
+    let nMeta = {};
+    try { nMeta = extractNoteMeta() || {}; } catch (_) {}
+
     return {
       title, description, author, url,
       tags,
+      // ★ 2026-11-08：打开笔记顺手多抓四样（不额外滚动/不额外点击）
+      authorUid: nMeta.authorUid || '',
+      publishAt: nMeta.publishAt || 0,
+      publishText: nMeta.publishText || '',
+      publishIsEdit: !!nMeta.publishIsEdit,
+      likes: nMeta.likes != null ? nMeta.likes : null,
+      commentsCount: nMeta.commentsCount != null ? nMeta.commentsCount : null,
+      collects: nMeta.collects != null ? nMeta.collects : null,
+      noteId: nMeta.noteId || ((url.match(/\/explore\/([^/?#]+)/) || [])[1] || ''),
+      noteBody: nMeta.body || description || '',
       comments: best.comments || [],
       threads,
       _candidates: allCandidates,
@@ -4776,10 +4997,14 @@ async function sendDmOnProfile(userLink, text) {
       seen.add(noteId);
 
       // 向上找卡片容器（最多 8 层）
+      // ★ 先认平台自己的卡片外壳（section / note-item）就停：往下滚之后的卡片链接多，
+      //   旧启发式（链接≤5）会一路爬到整列容器，标题取到的是旁边那篇的 → 标题和 ID 配错，
+      //   随后按标题点开会把已经评过的同一篇再开一遍。
       let card = link;
       for (let i = 0; i < 8; i++) {
         if (!card.parentElement) break;
         card = card.parentElement;
+        if (card.tagName === 'SECTION' || /note-item|note-card|note-wrapper/i.test(String(card.className || ''))) break;
         // 检测是否为卡片容器：包含标题类文本 + 链接
         const textLen = card.textContent.trim().length;
         if (textLen > 20 && textLen < 500 && card.querySelectorAll('a').length <= 5) break;
@@ -4930,7 +5155,16 @@ async function sendDmOnProfile(userLink, text) {
     // 策略0：通过标题文字搜索（CTRL+F 式，最可靠）
     if (title) {
       const byTitle = locateNoteByTitle(title);
-      if (byTitle) {
+      let _titleOk = !!byTitle;
+      /* 标题命中的那条链接不是要开的 ID → 不算（翻屏后同名卡片可能被配错），落到按 ID 找 */
+      if (_titleOk && noteId) {
+        const el = byTitle.element;
+        const a = (el && el.closest) ? el.closest('a[href*="/explore/"], a[href*="/note/"], a[href*="/search_result/"]') : null;
+        const _h = a ? String(a.getAttribute('href') || '') : '';
+        const _hid = (_h.match(/\/explore\/([a-z0-9]+)/) || _h.match(/\/note\/([a-z0-9]+)/) || _h.match(/\/search_result\/([a-z0-9]+)/) || [])[1] || '';
+        if (_hid && _hid !== noteId) _titleOk = false;
+      }
+      if (_titleOk) {
         const rect = byTitle.element.getBoundingClientRect();
         return {
           found: true,
@@ -4948,7 +5182,13 @@ async function sendDmOnProfile(userLink, text) {
     if (rawLinkIndex !== undefined && rawLinkIndex >= 0) {
       const allLinks = document.querySelectorAll(allLinkSelector);
       const link = allLinks[rawLinkIndex];
-      if (link) {
+      let _idxOk = !!link;
+      if (_idxOk && noteId) {
+        const _h2 = String(link.getAttribute('href') || '');
+        const _lid = (_h2.match(/\/explore\/([a-z0-9]+)/) || _h2.match(/\/note\/([a-z0-9]+)/) || _h2.match(/\/search_result\/([a-z0-9]+)/) || [])[1] || '';
+        if (_lid && _lid !== noteId) _idxOk = false;
+      }
+      if (_idxOk) {
         const rect = link.getBoundingClientRect();
         return {
           found: true,
@@ -5075,8 +5315,17 @@ async function sendDmOnProfile(userLink, text) {
   }
 
   // ═══════════ 一键灌水 · 驱动小红书搜索页的排序 ═══════════
-  // sortKey: latest|likes|collects|comments  → 最新/点赞最多/收藏最多/评论最多
-  const _XHS_SORT_LABEL = { latest: '最新', likes: '点赞最多', collects: '收藏最多', comments: '评论最多' };
+  // sortKey: latest|likes|collects|comments
+  // 2026-11-05：页面上的排序项写的是「最多点赞 / 最多评论 / 最多收藏」，旧代码只认反过来的「点赞最多」，
+  // 一次都没点中、还把失败吞掉了。现在两种写法都认；点完等列表真的换一批；点不中把页面真实选项带回去。
+  const _XHS_SORT_ALTS = {
+    latest: ['最新'],
+    likes: ['最多点赞', '点赞最多'],
+    comments: ['最多评论', '评论最多'],
+    collects: ['最多收藏', '收藏最多'],
+  };
+  // 点开下拉用的“当前选项”：页面上显示哪个就点哪个
+  const _XHS_SORT_TRIGGER = ['综合', '最新', '最多点赞', '点赞最多', '最多评论', '评论最多', '最多收藏', '收藏最多'];
 
   // 收集文本恰好等于 q 的“叶子元素”（无子元素的最终文本节点宿主）
   function _xfsExactEls(q) {
@@ -5094,6 +5343,29 @@ async function sendDmOnProfile(userLink, text) {
     return out;
   }
 
+  /* 2026-11-12：新版页面把「最多点赞」这类字写在带图标的按钮里（文字外面还套着 span），
+     只认「无子元素的叶子」会一个都找不到。这里放宽：去掉空白后文字完全相等就算，
+     只取最内层那一块；文字被拆成几个 span 也能点中。 */
+  function _xfsTextEls(q) {
+    const want = String(q || '').replace(/\s+/g, '');
+    const out = [];
+    if (!want) return out;
+    try {
+      const all = document.body ? document.body.getElementsByTagName('*') : [];
+      for (let i = 0; i < all.length && out.length < 300; i++) {
+        const n = all[i];
+        if (n.childElementCount > 6) continue;
+        if (String(n.textContent || '').replace(/\s+/g, '') !== want) continue;
+        let inner = false;
+        for (let c = 0; c < n.childElementCount; c++) {
+          if (String(n.children[c].textContent || '').replace(/\s+/g, '') === want) { inner = true; break; }
+        }
+        if (!inner) out.push(n);
+      }
+    } catch (_) {}
+    return out;
+  }
+
   async function _xfsClickExact(q, tries, gap) {
     for (let i = 0; i < (tries || 10); i++) {
       const els = _xfsExactEls(q);
@@ -5103,23 +5375,167 @@ async function sendDmOnProfile(userLink, text) {
     return false;
   }
 
-  // 在搜索页应用排序（宽松按文字匹配，失败只降级不卡死）
-  async function applySearchFilter(sortKey) {
-    const applied = [];
+  // 依次试几个写法，点中哪个回哪个（空串＝一个都没点中）
+  async function _xfsClickAny(labels, tries, gap) {
+    for (let i = 0; i < (tries || 6); i++) {
+      for (const q of labels) {
+        let els = _xfsExactEls(q);
+        if (!els.length) els = _xfsTextEls(q);
+        if (els.length) { try { els[els.length - 1].click(); } catch (_) {} return q; }
+      }
+      await new Promise(r => setTimeout(r, gap || 300));
+    }
+    return '';
+  }
+
+  // 页面上真实存在的排序选项（点不中时带回日志：到底页面写了什么）
+  function _xhsSortOptions() {
+    const out = [];
     try {
-      if (sortKey && _XHS_SORT_LABEL[sortKey]) {
-        const target = _XHS_SORT_LABEL[sortKey];
-        // 1) 点开排序下拉（默认显示 综合/最新）
-        let opened = await _xfsClickExact('综合', 3, 250);
-        if (!opened) opened = await _xfsClickExact('最新', 3, 250);
-        await new Promise(r => setTimeout(r, 450));
-        // 2) 点目标选项；若下拉未开，退化为直接点目标文本
-        let ok = await _xfsClickExact(target, 8, 400);
-        if (!ok) ok = await _xfsClickExact(target, 3, 300);
-        if (ok) applied.push('sort:' + sortKey);
+      document.querySelectorAll('span, div, li, button, a').forEach(function (n) {
+        if (n.childElementCount > 3) return;
+        const t = String(n.textContent || '').replace(/\s+/g, '');
+        if (!t || t.length > 8) return;
+        if (!/^(综合|最新|最多(点赞|评论|收藏)|(点赞|评论|收藏)最多)$/.test(t)) return;
+        if (out.indexOf(t) < 0) out.push(t);
+      });
+    } catch (_) {}
+    return out;
+  }
+
+  /* 点不上时带一句真实文字回来：页面上凡是带「赞/收藏/评论/筛选/排序」的短文字（最多 8 个）。
+     下一趟看日志就知道平台把排序写成什么了，不用再靠猜。 */
+  function _xfsProbeSortText() {
+    const out = [];
+    try {
+      const all = document.body ? document.body.getElementsByTagName('*') : [];
+      for (let i = 0; i < all.length && out.length < 8; i++) {
+        const n = all[i];
+        if (n.childElementCount > 2) continue;
+        const t = String(n.textContent || '').trim();
+        if (!t || t.length > 10) continue;
+        if (!/赞|收藏|评论|筛选|排序|最新|综合/.test(t)) continue;
+        if (out.indexOf(t) < 0) out.push(t);
       }
     } catch (_) {}
-    return { ok: applied.length > 0, applied };
+    return out.length ? '；页面上带这些字的短文字：' + out.join(' / ') : '';
+  }
+
+  // 「筛选」按钮：PC 搜索页的排序选项收在这个面板里，不点开页面上只看得到「综合」
+  function _xfsFindFilterBtn() {
+    try {
+      const els = document.querySelectorAll('div, span, button, a');
+      for (let i = 0; i < els.length; i++) {
+        const n = els[i];
+        if (n.childElementCount > 3) continue;
+        const t = String(n.textContent || '').replace(/\s+/g, '');
+        if (t === '筛选' || t === '筛选▼' || t === '筛选▾' || t === '筛选⌄' || t === '筛选∨') return n;
+        let aria = '';
+        try { aria = String(n.getAttribute('aria-label') || n.getAttribute('title') || '').replace(/\s+/g, ''); } catch (_) {}
+        if (aria === '筛选' || aria === '排序') return n;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // 有的版本要悬停才开：先 click，再补一次悬停，最后看面板里有没有排序项
+  function _xfsHover(el) {
+    try {
+      ['mouseover', 'mouseenter', 'mousemove'].forEach(function (t) {
+        el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window }));
+      });
+    } catch (_) {}
+  }
+
+  async function _xfsOpenFilterPanel() {
+    const btn = _xfsFindFilterBtn();
+    if (!btn) return false;
+    const hasSort = () => _xhsSortOptions().some(t => /最多|点赞|收藏|评论/.test(t));
+    try {
+      _xfsHover(btn);
+      btn.click();
+      await new Promise(r => setTimeout(r, 350));
+      if (hasSort()) return true;
+      _xfsHover(btn.parentElement || btn);
+      btn.click();
+      await new Promise(r => setTimeout(r, 450));
+      return hasSort();
+    } catch (_) { return false; }
+  }
+
+  // 搜索结果卡片签名：换词 / 换排序生效后，这一串会变
+  function _xhsResultsSig() {
+    try {
+      const links = Array.from(document.querySelectorAll('a[href*="/explore/"], a[href*="/search_result/"]')).slice(0, 10);
+      return links.map(a => a.getAttribute('href') || '').join('|');
+    } catch (_) { return ''; }
+  }
+
+  // 页面现在搜的是什么词、结果是什么样：换词后先核对，别拿上一页的旧列表往下跑
+  function searchPageState() {
+    let kw = '';
+    try { kw = new URLSearchParams(location.search).get('keyword') || ''; } catch (_) {}
+    if (!kw) {
+      try {
+        const inp = document.querySelector('input[type="text"][placeholder*="搜索"], input[placeholder*="搜"], input[class*="search"]');
+        if (inp && inp.value) kw = String(inp.value).trim();
+      } catch (_) {}
+    }
+    return { ok: true, href: location.href, keyword: kw, sig: _xhsResultsSig(), searching: /\/search_result/.test(location.pathname) };
+  }
+
+  // 在搜索页应用排序：先试直接点（有的版本选项常显），点不到再点「筛选」开面板/点开下拉；点完等列表换一批
+  async function applySearchFilter(sortKey) {
+    const out = { ok: false, applied: [], changed: false, options: [], reason: '' };
+    try {
+      const labels = _XHS_SORT_ALTS[sortKey] || [];
+      if (!labels.length) { out.reason = '未知排序：' + sortKey; return out; }
+      /* 换完词后结果卡片可能先出来、筛选条晚半拍：先等它画出来，别在半截页面上点空 */
+      const barUntil = Date.now() + 8000;
+      while (Date.now() < barUntil) {
+        if (_xfsExactEls('综合').length || _xfsExactEls('最新').length || _xfsTextEls('综合').length || _xfsFindFilterBtn()) break;
+        await new Promise(r => setTimeout(r, 350));
+      }
+      out.options = _xhsSortOptions();
+      const before = _xhsResultsSig();
+      // 1) 选项常显的版本：直接点目标
+      let hit = await _xfsClickAny(labels, 2, 250);
+      if (!hit) {
+        // 2) PC 搜索页：排序收在「筛选」面板里（不点开，页面上只看得到「综合」）
+        const opened = await _xfsOpenFilterPanel();
+        if (opened) {
+          await new Promise(r => setTimeout(r, 500));
+          out.options = _xhsSortOptions();
+          hit = await _xfsClickAny(labels, 6, 350);
+        }
+      }
+      if (!hit) {
+        // 3) 下拉版本：先点开当前那一项，再点目标
+        const trig = await _xfsClickAny(_XHS_SORT_TRIGGER, 3, 250);
+        if (trig) {
+          await new Promise(r => setTimeout(r, 500));
+          out.options = _xhsSortOptions();
+          hit = await _xfsClickAny(labels, 6, 350);
+        }
+      }
+      if (!hit) {
+        out.options = _xhsSortOptions();
+        out.reason = '页面上没找到「' + labels.join(' / ') + '」'
+          + (out.options.length ? '（页面选项：' + out.options.join(' / ') + '）' : '（没看到排序选项' + _xfsProbeSortText() + '）');
+        return out;
+      }
+      out.applied.push('sort:' + sortKey + '=' + hit);
+      // 3) 等列表真的换一批（最多 6 秒）
+      for (let i = 0; i < 12; i++) {
+        await new Promise(r => setTimeout(r, 500));
+        if (_xhsResultsSig() !== before) { out.changed = true; break; }
+      }
+      out.ok = true;
+      if (!out.changed) out.reason = '点了「' + hit + '」但列表没变（平台没响应，或这一批本来就是同样的笔记）';
+    } catch (e) {
+      out.reason = (e && e.message) || String(e);
+    }
+    return out;
   }
 
   /* ═══════════ 截流活水 · 查「我的评论」在评论区的位置与点赞 ═══════════
@@ -5311,6 +5727,18 @@ async function sendDmOnProfile(userLink, text) {
         if (!t || t.length < 2) break;
         const byTitle = locateNoteByTitle(t);
         if (byTitle) {
+          /* ★ 标题对上了还不够：翻屏后同名卡片可能被配错 ID，标题点下去会把别的（已经评过的）那一篇再开一遍。
+             标题所在链接的 ID 和这次要开的 ID 不一致 → 不吃这条标题命中，落到下面按 ID 精确点。 */
+          if (noteId) {
+            const el = byTitle.element;
+            const a = (el && el.closest) ? el.closest('a[href*="/explore/"], a[href*="/note/"], a[href*="/search_result/"]') : null;
+            const _h = a ? String(a.getAttribute('href') || '') : '';
+            const _hid = (_h.match(/\/explore\/([a-z0-9]+)/) || _h.match(/\/note\/([a-z0-9]+)/) || _h.match(/\/search_result\/([a-z0-9]+)/) || [])[1] || '';
+            if (_hid && _hid !== noteId) {
+              console.log('[打开:标题错卡] 标题对上了但链接是另一篇（' + _hid.slice(0, 8) + '≠' + String(noteId).slice(0, 8) + '），改按笔记 ID 点');
+              break;
+            }
+          }
           byTitle.element.click();
           return { clicked: true, method: 'title_' + byTitle.method, matchRatio: byTitle.score, titleAttempt: attempt };
         }
@@ -5323,8 +5751,17 @@ async function sendDmOnProfile(userLink, text) {
       const allLinks = document.querySelectorAll(allLinkSelector);
       const link = allLinks[rawLinkIndex];
       if (link) {
-        link.click();
-        return { clicked: true, method: 'rawLinkIndex', rawLinkIndex };
+        /* 翻屏后链接顺序会漂：索引指到的那条不是要开的 ID 就不点，落到底下按 ID 精确点 */
+        let _idxOk = true;
+        if (noteId) {
+          const _h2 = String(link.getAttribute('href') || '');
+          const _lid = (_h2.match(/\/explore\/([a-z0-9]+)/) || _h2.match(/\/note\/([a-z0-9]+)/) || _h2.match(/\/search_result\/([a-z0-9]+)/) || [])[1] || '';
+          if (_lid && _lid !== noteId) _idxOk = false;
+        }
+        if (_idxOk) {
+          link.click();
+          return { clicked: true, method: 'rawLinkIndex', rawLinkIndex };
+        }
       }
     }
 
@@ -5358,6 +5795,43 @@ async function sendDmOnProfile(userLink, text) {
     } catch (_) {}
 
     return { clicked: false, reason: '未找到匹配笔记', totalLinks: allNoteLinks.length, noteId, title };
+  }
+
+  /* ── 按笔记 ID 在搜索结果里滚动查找（虚拟列表只留视口附近的卡片，没滚到就不在 DOM 里） ──
+     只认 href 里的精确 noteId，绝不按标题去点别的卡片；找到就滚进视口。
+     最多扫 maxScreens 屏（默认 8），到底就停，返回 { ok, found, screens }。 */
+  async function findNoteByScroll(noteId, maxScreens) {
+    const id = String(noteId || '').trim();
+    if (!id) return { ok: false, found: false, error: '没有笔记 ID' };
+    const sel = `a[href*="/explore/${id}"], a[href*="/note/${id}"], a[href*="/search_result/${id}"]`;
+    const hit = () => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) return null;
+      return el;
+    };
+    let el = hit();
+    let screens = 0;
+    if (!el) {
+      /* 返回列表后滚动位置不一定停在刚才那屏 → 从顶部重新扫 */
+      try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { try { window.scrollTo(0, 0); } catch (_) {} }
+      await sleep(500);
+      el = hit();
+    }
+    const limit = Math.max(1, Math.min(20, Number(maxScreens) || 8));
+    while (!el && screens < limit) {
+      const before = window.scrollY;
+      window.scrollBy({ top: Math.round((window.innerHeight || 800) * 0.85), behavior: 'auto' });
+      screens++;
+      await sleep(800);
+      el = hit();
+      if (!el && Math.abs(window.scrollY - before) < 30) break;   // 已经到底
+    }
+    if (!el) return { ok: false, found: false, screens };
+    try { el.scrollIntoView({ behavior: 'auto', block: 'center' }); } catch (_) { try { el.scrollIntoView(); } catch (_) {} }
+    await sleep(300);
+    return { ok: true, found: true, screens };
   }
 
   // ═══════════ 🌿 日常浏览（②③可用，不列入对外功能清单）：在信息流/搜索结果里做普通浏览动作 ═══════════

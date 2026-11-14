@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案例出片 BGM 试听（2026-11-13 新增四条）</title>
+<style>
+  :root{
+    --brand:#0d9488; --brand-2:#e6f7f4; --ink:#15201f; --ink-2:#4a5a58; --ink-3:#7a8a88;
+    --line:#dbe6e4; --bg:#f4faf9; --surface:#fff; --warm:#fff4e6; --warm-line:#f3d1a0;
+    --font:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 20px 60px;}
+  h1{font-size:21px;margin:0 0 6px;}
+  .lead{font-size:13px;color:var(--ink-2);line-height:1.7;margin:0 0 20px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
+  .card.new{background:#fbfefd;border-color:#b9e3dc;box-shadow:0 1px 0 #e9f5f2 inset;}
+  .tag{font-size:11px;color:#fff;background:var(--brand);border-radius:999px;padding:2px 8px;align-self:flex-start;}
+  .tag.warm{background:#c98a2b;}
+  .name{font-size:16px;font-weight:700;}
+  .desc{font-size:12px;color:var(--ink-3);line-height:1.65;min-height:34px;}
+  .row{display:flex;align-items:center;gap:10px;}
+  button{font-family:var(--font);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;}
+  button:hover{border-color:var(--brand);color:var(--brand);}
+  button.on{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .wave{flex:1;height:28px;display:flex;align-items:center;gap:2px;overflow:hidden;}
+  .wave i{display:block;width:3px;border-radius:2px;background:#cfe6e2;height:8px;transition:background .2s,height .2s;}
+  .card.playing .wave i{background:var(--brand);animation:bar .9s ease-in-out infinite alternate;}
+  @keyframes bar{from{height:5px}to{height:22px}}
+  .note{font-size:12px;color:var(--ink-2);background:var(--warm);border:1px solid var(--warm-line);border-radius:10px;padding:10px 12px;line-height:1.7;margin:18px 0 0;}
+  .foot{font-size:11.5px;color:var(--ink-3);margin-top:14px;line-height:1.7;}
+  .stop{position:sticky;top:0;background:var(--bg);padding:8px 0 12px;display:flex;justify-content:space-between;align-items:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>案例出片 · 背景音乐试听</h1>
+  <p class="lead">点「听」就从头放 20 秒（循环）。跟出片里用的是一条音源：你在页面选哪条、出片就是哪条；音量再走「音乐」那条滑条。</p>
+
+  <div class="stop"><span id="hint" style="font-size:12px;color:var(--ink-3);">没在放</span><button id="stopAll">全部停</button></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="note">六条都有声音、都是程序现算的，不占素材、不用下载。1、2 是原来那两条（钢琴这次做暖了、轻快那条补了低音）；3～6 是新加的。</div>
+  <p class="foot">页面和产品里用的是同一段合成代码；耳朵挑完告诉我「第几条换掉/留哪几条」，我再决定公网上放哪几条。</p>
+</div>
+
+<script>
+const TRACKS = [
+  { i: 1, name: '🎹 安静钢琴', desc: 'C-Am-F-G 琶音，慢、干净，垫讲解不抢话', isNew: false },
+  { i: 2, name: '🥁 轻快节奏', desc: '底鼓＋拨弦，节奏清楚，适合动作、训练类', isNew: false },
+  { i: 3, name: '🎻 悠扬慢板', desc: '长音铺底＋零散旋律，舒展、有点故事感', isNew: true },
+  { i: 4, name: '🎸 温暖吉他', desc: '木吉他拨弦，暖、生活感，适合日常和亲子', isNew: true },
+  { i: 5, name: '🎵 八音盒', desc: '高音铃铛，轻巧可爱，孩子出镜最搭', isNew: true },
+  { i: 6, name: '🌊 轻电子', desc: '四拍＋琶音，利落不吵，适合快剪', isNew: true },
+];
+
+const grid = document.getElementById('grid');
+const hint = document.getElementById('hint');
+let ac = null, cur = null, curSrc = null;
+
+function ensureCtx() {
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+
+/* ── 和 web/popup.js 里同一套合成（npcTone / npcKick / 六条生成器） ── */
+function npcTone(octx, dest, freq, t0, dur, type, gain) {
+  if (!(dur > 0.06)) return;
+  const o = octx.createOscillator();
+  o.type = type || 'triangle';
+  o.frequency.value = freq;
+  const gn = octx.createGain();
+  gn.gain.setValueAtTime(0.0001, t0);
+  gn.gain.linearRampToValueAtTime(gain || 0.15, t0 + 0.04);
+  gn.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+  o.connect(gn); gn.connect(dest);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function npcKick(octx, dest, t0, dur) {
+  if (!(dur > 0.06)) return;
+  const o = octx.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(130, t0);
+  o.frequency.exponentialRampToValueAtTime(48, t0 + Math.min(0.12, dur));
+  const gn = octx.createGain();
+  gn.gain.setValueAtTime(0.5, t0);
+  gn.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(gn); gn.connect(dest);
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function npcBgmPiano(octx, dest, LEN) {
+  const CH = [[130.81, 261.63, 329.63, 392], [110, 220, 261.63, 329.63], [174.61, 349.23, 440, 523.25], [196, 392, 493.88, 587.33]];
+  for (let c = 0; c * 4 < LEN - 0.1; c++) {
+    const t0 = c * 4, ch = CH[c % 4];
+    npcTone(octx, dest, ch[0], t0, Math.min(3.8, LEN - t0 - 0.05), 'sine', 0.085);
+    for (let pass = 0; pass < 2; pass++) {
+      ch.forEach((f, n) => {
+        const ts = t0 + pass * 2 + n * 0.4;
+        if (ts >= LEN - 0.07) return;
+        npcTone(octx, dest, f, ts, Math.min(1.9, LEN - ts - 0.05), 'triangle', 0.10);
+      });
+    }
+    const mt = t0 + 1.4;
+    if (mt < LEN - 0.3) npcTone(octx, dest, ch[3] * 2, mt, Math.min(2.2, LEN - mt - 0.05), 'sine', 0.06);
+  }
+}
+function npcBgmBeat(octx, dest, LEN) {
+  const MEL = [329.63, 392, 440, 493.88, 440, 392, 329.63, 392];
+  const BASS = [130.81, 110, 174.61, 98];
+  const bus = octx.createGain(); bus.gain.value = 0.75; bus.connect(dest);
+  const beat = 0.5;
+  for (let b = 0; b * beat < LEN - 0.1; b++) {
+    const t0 = b * beat;
+    npcKick(octx, bus, t0, Math.min(0.32, LEN - t0 - 0.02));
+    npcTone(octx, bus, MEL[b % MEL.length], t0, Math.min(0.45, LEN - t0 - 0.02), 'triangle', 0.085);
+    if (b % 8 === 0) npcTone(octx, bus, BASS[Math.floor(b / 8) % 4], t0, Math.min(1.9, LEN - t0 - 0.02), 'sine', 0.075);
+    if (b % 2 === 1) npcTone(octx, bus, MEL[b % MEL.length] * 2, t0, Math.min(0.22, LEN - t0 - 0.02), 'sine', 0.035);
+  }
+}
+function npcPadTone(octx, dest, freq, t0, dur, gain) {
+  ['sine', 'triangle'].forEach((tp, i) => {
+    const o = octx.createOscillator();
+    o.type = tp; o.frequency.value = freq * (i ? 1.003 : 1);
+    const gn = octx.createGain();
+    const lvl = gain * (i ? 0.5 : 1);
+    const atk = Math.min(1.2, dur * 0.45), rel = Math.min(1.4, dur * 0.5);
+    gn.gain.setValueAtTime(0.0001, t0);
+    gn.gain.linearRampToValueAtTime(lvl, t0 + atk);
+    gn.gain.setValueAtTime(lvl, Math.max(t0 + atk, t0 + dur - rel));
+    gn.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(gn); gn.connect(dest);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  });
+}
+function npcBgmPad(octx, dest, LEN) {
+  const CH = [[130.81, 196, 261.63, 329.63], [110, 164.81, 220, 261.63], [87.31, 130.81, 174.61, 220], [98, 146.83, 196, 246.94]];
+  const MEL = [392, 440, 523.25, 493.88, 440, 392, 329.63, 349.23];
+  const bar = 6;
+  for (let c = 0; c * bar < LEN - 0.1; c++) {
+    const t0 = c * bar, ch = CH[c % 4];
+    ch.forEach((f, i) => npcPadTone(octx, dest, f, t0, Math.min(bar + 0.4, LEN - t0 - 0.02), i ? 0.038 : 0.075));
+    for (let m = 0; m < 3; m++) {
+      const ts = t0 + m * 1.9;
+      if (ts >= LEN - 0.3) continue;
+      const f = MEL[(c * 3 + m) % MEL.length] * ((c % 2 && m === 2) ? 0.5 : 1);
+      npcTone(octx, dest, f, ts, Math.min(1.9, LEN - ts - 0.05), 'sine', 0.055);
+    }
+  }
+}
+function npcPluck(octx, dest, freq, t0, dur, gain) {
+  if (!(dur > 0.06)) return;
+  const o = octx.createOscillator();
+  o.type = 'sawtooth'; o.frequency.value = freq;
+  const f = octx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(Math.min(4200, freq * 12), t0);
+  f.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 2.2), t0 + Math.min(0.6, dur));
+  const gn = octx.createGain();
+  gn.gain.setValueAtTime(0.0001, t0);
+  gn.gain.linearRampToValueAtTime(gain, t0 + 0.012);
+  gn.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+  o.connect(f); f.connect(gn); gn.connect(dest);
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function npcBgmGuitar(octx, dest, LEN) {
+  const CH = [[130.81, 196, 261.63, 329.63], [110, 164.81, 261.63, 329.63], [87.31, 130.81, 220, 261.63], [98, 146.83, 196, 246.94]];
+  const beat = 0.58;
+  for (let b = 0; b * beat < LEN - 0.1; b++) {
+    const t0 = b * beat, ch = CH[Math.floor(b / 4) % 4];
+    npcPluck(octx, dest, ch[b % 4], t0, Math.min(1.6, LEN - t0 - 0.02), 0.175);
+    if (b % 4 === 0) npcPluck(octx, dest, ch[0] / 2, t0, Math.min(2.2, LEN - t0 - 0.02), 0.16);
+  }
+}
+function npcBgmBox(octx, dest, LEN) {
+  const MEL = [523.25, 587.33, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 523.25, 659.25, 783.99, 880];
+  const BASS = [130.81, 174.61, 196, 164.81];
+  const step = 0.42;
+  for (let i = 0; i * step < LEN - 0.1; i++) {
+    const t0 = i * step;
+    if (i % 8 === 6) continue;
+    const f = MEL[i % MEL.length];
+    npcTone(octx, dest, f, t0, Math.min(1.3, LEN - t0 - 0.02), 'sine', 0.125);
+    npcTone(octx, dest, f * 2, t0, Math.min(0.9, LEN - t0 - 0.02), 'sine', 0.04);
+    if (i % 8 === 0) npcTone(octx, dest, BASS[Math.floor(i / 8) % 4], t0, Math.min(1.8, LEN - t0 - 0.02), 'triangle', 0.12);
+  }
+}
+function npcBgmElec(octx, dest, LEN) {
+  const ARP = [261.63, 329.63, 392, 523.25, 392, 329.63, 293.66, 349.23];
+  const BASS = [65.41, 55, 87.31, 49];
+  const beat = 0.45;
+  for (let b = 0; b * beat < LEN - 0.1; b++) {
+    const t0 = b * beat;
+    if (b % 4 === 0) npcKick(octx, dest, t0, Math.min(0.3, LEN - t0 - 0.02));
+    npcTone(octx, dest, ARP[b % ARP.length], t0, Math.min(0.3, LEN - t0 - 0.02), 'square', 0.042);
+    if (b % 2 === 1) npcTone(octx, dest, 5200, t0, Math.min(0.06, LEN - t0 - 0.02), 'square', 0.012);
+    if (b % 8 === 0) npcTone(octx, dest, BASS[Math.floor(b / 8) % 4], t0, Math.min(1.7, LEN - t0 - 0.02), 'sine', 0.11);
+  }
+}
+
+const GEN = { 1: npcBgmPiano, 2: npcBgmBeat, 3: npcBgmPad, 4: npcBgmGuitar, 5: npcBgmBox, 6: npcBgmElec };
+const cache = {};
+
+async function bgmBuf(i) {
+  if (cache[i]) return cache[i];
+  const LEN = 20, SR = 44100;
+  const octx = new OfflineAudioContext(2, SR * LEN, SR);
+  GEN[i](octx, octx.destination, LEN);
+  const buf = await octx.startRendering();
+  cache[i] = buf;
+  return buf;
+}
+
+function stopAll() {
+  if (curSrc) { try { curSrc.stop(); } catch (_) {} curSrc = null; }
+  if (cur) { cur.classList.remove('playing'); const b = cur.querySelector('button'); b.textContent = '听'; b.classList.remove('on'); }
+  cur = null;
+  hint.textContent = '没在放';
+}
+
+TRACKS.forEach(t => {
+  const card = document.createElement('div');
+  card.className = 'card' + (t.isNew ? ' new' : '');
+  card.innerHTML =
+    '<span class="tag' + (t.isNew ? '' : ' warm') + '">' + (t.isNew ? '新加' : '原来就有') + '</span>' +
+    '<div class="name">' + t.name + '</div>' +
+    '<div class="desc">' + t.desc + '</div>' +
+    '<div class="row"><button>听</button><div class="wave">' + '<i></i>'.repeat(26) + '</div></div>';
+  const btn = card.querySelector('button');
+  btn.onclick = async () => {
+    if (cur === card) { stopAll(); return; }
+    stopAll();
+    const acx = ensureCtx();
+    hint.textContent = '正在放 ' + t.name + ' · 20 秒循环';
+    cur = card; card.classList.add('playing');
+    btn.textContent = '停'; btn.classList.add('on');
+    const buf = await bgmBuf(t.i);
+    const src = acx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const g = acx.createGain(); g.gain.value = 0.9;
+    src.connect(g); g.connect(acx.destination);
+    src.start();
+    curSrc = src;
+  };
+  grid.appendChild(card);
+});
+document.getElementById('stopAll').onclick = stopAll;
+</script>
+</body>
+</html>

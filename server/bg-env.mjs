@@ -216,7 +216,7 @@ export async function bootBackground({
     runtime: {
       id: 'demo-bg-copy',
       lastError: undefined,
-      getManifest: () => ({ version: 'demo-v5', name: '小红书助手（demo 后台副本）' }),
+      getManifest: () => ({ version: 'demo-v5', name: '客满来（demo 后台副本）' }),
       getURL: (p) => 'demo://bg/' + String(p || ''),
       sendMessage: (msg, cb) => {
         const p = dispatch(msg);

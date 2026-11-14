@@ -11,7 +11,7 @@
  *           popup.html 末尾补一个 work-boot.js（执行器自己的机器人引导页）
  *
  * 不动的：执行器自己的外壳文件（manifest.json / exec-boot.js / exec-shell.js / exec-workwin.js /
- *         work-boot.js / work-idle.html / panel.html / panel.js / hand-mode.js / hand-cover.js /
+ *         work-boot.js / work-min.js / work-idle.html / panel.html / panel.js / hand-mode.js / hand-cover.js /
  *         pack.js / 补丁片段 / Edge-防禁用.bat / 装机-看这里.txt）。
  *
  * 注意：executor/ 里还留着的 settings / wizard / guide / fonts 只作本机参考，
@@ -39,7 +39,6 @@ const FILES = [
   'video.html', 'video.js',
   'settings.html', 'settings.css', 'settings.js',
   'guide.html', 'guide.js',
-  'wizard.html', 'wizard.js',
   'content.js', 'auto-bot.js', 'auto-water-app.js',
   'ui.css', 'theme.js', 'dropdown-ui.js',
 ];
@@ -55,12 +54,12 @@ const KERNEL = ['background.js', 'exec-core.js'];
 /* 执行器自己的文件：一个都不许少、也不许被覆盖 */
 const OWN = [
   'manifest.json', 'exec-boot.js', 'exec-shell.js', 'exec-workwin.js', 'work-boot.js',
-  'work-idle.html', 'panel.html', 'panel.js', 'hand-mode.js', 'hand-cover.js', 'pack.js',
+  'work-idle.html', 'work-min.js', 'panel.html', 'panel.js', 'hand-mode.js', 'hand-cover.js', 'pack.js',
   'hand-popup-gate.snippet.js', 'hand-video-auto.snippet.js', 'hand-content-whoami.snippet.js',
   'Edge-防禁用.bat', '装机-看这里.txt',
 ];
 /* 需要挡页的页面（注入 hand-mode.js） */
-const GATED = ['popup.html', 'video.html', 'settings.html', 'wizard.html', 'guide.html'];
+const GATED = ['popup.html', 'video.html', 'settings.html', 'guide.html'];
 /* 执行器外壳指望内核里还在的钩子（在就按掉"自排期"；改了名执行器会静音失效——这里拦住） */
 const NEEDED_HOOKS = ['_dbEnsureTick', '_dbAutoTick', '_dbAutoKick', '_npPubBgRearm', '_npPubBgTick', '_npPubBgDeliver'];
 

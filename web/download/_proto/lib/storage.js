@@ -60,9 +60,13 @@ const DEFAULT_CONFIG = {
   //   就直接判定这篇已灌水、跳过 AI，并记入已灌水清单。
   myAccountNames: [],
   // ★ 同城判定用城市（基础配置抓本人主页时记录，抓不到可手填）：
-  //   { city: 城市/地区（如"深圳"，缺省时回落 IP 属地）, ipLocation: 主页 IP 属地（如"广东"）, source: auto|manual, updatedAt }
-  //   评论助手扫评论时用它与评论人的属地匹配（同省即算同城）
-  myCity: { city: '', ipLocation: '', source: '', updatedAt: 0 },
+  //   { city: 城市/地区（如"深圳"，缺省时回落 IP 属地）, ipLocation: 主页 IP 属地（如"广东"）,
+  //     district: 区/县（如"南山区"）, poi: 门店名, source: auto|manual, updatedAt }
+  //   评论助手扫评论时用这个城市匹配（同省即算同城）；district/poi 是发笔记的发布定位
+  myCity: { city: '', ipLocation: '', district: '', poi: '', source: '', updatedAt: 0 },
+  // ★ 行业选题表（账号规划 → 基础配置 里选）：空串＝不用，仍由 AI 排产；
+  //   选了某个行业（现只有 fitness＝儿童体适能），「笔记规划」直接出这个行业的选题表
+  topicIndustry: '',
   // ★ 同城挡位（账号规划 → 基础配置 里切换）：
   //   'force'    = 同城就回：不管是不是商机，同城真人评论一律纳入回复
   //   'priority' = 同城优先：同城往前排 + 话术尽量走同城案例角度，但不强制纳入
@@ -407,7 +411,7 @@ const DEFAULT_AUTO_WATER_CONFIG = {
     minInterval: 180,
     maxInterval: 600,
     dailyMax: 20,
-    perRound: 10,          // 每轮灌水处理笔记篇数：真源＝note_trend_config.maxPerRound（设置页「灌水频率与去重」保存时同步过来），0=不限
+    perRound: 0,           // 每轮灌水处理笔记篇数：真源＝note_trend_config.maxPerRound（设置页「灌水频率与去重」保存时同步过来），0=不限
     kwIdx: 0,              // 当前要搜索的关键词下标（逐词推进：灌完一个点下一个，不批量刷新）
     activeHoursStart: 9,
     activeHoursEnd: 22,

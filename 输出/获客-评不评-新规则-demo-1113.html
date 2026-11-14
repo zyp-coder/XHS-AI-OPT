@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>获客 · 这篇评不评（新规则演示）</title>
+<style>
+  :root{
+    --red:#E8413C;
+    --red-soft:#FDECE9;
+    --red-deep:#C73530;
+    --paper:#FBF6F1;
+    --card:#FFFFFF;
+    --ink:#2C2622;
+    --muted:#8B817A;
+    --line:#EDE3DA;
+    --amber:#B9770E;
+    --amber-soft:#FCF3E3;
+    --gray:#6E655E;
+    --gray-soft:#F2EEEA;
+    --deep:#4A433E;
+    --deep-soft:#E9E5E1;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;padding:0 18px 64px;
+    background:
+      radial-gradient(1200px 420px at 20% -120px, #FCE7E3 0%, rgba(252,231,227,0) 70%),
+      var(--paper);
+    color:var(--ink);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+
+  header.top{padding:34px 0 10px}
+  .brand{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--red);font-weight:700;letter-spacing:.5px}
+  .brand::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--red)}
+  h1{margin:10px 0 6px;font-size:30px;line-height:1.3;letter-spacing:.2px}
+  .sub{margin:0;color:#5E554E;font-size:16px}
+  .hint{margin-top:14px;display:inline-block;font-size:12.5px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+
+  .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:26px 0 8px}
+  .rule{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 18px 16px;box-shadow:0 6px 18px rgba(80,50,35,.05)}
+  .rule .num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:9px;background:var(--red-soft);color:var(--red-deep);font-weight:800;font-size:13px}
+  .rule h3{margin:10px 0 6px;font-size:16px}
+  .rule p{margin:0;color:#5E554E;font-size:13.5px;line-height:1.7}
+
+  .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 16px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--line);background:#fff;color:#5E554E;border-radius:999px;padding:7px 15px;font-size:13.5px;cursor:pointer;transition:.15s}
+  .chip b{font-weight:700}
+  .chip:hover{border-color:#DCCFC4}
+  .chip.on{background:var(--red);border-color:var(--red);color:#fff}
+  .chip.on b{color:#fff}
+  .switch{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#5E554E;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;user-select:none}
+  .switch input{accent-color:var(--red);width:15px;height:15px;margin:0}
+
+  .list{display:flex;flex-direction:column;gap:12px}
+
+  .note{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px 14px;box-shadow:0 4px 14px rgba(80,50,35,.04);cursor:pointer;transition:box-shadow .15s,border-color .15s}
+  .note:hover{box-shadow:0 8px 22px rgba(80,50,35,.08);border-color:#E3D6CA}
+  .note.open{box-shadow:0 10px 26px rgba(80,50,35,.10)}
+
+  .note-head{display:flex;align-items:flex-start;gap:12px}
+  .note-title{font-size:16.5px;font-weight:700;line-height:1.45;flex:1}
+  .note-meta{font-size:12.5px;color:var(--muted);margin-top:3px;display:flex;flex-wrap:wrap;gap:5px 12px}
+  .topic-badge{flex:none;font-size:12px;font-weight:700;border-radius:8px;padding:3px 9px;margin-top:2px;white-space:nowrap}
+  .topic-badge.yes{background:var(--red-soft);color:var(--red-deep)}
+  .topic-badge.no{background:var(--gray-soft);color:var(--gray)}
+  .topic-badge.by-list{background:var(--amber-soft);color:var(--amber)}
+
+  .what{margin:10px 0 0;font-size:14px;color:#4E463F;background:#FCFAF7;border-left:3px solid #EAD9CB;border-radius:0 8px 8px 0;padding:8px 12px}
+  .what b{color:var(--ink)}
+
+  .note-body{display:none;margin:10px 0 0;font-size:13.5px;color:#5E554E;background:#FFFDFB;border:1px dashed var(--line);border-radius:10px;padding:11px 13px;line-height:1.75}
+  .note.open .note-body{display:block}
+
+  .verdicts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:stretch}
+  .v{flex:1 1 300px;border-radius:11px;padding:10px 13px;font-size:13.5px;line-height:1.6}
+  .v .lab{font-size:11.5px;font-weight:800;letter-spacing:.6px;opacity:.75;display:block;margin-bottom:2px}
+  .v b{font-size:14.5px}
+  .v .why{display:block;color:#6A615A;font-size:12.8px;margin-top:2px}
+  .v.c-red{background:var(--red-soft);color:var(--red-deep)}
+  .v.c-red .why{color:#9C4A45}
+  .v.c-skip{background:var(--gray-soft);color:#5B534D}
+  .v.c-skip .why{color:#7A716A}
+  .v.c-amber{background:var(--amber-soft);color:var(--amber)}
+  .v.c-amber .why{color:#8A6423}
+  .v.c-deep{background:var(--deep-soft);color:var(--deep)}
+  .v.c-deep .why{color:#6B625C}
+  .v.old{display:none;background:#fff;border:1px dashed #D8CDC4;color:#7A716A;flex:1 1 260px}
+  .v.old b{font-weight:700}
+  .v.old .bad{color:var(--red-deep)}
+  body.compare .v.old{display:block}
+
+  .legend{margin:26px 0 0;font-size:12.5px;color:var(--muted);line-height:1.9}
+  .legend b{color:#5E554E}
+
+  footer{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+
+  @media (max-width:860px){
+    .rules{grid-template-columns:1fr}
+    h1{font-size:24px}
+    .switch{margin-left:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">客满来 · 获客</div>
+    <h1>这篇评不评：新规则演示</h1>
+    <p class="sub">先看这篇在讲什么、有没有话题性。普通日常整篇跳过；有话题才评，热帖也抢位置。</p>
+    <span class="hint">演示页：笔记和数字都是编的样例，产品代码一行没动</span>
+  </header>
+
+  <section class="rules">
+    <div class="rule">
+      <span class="num">1</span>
+      <h3>先排除完全不碰</h3>
+      <p>招聘、纯广告、吵架维权、病痛事故、纯带货 → 一条不留，人也不收。</p>
+    </div>
+    <div class="rule">
+      <span class="num">2</span>
+      <h3>再看有没有话题</h3>
+      <p>求助、避雷、有争议、同城具体场景、热点、群体共鸣 → 评。<br>日常vlog、晒生活、博主自己的事、打卡、随手拍没观点 → 整篇跳过。</p>
+    </div>
+    <div class="rule">
+      <span class="num">3</span>
+      <h3>最后看评论区</h3>
+      <p>一条评论没有 → 抢第一条；评论少 → 评，往前站；热帖 → 照评，抢前排。大V 可评，竞对不评只收人。</p>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="chips" id="chips">
+      <button class="chip on" data-f="all">全部 <b>14</b></button>
+      <button class="chip" data-f="comment">评 <b>7</b></button>
+      <button class="chip" data-f="skip">整篇跳过 <b>4</b></button>
+      <button class="chip" data-f="collect">只收人 <b>2</b></button>
+      <button class="chip" data-f="block">不碰 <b>1</b></button>
+    </div>
+    <label class="switch"><input type="checkbox" id="cmp"> 对比旧做法（刚起来三条线）</label>
+  </section>
+
+  <section class="list" id="list"></section>
+
+  <div class="legend">
+    <b>判断顺序：</b>① 是不是完全不碰 → ② 这篇在讲什么、有没有话题性 → ③ 评论区几条 → 定动作。<br>
+    <b>旧做法只在右上角开关打开时出现：</b>虚线框里是「发布几小时 / 赞多少 / 评论多少」三条线当时会怎么判。
+  </div>
+
+  <footer>点任意一篇能展开正文。判断理由会原样写进工作台，跑的时候能看到这篇为什么评、为什么跳过。</footer>
+</div>
+
+<script>
+const NOTES = [
+  {
+    id: 1, kind: 'comment', topic: true, tag: '求助',
+    title: '老房翻新，全包还是半包？听劝',
+    meta: '评论 3 · 赞 30 · 发布于 2 小时前',
+    body: '坐标杭州，90 平老破小，预算 15 万左右。全包怕材料被换，半包又没时间盯工地。有没有过来人说说，第一次装修到底选哪种？',
+    what: '楼主在问全包还是半包，第一次装修，拿不定主意。',
+    topicWhy: '明确在求助、在纠结选哪家，评论区才 3 条，现在留下一条能接话。',
+    action: '评 · 抢第一条', cls: 'c-red',
+    why: '有话题 + 评论少 → 现在评，尽量站到第一条。',
+    old: '旧：2 小时 / 赞 30 / 评论 3 → 算「刚起来」→ 抢首评',
+    oldBad: false
+  },
+  {
+    id: 2, kind: 'comment', topic: true, tag: '避雷',
+    title: '千万别找熟人装修，血泪教训',
+    meta: '评论 12 · 赞 260 · 发布于 30 小时前',
+    body: '找表哥装的，报价时说都是一家人不会坑我。结果水电走完才发现材料全是杂牌，墙面找平也没做。现在退也退不掉，天天吵架。',
+    what: '一篇避雷帖，讲找熟人装修踩坑，评论区在跟着吐槽。',
+    topicWhy: '避雷帖自带讨论，评论区已经有人接，还能补一条下次怎么避。',
+    action: '评 · 往前站', cls: 'c-red',
+    why: '有话题 → 评；评论 12 条不算热，尽量往前站。',
+    old: '旧：30 小时已超线 → 不算刚起来 → 评一句',
+    oldBad: false
+  },
+  {
+    id: 3, kind: 'comment', topic: true, tag: '争议',
+    title: '极简风住三年，我后悔了',
+    meta: '评论 86 · 赞 1200 · 发布于 2 天前',
+    body: '当年为了好看做了无主灯、全屋隐形门。住进来才发现收纳根本不够，门缝还老卡灰。真心建议：好看和好住，先选好住。',
+    what: '博主在说极简风住久了不实用，评论区赞成和反对都有。',
+    topicWhy: '有明确观点、有争议，大家都能接一句，扩散空间大。',
+    action: '评 · 抢前排', cls: 'c-red',
+    why: '有话题的热帖 → 照评，抢前面的位置，不因为评论多就放弃。',
+    old: '旧：评论 86 已到线 → 不算刚起来 → 评一句',
+    oldBad: false
+  },
+  {
+    id: 4, kind: 'comment', topic: true, tag: '同城场景',
+    title: '周末去城西建材市场，踩了个坑',
+    meta: '评论 0 · 赞 12 · 发布于 5 小时前',
+    body: '本来想去看瓷砖，结果被门口拉客的带到一家小店，报价比网上贵一倍。城西这边到底哪家靠谱？有没有本地人指点一下。',
+    what: '同城具体场景：城西建材市场踩坑，在问本地哪家靠谱。',
+    topicWhy: '同城具体地点 + 在问哪家好，本地人接得上，评论区还是空的。',
+    action: '评 · 抢第一条', cls: 'c-red',
+    why: '有话题 + 一条评论都没有 → 抢第一条，占住位置。',
+    old: '旧：5 小时 / 赞 12 / 评论 0 → 算「刚起来」→ 抢首评',
+    oldBad: false
+  },
+  {
+    id: 5, kind: 'comment', topic: true, tag: '热点',
+    title: '这次家装补贴政策到底怎么领？',
+    meta: '评论 45 · 赞 540 · 发布于 1 天前',
+    body: '听说旧房改造有补贴，跑了两个窗口说法都不一样。有人说要先备案，有人说直接买就行。有没有已经领到的，说一下流程。',
+    what: '热点政策帖，大家在问补贴怎么领、流程是什么。',
+    topicWhy: '政策热点，问的人多，评论区还在互相问，能补一条实操判断。',
+    action: '评 · 往前站', cls: 'c-red',
+    why: '有话题 → 评；评论 45 条，尽量往前站。',
+    old: '旧：评论 45 已到线 → 不算刚起来 → 评一句',
+    oldBad: false
+  },
+  {
+    id: 6, kind: 'comment', topic: true, tag: '群体共鸣',
+    title: '有娃之后，客厅到底还要不要茶几',
+    meta: '评论 8 · 赞 90 · 发布于 8 小时前',
+    body: '娃刚会走，天天在客厅跑。茶几占了中间一大块，收起来又觉得空。想问问有娃的家庭，最后都怎么处理的？',
+    what: '有娃家庭的共同难题：客厅要不要留茶几。',
+    topicWhy: '带娃的群体话题，大家都有经验能接，评论区在出主意。',
+    action: '评 · 往前站', cls: 'c-red',
+    why: '有话题 → 评；评论 8 条，尽量往前站。',
+    old: '旧：8 小时已超线 → 不算刚起来 → 评一句',
+    oldBad: false
+  },
+  {
+    id: 7, kind: 'comment', topic: true, tag: '大V', badgeText: '名单认的', badgeCls: 'by-list',
+    title: '大V 博主：装修避坑 10 条',
+    meta: '评论 300 · 赞 2.4万 · 盯的账号',
+    body: '做了十年设计，总结 10 条普通人最容易踩的坑：水电、防水、定制柜、灯光……建议收藏，装修前逐条对照。',
+    what: '头部博主的避坑清单，评论区很热。',
+    topicWhy: '大V 帖，借势补一句本行视角；按名单认人，不走普通话题判断。',
+    action: '评 · 借势', cls: 'c-red',
+    why: '大V 可以评 → 先赞同博主，再补一句本行才看得出的角度。',
+    old: '旧：盯的账号名单认出 → 可评（借势写法）',
+    oldBad: false
+  },
+
+  {
+    id: 8, kind: 'skip', topic: false, tag: '日常vlog',
+    title: '记录我家装修第 30 天',
+    meta: '评论 0 · 赞 50 · 发布于 3 小时前',
+    body: '今天师傅来装了柜门，颜色比想象中深一点。下午去买了灯具，晚上顺便在新家吃了第一顿外卖。明天继续更新。',
+    what: '博主记录自己家装修进度，没有提问，也没有可讨论的观点。',
+    topicWhy: '日常记录，谁也接不上话，评了就是硬凑。',
+    action: '整篇跳过', cls: 'c-skip',
+    why: '没有话题性 → 不评，也不收人（评论区本来也没人）。',
+    old: '旧：3 小时 / 赞 50 / 评论 0 → 算「刚起来」→ 抢首评',
+    oldBad: true
+  },
+  {
+    id: 9, kind: 'skip', topic: false, tag: '晒生活',
+    title: '新家第一顿饭，简单吃点',
+    meta: '评论 2 · 赞 180 · 发布于 5 小时前',
+    body: '搬家第三天，厨房终于能开火了。做了个番茄牛腩，配一碗米饭。窗外的晚霞很好看，感觉一切都值了。',
+    what: '博主晒新家第一顿饭和心情，纯生活记录。',
+    topicWhy: '晒生活，没有可接的话题，评论也只是夸两句。',
+    action: '整篇跳过', cls: 'c-skip',
+    why: '没有话题性 → 整篇跳过。',
+    old: '旧：5 小时 / 赞 180 / 评论 2 → 算「刚起来」→ 抢首评',
+    oldBad: true
+  },
+  {
+    id: 10, kind: 'skip', topic: false, tag: '博主碎碎念',
+    title: '做博主第三年，说点心里话',
+    meta: '评论 20 · 赞 300 · 发布于 1 天前',
+    body: '这三年从 0 做到现在，有过想放弃的时候。谢谢一直陪着的你们。接下来想慢一点，多做点自己真正喜欢的内容。',
+    what: '博主在讲自己的心路历程，跟行业和产品都没关系。',
+    topicWhy: '博主自己的事，能接的只有安慰，不是我们要接的话。',
+    action: '整篇跳过', cls: 'c-skip',
+    why: '没有话题性 → 整篇跳过，不在这种帖下面硬评。',
+    old: '旧：评论 20 已到线 → 不算刚起来 → 评一句',
+    oldBad: true
+  },
+  {
+    id: 11, kind: 'skip', topic: false, tag: '打卡',
+    title: '每天打卡练字第 66 天',
+    meta: '评论 1 · 赞 8 · 发布于 1 小时前',
+    body: '第 66 天，今天写了半页《兰亭序》。手还是抖，但比上个月稳一点了。继续。',
+    what: '个人打卡记录，没有话题也没有讨论空间。',
+    topicWhy: '打卡帖，评了也只能说「加油」，没意义。',
+    action: '整篇跳过', cls: 'c-skip',
+    why: '没有话题性 → 整篇跳过。',
+    old: '旧：1 小时 / 赞 8 / 评论 1 → 算「刚起来」→ 抢首评',
+    oldBad: true
+  },
+
+  {
+    id: 12, kind: 'collect', topic: false, tag: '广告招生', badgeText: '类型表', badgeCls: 'by-list',
+    title: 'XX 家装秋季特惠，名额有限',
+    meta: '评论 6 · 赞 20 · 发布于 2 小时前',
+    body: '本月签约送全屋设计，前 20 名再减 5000。想了解的私信，名额不多了。',
+    what: '同行在打广告招生，纯促销。',
+    topicWhy: '广告帖不留言；评论区里露出真实需求的人照收。',
+    action: '只收人', cls: 'c-amber',
+    why: '广告招生帖 → 一条评论都不发，评论区里的人收进清单。',
+    old: '旧：类型表判广告 → 不留言只收人（不变）',
+    oldBad: false
+  },
+  {
+    id: 13, kind: 'collect', topic: false, tag: '竞对', badgeText: '名单认的', badgeCls: 'by-list',
+    title: '同行装修公司：本月样板间开放',
+    meta: '评论 40 · 赞 90 · 盯的同行',
+    body: '本月开放 3 套样板间，欢迎预约参观。到店送测量，签约送软装。',
+    what: '盯的同行在揽客，评论区有真实业主在问。',
+    topicWhy: '竞对不评，只收评论区里的人。',
+    action: '只收人 · 不评', cls: 'c-amber',
+    why: '竞对 → 不留言，把评论区的人收进清单，后续私信。',
+    old: '旧：名单认出竞对 → 不评只收人（不变）',
+    oldBad: false
+  },
+
+  {
+    id: 14, kind: 'block', topic: false, tag: '悲伤纠纷', badgeText: '类型表', badgeCls: 'by-list',
+    title: '家里出了点事，暂停更新一段时间',
+    meta: '评论 5 · 赞 60 · 发布于 6 小时前',
+    body: '最近家里老人住院，实在没精力更新了。等事情过去再回来，谢谢大家关心。',
+    what: '博主家里老人住院，暂停更新。',
+    topicWhy: '病痛、家事，完全不碰。',
+    action: '不碰', cls: 'c-deep',
+    why: '悲伤类 → 不评也不收人，一条都不留。',
+    old: '旧：类型表判悲伤 → 完全不碰（不变）',
+    oldBad: false
+  }
+];
+
+const listEl = document.getElementById('list');
+const chipsEl = document.getElementById('chips');
+let filter = 'all';
+
+function render(){
+  const items = NOTES.filter(n => filter === 'all' || n.kind === filter);
+  listEl.innerHTML = items.map(n => `
+    <article class="note" data-id="${n.id}">
+      <div class="note-head">
+        <div>
+          <div class="note-title">${n.title}</div>
+          <div class="note-meta"><span>${n.meta}</span></div>
+        </div>
+        <span class="topic-badge ${n.badgeCls || (n.topic ? 'yes' : 'no')}">${n.badgeText || (n.topic ? '有话题' : '无话题')} · ${n.tag}</span>
+      </div>
+      <div class="what"><b>这篇在讲什么：</b>${n.what}</div>
+      <div class="note-body">${n.body}</div>
+      <div class="verdicts">
+        <div class="v ${n.cls}">
+          <span class="lab">新规则 · ${n.action}</span>
+          <b>${n.why}</b>
+          <span class="why">${n.topicWhy}</span>
+        </div>
+        <div class="v old">
+          <span class="lab">当时旧做法</span>
+          <b class="${n.oldBad ? 'bad' : ''}">${n.old}</b>
+          <span class="why">${n.oldBad ? '这条就是这次要改掉的：没话题也照评/照抢。' : '动作跟新规则一致，只是理由不同。'}</span>
+        </div>
+      </div>
+    </article>
+  `).join('');
+}
+
+listEl.addEventListener('click', e => {
+  const card = e.target.closest('.note');
+  if (card) card.classList.toggle('open');
+});
+
+chipsEl.addEventListener('click', e => {
+  const b = e.target.closest('.chip');
+  if (!b) return;
+  filter = b.dataset.f;
+  chipsEl.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+  render();
+});
+
+document.getElementById('cmp').addEventListener('change', e => {
+  document.body.classList.toggle('compare', e.target.checked);
+});
+
+render();
+</script>
+</body>
+</html>

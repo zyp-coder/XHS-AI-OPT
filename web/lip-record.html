@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>对着镜头念 · 一句一屏 · 小红书助手</title>
+<title>对着镜头念 · 一句一屏 · 客满来</title>
 <!-- ============================================================
   口播「自己念」那一档的交料页（/lip-record）——2026-10-19 三档出口改版
   ------------------------------------------------------------
@@ -24,11 +24,11 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    --ink: #1f2329; --ink2: #5b6472; --ink3: #8a929e;
-    --line: #e5e8ee; --bg: #f5f6f8; --card: #fff;
+    --ink: #241F1C; --ink2: #6E635C; --ink3: #9C8F87;
+    --line: #E9E0DA; --bg: #FBF7F4; --card: #fff;
     --ok: #0a7b5a; --ok-l: #e9f6f1; --err: #c62828; --err-l: #fdeeee;
     --warn: #c77700; --warn-l: #fdf3e2;
-    --brand: #0d9488; --brand-d: #0a7a70; --brand-l: #eef8f7;
+    --brand: #E8413C; --brand-d: #C9322D; --brand-l: #FDEDEA;
   }
   body { background: var(--bg); color: var(--ink); font: 15px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; padding: 18px 14px 60px; }
   .wrap { max-width: 620px; margin: 0 auto; }
@@ -303,7 +303,7 @@
       if (first) {
         first = false; $('#gate').style.display = 'none'; $('#main').style.display = '';
         $('#title').textContent = isSelf ? '对着镜头念' : '一段段念';
-        document.title = (isSelf ? '对着镜头念 · 一句一屏' : '念口播稿') + ' · 小红书助手';
+        document.title = (isSelf ? '对着镜头念 · 一句一屏' : '念口播稿') + ' · 客满来';
         $('#fileBtn').textContent = isSelf ? '📁 手机相机拍好了，选文件传' : '📁 手机自带的录音机录好了，选文件传';
         $('#fileInput').setAttribute('accept', isSelf ? 'video/*' : 'audio/*,video/*');
         $('#footTip').textContent = isSelf

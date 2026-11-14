@@ -80,35 +80,21 @@ window.XhsGate = (() => {
     const fromAccount = qs.get('fromAccount') === '1';   // 刚在账号页领号/登录完
     const g = await check(false);
     if (g.err) return true;                              // 连不上服务器：留在本页报错，别把人转晕
+    if (!g.me) { location.replace('account.html?need=1'); return false; }  // 没号：一律回首页登录/领号
     if (fromAccount) {
-      if (!g.me) { location.replace('account.html?need=1'); return false; }
       if (g.isOld) { location.replace('popup.html?mode=big'); return false; }
       return true;                                       // 刚领的号：落在问卷页填
     }
-    if (g.me && g.isDemoAccount) { location.replace('popup.html?mode=big'); return false; }  // 随便逛逛：直接进工作台
-    if (g.me && g.isDemo) { location.replace('guide.html?from=entry'); return false; }  // 真实新号的建材样例：每次进门都重走引导
-    if (g.me && g.isOld) { location.replace('popup.html?mode=big'); return false; }
-    if (!g.me) {
-      /* 没号：没看过引导先走引导，看过就落账号页——没号不能先逛工作台 */
-      location.replace(isSeen(null) ? 'account.html?need=1' : 'guide.html?from=entry');
-      return false;
-    }
-    if (!isSeen(g.me)) { location.replace('guide.html?from=entry'); return false; }
-    return true;                                         // 有号、看过引导：问卷没填完就接着填
+    if (g.isDemoAccount) { location.replace('popup.html?mode=big'); return false; }  // 演示号：直接进工作台
+    if (g.isOld) { location.replace('popup.html?mode=big'); return false; }
+    return true;                                         // 有号、问卷没填完：留在本页接着填
   }
 
-  /* 工作台（popup）：没号去账号页；旧号放行；没看过引导才拦（引导里会记下，不会来回弹） */
+  /* 工作台（popup）：没号去账号页；有号放行 */
   async function popupGate() {
     const g = await check(false);
     if (g.err) return;
-    if (!g.me) {
-      location.replace(isSeen(null) ? 'account.html?need=1' : 'guide.html?from=entry');
-      return;
-    }
-    if (g.isDemoAccount) return;   // 随便逛逛的演示号：不拦引导
-    if (g.isOld) return;
-    if (isSeen(g.me)) return;
-    location.replace('guide.html?from=entry');
+    if (!g.me) { location.replace('account.html?need=1'); return; }
   }
 
   return { check, entry, popupGate, isSeen, markSeen, keyOf, surveyIsSeen, surveyMarkSeen, surveyKeyOf, invalidate, apiRaw };
@@ -186,17 +172,17 @@ window.XhsExecBar = (() => {
 
   const BAR = 'display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;box-sizing:border-box;width:100%;'
     + 'border-radius:12px;padding:13px 15px;margin:0 0 14px;border:1px solid;border-left-width:5px;'
-    + 'font-size:13px;line-height:1.68;box-shadow:0 2px 10px rgba(22,82,124,.07);';
+    + 'font-size:13px;line-height:1.68;box-shadow:0 2px 10px rgba(201,50,45,.07);';
   const TONE = {
     warn: 'background:#fff7ed;border-color:#fdba74;border-left-color:#ea580c;color:#7c2d12;',
-    info: 'background:#eef6fb;border-color:#cfe3f1;border-left-color:#2b7fb8;color:#16527c;',
+    info: 'background:#FDEDEA;border-color:#F0C3BE;border-left-color:#E8413C;color:#C9322D;',
     ok: 'background:#ecfdf5;border-color:#a7f3d0;border-left-color:#0a7b5a;color:#065f46;',
   };
   const BTN = 'flex:none;display:inline-flex;align-items:center;border:none;border-radius:9px;padding:8px 14px;'
     + 'font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap;';
   const BTN_SOLID = BTN + 'background:#ea580c;color:#fff;';
   const BTN_GHOST = BTN + 'background:#fff;border:1px solid #fdba74;color:#9a3412;';
-  const BTN_BLUE = BTN + 'background:#2b7fb8;color:#fff;';
+  const BTN_BLUE = BTN + 'background:#E8413C;color:#fff;';
   const BTN_OK = BTN + 'background:#0a7b5a;color:#fff;';
   const X = 'flex:none;border:none;background:transparent;font:inherit;font-size:17px;line-height:1;'
     + 'cursor:pointer;padding:2px 5px;opacity:.6;';

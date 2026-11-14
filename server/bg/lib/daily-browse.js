@@ -13,7 +13,7 @@
  * 本文件只负责：配置与归一化、每日记账、日志、状态。
  * 真正在页面上干活的是 content.js 的 browseRound，由执行器（auto-bot.js）驱动。
  *
- * 存储（均随租户切换，见 lib/tenant.js TENANT_SCOPED_KEYS）：
+ * 存储（都在本机浏览器本地存储里）：
  *   daily_browse_config   配置（开关 / 每轮篇数上下限 / 节奏与概率 / 本地句池）
  *   daily_browse_daily    每日计数 { date, count, byDirection, comments, replies, follows, rounds }
  *   daily_browse_last     最近一轮明细（页面侧落盘，排查用）

@@ -1,13 +1,13 @@
 @echo off
 chcp 936 >nul
 setlocal
-title 小红书助手 · 执行器 自检修复
+title 客满来 · 执行器 自检修复
 set "DST=%~dp0"
 if "%DST:~-1%"=="\" set "DST=%DST:~0,-1%"
 if /i "%~1"=="/boot" goto boot
 
 echo.
-echo   小红书助手 · 执行器   一键修复
+echo   客满来 · 执行器   一键修复
 echo   ------------------------------------
 echo.
 echo   它做什么：把这三个小毛病一次性修好——

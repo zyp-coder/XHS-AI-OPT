@@ -11,7 +11,7 @@ const EDITION = {
   price: 0,
   noDelay: false,
   features: {
-    batchSend: true, tenant: true, knowledge: true, autoWater: true,
+    batchSend: true, knowledge: true, autoWater: true,
     prospectList: true, notePublish: true, dailyBrowse: true, videoFilm: true,
   },
 };
