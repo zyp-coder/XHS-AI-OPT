@@ -184,7 +184,7 @@ async function pair() {
   askDyPerm();
   say('挂线中…（挂上会各认一次号：小红书、抖音；视频号授权过才顺手认）');
   const r = await send('ex.pair', { server: $('server').value.trim(), code: $('code').value.trim(), label: '' }, 150000);
-  if (r && r.ok) { say('挂线成功（' + (r.tier || '') + '档）', 'ok'); render(); }
+  if (r && r.ok) { say('挂线成功（' + (r.tier || '') + '档）——点「🌐 打开工作台」开始用', 'ok'); render(); }
   else say((r && r.error) || (r && r.msg) || '挂线失败', 'err');
 }
 
@@ -221,6 +221,35 @@ $('btnLogout').onclick = async () => {
   render();
 };
 $('btnStop').onclick = async () => { await send('ex.stop'); say('已叫停这一趟', 'ok'); render(); };
+
+/* 🌐 客户入口＝公网页（2026-11-09 老板定）：写稿 / 出图 / 发笔记 / 获客都在网页里做。
+   包这边只留「真去平台点」那双手＋凌晨值班，所以这里不再弹本机大窗。
+   已经在网页上就切过去，不重复开标签页。 */
+const WEB_HOME = 'http://8.138.233.252/';
+$('btnBench').onclick = () => {
+  const closeSelf = () => { try { window.close(); } catch (_) {} };
+  try {
+    chrome.tabs.query({}, (ts) => {
+      const hit = (ts || []).find((t) => t && t.url && t.url.indexOf(WEB_HOME) === 0);
+      if (hit) {
+        chrome.tabs.update(hit.id, { active: true }, () => {
+          try { chrome.windows.update(hit.windowId, { focused: true }); } catch (_) {}
+          closeSelf();
+        });
+      } else {
+        chrome.tabs.create({ url: WEB_HOME }, closeSelf);
+      }
+    });
+  } catch (_) { window.open(WEB_HOME, '_blank'); }
+};
+
+/* 🖥 本机旧窗口：旧稿 / 旧档案不会搬（老板 2026-11-09 选「不搬」），留着回看 */
+$('btnLocalWin').onclick = () => {
+  try {
+    chrome.runtime.sendMessage({ action: 'openBigWindow', senderTab: null }, () => { try { void chrome.runtime.lastError; } catch (_) {} });
+  } catch (_) {}
+  try { window.close(); } catch (_) {}
+};
 
 /* ── 📦 本机素材仓（2026-10-26 老板口径）──
    发过 / 要发的东西在这台电脑上留一份原件；同一篇再发直接拿来用，不走网络。

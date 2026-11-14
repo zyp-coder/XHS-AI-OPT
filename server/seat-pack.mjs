@@ -20,7 +20,7 @@ const PROTO_DIR = path.join(WEB, 'download', '_proto');
 const PROTO_META = path.join(WEB, 'download', '_proto.json');
 const OUT_DIR = path.join(WEB, 'download', 'customers');
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const SERVER_BASE = String(process.env.PUBLIC_BASE || 'http://8.222.157.6/').replace(/\/+$/, '') + '/';
+const SERVER_BASE = String(process.env.PUBLIC_BASE || 'http://8.138.233.252/').replace(/\/+$/, '') + '/';
 
 const inflight = new Map();
 
@@ -134,7 +134,7 @@ function swapBytes(buf, from, to) {
 }
 
 function build(acc, proto, stamp, zipPath) {
-  const folder = String(proto.meta.folder || '小红书助手-执行器') + '-' + acc.id;
+  const folder = String(proto.meta.folder || '客满来-执行器') + '-' + acc.id;
   const entries = [];
   for (const rel of proto.files) {
     let data = fs.readFileSync(path.join(proto.dir, rel));

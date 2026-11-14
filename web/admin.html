@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>发放管理 · 小红书助手</title>
+<title>发放管理 · 客满来</title>
 <!-- ============================================================
   发放管理页（/admin）——运营面（2026-10-16 起三签）
   ------------------------------------------------------------
@@ -150,7 +150,7 @@
 <div class="wrap">
 
   <div class="top">
-    <h1>发放管理</h1><span class="ver">小红书助手 · 服务器版</span>
+    <h1>发放管理</h1><span class="ver">客满来 · 服务器版</span>
     <div class="top-right">
       <button class="btn" id="refreshBtn">刷新</button>
       <a class="btn" style="text-decoration:none;" href="lip-admin.html" title="口播工单台：客户交上来的稿子排在这儿——接单、下载料、把剪好的片传回去">🎙 工单台</a>
@@ -250,7 +250,7 @@
   <section class="card hidden" id="tabGrant">
     <div class="grant-bar">
       <div class="gchips" id="grantChips"></div>
-      <span class="grant-base">客户用的网址 <input type="text" id="grantBase" placeholder="http://8.222.157.6" title="装机消息里用的是这个网址。公网那台直接填它；本机打开后台时记得改成公网网址，改一次记住。"></span>
+      <span class="grant-base">客户用的网址 <input type="text" id="grantBase" placeholder="http://8.138.233.252" title="装机消息里用的是这个网址。公网那台直接填它；本机打开后台时记得改成公网网址，改一次记住。"></span>
     </div>
     <div class="tblwrap">
       <table class="grant-tbl">
@@ -372,7 +372,7 @@
       ? ['① 下载你的安装包（配对号已经填好）：', '   ' + pkgUrl, '   下载完先解压。']
       : ['① 安装包我另外发你（zip），下载完先解压。'];
     const lines = [
-      '【小红书助手 · 装执行器】',
+      '【客满来 · 装执行器】',
       '',
       '先登录这一页，用领号时的手机号：',
       '   ' + base + '/setup',
@@ -788,7 +788,7 @@
 
   /* ── 小灶：不动档位表，只动他这一台（加＝额外开，撤＝别人有他没有） ── */
   const CELLS = [
-    { k: 'batchSend', n: '整页发送' }, { k: 'tenant', n: '多产品切换' }, { k: 'knowledge', n: '知识库' },
+    { k: 'batchSend', n: '整页发送' }, { k: 'knowledge', n: '知识库' },
     { k: 'notePublish', n: '发笔记' }, { k: 'videoFilm', n: '字效编辑器' }, { k: 'autoWater', n: '获客' },
     { k: 'dailyBrowse', n: '日常浏览', quiet: '不对外列' }, { k: 'prospectList', n: '线索' },
     { k: 'multiPlatform', n: '抖音 / 视频号' },
@@ -980,7 +980,6 @@
     const tpl = j.template || {};
     $('tplLine').textContent = '新号的出厂底子（模板）：' + (tpl.keys || 0) + ' 个数据键 · '
       + (tpl.hasSample ? '含建材店样例' : '样例不在（被清过）') + ' · '
-      + (tpl.hasTenant ? '租户在' : '租户不在')
       + '　·　出图 Key：' + (im.keyReady ? '已配（' + (im.model || '') + '）' : '还没配');
     $('sumCard').classList.remove('hidden');
     $('listCard').classList.remove('hidden');

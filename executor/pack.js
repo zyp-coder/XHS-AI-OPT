@@ -30,7 +30,7 @@ const PROTO_DIR = path.join(OUT_DIR, '_proto');
 const PROTO_META = path.join(OUT_DIR, '_proto.json');
 const CUSTOM_DIR = path.join(OUT_DIR, 'customers');
 const INSTALLER_SRC = path.join(ROOT, 'scripts', 'installer');
-const PKG_NAME = '小红书助手-执行器';
+const PKG_NAME = '客满来-执行器';
 const gate = require(path.join(ROOT, 'scripts', 'hand-package-gate.js'));
 
 /* 离线出包用：--slug=客户代号 --code=配对号 [--name=称呼] [--server=地址]
@@ -51,10 +51,10 @@ function safeName(s) {
 /* 传 o.name/o.slug/o.code 就是正文；传 {{NAME}} 这类占位就是模板（母版用） */
 function guideText(o, version) {
   return [
-    '小红书助手 · 执行器  ' + (o.name ? '（' + o.name + '）' : ''),
+    '客满来 · 执行器  ' + (o.name ? '（' + o.name + '）' : ''),
     '================================',
     '',
-    '四步装完。配对号已经填好了，不用抄。',
+    '五步装完。配对号已经填好了，不用抄。',
     '（第 1 步下载你已经做完了，从这里接着来。）',
     '',
     '第 2 步：先解锁，再解压，然后双击「装我.bat」',
@@ -67,10 +67,16 @@ function guideText(o, version) {
     '第 3 步：在扩展页里做两下',
     '   1. 打开右上角「开发者模式」',
     '   2. 点「加载解压缩的扩展程序」→ 在选文件夹的窗口按 Ctrl+V → 点「选择文件夹」',
-    '   列表里出现「小红书助手 · 执行器」那张卡片，就是装好了。',
+    '   列表里出现「客满来 · 执行器」那张卡片，就是装好了。',
     '',
     '第 4 步：点浏览器工具栏上的执行器图标',
     '   配对号已经填好，点「挂上」→ 变成 🟢 在线待命 就是连上了。',
+    '   连上以后，点面板里的「🌐 打开工作台（网页）」。',
+    '',
+    '第 5 步：平时都在网页上干活',
+    '   网页地址：http://8.138.233.252/   用你开号时的手机号 + 密码登录。',
+    '   写稿、出图、发笔记、获客、接客服都在网页里做。这个浏览器别关——真正去平台发、去回话的是它。',
+    '   嫌每次找地址麻烦：把这个网址拖到桌面当快捷方式，下次一点就进。',
     '',
     '装完这个浏览器别关：关了就不干活；登录过期会停下来等你扫码。',
     '重启电脑也不用管：装的时候已经把「开机自启」设好了，重启后它会自己把浏览器打开、自己挂上线。',
@@ -204,7 +210,7 @@ function buildCustomerZip(slug, code, name, server, ver) {
     .split('{{VERSION}}').join(ver), 'utf8');
 
   fs.writeFileSync(path.join(pkg, 'prefill.json'), JSON.stringify({
-    server: String(server || 'http://8.222.157.6/').replace(/\/+$/, '') + '/',
+    server: String(server || 'http://8.138.233.252/').replace(/\/+$/, '') + '/',
     code, slug, name: String(name || '')
   }, null, 2));
 

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>小红书助手 · 执行器</title>
+<title>客满来 · 执行器</title>
 <style>
   :root{--bg:#0f1115;--card:#171a21;--line:#2a2f3a;--fg:#e6e9ef;--dim:#8b93a3;--green:#4ade80;--red:#f87171;--blue:#60a5fa;--amber:#fbbf24}
   *{box-sizing:border-box}
@@ -45,7 +45,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>🤖 小红书助手 · 执行器</h1>
+  <h1>🤖 客满来 · 执行器</h1>
   <p class="sub">网页上派的活，在你这台浏览器里真跑。</p>
 
   <div class="card" id="viewUnpaired" style="display:none">
@@ -53,7 +53,7 @@
     <div class="state-t">还没挂线</div>
     <div class="why" id="unpairedWhy" style="display:none"></div>
     <label>服务器地址</label>
-    <input id="server" value="http://8.222.157.6/" autocomplete="off" readonly>
+    <input id="server" value="http://8.138.233.252/" autocomplete="off" readonly>
     <label>配对号</label>
     <input id="code" placeholder="例：XHD-4K7Q" autocomplete="off">
     <button class="primary" id="btnPair">🔗 挂上</button>
@@ -70,11 +70,15 @@
     <div class="kv"><span>视频号</span><b id="kvCh">—</b></div>
     <div class="kv"><span>当前在做</span><b id="kvAct">待命</b></div>
     <div class="kv"><span>配置</span><b id="kvCfg">—</b></div>
+    <button class="primary" id="btnBench" style="margin-top:12px">🌐 打开工作台（网页）</button>
+    <div class="hint">写稿、出图、发笔记、获客都在网页里做。第一次会让你用手机号 + 密码登录（开号时自己填的那个）。</div>
     <div class="row">
       <button id="btnStop">⏹ 停这一趟</button>
       <button id="btnLogout">退出挂线</button>
     </div>
     <div class="hint">三个平台各绑一个号，发哪个平台就只认那个平台的号。这只手只认服务器：服务器一熔断，当场全停。别关这个浏览器——关了就不干活了。</div>
+    <button id="btnLocalWin" style="margin-top:6px;font-size:12.5px;padding:8px 10px">🖥 本机旧窗口（看旧稿）</button>
+    <div class="hint">旧稿、旧档案还留在这台电脑上，点这里回看；新东西都在网页里写。</div>
   </div>
 
   <div class="card" id="viewLib" style="display:none">
