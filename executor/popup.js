@@ -1064,6 +1064,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.querySelectorAll('#setTabs [data-stab]').forEach(function (el) {
     el.addEventListener('click', function () { switchMainTab('settings', el.getAttribute('data-stab')); });
   });
+  // 左栏收/展：大窗里收成窄图标条（首屏挂类的那半句在 <head> 里，免得闪一下）
+  (function railFoldWire() {
+    const btn = document.getElementById('railFoldBtn');
+    if (!btn) return;
+    const root = document.documentElement;
+    const sync = () => {
+      const folded = root.classList.contains('rail-folded');
+      btn.title = folded ? '展开左栏' : '收起左栏，把地方让给正文';
+      const tx = btn.querySelector('.rail-fold-tx'); if (tx) tx.textContent = folded ? '展开' : '收起';
+      const ic = btn.querySelector('.rail-fold-ic'); if (ic) ic.textContent = folded ? '»' : '«';
+    };
+    sync();
+    btn.addEventListener('click', () => {
+      const folded = !root.classList.contains('rail-folded');
+      root.classList.toggle('rail-folded', folded);
+      try { localStorage.setItem('xhs_rail_folded', folded ? '1' : '0'); } catch (_) {}
+      sync();
+    });
+  })();
   // 诊断&配置的二级：7 个节点都从左侧栏进（这一页的实现拆在 lib/pg-diag.js，点进来才补下载）
   document.querySelectorAll('#diagSubTabs [data-go]').forEach(function (el) {
     el.addEventListener('click', function () {
