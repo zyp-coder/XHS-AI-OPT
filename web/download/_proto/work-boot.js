@@ -29,6 +29,16 @@
   const segQ = String(q.get('seg') || '');
   const seg = (segQ === 'daily') ? 'daily' : (segQ === '1' ? 1 : 0);
 
+  /* 极简进度页（?host=1）：这一页只给机器人用，旧产品界面一点不露。
+     work-min.js 自己等通行证验过再盖；这里只是提前把脚本拉起来，别等人看见旧界面。 */
+  if (q.get('host') === '1') {
+    try {
+      const s = document.createElement('script');
+      s.src = chrome.runtime.getURL('work-min.js');
+      (document.head || document.documentElement).appendChild(s);
+    } catch (_) {}
+  }
+
   let port = null;
   let finished = false;
 
@@ -66,6 +76,9 @@
    *   满 2 分钟：这里当场收尾——按住机器人，把页面地址和页面上的报错带回来，队列记欠账。
    *   机器人自己歇着等下一轮（定时轮间隔 / 手动暂停）不算卡住。 */
   const STUCK_MS = 2 * 60 * 1000;
+  /* AI 写稿是流式的：连续 60 秒没吐字才算断（ai-client.js 每收到一块就刷新 alive）。
+     一次成稿常超 2 分钟，只盯「日志有没有新行」会把还在写稿误判成卡住、绊停整机。 */
+  const AI_ALIVE_MS = 75 * 1000;
   let lastProgressAt = Date.now();
   let lastStepSeen = '';
   let lastCountSeen = '';
@@ -79,7 +92,8 @@
     setInterval(async () => {
       if (finished || stuckFired) return;
       const bot = window.AutoBot;
-      if (bot && (bot.paused || bot.waiting)) { lastProgressAt = Date.now(); return; }
+      const aiAlive = Date.now() - (Number(window.__XHS_AI_ALIVE__) || 0) < AI_ALIVE_MS;
+      if ((bot && (bot.paused || bot.waiting)) || aiAlive) { lastProgressAt = Date.now(); return; }
       if (Date.now() - lastProgressAt >= STUCK_MS) {
         stuckFired = true;
         await finishStuck();
@@ -139,8 +153,9 @@
     finished = true;        // 先占住结果位：后面机器人再收掉也只算这一份（不再改报"跑完了"）
     const info = await snapshotPage(3000);
     const mins = Math.max(2, Math.round(held / 60000));
+    const shown = /机器人干活中|请勿操作/.test(info.title) ? '小红书那一页（标题是机器人自己的遮罩）' : (info.title || '没标题');
     const where = info.url
-      ? ('页面停在「' + (info.title || '没标题') + '」' + info.url)
+      ? ('页面停在「' + shown + '」' + info.url)
       : '页面地址没读出来（页面可能已经卡死）';
     const why = '卡住 ' + mins + ' 分钟没进展：' + where + (info.err ? '；页面报错：' + info.err : '');
     /* 机器人那头还悬着、来不及记欠账：这里替它记，下次开跑从这一项接着跑 */

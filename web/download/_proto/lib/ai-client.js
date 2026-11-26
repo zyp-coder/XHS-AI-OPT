@@ -101,9 +101,11 @@ async function _chatOnce(aiConfig, systemPrompt, userPrompt, onProgress) {
   const IDLE_MS = 60000;
   const abortCtrl = new AbortController();
   let abortTimer = setTimeout(() => abortCtrl.abort(), IDLE_MS);
-  const bumpTimeout = () => { clearTimeout(abortTimer); abortTimer = setTimeout(() => abortCtrl.abort(), IDLE_MS); };
+  const bumpTimeout = () => { clearTimeout(abortTimer); abortTimer = setTimeout(() => abortCtrl.abort(), IDLE_MS); try { if (typeof window !== 'undefined') window.__XHS_AI_ALIVE__ = Date.now(); } catch (_) {} };
   const timeoutErr = () => new Error(`AI 请求超时（连续 ${IDLE_MS / 1000} 秒没有新内容）(${url} · ${model})。可稍后重试；老超时就到「设置→AI 配置」换一个更快的模型。`);
 
+  /* 请求发出去就算「还活着」：首字可能 60 秒才来，别让它在这段空档里被看门狗判成卡住 */
+  try { if (typeof window !== 'undefined') window.__XHS_AI_ALIVE__ = Date.now(); } catch (_) {}
   let resp;
   try {
     resp = await fetch(url, {

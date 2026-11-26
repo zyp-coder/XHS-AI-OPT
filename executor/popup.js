@@ -14576,7 +14576,8 @@ async function npAuditSentAlgo() {
       dOut: n.dOut,
       sentAt: (n.statusAt && n.statusAt['已发']) || n.updatedAt || 0,
       // 🔁 待退清单要用的四格（2026-11-26）：哪一类、置顶没、退过没、原题号（退回去要认得那条题）
-      form: String(n.form || ''), variant: String(n.kVariant || (n.planItem && n.planItem.variant) || ''),
+      form: String(n.form || ''), variant: String(n.kVariant || _npRetirePi(n).variant || ''),
+      kKind: String(n.kKind || _npRetirePi(n).form || ''),   // 写法：面板自己建的在 kKind，后台排出来的在挂着的题上
       pinned: !!(n.pinned || n.pinAt), retiredAt: Number(n.retiredAt) || 0, planTid: String(n.planTid || ''),
     };
   }).sort((a, b) => b.sentAt - a.sentAt);
@@ -14592,6 +14593,8 @@ async function npAuditSentAlgo() {
    阈值只用现在抓得到的赞／藏／评（曝光没抓），线画得很松：宁可漏判，不误伤跑得平的。 */
 const NP_RETIRE_LOOK_MS = 3 * 864e5, NP_RETIRE_DEAD_MS = 7 * 864e5;
 const NP_RETIRE_FLOOR = 5, NP_KEEP_LIKES = 20, NP_KEEP_COLLECTS = 15;
+/** 这篇挂着的题：面板自己建的在 n.planItem，后台排出来的塞在 n.wip.planItem 里 */
+function _npRetirePi(n) { return (n && (n.planItem || (n.wip && n.wip.planItem))) || {}; }
 function npRetireVerdict(r, nowMs) {
   const sentAt = Number(r && r.sentAt) || 0;
   if (!sentAt) return '';
@@ -14610,7 +14613,8 @@ function npRetireLab(r) {
   const d = String((r && r.dir) || '');
   if (d === 'c') return '🎬 案例';
   if (d === 'f') return '🪟 门面';
-  if (String((r && r.form) || '') === 'desc') return '🎙 讲述' + (r.variant === 'scene' ? '·现场' : r.variant === 'door' ? '·门道' : '');
+  // 讲述篇：写法在 kKind 上（form 只记载体＝视频），老数据里直接记 desc 的也认
+  if (String((r && r.kKind) || '') === 'desc' || String((r && r.form) || '') === 'desc') return '🎙 讲述' + (r.variant === 'scene' ? '·现场' : r.variant === 'door' ? '·门道' : '');
   return '🗂 知识';
 }
 /** ↻ 退回重排：认题号就把排产表里那条改回「没写」，认不到题号就按标题补挂一条知识条目。
@@ -18472,6 +18476,8 @@ const NP_WEEK_KINDS = [
   { k: '知识·图文', line: 'k', form: '图文', icon: '📚' },
   { k: '知识·长文', line: 'k', form: '长文', icon: '📚' },
   { k: '知识·视频', line: 'k', form: '视频', icon: '📚' },
+  /* 🎙 讲述（2026-11-26 联动）：公网面板能排这一档，这边只认它、显示它（选择列表里不摆，客户自己排不动） */
+  { k: '讲述·视频', line: 'k', form: 'desc', carrier: '视频', icon: '🎙' },
   { k: '引流·图文', line: 'd', form: '图文', icon: '🔥' },
   { k: '引流·长文', line: 'd', form: '长文', icon: '🔥' },
   { k: '引流·视频', line: 'd', form: '视频', icon: '🔥' },
@@ -18498,7 +18504,7 @@ function npPlanPlatHas(plat, id) { return npPlanPlatParse(plat).indexOf(String(i
  *  只勾抖音/视频号＝只收视频。 */
 function npPlanPlatTakesForm(plat, form) {
   const p = npPlanPlatParse(plat), f = String(form || '');
-  if (f === '视频') return true;
+  if (f === '视频' || f === 'desc') return true;
   if (f === '长文') return p.length === 1 && p[0] === 'xhs';
   return p.indexOf('xhs') >= 0;
 }
@@ -21023,7 +21029,7 @@ function ensureNpPlanDelegation(container) {
 
 function npPlanCellLabel(kind) {
   const m = npWeekKindMeta(kind);
-  return m ? (m.icon + ' ' + m.form) : '休';
+  return m ? (m.icon + ' ' + (m.carrier || m.form)) : '休';
 }
 /** 格子里那篇：这天档案里的篇带着 plats（视频那篇勾几家都有），按平台挂到对应格 */
 function npPlanNoteForPlat(dayNotes, pid) {

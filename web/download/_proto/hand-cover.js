@@ -8,6 +8,22 @@
 (() => {
   if (window.top !== window) return;
 
+  /* 极简进度页（?host=1）：整页由 work-min.js 接管，这一层不再画遮罩——
+     只留个同款接口把状态转过去，免得 work-boot 里 HandCover.set 报错、人看两层盖板。 */
+  if (new URLSearchParams(location.search || '').get('host') === '1') {
+    let last = { state: 'running' };
+    window.HandCover = {
+      set(m) {
+        if (!m || typeof m !== 'object') return;
+        last = Object.assign({}, last, m);
+        try { if (typeof window.__WorkMinSet === 'function') window.__WorkMinSet(m); } catch (_) {}
+      },
+      state() { return last.state || 'running'; },
+      data() { return last; },
+    };
+    return;
+  }
+
   let cover = null;
   let last = { state: 'running', step: '正在准备…', count: '', result: '', touch: 0, wait: false, waitUntil: 0, waitWhy: '' };
   /* 「已 3 分 20 秒」按这一步什么时候开始的自己走：日志不更新也一直走，人一眼看得出是等还是卡 */

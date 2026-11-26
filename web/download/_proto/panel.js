@@ -93,7 +93,8 @@ function paintBind(platform, bind, st) {
   if (s && s.status === 'mismatch') {
     cls = 'bad';
     const saw = esc((s.saw && (s.saw.displayId || s.saw.uid)) || '另一个号');
-    tail = ` <span class="who">对不上：现在登的是 ${saw}</span>${link}`;
+    tail = ` <span class="who">对不上：现在登的是 ${saw}</span>${link}`
+      + `<button type="button" class="lk" data-switch="${platform}">换成这个号</button>`;
   } else if (s && s.status === 'loggedout') {
     cls = 'bad';
     tail = ` <span class="who">没登录</span>${link}`;
@@ -208,9 +209,34 @@ async function bindPlatform(platform) {
   render();
 }
 
+/* 换成现在登录的这个号（2026-11-18）：新号只认最近一次认号读到的那个，不让人手填；
+   24 小时 3 次、在飞单作废、换号记录都由服务器管 */
+async function switchBind(platform) {
+  const s = await send('ex.snapshot');
+  const st = (s && s.bindState && s.bindState[platform]) || null;
+  const b = (s && s.bindings && s.bindings[platform]) || null;
+  if (!st || st.status !== 'mismatch' || !st.saw) { say('还没读到你现在登录的号——先点「认一下」', 'err'); return; }
+  const sawId = st.saw.displayId || st.saw.uid || '另一个号';
+  const oldId = b ? (b.displayId || b.uid) : '';
+  if (!window.confirm('换成「' + sawId + '」？\n\n'
+    + '· 以后系统就认这个号，' + (oldId ? '「' + oldId + '」' : '原来那个号') + '不再收任务\n'
+    + '· 这台电脑正在跑的单会作废，换完自动重新排\n'
+    + '· 24 小时最多换 3 次')) return;
+  say('换号中…');
+  const r = await send('ex.switch', { platform }, 30000);
+  if (r && r.ok) {
+    const nm = (r.to && (r.to.name || r.to.displayId)) || sawId;
+    say('换好了：现在认「' + nm + '」' + (r.failed ? '，旧号那 ' + r.failed + ' 单已作废' : ''), 'ok');
+  } else say((r && (r.error || r.msg)) || '没换成', 'err');
+  render();
+}
+
 $('btnPair').onclick = pair;
 document.addEventListener('click', (e) => {
-  const t = e.target && e.target.closest ? e.target.closest('[data-bind]') : null;
+  if (!e.target || !e.target.closest) return;
+  const sw = e.target.closest('[data-switch]');
+  if (sw) { switchBind(sw.getAttribute('data-switch')); return; }
+  const t = e.target.closest('[data-bind]');
   if (!t) return;
   bindPlatform(t.getAttribute('data-bind'));
 });

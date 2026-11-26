@@ -17751,7 +17751,8 @@ async function npAuditSentAlgo() {
       dOut: n.dOut,
       sentAt: (n.statusAt && n.statusAt['已发']) || n.updatedAt || 0,
       // 🔁 待退清单要用的四格（2026-11-26）：哪一类、置顶没、退过没、原题号（退回去要认得那条题）
-      form: String(n.form || ''), variant: String(n.kVariant || (n.planItem && n.planItem.variant) || ''),
+      form: String(n.form || ''), variant: String(n.kVariant || _npRetirePi(n).variant || ''),
+      kKind: String(n.kKind || _npRetirePi(n).form || ''),   // 写法：面板自己建的在 kKind，后台排出来的在挂着的题上
       pinned: !!(n.pinned || n.pinAt), retiredAt: Number(n.retiredAt) || 0, planTid: String(n.planTid || ''),
     };
   }).sort((a, b) => b.sentAt - a.sentAt);
@@ -17767,6 +17768,8 @@ async function npAuditSentAlgo() {
    阈值只用现在抓得到的赞／藏／评（曝光没抓），线画得很松：宁可漏判，不误伤跑得平的。 */
 const NP_RETIRE_LOOK_MS = 3 * 864e5, NP_RETIRE_DEAD_MS = 7 * 864e5;
 const NP_RETIRE_FLOOR = 5, NP_KEEP_LIKES = 20, NP_KEEP_COLLECTS = 15;
+/** 这篇挂着的题：面板自己建的在 n.planItem，后台排出来的塞在 n.wip.planItem 里 */
+function _npRetirePi(n) { return (n && (n.planItem || (n.wip && n.wip.planItem))) || {}; }
 function npRetireVerdict(r, nowMs) {
   const sentAt = Number(r && r.sentAt) || 0;
   if (!sentAt) return '';
@@ -17785,7 +17788,8 @@ function npRetireLab(r) {
   const d = String((r && r.dir) || '');
   if (d === 'c') return '🎬 案例';
   if (d === 'f') return '🪟 门面';
-  if (String((r && r.form) || '') === 'desc') return '🎙 讲述' + (r.variant === 'scene' ? '·现场' : r.variant === 'door' ? '·门道' : '');
+  // 讲述篇：写法在 kKind 上（form 只记载体＝视频），老数据里直接记 desc 的也认
+  if (String((r && r.kKind) || '') === 'desc' || String((r && r.form) || '') === 'desc') return '🎙 讲述' + (r.variant === 'scene' ? '·现场' : r.variant === 'door' ? '·门道' : '');
   return '🗂 知识';
 }
 /** ↻ 退回重排：认题号就把排产表里那条改回「没写」，认不到题号就按标题补挂一条知识条目。

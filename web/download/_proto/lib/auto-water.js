@@ -65,7 +65,7 @@ const AutoWater = {
     //   本词一个动作都没到点 → 顺延到下一个词；全都没到点 → 直接提示，不白刷小红书页
     let scanCfg = null;
     try { scanCfg = await drainGetScanCfg(); } catch (e) {
-      console.warn('[一键灌水] 读取扫描来源失败，回退只搜最新:', (e && e.message) || e);
+      console.warn('[一键灌水] 读取扫描来源失败，回退只搜评论最多:', (e && e.message) || e);
     }
     let idx = -1, plan = [];
     const skipped = [];
@@ -80,7 +80,7 @@ const AutoWater = {
       if (!p.length) {
         const meta = (typeof DRAIN_TYPE_META !== 'undefined') ? DRAIN_TYPE_META.find(m => m.scenario === only) : null;
         if (meta && meta.needCity && !String(scanCfg.city || '').trim()) {
-          return { ok: false, error: '「' + all[start] + '」要搜「' + (drainPassLabel({ scenario: only }) || only) + '」，但还没设城市：「📍本地」搜的是「账号规划 → 基础配置」里的同城城市，去那里抓一下主页或手填。' };
+          return { ok: false, error: '「' + all[start] + '」要搜「' + (drainPassLabel({ scenario: only }) || only) + '」，但还没设城市：同城玩法（本地泛搜索 / 同城本业 / 同城异业）搜的是「账号规划 → 基础配置」里的同城城市，去那里抓一下主页或手填。' };
         }
         return { ok: false, error: '「' + all[start] + '」没勾「' + (drainPassLabel({ scenario: only }) || only) + '」这一类：到「任务配置 → 📚 关键词池」把这个词这一列的格勾上，或换一个词。' };
       }
@@ -108,7 +108,7 @@ const AutoWater = {
         };
       }
       idx = start;
-      plan = [{ scenario: 'latest', term: all[idx], sort: 'latest' }];
+      plan = [{ scenario: 'latest', term: all[idx], sort: 'comments' }];
     }
     /* ★ 一轮＝一类（2026-10-23 确认单）：到点清单按类切开，这一趟只跑第一类；
        后面几类交给服务器排着，到点再一类一类往下派。TOP 的 3 搜 / 求助的 4 搜留在同一类里连着跑。 */
@@ -183,6 +183,8 @@ const AutoWater = {
       (chainRemain.length ? '；后面还有: ' + chainRemain.map(_scName).join(' / ') : ''));
     this._doSearchNotes().catch(err => {
       console.error('[一键灌水] searchNotes 异常:', err);
+      /* 2026-11-22：这类异常原先只写本机控制台，日志里一个字没有，执行器还会傻等满额 */
+      try { this._pubLog('🔴 搜索这一步出异常：' + ((err && err.message) || String(err)) + '（这一项先不算跑过）'); } catch (_) {}
       this._syncError(err).catch(() => {});
     });
     return {
@@ -502,7 +504,11 @@ const AutoWater = {
     try {
       let state = await Storage.getAutoWaterState();
       const plan = state.searchState?.plan || [];
-      if (!plan.length) return;
+      if (!plan.length) {
+        /* 没计划就直接收闸：留着 searching=true 会让执行器白等满一整轮 */
+        try { await this._syncError(new Error('这一轮没有可搜的动作（搜索计划是空的），下次再跑')); } catch (_) {}
+        return;
+      }
       const keyword = state.searchState.currentKeyword || '';
 
       // ★ 排序/类型由搜索动作清单自带（最新 / 点赞最多 / …）；搜索页不再勾「未看过」范围筛选
@@ -513,8 +519,15 @@ const AutoWater = {
 
       for (let i = 0; i < plan.length; i++) {
         state = await Storage.getAutoWaterState();
-        if (!state.searchState?.searching || gen !== this._searchGen) {
-          console.log('[一键灌水] _doSearchNotes: 搜索被中断或被新任务取代');
+        /* ★ 只有「最新一趟」才能动页面：旧一趟卡在 sendMessage/重试里醒来时，
+           会把新一趟刚打开的页刷掉、把新一趟的列表点乱（2026-11-25 17:24 实锤：
+           新一趟刚导航，旧一趟的「刷新回来」2 秒后把页冲了，新一趟一直等不到页面脚本）。 */
+        if (gen !== this._searchGen) {
+          console.log('[一键灌水] 这一趟已被新任务取代，收手（不动页面）');
+          return;
+        }
+        if (!state.searchState?.searching) {
+          console.log('[一键灌水] _doSearchNotes: 搜索已被取消');
           return;
         }
 
@@ -535,6 +548,10 @@ const AutoWater = {
           pageErr++;
           continue;
         }
+        /* ★ 页面在后台时，浏览器把 setTimeout 压到秒级/分钟级：筛选、排序那些等待
+           会从几十秒拖成几分钟（2026-11-25 实锤：排序点了 8 分钟才回话）。
+           搜索前把这一页顶到前台，让页面里的脚本按正常节奏跑。 */
+        await this._frontXhsTab(tab);
 
         // ★ 盯的账号（kind=profile）：开他的个人主页；词（kind 缺省）才拼搜索 URL
         const isProfile = pass.kind === 'profile';
@@ -558,6 +575,9 @@ const AutoWater = {
         if (alreadyThere) {
           console.log('[一键灌水] 页面已经停在「' + wantKw + '」上，这次不重载');
         } else {
+          if (gen !== this._searchGen) { console.log('[一键灌水] 已被新任务取代，不导航'); return; }
+          await this._setStep('正在打开「' + wantKw + '」的搜索结果页');
+          this._pubLog('🔎 「' + wantKw + '」：正在打开搜索结果页…');
           try {
             await chrome.tabs.update(tab.id, { url: searchUrl });
             await this._waitForTabLoad(tab.id, 15000);
@@ -568,6 +588,7 @@ const AutoWater = {
             continue;
           }
         }
+        if (gen !== this._searchGen) { console.log('[一键灌水] 已被新任务取代，不再等这一页'); return; }
         /* 导航是一次真刷新，页面里那份 content.js 也跟着没了：先探活、补装，再核对词 */
         if (!(await this._tabAlive(tab.id))) {
           try {
@@ -575,18 +596,25 @@ const AutoWater = {
             await this._sleep(800);
           } catch (ie) {
             console.warn('[一键灌水] 补装页面脚本失败:', (ie && ie.message) || ie);
+            try { this._pubLog('🔴 页面脚本补装失败：' + ((ie && ie.message) || String(ie))); } catch (_) {}
           }
         }
         if (wantKw) {
           /* ★ 两道都要过：①网址/搜索框真是这个词；②页面上的笔记列表真的换了一批。
              只核网址不够——新词的结果还在加载时，页面会先挂着上一份列表，这时候抓到的就是旧名单
              （2026-11-05 实锤：搜「孩子上课不配合」，抓到的 28 篇全是「上体能课穿什么」的）。 */
+          await this._setStep('正在核对页面是否换到「' + wantKw + '」');
           let landed = false;
           let listChanged = !!alreadyThere;
+          /* 2026-11-22 实锤：页面地址明明已经是这个词，仍被判「换词没成功」却查不出原因。
+             把页面最后回的话一起记下来：是脚本没回话，还是它报的词/页面不对。 */
+          let lastProbe = null;
+          let probeErr = '';
           const kwUntil = Date.now() + 28000;
-          while (Date.now() < kwUntil) {
+          while (Date.now() < kwUntil && gen === this._searchGen) {
             let st1 = null;
-            try { st1 = await this._send(tab.id, { action: 'getSearchState' }, 4000); } catch (_) {}
+            try { st1 = await this._send(tab.id, { action: 'getSearchState' }, 4000); } catch (e1) { probeErr = (e1 && e1.message) || String(e1); }
+            if (st1) { lastProbe = st1; probeErr = ''; }
             if (st1 && st1.searching && String(st1.keyword || '') === wantKw) {
               landed = true;
               const sigNow = String(st1.sig || '');
@@ -594,10 +622,14 @@ const AutoWater = {
             }
             await this._sleep(700);
           }
+          if (gen !== this._searchGen) { console.log('[一键灌水] 已被新任务取代，不再核对换词'); return; }
           if (!landed) {
             let where = '';
             try { const t2 = await chrome.tabs.get(tab.id); where = '；页面现在：' + String((t2 && t2.url) || '').slice(0, 140); } catch (_) {}
-            const bad = '🔴 换词没成功：「' + wantKw + '」这一行跳过（页面还停在别的词上，不拿旧列表充数）' + where;
+            const why = lastProbe
+              ? '页面报的是词「' + String(lastProbe.keyword || '—') + '」' + (lastProbe.searching ? '、在搜索页' : '、不在搜索结果页')
+              : ('页面脚本没回话' + (probeErr ? '：' + String(probeErr).slice(0, 60) : ''));
+            const bad = '🔴 换词没成功（' + why + '）：「' + wantKw + '」这一行跳过（不拿旧列表充数）' + where;
             console.warn('[一键灌水] ' + bad);
             this._pubLog(bad);
             pageErr++;
@@ -610,37 +642,39 @@ const AutoWater = {
             pageErr++;
             continue;
           }
+          this._pubLog('🔎 「' + wantKw + '」：页面已换到这个词（名单是新的一批）');
+        }
+
+        // ★ 同城玩法：先在「筛选」里点「同城」，再点排序；点不上这一行不假装跑过
+        if (pass.region === 'same') {
+          if (gen !== this._searchGen) return;
+          await this._setStep('正在点「筛选 → 同城」');
+          this._pubLog('🏙 「' + wantKw + '」：正在点「筛选 → 同城」…');
+          const rr = await this._applyRegionWithRetry(tab.id, wantKw, false, gen);
+          if (rr && rr.stale) return;
+          if (!rr || !rr.ok) {
+            const bad = '🔴 「' + wantKw + '」× ' + (drainPassLabel(pass) || '同城') + '：同城筛选没点上（' + ((rr && rr.reason) || '页面没回话') + '），这一行先不算跑过，下一轮再试';
+            console.warn('[一键灌水] ' + bad);
+            this._pubLog(bad);
+            pageErr++;
+            continue;
+          }
+          this._pubLog('🏙 「' + wantKw + '」同城筛选已点上' + (rr.changed ? '，列表换了一批' : '')
+            + (rr.unseen === 'on' ? '，已勾「未看过」' : (rr.unseen === 'missing' ? '；页面上没找到「未看过」这一项' : (rr.unseen === 'unclear' ? '；「未看过」点了但看不出勾上没有' : ''))));
+          await this._sleep(800);
         }
 
         // ★ 按本搜的排序筛一遍；点不上就标红并跳过这一行（不假装成功）
         //   主页没有排序筛选这回事，跳过（主页本来就按时间倒序）
         const sortKey = isProfile ? '' : (pass.sort || '');
         if (sortKey) {
+          if (gen !== this._searchGen) return;
           const sortName = drainPassLabel(pass) || sortKey;
-          let sr = null;
-          try { sr = await this._send(tab.id, { action: 'applySearchFilter', sortKey }, 12000); }
-          catch (fe) { sr = { ok: false, reason: (fe && fe.message) || String(fe) }; }
-          if (!sr || !sr.ok) {
-            await this._sleep(1200);
-            /* 点了排序要是整页重载了，页面脚本会跟着没：补装再试一次，别把这一行白判成「点不上」 */
-            if (!(await this._tabAlive(tab.id))) {
-              try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] }); } catch (_) {}
-              await this._sleep(800);
-            }
-            try { sr = await this._send(tab.id, { action: 'applySearchFilter', sortKey }, 12000); }
-            catch (fe2) { sr = { ok: false, reason: (fe2 && fe2.message) || String(fe2) }; }
-          }
-          if (!sr || !sr.ok) {
-            /* 还没点上再等两秒试第三次：2026-11-13 实锤是内容脚本偶发回话超时（超时后 2 秒页面就正常了），
-               一次没回话就判死会把正常的行白丢 */
-            await this._sleep(2500);
-            if (!(await this._tabAlive(tab.id))) {
-              try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] }); } catch (_) {}
-              await this._sleep(800);
-            }
-            try { sr = await this._send(tab.id, { action: 'applySearchFilter', sortKey }, 12000); }
-            catch (fe3) { sr = { ok: false, reason: (fe3 && fe3.message) || String(fe3) }; }
-          }
+          await this._setStep('正在点排序「' + sortName + '」');
+          this._pubLog('🔎 「' + wantKw + '」：正在点排序「' + sortName + '」…');
+          /* 超时/端口断开先就地重试；页面进了后台缓存还会刷新补装再点一次（2026-11-15） */
+          const sr = await this._applySortWithRetry(tab.id, sortKey, wantKw, false, gen);
+          if (sr && sr.stale) return;
           if (!sr || !sr.ok) {
             /* ★ 排序没点上不再降级跑（2026-11-13 老板定）：玩法写的是「点赞最多」，
                按默认顺序收上来的不是这个玩法——白跑还占掉这一天的额度。这一行先不算跑过，下一轮重试。
@@ -661,6 +695,7 @@ const AutoWater = {
 
         /* 点完排序再核一次词：点歪把页面带走的话，这一行宁可不读 */
         if (wantKw) {
+          if (gen !== this._searchGen) return;
           try {
             const st2 = await this._send(tab.id, { action: 'getSearchState' }, 4000);
             if (!(st2 && st2.searching && String(st2.keyword || '') === wantKw)) {
@@ -680,6 +715,9 @@ const AutoWater = {
         }
 
         let results;
+        await this._setStep('正在读这一屏的笔记');
+        this._pubLog('📥 「' + wantKw + '」：正在读这一屏的笔记…');
+        if (gen !== this._searchGen) return;
         try {
           results = await this._send(tab.id, { action: 'extractSearchResults' }, 15000);
         } catch (e) {
@@ -696,54 +734,25 @@ const AutoWater = {
             continue;
           }
         }
-        pageOk++;
-
-        /* 🏙 同城优先：这一搜带了城市却一篇没捞到 → 按原词（不带城市）补搜一次，补到的并进这一搜。
-           只在「同城优先」挡位下生成（drainKeywordPasses 写 cityFallbackTo）；「同城就回」/关闭不补。 */
-        if (pass.cityFallbackTo && (!results || !results.notes || results.notes.length === 0)) {
-          const bt = String(pass.cityFallbackTo).trim();
-          console.log('[一键灌水] 同城这一搜没结果，按原词补搜一次:', bt);
-          this._pubLog('🏙 「' + wantKw + '」同城没搜到，补搜原词「' + bt + '」');
-          try {
-            await chrome.tabs.update(tab.id, { url: DRAIN_SEARCH_URL(bt) });
-            await this._waitForTabLoad(tab.id, 15000);
-            if (!(await this._tabAlive(tab.id))) {
-              try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] }); } catch (_) {}
-              await this._sleep(800);
+        /* 抓到空页先别急着判「没有结果」：等卡片渲染，再不行就刷新补装重抓一次 */
+        if (wantKw && (!results || !(results.notes || []).length)) {
+          await this._waitListHasNotes(tab.id, 8000);
+          try { results = await this._send(tab.id, { action: 'extractSearchResults' }, 15000); } catch (_) {}
+          if (!results || !(results.notes || []).length) {
+            if (gen !== this._searchGen) return;
+            if (await this._recoverXhsTab(tab.id, wantKw, gen)) {
+              if (gen !== this._searchGen) return;
+              await this._waitListHasNotes(tab.id, 8000);
+              /* 刷新回来只是补一刀：用单次快版，别在恢复路径上再把整套重试跑来一遍（会比机器人肯等的时间还长） */
+              if (pass.region === 'same') await this._applyRegionWithRetry(tab.id, wantKw, true, gen);
+              if (sortKey) await this._applySortWithRetry(tab.id, sortKey, wantKw, true, gen);
+              try { results = await this._send(tab.id, { action: 'extractSearchResults' }, 15000); } catch (_) {}
             }
-            let landed = false;
-            const fbUntil = Date.now() + 28000;
-            while (Date.now() < fbUntil) {
-              let stf = null;
-              try { stf = await this._send(tab.id, { action: 'getSearchState' }, 4000); } catch (_) {}
-              if (stf && stf.searching && String(stf.keyword || '') === bt) { landed = true; break; }
-              await this._sleep(700);
-            }
-            if (!landed) {
-              this._pubLog('🔴 「' + wantKw + '」补搜没落到原词上，这一搜跳过');
-            } else {
-              if (pass.sort) {
-                try { await this._send(tab.id, { action: 'applySearchFilter', sortKey: pass.sort }, 12000); } catch (_) {}
-                await this._sleep(900);
-              }
-              const r2 = await this._send(tab.id, { action: 'extractSearchResults' }, 15000);
-              if (r2 && r2.notes && r2.notes.length) {
-                results = r2;
-                /* 这批笔记来自原词页面：计划里这一搜也改回原词，后面点不开笔记按原词回搜才对得上 */
-                try {
-                  const stf2 = await Storage.getAutoWaterState();
-                  if (stf2.searchState && Array.isArray(stf2.searchState.plan) && stf2.searchState.plan[i]) {
-                    stf2.searchState.plan[i].term = bt;
-                    await Storage.setAutoWaterState(stf2);
-                  }
-                } catch (_) {}
-                this._pubLog('🏙 「' + wantKw + '」同城没搜到，原词补到 ' + r2.notes.length + ' 篇');
-              }
-            }
-          } catch (fe) {
-            console.warn('[一键灌水] 同城补搜失败(忽略):', (fe && fe.message) || fe);
           }
         }
+        /* 读这一屏可能等了一二十秒：这期间来了新任务，结果归新任务之前先收手，别把旧名单写进新一趟 */
+        if (gen !== this._searchGen) { console.log('[一键灌水] 已被新任务取代，丢弃刚读到的结果'); return; }
+        pageOk++;
 
         if (!results || !results.notes || results.notes.length === 0) {
           console.log('[一键灌水] 本搜无结果:', drainPassLabel(pass), '|', pass.term);
@@ -774,7 +783,7 @@ const AutoWater = {
         typeStats[pass.scenario] = { found: ((typeStats[pass.scenario] || {}).found || 0) + (results.notes || []).length };
         await handleDrainTrackNotes({ notes: (results.notes || []).map(n => Object.assign({ scenario: pass.scenario }, n)) });
         state = await Storage.getAutoWaterState();
-        if (!state.searchState) return;
+        if (gen !== this._searchGen || !state.searchState) return;
 
         // 归一化标题作为去重键（定位笔记按标题 CTRL+F，同标题留多份没意义）
         //   标题为空/无标题时回退用 noteId，避免多篇空标题被误并成一篇。
@@ -870,6 +879,205 @@ const AutoWater = {
         else resolve(resp);
       });
     });
+  },
+
+  /* 页面脚本还连得上吗：这些错都是「这一页的脚本没了」，刷新补装就能接着干 */
+  _isPortBroken(reason) {
+    return /back\/forward cache|message channel is closed|Receiving end does not exist|Could not establish connection|内容脚本响应超时/.test(String(reason || ''));
+  },
+
+  /* 只是这一句回得慢（页面那头还在点），不是连接断了：别刷新，先等一下再问一次。
+     2026-11-24：「内容脚本响应超时」是我们自己掐的时间，以前和真的端口断开混在
+     _isPortBroken 里，结果每慢一次就把整页刷新掉——名单没了，还串到下一趟正在用的页面上。 */
+  _isOnlySlow(reason) {
+    const r = String(reason || '');
+    return /内容脚本响应超时/.test(r) && !/Receiving end|Could not establish|forward cache|message channel/i.test(r);
+  },
+
+  /* 页面进了后台缓存 / 脚本端口断了：硬刷新一页、补装 content.js，再等关键词落地。
+     返回 true 表示页面回到能干活的状态。 */
+  async _recoverXhsTab(tabId, wantKw, gen) {
+    /* ★ 旧一趟醒来时绝不能刷页：这一页可能已经是新一趟刚打开的（2026-11-25 实锤，
+       新一趟刚导航 2 秒，旧一趟的「刷新回来」把页冲掉，新一趟一直等不到页面脚本）。 */
+    if (gen !== undefined && gen !== this._searchGen) {
+      console.warn('[一键灌水] 页面脚本断了，但这一趟已被新任务取代，不刷新（让新一趟自己修）');
+      return false;
+    }
+    try { console.warn('[一键灌水] 页面脚本断了，刷新回来再干:', wantKw || ''); } catch (_) {}
+    await this._setStep('页面脚本断了，正在刷新回来重试');
+    this._pubLog('🔁 「' + (wantKw || '') + '」：页面脚本断了，正在刷新回来重试…');
+    /* 2026-11-24 先认页再刷新：这一趟可能早收工了、页面已换成下一个词——刷新等于把别人
+       正在用的页冲掉（当天 76 次自愈一多半是这么串台的）。页没了就直接收手，别闷头耗一分半。 */
+    let _nowUrl = '';
+    try { const _t = await chrome.tabs.get(tabId); _nowUrl = String((_t && _t.url) || ''); }
+    catch (_) { this._pubLog('🔴 「' + (wantKw || '') + '」：那一页已经不在了，这一趟不刷新（下一趟重开新页再跑）'); return false; }
+    if (wantKw) {
+      let _onPage = '';
+      try { _onPage = decodeURIComponent(new URL(_nowUrl).searchParams.get('keyword') || ''); } catch (_) {}
+      if (_onPage && _onPage !== wantKw) {
+        this._pubLog('🔴 「' + (wantKw || '') + '」：这一页已经换到「' + _onPage + '」了，不动它，这一行下一轮再试');
+        return false;
+      }
+    }
+    if (gen !== undefined && gen !== this._searchGen) return false;
+    try { await chrome.tabs.reload(tabId); } catch (_) {}
+    try { await this._waitForTabLoad(tabId, 20000); } catch (_) {}
+    await this._sleep(800);
+    if (gen !== undefined && gen !== this._searchGen) return false;
+    if (!(await this._tabAlive(tabId))) {
+      try { await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }); }
+      catch (ie) {
+        /* 原先把错吞了，账上只剩一句 Could not establish connection，看不出是补装没装进去 */
+        this._pubLog('🔴 「' + (wantKw || '') + '」：页面脚本补装失败（' + ((ie && ie.message) || String(ie)) + '），这一行下一轮再试');
+        return false;
+      }
+      await this._sleep(800);
+    }
+    if (!wantKw) return true;
+    const until = Date.now() + 15000;
+    while (Date.now() < until) {
+      if (gen !== undefined && gen !== this._searchGen) return false;
+      try {
+        const st = await this._send(tabId, { action: 'getSearchState' }, 3000);
+        if (st && st.searching && String(st.keyword || '') === wantKw) return true;
+      } catch (_) {}
+      await this._sleep(600);
+    }
+    return false;
+  },
+
+  /* 等这一页真的把笔记卡片渲染出来（虚拟列表偶尔慢半拍，早了就抓到空页） */
+  async _waitListHasNotes(tabId, ms) {
+    const until = Date.now() + (ms || 8000);
+    while (Date.now() < until) {
+      try {
+        const r = await this._send(tabId, { action: 'countSearchNotes' }, 3000);
+        if (r && Number(r.count) > 0) return Number(r.count);
+      } catch (_) {}
+      await this._sleep(500);
+    }
+    return 0;
+  },
+
+  /* 点排序：先就地重试一次；还是不通就刷新页面补装脚本，再点一次。
+     返回 { ok, reason, changed }；ok=false 时调用方按「这一行没跑成」处理。
+     fast=true（刷新恢复后补点）只点一次，不再跑整套重试。 */
+  async _applySortWithRetry(tabId, sortKey, wantKw, fast, gen) {
+    const stale = () => gen !== undefined && gen !== this._searchGen;
+    const once = async () => {
+      if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+      let sr = null;
+      /* 2026-11-24 病根：页面那头点排序最坏要 21 秒（等筛选条 8s + 三轮点法 ~7s + 等列表换批 6s），
+         原先只等 10 秒——页面还在正常点，宿主先判超时，接着刷新把刚换好的名单冲掉。
+         当天日志：排序超时重试 5 次、最终没点上 5 次，全是被这 10 秒掐出来的假失败。 */
+      try { sr = await this._send(tabId, { action: 'applySearchFilter', sortKey }, 24000); }
+      catch (fe) { sr = { ok: false, reason: (fe && fe.message) || String(fe) }; }
+      return sr || { ok: false, reason: '页面没回话' };
+    };
+    let sr = await once();
+    if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+    if (!fast && !sr.ok) {
+      this._pubLog('🔁 「' + (wantKw || '') + '」：排序第 2 次重试（上次：' + String(sr.reason || '页面没回话').slice(0, 40) + '）');
+      await this._sleep(1200);
+      if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+      if (!(await this._tabAlive(tabId))) {
+        try { await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }); } catch (_) {}
+        await this._sleep(800);
+      }
+      sr = await once();
+      if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+    }
+    if (sr.ok) return sr;
+    /* 回话慢但页面还在（脚本答得上 countSearchNotes）→ 等这一屏画完再点一次，不刷新 */
+    if (!fast && this._isOnlySlow(sr.reason)) {
+      await this._waitListHasNotes(tabId, 6000);
+      if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+      if (await this._tabAlive(tabId)) return await once();
+    }
+    if (!fast && this._isPortBroken(sr.reason)) {
+      const back = await this._recoverXhsTab(tabId, wantKw, gen);
+      if (back) {
+        await this._sleep(600);
+        const again = await once();
+        if (again.ok) {
+          this._pubLog('🔁 页面脚本断了一次，已经刷新回来，排序补点上了');
+          return again;
+        }
+        return again;
+      }
+      if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+    }
+    return sr;
+  },
+
+  /* 同城筛选：点「筛选」→ 同城，点不上就让这一行不算跑过（与排序同一规矩） */
+  async _applyRegionWithRetry(tabId, wantKw, fast, gen) {
+    const stale = () => gen !== undefined && gen !== this._searchGen;
+    const once = async () => {
+      if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+      let rr = null;
+      /* 页面侧最慢是两轮各 6 秒等列表（同城＋「不限→同城」兜底），再加开面板、勾「未看过」；
+         2026-11-24 按 content.js 分步计时重算＝最坏约 27 秒，原先 25 秒正好卡在边界上，
+         当天 6 次「内容脚本响应超时（applySearchFilter）」就是这么来的。放宽到 32 秒。 */
+      try { rr = await this._send(tabId, { action: 'applySearchFilter', region: 'same' }, 32000); }
+      catch (fe) { rr = { ok: false, reason: (fe && fe.message) || String(fe) }; }
+      return rr || { ok: false, reason: '页面没回话' };
+    };
+    let rr = await once();
+    if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+    if (!fast && !rr.ok) {
+      this._pubLog('🔁 「' + (wantKw || '') + '」：同城筛选第 2 次重试（上次：' + String(rr.reason || '页面没回话').slice(0, 40) + '）');
+      await this._sleep(1000);
+      if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+      if (!(await this._tabAlive(tabId))) {
+        try { await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }); } catch (_) {}
+        await this._sleep(800);
+      }
+      rr = await once();
+      if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+    }
+    if (!fast && !rr.ok && this._isOnlySlow(rr.reason) && (await this._tabAlive(tabId))) {
+      if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+      rr = await once();
+    }
+    if (!fast && !rr.ok && this._isPortBroken(rr.reason)) {
+      const back = await this._recoverXhsTab(tabId, wantKw, gen);
+      if (back) {
+        await this._sleep(600);
+        rr = await once();
+      } else if (stale()) {
+        return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+      }
+    }
+    return rr;
+  },
+
+  /* 把灌水页顶到前台：页面看不见时，内容脚本里的 350ms/6s 等待会被浏览器压成
+     几十秒甚至一分钟一次，筛选面板点开就像卡死（2026-11-25 实锤）。窗口最小化时顺手还原。 */
+  async _frontXhsTab(tab) {
+    if (!tab || !tab.id) return false;
+    let already = false;
+    try {
+      const [act] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
+      already = !!(act && act.id === tab.id);
+    } catch (_) {}
+    try {
+      if (!already) await chrome.tabs.update(tab.id, { active: true });
+      if (tab.windowId !== undefined) {
+        const w = await chrome.windows.get(tab.windowId);
+        const patch = { focused: true };
+        if (w && w.state === 'minimized') patch.state = 'normal';
+        await chrome.windows.update(tab.windowId, patch);
+      }
+    } catch (e) {
+      console.warn('[一键灌水] 顶前台失败（继续跑）:', (e && e.message) || e);
+      return false;
+    }
+    if (!already) {
+      try { this._pubLog('🪟 已把小红书页顶到前台（后台标签页会卡住筛选）'); } catch (_) {}
+      await this._sleep(300);
+    }
+    return true;
   },
 
   async _getXhsTab() {
@@ -981,6 +1189,18 @@ const AutoWater = {
     if (state.logs.length > 100) state.logs = state.logs.slice(-100);
     console.log('[一键灌水] ' + msg);
     Storage.setAutoWaterState(state);
+  },
+
+  /* 这一趟现在干到哪一步（2026-11-22）：执行器等搜索时会读这句当心跳，
+     页面卡住时就能看见「一直在点同城」，而不是两分半一片空白。写不进去不拦活。 */
+  async _setStep(text) {
+    try {
+      var st = await Storage.getAutoWaterState();
+      if (!st || !st.searchState) return;
+      st.searchState.step = String(text || '');
+      st.searchState.stepAt = Date.now();
+      await Storage.setAutoWaterState(st);
+    } catch (_) {}
   },
 
   /* 将错误同步写入 state */

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "客满来 · 执行器",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "description": "装上它、登录后，网页上派的活（发笔记 / 获客 / AI客服 / 日常浏览）在你自己的浏览器里真跑——服务器只下单，不碰平台。",
   "permissions": [
     "activeTab",
@@ -44,5 +44,19 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://8.138.233.252/*",
+        "http://8.222.157.6/*",
+        "http://127.0.0.1/*",
+        "http://localhost/*"
+      ],
+      "js": [
+        "hand-stamp.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
 }

@@ -258,6 +258,8 @@
         count: task ? task.count : '',
         result: task ? task.result : '',
         touch: task ? task.touch : 0,
+        label: task ? task.label : '',
+        startedAt: task ? task.startedAt : 0,
       }).catch(() => {});
     } catch (_) {}
   }
