@@ -49,8 +49,8 @@
  * 规矩：零依赖（只用 node 内置）；碰平台的动作永远不会出现在服务器上——
  *       服务器只管网页、账本、动作表；碰平台全在客户浏览器那一侧（白名单里没有那些名字）。 */
 import { createServer } from 'node:http';
-import { readFile, writeFile, rename, mkdir, stat } from 'node:fs/promises';
-import { readFileSync, writeFileSync, mkdirSync, createReadStream, existsSync, statSync } from 'node:fs';
+import { readFile, writeFile, rename, mkdir, stat, statfs } from 'node:fs/promises';
+import { readFileSync, writeFileSync, mkdirSync, createReadStream, existsSync, statSync, renameSync, unlinkSync, readdirSync, appendFileSync, rmSync } from 'node:fs';
 import { randomBytes, scryptSync, timingSafeEqual, webcrypto, createHash } from 'node:crypto';
 import { gzipSync, brotliCompress, constants as zc } from 'node:zlib';
 import { extname, join, normalize, dirname } from 'node:path';
@@ -142,14 +142,16 @@ const META_KEYS = new Set(['accounts', 'sessions', 'books', 'signup_ips', 'demo_
   /* 2026-10-21 AI 额度与算力包：文本/数字人的月度账（server/ai-quota.mjs 读写）＋算力包发放记录 */
   'ai_quota', 'ai_packs',
   /* 2026-11-01 试用：给存量免费档号补 30 天的一次性标记 */
-  'trial_backfill_30d_at', 'paid_backfill_30d_at']);
+  'trial_backfill_30d_at', 'paid_backfill_30d_at',
+  /* 2026-11-16 店铺：管理员把两个号关联成「同一家店」，看板按店合数（只影响看板） */
+  'shops']);
 const BOOK_TEMPLATE = '__template__';
 const SESSION_DAYS = 30;
 const deepClone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
 async function ensureV5Shape() {
   let changed = false;
-  for (const k of ['accounts', 'sessions', 'books', 'signup_ips']) {
+  for (const k of ['accounts', 'sessions', 'books', 'signup_ips', 'shops']) {
     if (!store[k] || typeof store[k] !== 'object' || Array.isArray(store[k])) { store[k] = {}; changed = true; }
   }
   /* 存量升级：根上除 meta 外的键全是"0 号用户"的旧账 → 整包搬进模板（就地删，账本引用不换）。 */
@@ -265,6 +267,92 @@ function blobsOut(v, keyHint, accId) {
     console.log(`[demo] v7 迁移：${moved} 个键里的大图搬出账本 → data/blobs/`);
     await persist();
   }
+}
+
+/* ══════════ 素材跨设备中转（v13）：只寄存，取完即删、到期即清 ══════════
+   素材本体只在本机浏览器仓（xhsCase），换电脑就取不到。这里只做「行李寄存」：
+   发件机把选中的几条切块送进 data/case-relay/<包裹>/<序号>，收件机按清单来取；
+   每取走一条、并核实已经落到那台电脑的浏览器仓里，服务器就把这条删掉；整包取完连清单一起删；
+   7 天没人取的整包自动清。不进 data/blobs、不进 store.blobs——服务器不留副本。
+   规矩：只认登录的人、只看得到自己的包裹；单条 ≤512MB、单块 ≤16MB；
+   临时区总量 ≤8G、盘余量不够当场拒。 */
+const RELAY_DIR = join(DATA_DIR, 'case-relay');
+const RELAY_TTL = 7 * 24 * 3600 * 1000;
+const RELAY_PART_TTL = 12 * 3600 * 1000;
+const RELAY_MAX_TOTAL = 8 * 1024 * 1024 * 1024;
+const RELAY_MAX_FILE = 512 * 1024 * 1024;
+const RELAY_MAX_CHUNK = 16 * 1024 * 1024;
+const RELAY_ID_RE = /^[a-f0-9]{18}$/;
+const caseUps = new Map();
+
+function relayPath(pid, idx) { return join(RELAY_DIR, String(pid), String(idx)); }
+function relayRead(pid) {
+  if (!RELAY_ID_RE.test(String(pid || ''))) return null;
+  try { return JSON.parse(readFileSync(join(RELAY_DIR, pid + '.json'), 'utf8')); } catch { return null; }
+}
+function relaySave(p) {
+  mkdirSync(RELAY_DIR, { recursive: true });
+  const tmp = join(RELAY_DIR, p.id + '.json.tmp');
+  writeFileSync(tmp, JSON.stringify(p));
+  renameSync(tmp, join(RELAY_DIR, p.id + '.json'));
+}
+function relayDrop(p) {
+  try { rmSync(join(RELAY_DIR, p.id), { recursive: true, force: true }); } catch (_) {}
+  try { unlinkSync(join(RELAY_DIR, p.id + '.json')); } catch (_) {}
+}
+function relayAll() {
+  const out = [];
+  try {
+    for (const n of readdirSync(RELAY_DIR)) {
+      if (!n.endsWith('.json')) continue;
+      const p = relayRead(n.slice(0, -5));
+      if (p) out.push(p);
+    }
+  } catch (_) {}
+  return out;
+}
+function relayUsedBytes() {
+  let n = 0;
+  for (const p of relayAll()) for (const it of p.items || []) n += Number(it.size) || 0;
+  return n;
+}
+function relaySweep() {
+  try {
+    mkdirSync(RELAY_DIR, { recursive: true });
+    for (const p of relayAll()) {
+      if (Date.now() - (Number(p.at) || 0) > RELAY_TTL) { relayDrop(p); console.log('[case] 中转包裹到期清理：' + p.id); }
+    }
+    for (const n of readdirSync(RELAY_DIR)) {
+      const d = join(RELAY_DIR, n);
+      let st; try { st = statSync(d); } catch { continue; }
+      if (n.endsWith('.json.tmp')) { try { unlinkSync(d); } catch (_) {} continue; }
+      if (!st.isDirectory()) continue;
+      if (!relayRead(n)) { try { rmSync(d, { recursive: true, force: true }); } catch (_) {} continue; }
+      for (const f of readdirSync(d)) {
+        if (!f.endsWith('.part')) continue;
+        try { if (Date.now() - statSync(join(d, f)).mtimeMs > RELAY_PART_TTL) unlinkSync(join(d, f)); } catch (_) {}
+      }
+    }
+  } catch (_) {}
+  for (const [up, rec] of caseUps) {
+    if (Date.now() - (Number(rec.at) || 0) > RELAY_PART_TTL) caseUps.delete(up);
+  }
+}
+relaySweep();
+setInterval(relaySweep, 3600 * 1000).unref();
+
+async function caseDiskFree() {
+  try { const st = await statfs(DATA_DIR); return st.bavail * st.bsize; }
+  catch (_) { return -1; }
+}
+function hashFileAsync(p) {
+  return new Promise((res, rej) => {
+    const h = createHash('sha256');
+    const s = createReadStream(p);
+    s.on('data', (d) => h.update(d));
+    s.on('end', () => res(h.digest('hex')));
+    s.on('error', rej);
+  });
 }
 
 /* 小账本定位：没请求上下文（启动初始化 / 种子 / 维护）→ 模板。 */
@@ -406,8 +494,7 @@ function publicAccount(acc) {
   };
 }
 /** 这位的 AI 额度一本账（文本 / 出图 / 数字人 / 算力包）；演示号不限本人次数，照旧报「不限」 */
-function quotaOf(acc) {
-  if (!acc) return null;
+function quotaOf(acc) {  if (!acc) return null;
   const text = textQuotaInfo(store, acc, quotaUsed(acc.id));
   const voice = voiceInfo(store, acc, Date.now());
   if (acc.kind === 'demo') {
@@ -421,6 +508,203 @@ function quotaOf(acc) {
     used: text.used, max: text.max, monthly: text.monthly, mode: text.mode,
     text, image: imageQuotaInfo(acc), dh: dhQuotaInfo(store, acc), voice,
     pack: packSummary(store, acc.id),
+  };
+}
+
+/* ── 数据看板（2026-11-16，原叫「店铺看板」）──
+ * 管理员在发放页把两个号关联成「同一家店」后，两边打开看板看到的是同一份当天的数。
+ * 四个数全部从服务器已经收到的账本里数：
+ *   发出去   ← 小账本 np_pub_log（发布回执落账，一条＝一篇）
+ *   评论区回了 ← 小账本 watering_logs（执行器回传的评论/灌水记录，一条＝回了一句）
+ *   收进清单 ← 运行播报 exec_reports 里「已收进获客清单：@谁」的行（按人去重）
+ *   AI 客服回了 ← 小账本 ai_dm_log（私信回执落账，一条＝真发出去一条私信）
+ * 私信内容不上服务器，只记条数；低意向被拦下、私信受限没发成的不算。 */
+function shopOf(acc) {
+  const s = (acc && acc.shopId) ? (store.shops || {})[String(acc.shopId)] : null;
+  return (s && s.id) ? s : null;
+}
+function dashDayKey(ts) {
+  const d = new Date(Number(ts) || Date.now());
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function dashDayStart(ts) {
+  const d = new Date(Number(ts) || Date.now());
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+/* 数一只号的账：dayKey → {pub, comments, collected, dm, notif, plats}（集合不给页面，只给数） */
+function dashEmptyDay() {
+  return { pub: new Set(), comments: 0, collected: new Set(), dm: 0, notif: 0, plats: { xhs: 0, douyin: 0, channels: 0 } };
+}
+function dashScan(a) {
+  const bag = store.books[a.id] || {};
+  const reps = Array.isArray(store.exec_reports[a.id]) ? store.exec_reports[a.id] : [];
+  const days = {};   // dayKey → 上面那个形状
+  const day = (k) => (days[k] = days[k] || dashEmptyDay());
+
+  /* 发出去：一条 np_pub_log＝一次发布。同一篇补发另一家平台会再来一条回执——
+     一篇只算第一天发成的那一次，别让「篇数」跟着平台数翻倍 */
+  const pubLog = (Array.isArray(bag.np_pub_log) ? bag.np_pub_log : [])
+    .filter((x) => x && Number(x.at)).sort((x, y) => Number(x.at) - Number(y.at));
+  const seenPub = new Set();
+  pubLog.forEach((x) => {
+    const d = day(dashDayKey(x.at));
+    const id = String(x.id || '');
+    /* 发成功才算一篇：至少一家平台回执 ok 才记（全失败的是「注入超时／填字没成」这种，别当真发出去）；
+       一条回执里没有任何平台对象的老格式仍按发出去算 */
+    const plats = ['xhs', 'douyin', 'channels'].filter((p) => x[p] && typeof x[p] === 'object');
+    const okAny = plats.length ? plats.some((p) => x[p].ok) : true;
+    if (id && okAny && !seenPub.has(id)) { seenPub.add(id); d.pub.add(id); }
+    ['xhs', 'douyin', 'channels'].forEach((p) => { if (x[p] && x[p].ok) d.plats[p] += 1; });
+  });
+  /* 评论区回了：优先读按天的累计数（明细只留 500 条，数明细会把月合计顶死在 500）；
+     没有累计的日子（改这版之前的老账）仍按明细一条一条数 */
+  const wd = (bag.watering_daily && typeof bag.watering_daily === 'object' && !Array.isArray(bag.watering_daily))
+    ? bag.watering_daily : {};
+  const wdDays = new Set();
+  Object.entries(wd).forEach(([k, n]) => {
+    const v = Math.max(0, Number(n) || 0);
+    if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(String(k))) return;
+    wdDays.add(String(k));
+    day(String(k)).comments += v;
+  });
+  (Array.isArray(bag.watering_logs) ? bag.watering_logs : []).forEach((x) => {
+    const ts = Number(x && x.ts);
+    if (!ts) return;
+    const k = dashDayKey(ts);
+    if (wdDays.has(k)) return;
+    day(k).comments += 1;
+  });
+  /* AI 回评：通知回访发成功的次数（执行器 ai_cs_daily[日期].notif_reply 回传，日期键是 UTC，
+     按天近似对到本机这一天，月头月尾差几小时不影响总数） */
+  Object.entries(bag.ai_cs_daily && typeof bag.ai_cs_daily === 'object' ? bag.ai_cs_daily : {}).forEach(([k, v]) => {
+    const n = Math.max(0, Number(v && v.notif_reply) || 0);
+    if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(String(k))) return;
+    day(String(k)).notif += n;
+  });
+  /* 收进清单：从运行播报里数（两种写法都认） */
+  reps.forEach((r) => {
+    const at = Number(r && r.at);
+    if (!at) return;
+    const text = String((r && r.text) || '');
+    const d = day(dashDayKey(at));
+    const add = (re) => { const m = text.match(re); if (m && m[1]) d.collected.add(String(m[1]).trim()); };
+    add(/已收进获客清单：@([^（(\s]+)/);
+    add(/已自动写入获客清单：@([^（(\s]+)/);
+  });
+  /* AI 客服回了：一条私信算一条。ai_dm_log 由回执落账写入（exec-channel 的 ack）；
+     这版上线前发出去的还压在订单流水里（只留 200 单，不能当账），今天就先按单补一次，同一单只算一次 */
+  const seenDm = new Set();
+  (Array.isArray(bag.ai_dm_log) ? bag.ai_dm_log : []).forEach((x) => {
+    const at = Number(x && x.at);
+    if (!at) return;
+    if (x.id) seenDm.add(String(x.id));
+    const n = Math.max(0, Number(x.n) || 0);
+    if (n) day(dashDayKey(at)).dm += n;
+  });
+  const today0 = dashDayStart();
+  Object.values(store.exec_cmds || {}).forEach((c) => {
+    if (!c || c.accountId !== a.id || c.kind !== 'leads') return;
+    const p = c.params || {};
+    if (String(p.op || '') !== 'dm' || c.state !== 'done' || !c.ok) return;
+    const at = Number(c.doneAt) || 0;
+    if (!at || at < today0 || (c.id && seenDm.has(String(c.id)))) return;
+    let n = 0;
+    try { const d = JSON.parse(String(c.detail || '')); n = Number(d && d.sent) || 0; } catch (_) {}
+    if (!n) n = Array.isArray(p.people) ? p.people.length : (p.person ? 1 : 0);
+    if (n > 0) day(dashDayKey(at)).dm += n;
+  });
+  return days;
+}
+/* 最近 7 天（老→今）的数：getDay(k) 没这天的账就给空 */
+function dashWeek(getDay, now) {
+  const out = [];
+  for (let i = 6; i >= 0; i--) {
+    const ds = dashDayStart(now - i * 86400000);
+    const k = dashDayKey(ds);
+    const d = getDay(k) || dashEmptyDay();
+    out.push({
+      d: k, label: String(new Date(ds).getDate()),
+      pub: d.pub.size, comments: d.comments,
+      collected: d.collected.size, dm: d.dm, notif: d.notif || 0,
+      plats: d.plats,
+    });
+  }
+  return out;
+}
+function dashAccount(a) {
+  const now = Date.now();
+  const days = dashScan(a);
+  const outDays = dashWeek((k) => days[k], now);
+  const today = outDays[outDays.length - 1];
+  const hand = Object.values(store.exec_hands || {}).find((h) => h.accountId === a.id) || null;
+  return {
+    id: a.id, name: a.name,
+    machine: {
+      hasExec: !!hand, label: (hand && hand.label) || '',
+      online: !!(hand && (now - (hand.lastSeen || 0)) < 35000),
+      lastSeen: (hand && hand.lastSeen) || 0,
+    },
+    today: {
+      pub: today.pub, comments: today.comments, collected: today.collected, dm: today.dm, notif: today.notif,
+      pubPlats: today.plats || { xhs: 0, douyin: 0, channels: 0 },
+    },
+    days: outDays,
+  };
+}
+function shopDashFor(acc) {
+  const shop = shopOf(acc);
+  const members = Object.values(store.accounts || {})
+    .filter((a) => a && (a.id === acc.id || (a.kind !== 'demo' && shop && a.shopId === shop.id)))
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  /* 「收进清单」按人算，同一家店里两个号碰到同一个人只记一次——先合账再数 */
+  const merged = {};
+  const list = members.map((a) => {
+    const r = dashAccount(a);
+    r.self = a.id === acc.id;
+    const days = dashScan(a);
+    Object.keys(days).forEach((k) => {
+      const into = merged[k] = merged[k] || dashEmptyDay();
+      const d = days[k];
+      d.pub.forEach((x) => into.pub.add(a.id + ':' + x));
+      d.collected.forEach((x) => into.collected.add(x));
+      into.comments += d.comments;
+      into.dm += d.dm || 0;
+      into.notif += d.notif || 0;
+      Object.keys(into.plats).forEach((p) => { into.plats[p] += d.plats[p] || 0; });
+    });
+    return r;
+  });
+  const week = dashWeek((k) => merged[k], Date.now());
+  const today = week[week.length - 1];
+  /* 本月：自然月 1 号到今天，按天账加总（两个号合起来算） */
+  const monthKey = dashDayKey().slice(0, 7);
+  const month = { pub: 0, comments: 0, collected: 0, dm: 0, notif: 0 };
+  Object.keys(merged).forEach((k) => {
+    if (!k.startsWith(monthKey)) return;
+    const d = merged[k];
+    month.pub += d.pub.size;
+    month.comments += d.comments;
+    month.collected += d.collected.size;
+    month.dm += d.dm || 0;
+    month.notif += d.notif || 0;
+  });
+  const offline = list.filter((r) => !r.machine.online);
+  return {
+    ok: true,
+    day: dashDayKey(), dayStart: dashDayStart(),
+    shop: shop ? { id: shop.id, name: shop.name } : null,
+    selfId: acc.id,
+    demo: acc.kind === 'demo',
+    members: list,
+    total: {
+      pub: today.pub, comments: today.comments, collected: today.collected, dm: today.dm, notif: today.notif,
+      pubPlats: today.plats || { xhs: 0, douyin: 0, channels: 0 },
+    },
+    month,
+    days: week,
+    /* 没开机的号：看板上要说清，别把「没数据」显示成 0 */
+    offline: offline.map((r) => ({ id: r.id, name: r.name, hasExec: r.machine.hasExec, lastSeen: r.machine.lastSeen })),
   };
 }
 
@@ -969,20 +1253,48 @@ function visionTagPool(pool) {
   return Array.from(new Set(arr)).slice(0, 40);
 }
 /* 素材库四个大类怎么跟画面挂上（2026-11-09 老板定的）——只讲画面特征，不碰行业，
-   行业词一个都不写：账号换行业，这套照样用。 */
+   行业词一个都不写：账号换行业，这套照样用。
+   n 必须逐字等于 web/lib/asset-kinds.js 的 NP_MAT_CATS （池子是前端传上来的，对不上的那类会被 visionCatBrief 滤掉，AI 看都看不见它）。 */
 const VISION_CATS = [
   { n: '我本人',     k: 'me',    d: '画面主体是账号本人——正脸、背影、手、侧面，露不露脸都算' },
-  { n: '我现场的场景', k: 'place', d: '场地环境、门面、器材、窗外、成品摆出来；案例封面取这一类的第一帧' },
-  { n: '干活的事',   k: 'work',  d: '正在上手干活的过程：施工、上课、制作、操作、收拾' },
+  { n: '场馆',     k: 'place', d: '场地环境、门面、器材、窗外、成品摆出来；案例封面取这一类的第一帧' },
+  { n: '现场',     k: 'work',  d: '正在上手干活的过程：施工、上课、制作、操作、收拾' },
   { n: '到店指引',   k: 'door',  d: '门头招牌、怎么走、停车 / 电梯、进门那一路；案例末段用它' },
+  /* 2026-11-18 第 5 类：材料包固定的「优惠政策」那一格 */
+  { n: '优惠政策',   k: 'promo', d: '价目牌、活动价、体验课政策、门口海报这类写清楚价钱 / 怎么报名的画面' },
 ];
 function visionCatBrief(pool) {
   const hit = VISION_CATS.filter(c => pool.indexOf(c.n) >= 0);
-  return hit.length ? hit.map(c => c.n + '＝' + c.d).join('；') : '';
+  if (!hit.length) return '';
+  return hit.map(c => c.n + '（' + c.d + '）').join('；') +
+    '。tag 只准照抄上面的大类名本身，不要写括号里的解释；只有一个契合才填，拿不准留空'
 }
 function visionCatKey(name) {
   const c = VISION_CATS.find(x => x.n === String(name || '').trim());
   return c ? c.k : '';
+}
+/* 业务标签（2026-11-18）：AI 顺带认出的具体类别，比如单杠 / 平衡木 / 铺贴 / 搬运。
+   一行一个行业，词表不写死，让模型按画面里的东西自己叫；空泛词和单字一律丢掉。 */
+const VISION_BTAG_BAD = ['视频', '画面', '内容', '镜头', '素材', '场景', '动作', '人物', '东西', '物品', '其他人'];
+function visionBtagList(v) {
+  const arr = Array.isArray(v) ? v : (typeof v === 'string' ? v.split(/[、,，/／\s]+/) : []);
+  const out = [];
+  arr.forEach((x) => {
+    let t = String(x || '').replace(/[「」“”"'《》()（）\[\]:：;；.。,，、]/g, '').trim();
+    if (t.length > 8) t = t.slice(0, 8);
+    if (t.length < 2 || VISION_BTAG_BAD.indexOf(t) >= 0) return;
+    if (out.indexOf(t) < 0) out.push(t);
+  });
+  return out;
+}
+function visionBtagsOf(items) {
+  const cnt = new Map();
+  (items || []).forEach(x => visionBtagList(x && x.btags).forEach(t => cnt.set(t, (cnt.get(t) || 0) + 1)));
+  const need = Math.max(1, Math.ceil((items || []).length / 3));
+  return Array.from(cnt.entries())
+    .filter(e => e[1] >= need)
+    .sort((a, b) => b[1] - a[1])
+    .map(e => e[0]).slice(0, 3);
 }
 const AI_GRAINS = {
   coarse: { label: '粗', min: 20, target: 25 },
@@ -1036,7 +1348,7 @@ function visionSummary(items, pool, seq) {
   if (scene) bits.push('画面是' + scene);
   if (action) bits.push(action);
   if (stage) bits.push(stage);
-  return { scene, action, stage, tags, name, desc: (bits.length ? bits.join('，') : '这一段画面里看不到明确内容').slice(0, 80) };
+  return { scene, action, stage, tags, btags: visionBtagsOf(items), name, desc: (bits.length ? bits.join('，') : '这一段画面里看不到明确内容').slice(0, 80) };
 }
 function visionStrong(a, b) {
   if (!a || !b) return false;
@@ -1052,7 +1364,8 @@ function visionGroupFromBeats(beats, from, to, pool, base) {
   const name = String(b.name || '').trim().slice(0, 24) || sm.name;
   const desc = String(b.desc || '').trim().slice(0, 80) || sm.desc;
   const tags = Array.isArray(b.tags) && b.tags.length ? b.tags.slice(0, 2) : sm.tags;
-  return { from, to, a: beats[from].a, b: beats[to].b, name, desc, tags };
+  const btags = Array.isArray(b.btags) && b.btags.length ? visionBtagList(b.btags).slice(0, 3) : sm.btags;
+  return { from, to, a: beats[from].a, b: beats[to].b, name, desc, tags, btags };
 }
 /* 第二遍只发文字：把所有小段描述按时间顺序交给 AI，让它决定哪几段接成一大段。 */
 async function visionGroups(env, beats, dur, prof, pool) {
@@ -1166,9 +1479,9 @@ async function visionSegments(env, data) {
   let okN = 0, lastErr = null;
   for (const bt of batches) {
     const lines = bt.frames.map((f, i) => '第' + (i + 1) + '张：t=' + f.t.toFixed(1) + '秒').join('\n');
-    const sys = '你在看一条实拍视频的连续画面。只写画面里看得见的东西：在哪、谁在做什么动作、手上做到哪一步。你这一步只记录内容，不决定怎么分段；同时按给定的几个大类给每一帧挑最贴的一个（拿不准就空着，不硬塞）。不猜人名、身份、品牌，不评价好坏。严格只回 JSON。';
+    const sys = '你在看一条实拍视频的连续画面。只写画面里看得见的东西：在哪、谁在做什么动作、手上做到哪一步。你这一步只记录内容，不决定怎么分段；同时按给定的几个大类给每一帧挑最贴的一个（拿不准就空着，不硬塞）。另外按这一行的行话，给这一帧 0~2 个业务标签：看得见的器械 / 材料 / 工序 / 区域（比如 铺贴、搬运、放样、裁切、收口、灯带、铰链），每个 2~6 个字，看不出来就空着。不猜人名、身份、品牌，不评价好坏。严格只回 JSON。';
     const user = '按顺序看这 ' + bt.frames.length + ' 张画面，已知整条视频长 ' + dur + ' 秒。\n' + lines +
-      '\n\n请回：{"frames":[{"i":0,"scene":"在哪：场地 / 区域 / 门口","action":"画面里谁在做什么","stage":"做到哪一步，看不见就空","tag":"从给定大类里挑0或1个"}],...每张都要},"changes":[内容明显变化的帧序号（从0开始）...]}\n' +
+      '\n\n请回：{"frames":[{"i":0,"scene":"在哪：场地 / 区域 / 门口","action":"画面里谁在做什么","stage":"做到哪一步，看不见就空","tag":"从给定大类里挑0或1个","btags":["这一帧具体的器械 / 材料 / 工序，0~2个"]}],...每张都要},"changes":[内容明显变化的帧序号（从0开始）...]}\n' +
       '规则：changes 只标这三种——换场地 / 区域、做事阶段明显变了、镜头对准完全不同的主体；同一处换动作、换工具、换个角度、走近走远都不要标。拿不准就不标。第 1 张只是承接上一批，不要标。' +
       '大类只能从这些里挑：' + (visionCatBrief(pool) || (pool.join('、') || '（不给大类）')) + '。';
     try {
@@ -1184,6 +1497,7 @@ async function visionSegments(env, data) {
           action: visionCleanText(x && x.action, 30),
           stage: visionCleanText(x && x.stage, 30),
           tag: String((x && x.tag) || '').trim().slice(0, 20),
+          btags: visionBtagList(x && x.btags).slice(0, 2),
         });
       });
       (Array.isArray(j.changes) ? j.changes : []).forEach((li) => {
@@ -1272,6 +1586,7 @@ async function visionSegments(env, data) {
       name: String(g.name || '').trim().slice(0, 24) || ('第 ' + (i + 1) + ' 段'),
       tags: cat ? [cat] : [],
       mcat: visionCatKey(cat),
+      btags: Array.isArray(g.btags) ? g.btags.slice(0, 3) : [],
       desc: String(g.desc || '').trim().slice(0, 80) || '这一段画面里看不到明确内容',
     };
   }).filter(s => s.b - s.a > 0.05);
@@ -1294,8 +1609,8 @@ async function visionLabels(env, data) {
     const part = segs.slice(start, start + 8);
     const text = '这是同一集合里 ' + part.length + ' 段素材的关键帧，顺序如下：\n' +
       part.map((s, i) => '第' + (i + 1) + '张 id=' + s.id + '（' + (Number(s.a) || 0) + '–' + (Number(s.b) || 0) + '秒）').join('\n') +
-      '\n\n逐张认，只回 JSON：{"items":[{"id":"原样抄","scene":"这一张在哪：场地 / 区域 / 门口 / 路面（≤6字）","name":"这一段叫什么（在哪 + 在做什么，≤16字）","tag":"从给定大类里挑1个，拿不准空着","desc":"一句看得见的说明（在哪 + 谁在做什么，≤50字）"}]}\n' +
-      '大类只能从这些里挑：' + (visionCatBrief(pool) || (pool.join('、') || '（不给大类）')) + '。不猜人名/身份/品牌，不评价好坏。';
+      '\n\n逐张认，只回 JSON：{"items":[{"id":"原样抄","scene":"这一张在哪：场地 / 区域 / 门口 / 路面（≤6字）","name":"这一段叫什么（在哪 + 在做什么，≤16字）","tag":"从给定大类里挑1个，拿不准空着","btags":["这一段具体的器械 / 材料 / 工序 / 区域，0~2个，每个2~6字"],"desc":"一句看得见的说明（在哪 + 谁在做什么，≤50字）"}]}\n' +
+      '大类只能从这些里挑：' + (visionCatBrief(pool) || (pool.join('、') || '（不给大类）')) + '。btags 按这一行的行话写看得见的器械 / 材料 / 工序 / 区域（比如 铺贴、搬运、放样、裁切、收口、灯带、铰链），看不出来就空着。不猜人名/身份/品牌，不评价好坏。';
     try {
       const r = await visionChatOnce(env, { text, images: part.map(s => ({ url: String(s.img) })), maxTokens: 900, temperature: 0.1 });
       const j = visionJson(r.content);
@@ -1313,6 +1628,7 @@ async function visionLabels(env, data) {
           name: visionCleanText(hit.name, 24),
           tags: tag ? [tag] : [],
           mcat: visionCatKey(tag),
+          btags: visionBtagList(hit.btags).slice(0, 3),
           desc: visionCleanText(hit.desc, 80),
         });
       });
@@ -1429,6 +1745,69 @@ async function runCaseArticleAction(body, req) {
 /* 案例一条龙（2026-11-10 v2 老板定）：勾完段 → 只出三块「引言 / 内容 / 到店」。
    引言和到店按账号资料现拼（一般不用改）；内容由 AI 把各段画面说明融成一段故事。
    合并正文＝三块连起来，发帖和片子都用它；视频按每句真实朗读时长切镜。 */
+
+/* 🎣 到店那两句的拼法（2026-11-17 老板定）：成片结尾必须带钩子；视频里只报店名＋片区，
+   详细门址只写进正文——一长串门牌号念出来还上字幕，太啰嗦。
+   写稿（runCaseScriptAction）和老稿补钩子（composeCaseDoorAction）共用这一处，别两边各写一套。
+   钩子原话里的「＝」「＋」是给眼睛看的，口播转成「，」「、」。 */
+function composeCaseDoor(cfg, acc, opts) {
+  const o = opts || {};
+  const prod = (cfg.product && typeof cfg.product === 'object') ? cfg.product : {};
+  const persona = (cfg.persona && typeof cfg.persona === 'object') ? cfg.persona : {};
+  let pText = String(persona.text || '').trim();
+  if (!pText && persona.card && typeof persona.card === 'object') {
+    pText = [persona.card.identity, persona.card.proof, persona.card.stance, persona.card.catchphrase]
+      .map(x => String(x || '').trim()).filter(Boolean).join('；');
+  }
+  if (!pText) pText = String(persona.bio || '').trim();
+  const indKey = o.indKey || (() => {
+    const hay = [String(prod.industry || prod.category || ''), String((acc && acc.name) || ''), pText].join(' ');
+    if (/全屋定制|定制柜|板材|柜体|工厂|旧房改造|翻新/.test(hay)) return 'custom';
+    if (/家居|软装|沙发|窗帘|灯具|地毯|展厅/.test(hay)) return 'home';
+    return 'fitness';
+  })();
+  const cty = (cfg.myCity && typeof cfg.myCity === 'object') ? cfg.myCity : {};
+  const locShort = String(cty.district || cty.city || '').trim();
+  const addrFull = String(cty.address || '').trim();
+  const addrShort = String(cty.addressShort || '').trim();
+  const addrMode = String(cty.addressMode || 'full');
+  const addrSay = addrMode === 'none' ? '' : (addrMode === 'street' ? (addrShort || addrFull) : addrFull);
+  const hookRaw = String(prod.hook || '').trim();
+  const hookSpoken = (() => {
+    if (!hookRaw || prod.hookInNote === false) return '';
+    const body = hookRaw.replace(/\s*[＝=]\s*/g, '，').replace(/\s*[＋+]\s*/g, '、').replace(/[。\s]+$/, '').trim();
+    if (!body) return '';
+    const lead = indKey === 'fitness' ? '想让孩子来试试的，' : (indKey === 'home' ? '想换一套的，' : '想改的，');
+    const tail = indKey === 'fitness' ? '过来就能上' : '当面聊就行';
+    return lead + body + '，' + tail + '。';
+  })();
+  const hookMark = hookSpoken ? hookSpoken.replace(/^[^，]+，/, '').slice(0, 6) : '';
+  const hookUp = /上门/.test(hookRaw);
+  const doorPoi = String(cty.poi || '').trim();     // 店名只认门店名，不拿账号名冒充
+  /* 上门型的钩子不喊「来店里」——人不上门，喊来店拧着 */
+  const doorHead = hookUp ? '附近的朋友' : '附近的朋友来看看';
+  const doorLongLoc = (() => {
+    const lo = String(locShort || '').trim(), ad = String(addrSay || '').trim();
+    if (ad && lo && ad.indexOf(lo) >= 0) return ad;   // 地址里已经带区名，就不再重复一遍
+    return [lo, ad].filter(Boolean).join('，');
+  })();
+  const doorSayLoc = String(locShort || '').trim();
+  const doorMainOf = (loc, at) => doorPoi
+    ? (loc ? doorHead + '，' + doorPoi + at + loc : doorHead + '，我们店叫' + doorPoi)
+    : (loc ? doorHead + '，店' + at + loc : (hookUp ? '' : doorHead + '，来店里坐坐'));
+  const withHook = (t) => {
+    const s = String(t || '').replace(/[。\s]+$/, '').trim();
+    if (!hookSpoken) return s;
+    if (hookMark && s.indexOf(hookMark) >= 0) return s + '。';
+    return (s ? s + '。' : '') + hookSpoken;
+  };
+  /* 正文那句：店名＋详细地址＋钩子 */
+  const doorText = [doorMainOf(doorLongLoc, '在'), hookSpoken].filter(Boolean).join('。');
+  /* 视频念的那句：店名＋片区＋钩子，不报门牌 */
+  const doorSayText = [doorMainOf(doorSayLoc, '就在'), hookSpoken].filter(Boolean).join('。');
+  return { doorText: doorText, doorSayText: doorSayText, hookSpoken: hookSpoken, withHook: withHook, poi: doorPoi, addrMode: addrMode };
+}
+
 async function runCaseScriptAction(body, req) {
   const acc = resolveAccount(req);
   if (!acc) return { ok: false, error: '先领个号（或登录）就能用了', demo: 'need-account' };
@@ -1459,7 +1838,7 @@ async function runCaseScriptAction(body, req) {
     .map(x => clean(x).replace(/\s*\n+\s*/g, '').slice(0, 200))
     .filter(Boolean).slice(0, 3);
   const recentLine = recentTexts.length
-    ? '最近写过的几篇（换孩子、换开头、换讲法——这些小名、开头句式、用过的案例别再用）：\n' +
+    ? '最近写过的几篇（换对象、换称呼、换开头、换讲法——这些称呼、开头句式、用过的例子别再用）：\n' +
       recentTexts.map((t, i) => (i + 1) + '. ' + t).join('\n')
     : '';
 
@@ -1510,31 +1889,136 @@ async function runCaseScriptAction(body, req) {
   const splitSent = (s) => String(s || '').split(/(?<=[。！？!?；;])/).map(x => x.trim()).filter(Boolean);
 
   const introIdx = segs.map((s, i) => (s.cat === 'place' || s.cat === 'me') ? i : -1).filter(i => i >= 0);
-  const workIdx = segs.map((s, i) => (s.cat !== 'place' && s.cat !== 'me' && s.cat !== 'door') ? i : -1).filter(i => i >= 0);
-  const doorIdx = segs.map((s, i) => s.cat === 'door' ? i : -1).filter(i => i >= 0);
+  /* 优惠政策跟到店指引都算末段导流（2026-11-18 第 5 类） */
+  const isDoor = (c) => c === 'door' || c === 'promo';
+  const workIdx = segs.map((s, i) => (s.cat !== 'place' && s.cat !== 'me' && !isDoor(s.cat)) ? i : -1).filter(i => i >= 0);
+  const doorIdx = segs.map((s, i) => isDoor(s.cat) ? i : -1).filter(i => i >= 0);
   const placeSecs = introIdx.reduce((n, i) => n + (segs[i].cat === 'place' ? segs[i].secs : 0), 0);
   const meTailSecs = introIdx.reduce((n, i) => n + (segs[i].cat === 'me' ? Math.min(segs[i].secs, 2) : 0), 0);
   const introSecs = placeSecs > 0 ? placeSecs + meTailSecs : introIdx.reduce((n, i) => n + segs[i].secs, 0);
   const doorSecs = doorIdx.reduce((n, i) => n + segs[i].secs, 0);
   const workSecs = workIdx.reduce((n, i) => n + segs[i].secs, 0);
   const introMax = Math.max(26, Math.min(48, Math.round(introSecs * 4.4) || 30));
-  /* 写法：编号与客户端 NPC_CASE_STYLES 对齐；没传就听这个号的默认写法，再没有＝课后汇报 */
-  const CASE_STYLE = {
-    report: { name: '课后汇报', mult: 4.5 },
-    single: { name: '单动作拆解', mult: 4.4 },
-    qa: { name: '家长问答', mult: 4.4 },
-    diary: { name: '现场日记', mult: 5.1 },
-    contrast: { name: '前后对比', mult: 4.4 },
-    quote: { name: '家长口吻转述', mult: 4.6 },
-    checklist: { name: '报班前三条提醒', mult: 4.8 },
-    reverse: { name: '结果倒叙', mult: 4.4 },
-    roll: { name: '挨个孩子一句', mult: 5.0 },
-    myth: { name: '常见误区纠错', mult: 4.6 },
-    detail: { name: '两三个画面两个细节', mult: 4.4 },
-  };
   const prod = (cfg.product && typeof cfg.product === 'object') ? cfg.product : {};
-  const styleKey = CASE_STYLE[String(data.style || '')] ? String(data.style)
-    : (CASE_STYLE[String(prod.caseStyle || '')] ? String(prod.caseStyle) : 'report');
+  /* 行业口径：讲法池、默认禁忌、模板词都按人设和店名里认出的行当换（行业表已撤，不再读配置那个键） */
+  const indKey = (() => {
+    const hay = [String(prod.industry || prod.category || ''), String(acc.name || ''), pText].join(' ');
+    if (/全屋定制|定制柜|板材|柜体|工厂|旧房改造|翻新/.test(hay)) return 'custom';
+    if (/家居|软装|沙发|窗帘|灯具|地毯|展厅/.test(hay)) return 'home';
+    return 'fitness';
+  })();
+  const IC = {
+    fitness: {
+      ind: '儿童体适能', who: '孩子', whos: '孩子们', reader: '家长', place: '场馆', scene: '课上',
+      unit: '这节课', act: '练', worker: '教练',
+      projEx: '走了平衡木、跨了栏，还上了单杠',
+      caseEx: '坐不住、不敢上器械、动作不稳',
+      changeEx: '上课能坐得住了、敢自己走完平衡木',
+      detailEx: '走到一半停、要人托、落地晃一下',
+      resultEx: '有人护着能翻成倒挂了',
+      singleWhy: '单杠看着是翻上去，其实先练的是抓握和腰腹',
+      quoteEx: '「哎，他在家连沙发都不敢跳，你们是怎么教的？」',
+      listWhat: '给孩子选这种课',
+      mythEx: '“孩子坐不住就是多动，长大就好了”',
+      rollWhat: '今天来的几个孩子',
+      priceEx: '一节课多少钱、一个月几节',
+      swapSay: '“另一个孩子”“后面那个孩子”',
+      noAdd: '“自己能行”“站稳了”',
+      noNum: '不写精确年龄、成绩数字；变化只写到“能不能做到”，不编家长原话。',
+      youSay: '“咱们”“您家孩子”',
+    },
+    home: {
+      ind: '家居软装', who: '业主', whos: '业主', reader: '业主', place: '展厅', scene: '展厅和上门',
+      unit: '这一单', act: '做', worker: '师傅',
+      projEx: '上午上门量了一套房，下午给另一家送装沙发',
+      caseEx: '尺寸不合、颜色跟想象的不一样、沙发进不了门',
+      changeEx: '换完尺寸刚好、窗帘拉上光是暖的',
+      detailEx: '拿卷尺比了三遍、电梯门差了五公分、靠背太矮脖子悬空',
+      resultEx: '摆进去刚好卡住那面墙',
+      singleWhy: '沙发看着是好不好看，其实先看坐深和坐高合不合适',
+      quoteEx: '「我怕买回去摆不下，色卡看着挺好，到家会不会不搭？」',
+      listWhat: '挑沙发和窗帘',
+      mythEx: '“沙发越软越舒服”“窗帘越遮光越好”',
+      rollWhat: '今天经手的几样东西',
+      priceEx: '一套沙发、一副窗帘多少钱，预算怎么分',
+      swapSay: '“另一样东西”“后面那件”',
+      noAdd: '“业主特别满意”“完全没有味道”',
+      noNum: '不写具体价格和交期除非资料里有；不编业主原话，不写小区名、门牌号。',
+      youSay: '“咱们”“您家”',
+    },
+    custom: {
+      ind: '全屋定制', who: '业主', whos: '业主', reader: '业主', place: '工厂', scene: '工厂和工地',
+      unit: '这一单', act: '做', worker: '师傅',
+      projEx: '上午在厂里盯柜体封边，下午去工地装柜门',
+      caseEx: '尺寸没复准、板材不环保、装完缝隙大',
+      changeEx: '柜门装上齐了、缝收住了',
+      detailEx: '复尺差了两公分、铰链调了三遍、收口条留缝',
+      resultEx: '柜门一排装齐，缝隙一致',
+      singleWhy: '柜门看着是齐不齐，其实先看柜体尺寸和铰链调得准不准',
+      quoteEx: '「你们这个报价里到底包不包五金和安装？」',
+      listWhat: '定柜子',
+      mythEx: '“柜子越多越好”“板材没味道就是环保”',
+      rollWhat: '今天过手的几件',
+      priceEx: '按投影面积还是展开面积、单价多少、工期几天',
+      swapSay: '“另一件”“后面那件”',
+      noAdd: '“业主特别满意”“一点缝都没有”',
+      noNum: '不写具体价格和工期除非资料里有；不编业主原话，不写小区名、门牌号。',
+      youSay: '“咱们”“您家”',
+    },
+  }[indKey];
+  const IND_STYLES = {
+    fitness: ['fitmove', 'fitchange', 'fitparent', 'fitemo', 'fitcoach', 'fitprep'],
+    home: ['homem', 'homeinstall', 'homeaccept', 'homequote', 'homebudget', 'homeredo'],
+    custom: ['cusboard', 'cusprice', 'cusquote', 'cussched', 'cusmyth', 'cusfactory'],
+  };
+  /* 写法：编号与客户端 NPC_CASE_STYLES 对齐（2026-11-15 扩到 18 种） */
+  const CASE_STYLE = {
+    process: { name: '过程汇报', mult: 4.5 },
+    single: { name: '单点拆解', mult: 4.4 },
+    contrast: { name: '前后对比', mult: 4.4 },
+    qa: { name: '问答', mult: 4.4 },
+    diary: { name: '现场日记', mult: 5.1 },
+    quote: { name: '口吻转述', mult: 4.6 },
+    list: { name: '清单', mult: 4.8 },
+    reverse: { name: '结果倒叙', mult: 4.4 },
+    myth: { name: '误区纠错', mult: 4.6 },
+    detail: { name: '细节特写', mult: 4.4 },
+    roll: { name: '挨个说一句', mult: 5.0 },
+    calc: { name: '算账', mult: 4.8 },
+    fitmove: { name: '动作拆解', mult: 4.4 },
+    fitchange: { name: '课上变化', mult: 4.4 },
+    fitparent: { name: '家长最常问', mult: 4.4 },
+    fitemo: { name: '情绪处理', mult: 4.5 },
+    fitcoach: { name: '教练视角', mult: 4.5 },
+    fitprep: { name: '报班前提醒', mult: 4.8 },
+    homem: { name: '量尺搭配', mult: 4.4 },
+    homeinstall: { name: '送货安装', mult: 4.4 },
+    homeaccept: { name: '验收细节', mult: 4.4 },
+    homequote: { name: '业主原话', mult: 4.6 },
+    homebudget: { name: '预算怎么分', mult: 4.8 },
+    homeredo: { name: '翻新前后', mult: 4.4 },
+    cusboard: { name: '板材五金', mult: 4.4 },
+    cusprice: { name: '计价方式', mult: 4.8 },
+    cusquote: { name: '报价单怎么看', mult: 4.8 },
+    cussched: { name: '工期安装', mult: 4.4 },
+    cusmyth: { name: '柜体设计误区', mult: 4.6 },
+    cusfactory: { name: '工厂/工地实拍', mult: 4.4 },
+  };
+  const STYLE_ALIAS = { report: 'process', checklist: 'list' };
+  const styleWant = String(data.style || '') || String(prod.caseStyle || '');
+  const styleCanon = CASE_STYLE[styleWant] ? styleWant : (STYLE_ALIAS[styleWant] || '');
+  /* 料不够、或者拿了别行业的讲法：换成能干的那个，不硬写 */
+  const workN = workIdx.length;
+  const styleFits = (k) => {
+    if (!CASE_STYLE[k]) return false;
+    if (IND_STYLES.fitness.includes(k) && indKey !== 'fitness') return false;
+    if (IND_STYLES.home.includes(k) && indKey !== 'home') return false;
+    if (IND_STYLES.custom.includes(k) && indKey !== 'custom') return false;
+    const need = { process: 2, diary: 3, roll: 3, detail: 2, contrast: 2 }[k] || 0;
+    return workN >= need;
+  };
+  let styleKey = styleCanon || '';
+  if (!styleFits(styleKey)) styleKey = ['process', 'qa', 'single', 'list'].find(styleFits) || 'qa';
   const contentMax = Math.max(16, Math.min(260, Math.round((workSecs || 12) * CASE_STYLE[styleKey].mult)));
   /* 到店那句要给店名＋地址留位置：上限至少容得下整句模板，别把地址砍成半截 */
   const doorMaxBase = Math.max(14, Math.min(30, Math.round(doorSecs * 3.2) || 16));
@@ -1543,15 +2027,23 @@ async function runCaseScriptAction(body, req) {
   const years = (pText.match(/[一二三四五六七八九十百零两\d]+\s*年/) || [''])[0].replace(/\s+/g, '');
   const locSay = String(locShort || '').replace(/[区县]$/, '');
   const who = storeName || String(acc.name || '').trim() || '这家店的老板';
+  /* 开头那句「这就是我们的——」按行当换词：体适能＝场馆、家居软装＝展厅、全屋定制／旧房改造＝工厂；
+     从账号名和人设里认，哪样都不像就还说场馆 */
+  const siteWord = (() => {
+    const hay = [String((prod && (prod.industry || prod.category)) || ''), String(acc.name || ''), pText].join(' ');
+    if (/全屋定制|定制柜|板材|柜体|工厂|旧房改造|翻新/.test(hay)) return '工厂';
+    if (/家居|软装|沙发|窗帘|灯具|地毯|展厅/.test(hay)) return '展厅';
+    return '场馆';
+  })();
   const yrClause = years ? ('，在' + (locSay || '这儿') + '做了' + years) : (locSay ? ('，在' + locSay) : '');
-  const intro = fit(clean(prev && prev.intro) || ('大家好，我是' + who + yrClause + '，这就是我们的场馆'), introMax);
-  const doorLoc = [locShort, addrSay].filter(Boolean).join('，');
-  const doorPoi = String(cty.poi || '').trim();     // 店名只认门店名，不拿账号名冒充
-  const doorText = (doorPoi && doorLoc) ? ('附近的朋友来看看，' + doorPoi + '在' + doorLoc)
-    : (doorPoi ? ('附近的朋友来看看，我们店叫' + doorPoi)
-      : (doorLoc ? ('附近的朋友来看看，店在' + doorLoc) : '附近的朋友来看看，来店里坐坐'));
-  const doorMax = Math.max(doorMaxBase, Math.min(64, doorText.length));
-  const door = fit(clean(prev && prev.door) || doorText, doorMax);
+  const intro = fit(clean(prev && prev.intro) || ('大家好，我是' + who + yrClause + '，这就是我们的' + siteWord), introMax);
+  /* 🎣 到店两句：拼法在 composeCaseDoor（正文带详细地址；视频只报店名＋片区＋钩子） */
+  const doorPk = composeCaseDoor(cfg, acc, { indKey: indKey });
+  const withHook = doorPk.withHook;
+  const doorMax = Math.max(doorMaxBase, Math.min(140, doorPk.doorText.length || 20));
+  const door = fit(withHook(clean(prev && prev.door) || doorPk.doorText), doorMax);
+  const prevSay = clean(prev && prev.doorSay);
+  const doorSay = fit(withHook(prevSay || doorPk.doorSayText), 140);
 
   const whoLine = '账号：' + String(acc.name || '').trim() + (storeName && storeName !== String(acc.name || '') ? '（店：' + storeName + '）' : '') + (loc ? '；位置：' + loc : '');
   const personLine = pText ? '人设里的身份和口气（照这个写，不许变成顾客/路人，也不报履历流水账）：' + pText.slice(0, 600) : '';
@@ -1566,7 +2058,7 @@ async function runCaseScriptAction(body, req) {
     ? ['【每一篇都必须带上「我」】' + (pBits ? pBits + '。' : '') +
       '正文里至少有一句能听出我是谁、我是什么态度：用顺口的方式说（比如「我带体能八年」「我不说包会」），别整段自我介绍、别报履历流水账。',
       '这句每次换着说法：最近几篇里已经出现过的身份句、口号、口头禅，这次别原样搬，换个说法或者改讲我的态度和做法。',
-      '就算在转述家长或孩子的话，说话的一直是「我」，不许整篇变成家长、顾客的口气。',
+      '就算在转述' + IC.reader + '或' + IC.who + '的话，说话的一直是「我」，不许整篇变成' + IC.reader + '、顾客的口气。',
       '交 JSON 时把正文里那句能听出「我」的话原样抄进 persona 字段（4~20 字）。'].join('\n')
     : '';
   /* 人设那句「常说的」「我是谁」最近刚原样用过 → 明令这一篇不许照搬（2026-11-12 实测：只写「换着说法」模型不听） */
@@ -1590,22 +2082,37 @@ async function runCaseScriptAction(body, req) {
   const sps = Array.isArray(cfg.product && cfg.product.sellPoints) ? cfg.product.sellPoints : [];
   const sellLine = sps.length ? ('这个号的卖点（挑 1~2 条最贴的用，按意思重说，别照抄）：\n' +
     sps.slice(0, 6).map(x => '- ' + String((x && x.title) || '').trim() + '：' + String((x && x.content) || '').trim().slice(0, 90)).join('\n')) : '';
-  /* 写稿禁忌与孩子称呼：设置页「✍ 写稿禁忌」一栏管这两项。
-     字段不存在＝没配过 → 用默认六条＋小名开；空数组＝老板明确清空 → 不做禁忌。 */
-  const DEFAULT_TABOO = [
+  /* 写稿禁忌与称呼：设置页「✍ 写稿禁忌」一栏管这两项。
+     字段不存在＝没配过 → 按行业给默认六条；空数组＝老板明确清空 → 不做禁忌。 */
+  const DEFAULT_TABOO = indKey === 'home' ? [
+    '不承诺“最低价”“全网最便宜”',
+    '不说“比别家强”，不贬低同行和其他卖场',
+    '不编具体小区名、门牌号、楼层',
+    '不替业主做结构改造、水电安全的判断',
+    '不承诺“零甲醛”“绝对环保”',
+    '不写没有依据的交期和折扣',
+  ] : (indKey === 'custom' ? [
+    '不承诺“零甲醛”“绝对环保”',
+    '不说“比别家强”，不贬低同行',
+    '不编具体小区名、门牌号、楼层',
+    '不承诺“最低价”“全网最便宜”',
+    '不替业主判断承重墙、结构能不能改',
+    '不写没有依据的绝对工期',
+  ] : [
     '不保证长高',
     '不保证体质达标、体测满分',
     '不说“几节课包会”',
     '不说“一个班固定几个人”，改说“小班”“人不多”',
     '不说“比别家强”，不贬低同行',
     '不替家长下医疗判断',
-  ];
+  ]);
   const tabooList = Array.isArray(prod.tabooList)
     ? prod.tabooList.map(x => String(x || '').trim()).filter(Boolean).slice(0, 20)
     : DEFAULT_TABOO;
-  const kidNick = prod.kidNickname !== false;
+  const isKid = indKey === 'fitness';
+  const kidNick = isKid && prod.kidNickname !== false;
   /* 班额那条还在不在：决定「孩子们今天的状态」能不能报具体人数 */
-  const classTaboo = tabooList.some(x => /班额|人数|几个人|多少人|几个孩子|多少孩子|一个班/.test(x));
+  const classTaboo = isKid && tabooList.some(x => /班额|人数|几个人|多少人|几个孩子|多少孩子|一个班/.test(x));
   const tabooLine = tabooList.length
     ? ('这些不能写（写了就重写）：' + tabooList.join('；') + '。这条比下面「老板要这么改」优先，冲突时听这里的；被要求写禁忌里的内容，直接绕开，别把话头带出来（别写成“多少钱、有没有优惠”这种半句）。')
     : '';
@@ -1617,11 +2124,13 @@ async function runCaseScriptAction(body, req) {
   /* 报班提醒、误区纠错这两种本来不围着某个孩子讲，不硬要求起名；
      画面里本来就没孩子（纯场地/器材）也不硬要 */
   const kidInFrames = (segs || []).some(x => /孩子|小朋友|娃|男孩|女孩|小姑娘|小家伙/.test(String(x.name || '') + String(x.desc || '') + String((x.tags || []).join(''))));
-  const kidForce = kidNick && !kidNone && kidInFrames && !['checklist', 'myth'].includes(styleKey);
-  const nickLine = (kidNick && !kidNone)
-    ? ('孩子只用小名称呼（比如小宇、果果、豆豆这种，全篇用同一个），不写真实姓名、姓氏、全名。' +
-       (kidForce ? '只要正文写到某一个具体孩子（哪怕只有一句），就必须给他一个小名，不要用“有个孩子”“一个孩子”来指一个正在做动作的具体孩子。' : ''))
-    : '孩子不起名字，用“有个孩子”“一个上大班的孩子”这种说法，不写真实姓名、姓氏、全名。';
+  const kidForce = kidNick && !kidNone && kidInFrames && !['list', 'myth', 'fitprep'].includes(styleKey);
+  const nickLine = kidNick
+    ? ((kidNone ? '孩子不起名字，用“有个孩子”“一个上大班的孩子”这种说法，不写真实姓名、姓氏、全名。'
+        : '孩子只用小名称呼（比如小宇、果果、豆豆这种，全篇用同一个），不写真实姓名、姓氏、全名。' +
+          (kidForce ? '只要正文写到某一个具体孩子（哪怕只有一句），就必须给他一个小名，不要用“有个孩子”“一个孩子”来指一个正在做动作的具体孩子。' : '')))
+    : (isKid ? '孩子不起名字，用“有个孩子”“一个上大班的孩子”这种说法，不写真实姓名、姓氏、全名。'
+      : '不写真实姓名：用「一位' + IC.who + '」「有位' + IC.who + '」这种说法，不写小区名、门牌号、楼层。');
   const nickFixedLine = (kidNameWant && !kidNone && /^[\u4e00-\u9fa5]{1,4}$/.test(kidNameWant))
     ? '这一篇那个具体孩子就叫「' + kidNameWant + '」，全篇都用这个名字（不写姓氏和全名）。'
     : '';
@@ -1629,143 +2138,314 @@ async function runCaseScriptAction(body, req) {
   const kidLandLine = kidForce
     ? '这条稿要落到人：至少讲到一个画面里的孩子，用他的小名说（比如“豆豆走到一半就停，我在旁边等着”），别整段只说练了什么、练得怎么样，一个孩子都不提。'
     : '';
-  const nickAsk = (kidNick && !kidNone)
-    ? '给他起个小名叫着（比如小宇、果果、豆豆这种，全篇用同一个，不写姓氏和全名）'
-    : '用“有个孩子”这种说法，不起名字';
-  /* 五种写法的骨架（老板 2026-11-11 验过）：同一批画面标签，换骨架＝换一条稿 */
+  const nickAsk = kidNick
+    ? (kidNone ? '用“有个孩子”这种说法，不起名字' : '给他起个小名叫着（比如小宇、果果、豆豆这种，全篇用同一个，不写姓氏和全名）')
+    : (isKid ? '用“有个孩子”这种说法，不起名字' : '用「一位' + IC.who + '」这种说法');
+  /* 讲法骨架（2026-11-15 扩到 18 种）：通用 12 用 IC 里的行业词现拼；行业 6 种各写各的。
+     同一批画面标签，换骨架＝换一条稿。 */
+  const groupState = indKey === 'fitness'
+    ? (classTaboo
+      ? '② 孩子们今天的状态：写多少人用“十来个”“七八个”这种大概说法，谁玩得最起劲，整体活不活跃；这段可以放开写，得像课堂上的样子。'
+      : '② 孩子们今天的状态：人数可以照实说（这个号把班额那条禁忌删了），今天来了多少个孩子就写多少个，谁玩得最起劲，整体活不活跃；这段可以放开写，得像课堂上的样子。')
+    : (indKey === 'home'
+      ? '② 今天这一单的进度：到哪一步了、现场什么情况、' + IC.reader + '当时在不在场；这段可以放开写，得像现场的样子。'
+      : '② 今天这一单的进度：到哪一步了、车间或工地什么情况、' + IC.reader + '最在意哪一点；这段可以放开写，得像现场的样子。');
   const STYLE_TIPS = {
-    report: [
-      '这一块是给家长看的课后汇报，按这个顺序写（可以合并句子，但四层都要有）：',
-      '① 今天这节课练了什么：一句话点名项目和动作（例：今天这节课带他们走了平衡木、跨了栏，还上了单杠）。',
-      classTaboo
-        ? '② 孩子们今天的状态：写多少人用“十来个”“七八个”这种大概说法，谁玩得最起劲，整体活不活跃；这段可以放开写，得像课堂上的样子。'
-        : '② 孩子们今天的状态：人数可以照实说（这个号把班额那条禁忌删了），今天来了多少个孩子就写多少个，谁玩得最起劲，整体活不活跃；这段可以放开写，得像课堂上的样子。',
-      '③ 汇报一个孩子的变化：' + nickAsk + '，说上什么班、原来是什么情况（坐不住、不敢上器械、动作不稳），加了体适能之后现在怎么样——只讲一个看得出的变化，讲清楚（比如上课能坐得住了、敢自己走完平衡木）。这个例子可以是班上真实见过的孩子，不要求和画面里的是同一个，但别把画面里某个孩子的动作安到他身上。',
-      '④ 把课程卖点织进这个孩子身上：从下面给的卖点里挑 1~2 条最贴的，说成这个孩子身上发生的事，别整段念卖点、别写成广告词。',
-      '案例和卖点换着来：讲哪个孩子（坐不住、不敢上器械、落地不稳、跟不上队）、现在什么变化、用哪条卖点，每次挑不一样的；连着换一版时别把上一版的案例照搬。',
+    process: [
+      '这一块是给' + IC.reader + '看的当天汇报，按这个顺序写（可以合并句子，但四层都要有）：',
+      '① 今天' + IC.unit + '干了什么：一句话点名项目和动作（例：' + IC.projEx + '）。',
+      groupState,
+      '③ 讲一个具体的变化：' + nickAsk + '，原来是什么情况（' + IC.caseEx + '），' + IC.act + '完之后现在怎么样——只讲一个看得出的变化，讲清楚（比如' + IC.changeEx + '）。这个例子可以是平时真实见过的，不要求和画面里的是同一个，但别把画面里某个' + IC.who + '的动作安到别人身上。',
+      '④ 把卖点织进这件事里：从下面给的卖点里挑 1~2 条最贴的，说成这件事里发生的变化，别整段念卖点、别写成广告词。',
+      '对象和卖点换着来：讲哪个' + IC.who + '（' + IC.caseEx + '）、现在什么变化、用哪条卖点，每次挑不一样的；连着换一版时别把上一版的案例照搬。',
     ],
     single: [
-      '这条只讲一个动作。从素材里挑今天最有画面的一个（单杠 / 平衡木 / 跨栏 / 爬绳里选一个），其余项目最多一句带过，别铺开。',
+      '这条只讲一个动作/操作。从素材里挑今天最有画面的一个（' + IC.projEx + ' 里选一个），其余最多一句带过，别铺开。',
       '按这个顺序写：',
-      '① 今天重点就练这一个动作，先一句话说它到底练什么（比如单杠看着是翻上去，其实先练的是抓握和腰腹）。',
-      '② 孩子一开始卡在哪：结合画面说清楚，比如得有人托着、走到一半会停、落地会晃。',
-      '③ 我们怎么带他：保护、分解、鼓励这些说人话，别写操作清单，也别写成电报句。',
-      '④ 今天做到了什么：只写画面里看得到的，比如“有人护着能翻成倒挂了”，不写自己能翻、不写站得稳。',
+      '① 今天重点就这一个，先一句话说它到底解决什么（比如' + IC.singleWhy + '）。',
+      '② ' + IC.who + '一开始卡在哪：结合画面说清楚（比如' + IC.detailEx + '）。',
+      '③ 我们怎么' + IC.act + '的：用大白话说，别写操作清单，也别写成电报句。',
+      '④ 今天做到了什么：只写画面里看得到的（比如' + IC.resultEx + '），不写画面里没有的。',
       '⑤ 卖点挑 1 条，织进这个动作里。',
     ],
     qa: [
-      '这条用“家长问、我来答”的写法。',
-      '① 开头先抛一个家长最常问的问题，而且这个问题今天这节课正好能回答（比如孩子不敢上器械、走平衡木怕、落地不稳）。',
-      '② 用今天课上的画面回答：我们是怎么看的、怎么带的。',
-      '③ 说一句平时我们练这类孩子会先练什么。',
-      '④ 今天这个孩子有什么变化，只写画面里看得到的，别补“站稳了”“不晃了”。',
+      '这条用“' + IC.reader + '问、我来答”的写法。',
+      '① 开头先抛一个' + IC.reader + '最常问的问题，而且这个问题今天' + IC.scene + '正好能回答（比如' + IC.caseEx + '）。',
+      '② 用今天' + IC.scene + '的画面回答：我们是怎么看的、怎么做的。',
+      '③ 说一句平时我们碰到这类情况会先做什么。',
+      '④ 今天有什么变化，只写画面里看得到的，别补' + IC.noAdd + '。',
       '⑤ 卖点挑 1 条织进去。',
-      '开头要像真有人问，别写成“最近很多家长问我”这种套话。',
+      '开头要像真有人问，别写成“最近很多' + IC.reader + '问我”这种套话。',
     ],
     diary: [
       '这条像当天随手记的现场日记，按时间顺序讲，不总结大道理。',
-      '① 进门 / 场馆里是什么样。',
-      '② 先练了什么，孩子们什么状态。',
-      '③ 中间挑一个孩子的小插曲（走到一半停、要人托、落地晃一下）说两句。',
-      '④ 后面又练了什么——注意换项目很可能是换孩子，别把前后几段写成同一个人，换人就换称呼。',
+      '① 进门 / ' + IC.place + '里是什么样。',
+      '② 先' + IC.act + '了什么，' + IC.whos + '什么状态。',
+      '③ 中间挑一个细节（' + IC.detailEx + '）说两句。',
+      '④ 后面又' + IC.act + '了什么——注意换项目很可能是换' + IC.who + '，别把前后几段写成同一个人，换人就换称呼。',
       '⑤ 收尾一句今天的感受，别写欢迎到店。',
       '卖点最多挑 1 条，顺着某句话带出来，别硬塞；这条可以少讲卖点，把现场感写足。',
     ],
     contrast: [
-      '这条讲一个前后对比，只讲同一段画面里的前后变化，别跨段合并，别编“刚来那会儿”。',
-      '① 先是什么样：比如先抓着栏杆站着、得有人托着才翻得过去、走到一半停下来。',
-      '② 后来什么样：同一段里后来跨过去了、翻成倒挂了。只写画面看得到的结果，不补“自己敢了”“站稳了”。',
-      '③ 中间我们做了什么：一句说清平时怎么带。',
+      '这条讲一个前后对比，只讲同一段画面里的前后变化，别跨段合并，别编“以前那会儿”。',
+      '① 先是什么样：比如' + IC.detailEx + '。',
+      '② 后来什么样：同一段里后来' + IC.resultEx + '。只写画面看得到的结果，不补' + IC.noAdd + '。',
+      '③ 中间我们做了什么：一句说清平时怎么' + IC.act + '。',
       '④ 一句卖点收住。',
-      '对比要落在“能不能做到”上；哪一段里看不出前后变化，就别硬拿来说。',
+      '对比要落在“能不能做到 / 合不合适”上；哪一段里看不出前后变化，就别硬拿来说。',
       '标题要讲这条片子里的事，不要写“同一段里的前后变化”这种内部说法。',
     ],
     quote: [
-      '这条用“家长跟我说了什么”的写法。',
-      '① 开头原话引一句家长说的话，像真人在门口跟你唠：可以带一点口语碎片（例：「哎，他在家连沙发都不敢跳，你们是怎么教的？」），但整句要念得顺，别堆语气词。',
-      '② 接住这句话：用我的身份和做法回答（我带这类孩子会先看什么、先扶哪一步），带上我自己的说法，别讲大道理。',
-      '③ 落到今天画面里的一个孩子，只写画面看得到的变化。',
+      '这条用“' + IC.reader + '跟我说了什么”的写法。',
+      '① 开头原话引一句' + IC.reader + '说的话，像真人在门口跟你唠：可以带一点口语碎片（例：' + IC.quoteEx + '），但整句要念得顺，别堆语气词。',
+      '② 接住这句话：用我的身份和做法回答（我会先看什么、先做哪一步），带上我自己的说法，别讲大道理。',
+      '③ 落到今天画面里的一个' + IC.who + '，只写画面看得到的变化。',
       '④ 卖点最多一句，顺着这句对话带出来，别转成广告词。',
-      '整篇是「我」在转述家长的话，不是家长在自述；家长的话只占一小句。',
+      '整篇是「我」在转述' + IC.reader + '的话，不是' + IC.reader + '在自述；对方的话只占一小句。',
     ],
-    checklist: [
-      '这条不汇报今天，改成「给这类孩子报班前，先看三件事」。',
-      '① 开头一句就点明：给孩子选这种课的家长，先看三件事。',
+    list: [
+      '这条不汇报今天，改成「' + IC.listWhat + '之前，先看三件事」。',
+      '① 开头一句就点明：' + IC.listWhat + '，先看三件事。',
       '② 三件事逐条说，每件一句标准，再接今天画面里的一个例子。',
       '③ 每一条都要带「我」的判断：我见过太多……、我不建议……、我一般先……',
       '④ 收尾一句我的态度，不喊到店、不总结大道理。',
     ],
     reverse: [
       '这条倒着讲：先给结果，再回头讲过程。',
-      '① 第一句直接甩今天最出结果的那一下（谁做到了什么），让人想听下去。',
-      '② 回头讲他之前卡在哪、我当时怎么带的——用「我」的做法说，别写成旁观者。',
-      '③ 再说今天做到了哪一步，只写画面看得到的，不补“自己敢了”“站稳了”。',
+      '① 第一句直接甩今天最出结果的那一下（' + IC.resultEx + '），让人想听下去。',
+      '② 回头讲之前卡在哪、我当时怎么' + IC.act + '的——用「我」的做法说，别写成旁观者。',
+      '③ 再说今天做到了哪一步，只写画面看得到的，不补' + IC.noAdd + '。',
       '④ 卖点挑 1 条收住。',
     ],
     roll: [
-      '这条挨个孩子说，一人一句。',
-      '① 今天来的几个孩子，一人一句，每句给一个小细节（谁卡在哪、谁今天敢了哪一步），别点名式罗列。',
-      '② 中间穿插一两句我的旁白：我怎么看、我怎么带，带上我的身份和经验。',
-      '③ 最后收一句这几个孩子共同的变化，再接一句我的态度。',
-      '④ 换孩子就换称呼（“另一个孩子”“后面那个”），别把几个人写混。',
+      '这条挨个说，一个对象一句。',
+      '① ' + IC.rollWhat + '，一样一句，每句给一个小细节（' + IC.detailEx + '），别点名式罗列。',
+      '② 中间穿插一两句我的旁白：我怎么看、我怎么' + IC.act + '，带上我的身份和经验。',
+      '③ 最后收一句共同的变化或标准，再接一句我的态度。',
+      '④ 换对象就换称呼（' + IC.swapSay + '），别把几个对象写混。',
     ],
     myth: [
-      '这条先破一个家长常见的误解。',
-      '① 开头就抛误解：「很多家长以为……其实不是」。误解要跟今天画面里的事对得上。',
+      '这条先破一个' + IC.reader + '常见的误解。',
+      '① 开头就抛误解：「很多' + IC.reader + '以为' + IC.mythEx + '，其实不是」。误解要跟今天画面里的事对得上。',
       '② 用今天画面上发生的事来证明，只写看得到的。',
-      '③ 接我的做法：我平时怎么带这类孩子，带上我的身份和态度。',
+      '③ 接我的做法：我平时怎么处理这类情况，带上我的身份和态度。',
       '④ 卖点挑 1 条，顺着误解的答案带出来。',
     ],
     detail: [
-      '这条只挑两三个画面，每个画面一个细节，不铺全班、不讲流程。',
-      '① 每段就一句画面里的小事（谁停了一下、谁要人扶、谁松了手），像随手记。',
-      '② 每个细节后面带一句我的判断或做法，能听出是我在带。',
+      '这条只挑两三个画面，每个画面一个细节，不铺全场、不讲流程。',
+      '① 每段就一句画面里的小事（' + IC.detailEx + '），像随手记。',
+      '② 每个细节后面带一句我的判断或做法，能听出是我在做。',
       '③ 短句、口语，不总结大道理、不喊口号。',
       '④ 卖点最多 1 条，可以不提。',
+    ],
+    calc: [
+      '这条算一笔账，把' + IC.reader + '最关心的价格/数量/工期说清楚。',
+      '① 先给一个具体的数（' + IC.priceEx + '），别绕。',
+      '② 再说这个数是怎么来的：拆成两三块，每块一句。',
+      '③ 用今天画面里具体的对象举例，让数字落到事情上。',
+      '④ 说一句我不建议省的那一项，带上我的态度。',
+      '⑤ 卖点最多 1 条。',
+      '只写给的资料里有的数字；没给的不要编。',
+    ],
+    /* ── 体适能 6 种 ── */
+    fitmove: [
+      '这条只拆一个动作，把“看着是什么、其实练什么”说透。',
+      '① 先点名动作（单杠 / 平衡木 / 跨栏 / 爬绳里选一个），一句话说它真正练的是什么。',
+      '② 拆成两三个关键点：手怎么抓、脚怎么站、身体怎么收，用大白话说。',
+      '③ 用今天的孩子举例：他卡在哪一步，我们怎么帮他过这一步。',
+      '④ 今天做到了哪一步，只写画面看得到的。',
+      '⑤ 卖点挑 1 条。',
+    ],
+    fitchange: [
+      '这条只讲一个孩子这阵子的变化，不铺全班。',
+      '① 先说原来什么样（坐不住、不敢上器械、落地不稳），说具体一点。',
+      '② 再说现在什么样：只讲一个看得出的变化（能坐住半节课、敢自己走完平衡木）。',
+      '③ 中间加一句我是怎么带的：先练什么、怎么鼓励。',
+      '④ 卖点织进这个变化里。',
+      '不写日期、不写几节课，变化只写到“能不能做到”。',
+    ],
+    fitparent: [
+      '这条挑一个家长问得最多的问题，用今天的画面回答。',
+      '① 开头直接复述那个问题（“孩子坐不住是不是多动”“几岁开始练合适”这种）。',
+      '② 先给一句我的判断，不给模棱两可的话。',
+      '③ 用今天课上的画面解释我为什么这么看。',
+      '④ 说一句我平时会怎么带这类孩子。',
+      '⑤ 卖点最多 1 条。',
+    ],
+    fitemo: [
+      '这条讲一个孩子情绪上来的那一刻，以及我们怎么接住。',
+      '① 先说当时发生了什么：哭了、不敢上、卡在原地、要找人。',
+      '② 说我当时怎么做的：先不催、蹲下来、换一个简单动作、让他看着别人做。',
+      '③ 说后来他怎么样了，只写画面看得到的。',
+      '④ 收一句我的态度：孩子怕的时候，先接住情绪，再谈动作。',
+      '不写心理分析，不替家长下判断。',
+    ],
+    fitcoach: [
+      '这条用教练带课的视角写，讲“我在场上看到什么、怎么判断”。',
+      '① 先说今天这节课我重点看什么（落地稳不稳、敢不敢松手、能不能听指令）。',
+      '② 用一个孩子的画面举例：我看到了什么。',
+      '③ 说我为什么在意这一点，跟平时怎么练有关。',
+      '④ 卖点挑 1 条织进判断里。',
+      '别写成教学大纲，像一个教练在跟家长解释。',
+    ],
+    fitprep: [
+      '这条不汇报今天，讲“给孩子报体适能班之前，先看三件事”。',
+      '① 开头点明：报班之前，先看三件事。',
+      '② 三件事：一节课几个教练、孩子有没有机会被单独纠正、场地和器械安不安全。',
+      '③ 每件事给一句判断标准，再接今天画面里的一个例子。',
+      '④ 收一句我的态度，不贬低同行、不喊到店。',
+    ],
+    /* ── 家居软装 6 种 ── */
+    homem: [
+      '这条讲量尺和搭配：为什么尺寸和颜色要现场定。',
+      '① 先说今天量了什么：沙发墙多宽、窗帘盒多深、进门通道多窄。',
+      '② 说一个差点出错的尺寸（差几公分就进不了门 / 摆不下）。',
+      '③ 说颜色和面料怎么跟业主家里对上：地板、墙面、采光。',
+      '④ 落到今天这位业主最后选了什么，只写画面看得到的。',
+      '不编小区名、门牌号。',
+    ],
+    homeinstall: [
+      '这条讲送货安装这一天，业主最在意的其实是能不能顺利进门、装好。',
+      '① 先说今天送装的是什么、几点到的。',
+      '② 说进门这一段：电梯、楼道转角、拆包装，哪里卡了一下。',
+      '③ 说安装和摆位：怎么调平、怎么对墙、怎么收边。',
+      '④ 收一句业主当时的反应（概括说，不编原话）。',
+      '卖点最多 1 条。',
+    ],
+    homeaccept: [
+      '这条讲交付验收：我带着业主一项一项看。',
+      '① 先说验收看哪几项：尺寸、缝隙、平整、颜色、开关顺不顺。',
+      '② 挑今天查出的一个小问题说清楚（比如靠背和墙有缝、轨道有点涩），以及怎么处理。',
+      '③ 说我们平时验收的标准，带上我的态度。',
+      '④ 卖点挑 1 条。',
+      '只写画面看得到的，不编“业主特别满意”。',
+    ],
+    homequote: [
+      '这条用“业主跟我说了什么”的写法。',
+      '① 开头引一句业主的原话（例：「我怕买回去摆不下，色卡看着挺好，到家会不会不搭？」）。',
+      '② 接住这句话：我先问什么、怎么量、怎么拿样对比。',
+      '③ 落到今天这单的结果，只写画面看得到的。',
+      '④ 卖点最多一句。',
+      '整篇是「我」在转述，不是业主自述。',
+    ],
+    homebudget: [
+      '这条帮业主算预算：同样的钱先花在哪、后花在哪。',
+      '① 先给一个总数或比例（比如沙发占一半、窗帘和灯占三成）。',
+      '② 说哪几样值得多花：天天坐的、天天拉的、天天看的。',
+      '③ 说哪几样可以先省：装饰性的、以后能换的。',
+      '④ 用今天展厅里的东西举例。',
+      '⑤ 收一句我的建议，带上态度。',
+      '只写资料里有的数字，没给的不要编。',
+    ],
+    homeredo: [
+      '这条讲一个空间翻新前后的对比。',
+      '① 先说原来什么样：旧沙发塌了、窗帘透光、颜色发闷。',
+      '② 说换完之后什么样：尺寸合了、光变暖了、颜色顺了。',
+      '③ 中间说一句我们做对了哪一步（复尺、拿样、调灯）。',
+      '④ 卖点挑 1 条收住。',
+      '只写画面看得到的，不编“住了十年”这种过去。',
+    ],
+    /* ── 全屋定制 6 种 ── */
+    cusboard: [
+      '这条讲板材和五金：业主看不见，但决定柜子用几年。',
+      '① 先说今天在看的板材是什么、封边怎么做的。',
+      '② 说五金：铰链、导轨、拉手，什么等级，开合顺不顺。',
+      '③ 说怎么判断：看封边、闻气味、开合试手感。',
+      '④ 落到今天这单用了什么，只写画面看得到的。',
+      '不承诺“零甲醛”，只说材料等级和做法。',
+    ],
+    cusprice: [
+      '这条讲计价：按投影面积还是展开面积，差在哪。',
+      '① 先把两种算法各用一句话说清。',
+      '② 用今天这单的数字举例，算给业主看。',
+      '③ 说哪些项目容易漏报：五金、见光板、拉篮、安装。',
+      '④ 收一句我的建议，带上态度。',
+      '只写资料里有的数字，没给的不要编。',
+    ],
+    cusquote: [
+      '这条教业主看报价单，不讲今天干了什么也行。',
+      '① 先说报价单先看哪三行：板材、五金、安装。',
+      '② 说哪几个词最容易藏钱：见光板、收口、异形、加急。',
+      '③ 用今天的一张报价单画面举例。',
+      '④ 收一句我的态度：报价单越清楚，后面越少扯皮。',
+      '不点名同行、不说“别家都坑”。',
+    ],
+    cussched: [
+      '这条讲工期：从量尺到装完，每一步要多久。',
+      '① 先把节点说清：复尺、出图、生产、送货、安装。',
+      '② 说今天这一单走到哪一步了。',
+      '③ 说哪一步最容易拖：复尺没复准、板材没到、工地没具备安装条件。',
+      '④ 收一句我的做法：提前把哪件事确认好。',
+      '不承诺绝对工期，说“正常情况下”。',
+    ],
+    cusmyth: [
+      '这条先破一个做柜子的常见误区。',
+      '① 开头抛误解（“柜子越多越好”“做到顶就一定好用”“板材没味道就是环保”）。',
+      '② 用今天画面里的柜体证明为什么不是。',
+      '③ 说我的做法：先问怎么用，再定尺寸和分区。',
+      '④ 卖点挑 1 条。',
+    ],
+    cusfactory: [
+      '这条带业主看工厂或工地，讲看不到的那一面。',
+      '① 先说今天在厂里/工地看到什么（封边、开料、排孔、装柜门）。',
+      '② 挑一个工序说清楚它为什么重要。',
+      '③ 说我们平时怎么盯这一道。',
+      '④ 收一句我的态度。',
+      '只写画面里真正拍到的，不编车间规模。',
     ],
   };
   const styleIntro = STYLE_TIPS[styleKey];
   const list = segs.map((s, i) => {
-    const tag = s.catName || ({ place: '场馆', me: '本人', work: '干活', door: '到店' })[s.cat] || '画面';
+    const tag = s.catName || ({ place: '场馆', me: '本人', work: '干活', door: '到店', promo: '优惠' })[s.cat] || '画面';
     const use = (s.cat === 'place' || s.cat === 'me') ? '；只配开头那句的画面，别写进内容'
-      : (s.cat === 'door' ? '；只配最后那句招呼的画面，别写进内容' : '');
+      : ((s.cat === 'door' || s.cat === 'promo') ? '；只配最后那句招呼的画面，别写进内容' : '');
     return '[' + i + '] 【' + tag + '】' + (s.desc || s.name) +
       '（标签：' + (s.tags.length ? s.tags.join('、') : '无') + '；这段 ' + s.secs + ' 秒' + use + '）';
   }).join('\n');
   const system = [
     '你在给一家线下门店写一条「今天干活」短视频的中间那段口播。说话的人就是店主本人，对着镜头讲，不是广告文案。',
     whoLine, ...(personLine ? [personLine] : []), ...(personaLock ? [personaLock] : []),
-    '开头那句（我是谁、做了几年、在哪个片区、这就是我们的场馆）和最后一句到店招呼已经由系统写好了，你别写、也别重复。',
-    '你只写中间「内容」这一块。这不是逐镜解说：别照着画面顺序一镜一句地复述；今天哪个孩子练了什么、做到哪一步、我怎么带的，要用他的小名讲出来。',
+    '开头那句（我是谁、做了几年、在哪个片区、这就是我们的' + siteWord + '）和最后一句到店招呼已经由系统写好了，你别写、也别重复。',
+    '你只写中间「内容」这一块。这不是逐镜解说：别照着画面顺序一镜一句地复述；' +
+      (isKid ? '今天哪个孩子练了什么、做到哪一步、我怎么带的，要用他的小名讲出来。'
+        : '今天' + IC.unit + '做到哪一步、' + IC.who + '当时是什么情况、我怎么' + IC.act + '的，要用具体的事讲出来。'),
     ...styleIntro,
     sellLine,
-    '【场馆】【本人】【到店】那几段是给开头和结尾配画面的，它们的画面别写进内容。',
-    '不同段可能是不同孩子，别把几段并成同一个孩子；一个名字只对应一段画面，换人就说“另一个孩子”“后面那个孩子”。',
-    '只写画面看得到的结果：有人托着才翻过去，就写有人护着；走到一半停下，就别写稳稳走完；别替画面加“自己能行”“站稳了”。',
+    '【' + siteWord + '】【本人】【到店】那几段是给开头和结尾配画面的，它们的画面别写进内容。',
+    '不同段可能是不同' + IC.who + '，别把几段并成同一个' + IC.who + '；一个对象只对应一段画面，换人就说' + IC.swapSay + '。',
+    '只写画面看得到的结果：' + IC.resultEx + '；画面里没有的别补，别替画面加' + IC.noAdd + '。',
     styleKey === 'quote'
-      ? '家长那句原话可以带一句孩子在家里的表现，但只一句、不编具体细节；讲现在这个孩子，就不写“刚来那会儿”具体怎样、不写日期。'
-      : '画面里没有的过去别硬编：讲画面里这个孩子，就不写“刚来那会儿”具体怎样、不写日期；要讲班上真实见过的例子，用“咱们这儿有个孩子”概括说，别安到画面里那个孩子身上。',
+      ? (IC.reader + '那句原话可以带一句家里或现场的反应，但只一句、不编具体细节；讲现在这件事，就不写“以前那会儿”具体怎样、不写日期。')
+      : '画面里没有的过去别硬编：讲画面里这个' + IC.who + '，就不写“刚来那会儿”具体怎样、不写日期；要讲真实见过的例子，用“咱们这儿有个' + IC.who + '”概括说，别安到画面里这个' + IC.who + '身上。',
     styleKey === 'quote'
-      ? '不写精确年龄、成绩数字；变化只写到“能不能做到”；家长那句原话就是概括出来的一句常见说法，别编具体家庭情况和承诺。'
-      : '不写精确年龄、成绩数字；变化只写到“能不能做到”，不编家长原话。',
+      ? ('只写给的资料里有的数字；' + IC.reader + '那句原话就是概括出来的一句常见说法，别编具体家庭情况和承诺。')
+      : IC.noNum,
     nickLine,
     ...(nickFixedLine ? [nickFixedLine] : []),
     ...(kidLandLine ? [kidLandLine] : []),
     tabooLine,
     classLine,
-    '口气要亲切，像课后跟来接孩子的家长唠两句：可以说“咱们”“您家孩子”这种话，也可以用“哈”“呀”收一下，但别腻、别卖萌、别喊“亲”“家人们”。',
+    '口气要亲切，像' + (isKid ? '课后跟来接孩子的家长' : '跟上门或到店的' + IC.reader) + '唠两句：可以说' + IC.youSay + '这种话，也可以用“哈”“呀”收一下，但别腻、别卖萌、别喊“亲”“家人们”。',
     '每句说完整，像对着人说话那样一口气讲完；不许写成“扶着挪两步”“拆成小步再来”这种电报句。',
     '口语，' + (styleKey === 'diary' ? '6~10' : '5~8') + ' 句，一段写完不分段；总共不超过 ' + contentMax + ' 字——这是硬上限，写超了会被截断。',
-    '字数紧就先压场景描写和项目罗列，孩子的变化和卖点必须留着。',
+    '字数紧就先压场景描写和' + (isKid ? '项目' : '东西') + '罗列，' + IC.who + '的变化和卖点必须留着。',
     '结尾自然收住，别写“欢迎来店里”“附近的朋友来看看”“店在哪儿”这类到店招呼，系统会在后面接一句。',
     '全文不提镜头、视频、字幕、片段；不用“首先/其次/最后”；不堆感叹号；不带话题标签；不用 Markdown。',
     recentLine,
     banLine,
     recentTexts.length ? '标题也要贴着这一篇的画面和讲法自己取，不许跟最近几篇重样、别直接拿口号当标题。' : '',
-    prevContent ? '上一版是：「' + prevContent + '」。这版要明显不一样：换一个孩子讲、换一条卖点、换开头的说法，别重复上一版的句式和顺序。' : '',
+    prevContent ? '上一版是：「' + prevContent + '」。这版要明显不一样：换一个' + IC.who + '讲、换一条卖点、换开头的说法，别重复上一版的句式和顺序。' : '',
     instruct ? '老板要这么改：' + instruct : '',
     (instruct && (tabooLine || classLine)) ? '最后再核一遍：上面那些禁忌和人数规则是硬的，改法里跟它冲突的部分不写。' : '',
-    '只输出 JSON，不要解释、不要代码块：{"title":"不超过 20 字","content":"…","persona":"正文里那句能听出我是谁/我的态度的话（原样抄，4~20 字）","kidName":"正文里那个孩子的称呼（比如小宇）；正文没写具体孩子就留空"}',
+    '顺手把这一篇的重点也标出来（3~6 个，最多 6 个）：挑' + IC.reader + '一听就记住的那几处，做成视频时会弹在画面上，所以只标真正重要的。',
+    '每条的 w 必须从正文里原样抠出来（连续 2~14 个字），一个字都别改、别带标点，也别自己拼一句正文里没有的话；k 只能从这四个里选一个：' +
+      'num＝数字、次数、时长、岁数（比如“三岁半”“练了八个月”）；' +
+      'card＝一句判断或标准（比如“先练站稳再练走”“不硬扶着走”）；' +
+      'step＝步骤、顺序（比如“先看他敢不敢上”“第一件事是暖身”）；' +
+      'big＝能当小标题的短句（不超过 14 字，比如“他自己走完了平衡木”）。',
+    '一句最多标一处；同一处别标两条；没有真正值得放大的，宁可不给，别为了凑数把整句都标上。',
+    '只输出 JSON，不要解释、不要代码块：{"title":"不超过 20 字","content":"…","persona":"正文里那句能听出我是谁/我的态度的话（原样抄，4~20 字）","kidName":' +
+      (isKid ? '"正文里那个孩子的称呼（比如小宇）；正文没写具体孩子就留空"' : '""') + ',"em":[{"w":"正文里原样的一段话","k":"num"},{"w":"…","k":"card"}]}',
   ].filter(Boolean).join('\n');
   const parseReply = (rawIn) => {
     let raw = String(rawIn || '').trim().replace(/^```[a-z]*\s*/i, '').replace(/```$/, '').trim();
@@ -1784,9 +2464,29 @@ async function runCaseScriptAction(body, req) {
     while (sents.length > 1 && /(附近的朋友|欢迎来|来店里|店就在|店在哪儿|有空来|来找我)/.test(sents[sents.length - 1])) sents.pop();
     content = sents.join('').replace(/[。，]+$/, '').trim();
     const kidRaw = cleanLine(obj && obj.kidName).replace(/[“”"「」『』]/g, '').slice(0, 6);
+    /* 重点词：AI 给的不一定规整（字段名、大小写、带了标点、压根不在正文里），这里全兜一遍；
+       一条都对不上就当没给，出片时走规则兜底（数字/序数词） */
+    const emFlat = content.replace(/[，。！？、；：""''（）\s]/g, '');
+    const emKinds = { num: 'num', card: 'card', step: 'step', big: 'big' };
+    const emSeen = new Set();
+    const em = [];
+    (Array.isArray(obj && obj.em) ? obj.em : []).forEach(x => {
+      let w = '', k = '';
+      if (typeof x === 'string') w = x;
+      else if (x && typeof x === 'object') { w = x.w || x.word || x.text || x.t || ''; k = x.k || x.kind || x.type || x.style || ''; }
+      w = String(w || '').replace(/[，。！？、；：""''（）\s]/g, '').trim();
+      k = String(k || '').trim().toLowerCase();
+      /* 模型偶尔只给词不给形态（或整条写成一个字符串）：带量的当数字，别的当重点卡，别整条丢掉 */
+      if (!emKinds[k]) k = /^[0-9一二两三四五六七八九十]/.test(w) ? 'num' : 'card';
+      if (w.length < 2 || w.length > 16) return;
+      if (emSeen.has(w) || !emFlat.includes(w)) return;
+      emSeen.add(w);
+      em.push({ w: w, k: k });
+    });
     return {
       aiTitle: cleanLine(obj && obj.title), content: content, sents: splitSent(content), mark: cleanLine(obj && obj.persona),
       kidName: (kidRaw && /^[\u4e00-\u9fa5]{1,4}$/.test(kidRaw) && content.includes(kidRaw)) ? kidRaw : '',
+      em: em.slice(0, 6),
     };
   };
   /* 人设自检：正文里得真能听出「我」——AI 抄回的那句要在正文里，或正文里出现人设的身份/态度/口头禅 */
@@ -1858,6 +2558,9 @@ async function runCaseScriptAction(body, req) {
         .replace(/十来来个/g, '十来个');
     }
     const title = cleanLine((prev && prev.title) || aiTitle).slice(0, 20) || colName;
+    /* 截断、改人数之后正文里已经没有的重点词就丢掉，别留一条匹配不上的 */
+    const flatFinal = content.replace(/[，。！？、；：""''（）\s]/g, '');
+    const em = (parsed.em || []).filter(x => flatFinal.includes(x.w)).slice(0, 6);
     const body = [intro, content, door].filter(Boolean).join('\n\n');
 
     /* 老界面兜底：按原来的 groups/lines 形状回一份（逐段一句），新界面只认三块 */
@@ -1875,7 +2578,8 @@ async function runCaseScriptAction(body, req) {
 
     try { await bumpQuota(acc.id, 'genCaseScript', true, true); } catch (_) {}
     return {
-      ok: true, blocks: true, title: title, intro: intro, content: content, door: door, body: body,
+      ok: true, blocks: true, title: title, intro: intro, content: content, door: door, doorSay: doorSay, body: body,
+      em: em,
       style: styleKey, styleName: CASE_STYLE[styleKey].name,
       kidName: kidNone ? ''
         : (kidNameWant && content.includes(kidNameWant)) ? String(kidNameWant)
@@ -1886,6 +2590,99 @@ async function runCaseScriptAction(body, req) {
   } catch (e) {
     return { ok: false, code: 'gen-failed', error: '这条内容没写出来：' + String((e && e.message) || e) };
   }
+}
+
+/* 案例发布信息（2026-11-18）：按定稿正文＋画面说明出 3 条钩子标题和 5~6 个话题。
+   标题只当候选给人挑、话题给人删——都不自动改正文。 */
+async function runCasePubInfoAction(body, req) {
+  const acc = resolveAccount(req);
+  if (!acc) return { ok: false, error: '先领个号（或登录）就能用了', demo: 'need-account' };
+  const data = (body && body.data) || {};
+  const text = String(data.body || '').trim().slice(0, 2000);
+  if (!text) return { ok: false, error: '正文还是空的——先写正文再来定标题' };
+  if (budgetUsed() >= dailyCap()) return { ok: false, code: 'budget', error: '今天的服务器 AI 总预算用完了（每天上限 ' + dailyCap() + ' 次）——明天再试' };
+  const info = acc.kind === 'demo' ? null : textQuotaInfo(store, acc, quotaUsed(acc.id));
+  if (info && info.left <= 0) return { ok: false, code: 'quota', error: textQuotaBlockedText(acc, info) };
+  let cfg = {};
+  try {
+    const bag = bookBagFor(acc.id);
+    cfg = (bag && bag.config && typeof bag.config === 'object') ? bag.config : {};
+  } catch (_) {}
+  const cty = (cfg.myCity && typeof cfg.myCity === 'object') ? cfg.myCity : {};
+  const city = String(cty.city || '').trim();
+  const district = String(cty.district || '').trim();
+  const poi = String(cty.poi || '').trim();
+  const not = (Array.isArray(data.not) ? data.not : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 3);
+  const segs = (Array.isArray(data.segs) ? data.segs : []).map(s => ({
+    name: String((s && s.name) || '').trim().slice(0, 40),
+    desc: String((s && s.desc) || '').trim().slice(0, 120),
+    tags: Array.isArray(s && s.tags) ? s.tags.map(x => String(x || '').trim()).filter(Boolean).slice(0, 4) : [],
+  })).filter(s => s.name || s.desc).slice(0, 20);
+  const system = [
+    '你在给一家线下门店的小红书笔记定发出去要用的「标题」和「话题」。读者是本地有需求的普通人，不是同行。',
+    '标题给 3 条，每条都要：',
+    '1) 20 字以内（含标点）；',
+    '2) 三条钩子各不一样——从「疑问」「具体数字或结果前置」「反常识」「身份代入」里挑三种，别三条一个路子；',
+    '3) 必须落在正文里真有的东西上：具体的孩子小名、练的项目、到店或上门的场景，让人一眼看见画面；',
+    '4) 前 6 个字就要有画面或反差，别把最抓人的词放后面；',
+    '5) 不用口号、不写「前后变化」「同一段」这类内部说法、不提平台名、不承诺效果（几天见效、包会这种）、不编数字；',
+    '6) 别用「今天在XX」这种报流水账的开头。',
+    '话题给 5~6 个：',
+    '1) 每个 2~6 个字，不带 # 号，中间不带空格；',
+    '2) 要有：1~2 个泛流量大话题（比如 育儿日常、儿童运动）+ 2~3 个垂类话题（按正文里练的项目或做的事）+ 1~2 个同城话题（用给的城市或区）；没给城市就不出同城；',
+    '3) 不要「免费」「福利」「推荐」「必看」这类营销词。',
+    '只输出一个 JSON 对象，前后不要任何解释文字：{"titles":["标题1","标题2","标题3"],"tags":["话题1","话题2","话题3","话题4","话题5"]}',
+  ].join('\n');
+  const user = [
+    '【门店】' + (poi || '（没填）') + '　【所在】' + ([city, district].filter(Boolean).join(' ') || '（没填）'),
+    '【正文】\n' + text,
+    segs.length ? '【画面说明】\n' + segs.map((s, i) => (i + 1) + '. ' + (s.name || '') + (s.desc ? '：' + s.desc : '') + (s.tags.length ? '（标签：' + s.tags.join('、') + '）' : '')).join('\n') : '',
+    not.length ? '【已经给过的标题（这次都别再给）】' + not.join('｜') : '',
+  ].filter(Boolean).join('\n\n');
+  try {
+    const r = await textChatOnce({ system, user, maxTokens: 700, temperature: 0.85 });
+    const m = String(r.content || '').match(/\{[\s\S]*\}/);
+    let obj = null;
+    try { obj = JSON.parse(m ? m[0] : String(r.content || '')); } catch (_) { obj = null; }
+    const clean = x => String(x == null ? '' : x).replace(/^["“「『#]+|["”」』]+$/g, '').replace(/\s+/g, ' ').trim();
+    const titles = (Array.isArray(obj && obj.titles) ? obj.titles : [])
+      .map(x => clean(x))
+      .filter(Boolean)
+      .map(t => {
+        const arr = Array.from(t);
+        return (arr.length > 20 ? arr.slice(0, 20).join('').replace(/[，、：；…—]+$/, '') : t).trim();
+      })
+      .filter(Boolean).slice(0, 3);
+    const tags = (Array.isArray(obj && obj.tags) ? obj.tags : [])
+      .map(x => clean(x).replace(/[#\s]/g, ''))
+      .filter(t => t.length >= 2 && t.length <= 8)
+      .slice(0, 6);
+    if (!titles.length && !tags.length) throw new Error('没给出能用的标题或话题');
+    try { await bumpQuota(acc.id, 'genCasePubInfo', true, true); } catch (_) {}
+    return { ok: true, titles: titles, tags: tags };
+  } catch (e) {
+    return { ok: false, code: 'gen-failed', error: '标题话题没想出来：' + String((e && e.message) || e) };
+  }
+}
+
+/* 老案例稿补给（2026-11-17）：稿子是接钩子之前写的，只有正文那条到店句，没有视频念的那条。
+   打开时按现在的基础配置补一条「视频里念的那句」（店名＋片区＋钩子）——正文一个字不动。
+   认不准就不补：正文里的店名跟现在配的门店名对不上（换过店/改过名），或基础配置里没钩子。 */
+async function composeCaseDoorAction(body, req) {
+  const acc = resolveAccount(req);
+  if (!acc) return { ok: false, error: '先领个号（或登录）就能用了', demo: 'need-account' };
+  const data = (body && body.data) || {};
+  let cfg = {};
+  try {
+    const bag = bookBagFor(acc.id);
+    cfg = (bag && bag.config && typeof bag.config === 'object') ? bag.config : {};
+  } catch (_) {}
+  const pk = composeCaseDoor(cfg, acc);
+  if (!pk.hookSpoken) return { ok: true, skip: 'no-hook' };
+  const door = String(data.door || '').trim();
+  /* 只有认得出「同一家店」才动它：店名对不上就是换过店，别拿新店的地址去改老稿 */
+  if (door && pk.poi && door.indexOf(pk.poi) < 0) return { ok: true, skip: 'poi-mismatch' };
+  return { ok: true, door: pk.doorText, doorSay: pk.doorSayText, hookSpoken: pk.hookSpoken };
 }
 
 /* ── 免费额度（v4 起；v5 起挂账号）：每个账号前 N 次"动服务器 Key 的生成"由我们请客；
@@ -2075,6 +2872,8 @@ const WHITELIST = new Set([
   'aiNoteStyleAdvice', 'aiWeekPlan', 'aiDeepReport', 'aiSellPointBuild', 'aiTabooBuild',
   'aiGenerateSellPoints', 'aiGeneratePeople', 'aiGenerateTopics', 'aiGenerateHotspots', 'aiTopicBankBuild',
   'aiCategorizeKb', 'aiGenKeywords',
+  // 🧩 按人设配一轮（2026-11-19）：场景表 / 角色词 / 写稿禁忌 / 获客词，只出候选＋采用时写这个号
+  'configPackGen',
   // 🗣 获客话术（2026-10-29）：按账号人设生成四步 + 一条示范评论（纯 AI，不碰平台）
   'aiGenerateDrainTalk',
   // 👁 看提示词（2026-11-08）：只拼不调模型，纯存储读取
@@ -2099,6 +2898,8 @@ const WHITELIST = new Set([
   'genFacadeNote', 'genFacadeSentence',
   'configAssetKinds',   // 素材库 18 类判类（AI 判「这类该不该有料」，纯 AI＋存储，不碰平台）
   'voiceRewrite', 'genNoteVoiceScript', 'genNoteDvSegs', 'genNoteFilmPicks', 'genNoteFilmScript',
+  // 🗂 知识笔记（2026-11-19）：选题后推荐形式 / 知识视频按幕挑素材标签（纯 AI，不碰平台；不扣文本额度）
+  'aiKFormPick', 'aiKFilmPick',
   // 状态 / 配置类（纯存储；执行器动作不放行）
   'getAutoWaterStatus', 'dailyBrowseStatus', 'npPubRearm', 'npPlanPrep',   // 笔记规划备稿（纯 AI＋存储）
   'interactGuard', 'interactGuardLog',
@@ -3330,6 +4131,15 @@ async function runAction(name, body, req) {
     try { return await runCaseScriptAction(body, req); }
     catch (e) { return { ok: false, error: '[demo] 案例口播接口出错：' + e.message }; }
   }
+  if (name === 'genCasePubInfo') {
+    try { return await runCasePubInfoAction(body, req); }
+    catch (e) { return { ok: false, error: '[demo] 标题话题接口出错：' + e.message }; }
+  }
+  /* 老案例稿补「视频里念的那句」：不吃 AI 额度，不写库，只算给你看 */
+  if (name === 'composeCaseDoor') {
+    try { return await composeCaseDoorAction(body, req); }
+    catch (e) { return { ok: false, error: '[demo] 到店句拼接出错：' + e.message }; }
+  }
   if (!bg) return { ok: false, error: '[demo] 后台副本没起来：' + (bgBootError || '未知原因') };
   if (!WHITELIST.has(name)) {
     console.log(`[demo] 动作「${name}」→ 拦下（这个功能要装了扩展才能用）`);
@@ -3542,6 +4352,10 @@ async function handleApi(path, body, req, res) {
       /* 档位三件套（2026-10-16 收口）：落在哪档 / 小灶加减 / 试用到期。
          2026-11-01 起新号注册即自动开 30 天试用（按全功能），到期落回免费档、不锁号。 */
       tier: '免费', perk: { on: [], off: [] }, trialUntil: 0, trialTier: '全功能',
+      /* 配对号＝这个号的身份（2026-11-24 起注册那一刻就发，长期不变）：
+         有了码，专属包在下载那一口就能现打出来，客户不用等我们开档。
+         能不能真干活不由码管——挂线看档位（exec-channel /api/exec/pair）、派活看 canKind（tier.mjs）。 */
+      pairCode: execCh.api.genCode(),
       /* 平台认号（2026-10-23）：挂线时各认一次；空着＝这个平台还用不了 */
       bindings: { xhs: null, douyin: null },
     };
@@ -3588,6 +4402,22 @@ async function handleApi(path, body, req, res) {
       serverHasKey: !!readEnv().key,
     });
   }
+  /* 客户本人换号（2026-11-16）：网页上「号不对」那条旁边点「换成这个号」走到这里。
+     新号不让客户手填——取执行器最近一次认号读到的那个（bind_state.mismatch.saw），
+     所以顺序永远是：先在那台电脑登录新号 → 点「认一下」 → 这里亮按钮 → 点确认。 */
+  if (path === '/api/account/switch-binding') {
+    const acc = resolveAccount(req);
+    if (!acc) return json(res, 200, { ok: false, error: '先登录' });
+    const platform = String(body.platform || 'xhs');
+    const bs = (acc.bind_state || {})[platform] || {};
+    if (bs.status !== 'mismatch' || !bs.saw) {
+      return json(res, 200, { ok: false, error: '还没读到你现在登录的号——回执行器面板点「认一下」，读到后这里才让换' });
+    }
+    const hand = Object.values(store.exec_hands || {}).find((h) => h.accountId === acc.id) || null;
+    const r = await execCh.api.switchBinding(acc, platform, bs.saw, hand);
+    if (r.ok) await persist();
+    return json(res, 200, r);
+  }
   if (path === '/api/admin/accounts') {
     if (!adminGate(req, res)) return;
     /* v11：每行带上"这只账号的执行器"状态（老板名单页一眼看谁在线、最近动没动）
@@ -3626,9 +4456,14 @@ async function handleApi(path, body, req, res) {
         used: demo ? 0 : tq.used, max: demo ? 0 : tq.max,
         tier: a.tier || '免费', hasExec: !!h,
         pairCode: a.pairCode || '', packSentAt: a.packSentAt || 0,
+        /* 2026-11-16 店铺：发放页那一列「同一家店」（关联后两边看板合数） */
+        shopId: demo ? '' : (a.shopId || ''), shopName: demo ? '' : ((shopOf(a) || {}).name || ''),
         /* 2026-10-23：发号名单分平台看认的号，错号在名单上直接红 */
         bindings: execCh.api.bindingsOf(a),
         bindState: execCh.api.bindStateOf(a),
+        /* 2026-11-16：本人换号记录（最近 5 条，名单「更多」里摊开）；11-18 起再给个总次数 */
+        switches: demo ? [] : execCh.api.switchesOf(a.id, 5),
+        switchCount: demo ? 0 : (execCh.api.switchCountOf ? execCh.api.switchCountOf(a.id) : 0),
         /* 2026-10-25：两头各一个暂停开关＋各自主活最近一单（发放页两格） */
         platformPause: execCh.api.platformPauseOf(a),
         jobs: lastJob[a.id] || {},
@@ -3673,6 +4508,13 @@ async function handleApi(path, body, req, res) {
       },
       template: { keys: Object.keys(tpl).length, hasSample: !!tpl.demo_preset },
       tier_table: store.tier_table,
+      /* 2026-11-16 已有的店（发放页关联时给人挑，免得同一个店名打成两个） */
+      shops: Object.values(store.shops || {})
+        .filter((s) => s && s.id && s.name)
+        .map((s) => ({ id: s.id, name: s.name, n: Object.values(store.accounts).filter((a) => a && a.shopId === s.id).length }))
+        .sort((x, y) => (y.n - x.n) || String(x.name).localeCompare(String(y.name), 'zh')),
+      /* 2026-11-16：全站最近换号（名单页顶上一条，扫一眼就知道最近谁动过） */
+      recentSwitches: (Array.isArray(store.bind_switches) ? store.bind_switches.slice(-12).reverse() : []),
     });
   }
   /* 老板改档位（发放页「开档位」／A 期脚本：给账号挂上"基础/升级/全功能"；本机直连或带 x-admin-pass） */
@@ -3691,9 +4533,12 @@ async function handleApi(path, body, req, res) {
       acc.trialUntil = 0;
       if (!Number(acc.paidUntil) || Number(acc.paidUntil) <= Date.now()) startPlan(acc);
     }
-    /* 配对号随档位走：开档（239 起）那一刻发码；缩回免费就把码收掉（旧码作废，执行器重挂不了） */
+    /* 配对号不再随档位收放（2026-11-24）：收码会把人家的包连同挂线一起作废，缩回来还得重下包。
+       档位掉了要拦的是"这只手继续干活"——直接踢下线；重新开档照旧用同一个码重挂。 */
     if (tier === '免费') {
-      if (acc.pairCode) { delete acc.pairCode; console.log(`[demo] 配对号收回：${acc.name}（缩回免费档）`); }
+      if (!acc.pairCode) { acc.pairCode = execCh.api.genCode(); console.log(`[demo] 配对号补发：${acc.name} → ${acc.pairCode}（一直没码的老号）`); }
+      const kicked = await execCh.api.kick(acc.id, '档位缩回免费：这只手先下线，开通后用同一个配对号重挂');
+      if (kicked) console.log(`[demo] 缩回免费档：${acc.name} 在飞 ${kicked} 单作废`);
     } else if (!acc.pairCode) {
       acc.pairCode = execCh.api.genCode();
       console.log(`[demo] 配对号生成：${acc.name} → ${acc.pairCode}`);
@@ -3712,7 +4557,7 @@ async function handleApi(path, body, req, res) {
     if (!adminGate(req, res)) return;
     const acc = adminAccountOf(body);
     if (!acc) return json(res, 200, { ok: false, error: '没这个号' });
-    if (execCh.api.rankOf(acc.tier || '免费') < 1) return json(res, 200, { ok: false, error: '还是免费档——先开档位再发码' });
+    if (execCh.api.rankOf(editionOf(acc, store).label) < 1) return json(res, 200, { ok: false, error: '还是免费档——先开档位再发码' });
     const old = acc.pairCode || '';
     acc.pairCode = execCh.api.genCode();
     const kicked = await execCh.api.kick(acc.id, '作废：老板换了配对号，这台机器要用新码重挂');
@@ -3811,9 +4656,21 @@ async function handleApi(path, body, req, res) {
     const days = Math.max(0, Math.min(365, Number(body.days) || 0));
     if (TIERS.includes(String(body.trialTier))) acc.trialTier = String(body.trialTier);
     acc.trialUntil = days > 0 ? Date.now() + days * 86400000 : 0;
+    /* 试用期按试用档开，带执行器的档位就该和「开档」同待遇：发码＋出包。
+       不然试用客户在工作台点下载拿不到包（2026-11-16 齐美生活踩过）。关试用不收码，别把已装的机器踢下线。 */
+    const trialEd = editionOf(acc, store);
+    const trialNeedExec = days > 0 && execCh.api.rankOf(trialEd.label) >= 1;
+    if (trialNeedExec && !acc.pairCode) {
+      acc.pairCode = execCh.api.genCode();
+      console.log(`[demo] 试用发码：${acc.name} → ${acc.pairCode}`);
+    }
     await persist();
     console.log(`[demo] 试用：${acc.name} ${days > 0 ? days + ' 天（按「' + acc.trialTier + '」开）' : '关掉（落回「' + acc.tier + '」）'}`);
-    return json(res, 200, { ok: true, accountId: acc.id, trialUntil: acc.trialUntil, trialTier: acc.trialTier, edition: editionOf(acc, store) });
+    if (trialNeedExec) {
+      const pk = await ensureSeatPackage(acc);
+      if (!pk.ok) console.log(`[seat] 开试用后没出包（${pk.reason || pk.error}）：${acc.name}`);
+    }
+    return json(res, 200, { ok: true, accountId: acc.id, trialUntil: acc.trialUntil, trialTier: acc.trialTier, pairCode: acc.pairCode || '', edition: editionOf(acc, store) });
   }
   /* 月费续费（2026-11-02）：在现有到期日上顺延 30 天；已过期则从今天算 */
   if (path === '/api/admin/renew') {
@@ -3876,6 +4733,54 @@ async function handleApi(path, body, req, res) {
     await persist();
     console.log(`[demo] 改档位表：${Object.keys(body.table).join('/')}${r.errors.length ? '（跳过 ' + r.errors.length + ' 项不认的）' : ''}`);
     return json(res, 200, { ok: true, table: r.table, errors: r.errors });
+  }
+  /* 2026-11-16 店铺：把两个号关联成「同一家店」——只影响看板，账号本身各管各的（各自档位/各自执行器） */
+  if (path === '/api/admin/shop-join') {
+    if (!adminGate(req, res)) return;
+    const acc = adminAccountOf(body);
+    if (!acc) return json(res, 200, { ok: false, error: '没这个号' });
+    if (acc.kind === 'demo') return json(res, 200, { ok: false, error: '演示号不进店铺' });
+    const raw = String((body && body.shopName) || '').trim();
+    if (!raw) return json(res, 200, { ok: false, error: '店名还没填' });
+    const name = raw.slice(0, 40);
+    /* 先按店号找（发放页点已有的店就是用店号），没给店号就按店名找，都找不到才新建 */
+    const wantId = String((body && body.shopId) || '').trim();
+    let shop = wantId ? (store.shops || {})[wantId] : null;
+    if (!shop) {
+      shop = Object.values(store.shops || {}).find((s) => s && s.name === name) || null;
+    }
+    if (!shop) {
+      const id = 'shop_' + randomBytes(6).toString('hex');
+      shop = { id, name, createdAt: Date.now() };
+      store.shops = store.shops || {};
+      store.shops[id] = shop;
+    }
+    acc.shopId = shop.id;
+    await persist();
+    const n = Object.values(store.accounts).filter((a) => a && a.shopId === shop.id).length;
+    console.log(`[demo] 店铺关联：「${acc.name}」→ ${shop.name}（现在 ${n} 个号）`);
+    return json(res, 200, { ok: true, accountId: acc.id, shop: { id: shop.id, name: shop.name }, members: n });
+  }
+  if (path === '/api/admin/shop-leave') {
+    if (!adminGate(req, res)) return;
+    const acc = adminAccountOf(body);
+    if (!acc) return json(res, 200, { ok: false, error: '没这个号' });
+    const old = (store.shops || {})[acc.shopId || ''] || null;
+    delete acc.shopId;
+    /* 店里没人了就跟着撤掉，别在关联弹窗里留一堆空店名 */
+    if (old) {
+      const left = Object.values(store.accounts).filter((a) => a && a.shopId === old.id).length;
+      if (!left) delete store.shops[old.id];
+    }
+    await persist();
+    console.log(`[demo] 店铺解除：「${acc.name}」${old ? '← ' + old.name : ''}`);
+    return json(res, 200, { ok: true, accountId: acc.id, shop: null });
+  }
+  /* 看板取数口：客户端打开「数据看板」调这一口，四个数按「同一家店」合起来算 */
+  if (path === '/api/shop/dash') {
+    const a = resolveAccount(req);
+    if (!a) return json(res, 200, { ok: false, error: '先登录', demo: 'need-account' });
+    return json(res, 200, shopDashFor(a));
   }
 
   /* ── 存储四口 + 动作口：v5 起按会话路由到账号的小账本（没领号 → need-account，页面据此请人领号）── */
@@ -4008,6 +4913,162 @@ createServer(async (req, res) => {
         res.end(buf);
       } catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('404'); }
       return;
+    }
+    /* v13 素材跨设备中转口：/api/case/*——服务器只寄存，取完一条删一条，7 天没取自动清。
+       发件：parcel/open → item/open → item/chunk×N → item/finish → parcel/seal
+       收件：inbox 看清单 → GET item 取一条 → item/taken（对方确认已存进本机仓）删这条 */
+    if (path.startsWith('/api/case/')) {
+      const accC = resolveAccount(req);
+      if (!accC) return json(res, 401, { ok: false, error: '先登录' });
+      const sub = path.slice('/api/case/'.length);
+
+      if (sub === 'item' && req.method === 'GET') {
+        const pid = String(url.searchParams.get('pid') || '');
+        const idx = Number(url.searchParams.get('idx') || 0) || 0;
+        const p = relayRead(pid);
+        if (!p || p.acc !== accC.id) return json(res, 404, { ok: false, error: '这个包裹没了（可能已经取完）' });
+        const it = (p.items || []).find((x) => Number(x.idx) === idx);
+        if (!it) return json(res, 404, { ok: false, error: '这条不在包裹里了' });
+        const f = relayPath(pid, idx);
+        let st; try { st = statSync(f); } catch { return json(res, 404, { ok: false, error: '这条文件不在了' }); }
+        res.writeHead(200, {
+          'Content-Type': it.mime || 'application/octet-stream',
+          'Content-Length': st.size,
+          'Cache-Control': 'no-store',
+          'X-Case-Sha': it.sha || '',
+          'X-Case-Key': encodeURIComponent(it.key || ''),
+          'X-Case-Name': encodeURIComponent(it.name || ''),
+        });
+        const s = createReadStream(f);
+        s.on('error', () => { try { res.destroy(); } catch (_) {} });
+        s.pipe(res);
+        return;
+      }
+
+      if (req.method !== 'POST') return json(res, 405, { ok: false, error: '只收 POST' });
+
+      if (sub === 'space') {
+        return json(res, 200, { ok: true, free: await caseDiskFree(), used: relayUsedBytes(), cap: RELAY_MAX_TOTAL });
+      }
+
+      if (sub === 'parcel/open') {
+        const id = randomBytes(9).toString('hex');
+        const p = {
+          id, acc: accC.id, at: Date.now(),
+          label: String(url.searchParams.get('label') || '').slice(0, 40),
+          sealed: false, items: [],
+        };
+        relaySave(p);
+        return json(res, 200, { ok: true, pid: id });
+      }
+
+      if (sub === 'parcel/seal' || sub === 'parcel/cancel') {
+        const p = relayRead(String(url.searchParams.get('pid') || ''));
+        if (!p || p.acc !== accC.id) return json(res, 200, { ok: false, error: '这个包裹没了' });
+        if (sub === 'parcel/cancel') { relayDrop(p); return json(res, 200, { ok: true }); }
+        p.sealed = true; p.at = Date.now(); relaySave(p);
+        return json(res, 200, { ok: true, count: (p.items || []).length });
+      }
+
+      if (sub === 'item/open') {
+        const p = relayRead(String(url.searchParams.get('pid') || ''));
+        if (!p || p.acc !== accC.id) return json(res, 200, { ok: false, error: '这个包裹没了，重开一次发送' });
+        const size = Number(url.searchParams.get('size') || 0) || 0;
+        if (!(size > 0)) return json(res, 200, { ok: false, error: '不知道这条多大，先别传' });
+        if (size > RELAY_MAX_FILE) return json(res, 200, { ok: false, error: '单条超过 ' + Math.round(RELAY_MAX_FILE / 1048576) + 'MB，跳过这条' });
+        if (relayUsedBytes() + size > RELAY_MAX_TOTAL) {
+          return json(res, 200, { ok: false, error: '临时区满了（上限 ' + Math.round(RELAY_MAX_TOTAL / 1073741824) + 'G），等那边取走一些再传' });
+        }
+        const free = await caseDiskFree();
+        if (free >= 0 && free < size + 256 * 1024 * 1024) {
+          return json(res, 200, { ok: false, error: '服务器盘不够了（剩 ' + Math.round(free / 1048576) + 'MB）', free });
+        }
+        const key = String(url.searchParams.get('key') || '').slice(0, 200);
+        const old = (p.items || []).find((x) => x.key === key);
+        const idx = old ? Number(old.idx) : (p.items || []).reduce((m, x) => Math.max(m, Number(x.idx) || 0), -1) + 1;
+        const up = randomBytes(9).toString('hex');
+        const part = relayPath(p.id, idx) + '.part';
+        try { mkdirSync(join(RELAY_DIR, p.id), { recursive: true }); writeFileSync(part, Buffer.alloc(0)); }
+        catch (e) { return json(res, 500, { ok: false, error: '开不了临时文件：' + e.message }); }
+        caseUps.set(up, {
+          pid: p.id, acc: accC.id, idx, path: part, key,
+          name: String(url.searchParams.get('name') || '').slice(0, 120),
+          mime: String(url.searchParams.get('mime') || '').slice(0, 60),
+          size, written: 0, at: Date.now(),
+        });
+        return json(res, 200, { ok: true, up, idx });
+      }
+
+      if (sub === 'item/chunk') {
+        const rec = caseUps.get(String(url.searchParams.get('up') || ''));
+        if (!rec) return json(res, 200, { ok: false, error: '这条上传没了（服务器重启过？）重开一次' });
+        if (rec.acc !== accC.id) return json(res, 403, { ok: false, error: '不是你的包裹' });
+        const off = Number(url.searchParams.get('off') || 0) || 0;
+        if (off !== rec.written) return json(res, 200, { ok: false, error: '块位置对不上（服务器在 ' + rec.written + '）' });
+        let buf;
+        try { buf = await readRawBody(req); } catch (e) { return json(res, 400, { ok: false, error: e.message }); }
+        if (buf.length > RELAY_MAX_CHUNK) return json(res, 200, { ok: false, error: '这一块太大' });
+        if (rec.written + buf.length > rec.size) return json(res, 200, { ok: false, error: '传超了这条的大小' });
+        try { appendFileSync(rec.path, buf); } catch (e) { return json(res, 500, { ok: false, error: '写不进：' + e.message }); }
+        rec.written += buf.length; rec.at = Date.now();
+        return json(res, 200, { ok: true, written: rec.written });
+      }
+
+      if (sub === 'item/finish') {
+        const up = String(url.searchParams.get('up') || '');
+        const rec = caseUps.get(up);
+        if (!rec) return json(res, 200, { ok: false, error: '这条上传没了，重传一次' });
+        if (rec.acc !== accC.id) return json(res, 403, { ok: false, error: '不是你的包裹' });
+        if (rec.written !== rec.size) return json(res, 200, { ok: false, error: '还差 ' + (rec.size - rec.written) + ' 字节没传完' });
+        let sha = '';
+        try { sha = await hashFileAsync(rec.path); }
+        catch (e) { return json(res, 500, { ok: false, error: '算不了内容指纹：' + e.message }); }
+        const p = relayRead(rec.pid);
+        if (!p || p.acc !== accC.id) { try { unlinkSync(rec.path); } catch (_) {}; caseUps.delete(up); return json(res, 200, { ok: false, error: '这个包裹没了（发件那头取消了？）' }); }
+        try { renameSync(rec.path, relayPath(rec.pid, rec.idx)); }
+        catch (e) { return json(res, 500, { ok: false, error: '收尾失败：' + e.message }); }
+        caseUps.delete(up);
+        const item = { idx: rec.idx, key: rec.key, name: rec.name, mime: rec.mime, size: rec.size, sha, at: Date.now() };
+        const i = (p.items || []).findIndex((x) => x.key === rec.key);
+        if (i >= 0) p.items[i] = item; else p.items.push(item);
+        relaySave(p);
+        return json(res, 200, { ok: true, idx: rec.idx, sha, count: p.items.length });
+      }
+
+      if (sub === 'item/abort') {
+        const up = String(url.searchParams.get('up') || '');
+        const rec = caseUps.get(up);
+        if (rec && rec.acc === accC.id) { try { unlinkSync(rec.path); } catch (_) {} caseUps.delete(up); }
+        return json(res, 200, { ok: true });
+      }
+
+      if (sub === 'inbox') {
+        const list = relayAll()
+          .filter((p) => p.acc === accC.id && (p.items || []).length)
+          .map((p) => ({
+            pid: p.id, at: p.at, label: p.label || '', sealed: !!p.sealed,
+            items: (p.items || []).map((x) => ({ idx: x.idx, key: x.key, name: x.name || '', mime: x.mime || '', size: x.size, at: x.at })),
+          }))
+          .sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
+        return json(res, 200, { ok: true, parcels: list, used: relayUsedBytes(), free: await caseDiskFree() });
+      }
+
+      if (sub === 'item/taken') {
+        const pid = String(url.searchParams.get('pid') || '');
+        const idx = Number(url.searchParams.get('idx') || 0) || 0;
+        const p = relayRead(pid);
+        if (!p || p.acc !== accC.id) return json(res, 200, { ok: true, left: 0, gone: true });
+        const it = (p.items || []).find((x) => Number(x.idx) === idx);
+        if (!it) return json(res, 200, { ok: true, left: (p.items || []).length, gone: true });
+        const sha = String(url.searchParams.get('sha') || '');
+        if (it.sha && sha && sha !== it.sha) return json(res, 200, { ok: false, error: '内容对不上，这条先留着' });
+        try { unlinkSync(relayPath(pid, idx)); } catch (_) {}
+        p.items = (p.items || []).filter((x) => Number(x.idx) !== idx);
+        if (!p.items.length) relayDrop(p); else relaySave(p);
+        return json(res, 200, { ok: true, left: p.items.length });
+      }
+
+      return json(res, 404, { ok: false, error: '没有这个口：' + sub });
     }
     /* v10 素材托管口：POST /api/blob/put?name=&mime=——网页交的发笔记素材原样大件存进 data/blobs/。
        账本里只落 {id,name,mime,size} 索引（np_srv_files）；执行器排期到点靠 id 从 /api/exec/blob 取原件。 */
