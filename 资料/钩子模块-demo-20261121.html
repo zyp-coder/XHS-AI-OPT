@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🎣 钩子 · 可点演示</title>
+<style>
+  :root{
+    --brand:#E8413C; --brand-dark:#C9332F; --brand-soft:#FDF1F0;
+    --paper:#FBF8F3; --card:#FFFFFF; --line:#EDE7DE; --line2:#F5F0E8;
+    --ink:#2B2723; --ink2:#6B645C; --ink3:#9A938A;
+    --amber:#B7791F; --amber-soft:#FFF7E8; --amber-line:#F2DFB8;
+    --teal:#0F766E; --teal-soft:#EFF8F5; --teal-line:#CFE7E1;
+    --green:#0A8F4C; --green-soft:#EAF7F0;
+    --shadow:0 1px 2px rgba(43,39,35,.04),0 8px 24px rgba(43,39,35,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 500px at 15% -10%, #FDEEEC 0%, rgba(253,238,236,0) 60%),
+      radial-gradient(900px 420px at 95% 0%, #F3F8F6 0%, rgba(243,248,246,0) 55%),
+      var(--paper);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit;cursor:pointer}
+  input,textarea,select{font-family:inherit;color:var(--ink)}
+
+  .topbar{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:14px 28px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.78);backdrop-filter:blur(8px);
+    position:sticky;top:0;z-index:20;
+  }
+  .topbar .brand{font-weight:800;font-size:15px;letter-spacing:.2px}
+  .topbar .note{font-size:12px;color:var(--ink3)}
+  .topbar .sp{margin-left:auto}
+  .ghost{
+    border:1px solid var(--line);background:#fff;color:var(--ink2);
+    border-radius:999px;padding:6px 12px;font-size:12px;
+  }
+  .ghost:hover{border-color:#d9d2c7;color:var(--ink)}
+
+  .shell{
+    max-width:1420px;margin:0 auto;padding:22px 28px 48px;
+    display:grid;grid-template-columns:228px minmax(0,1fr);gap:22px;align-items:start;
+  }
+
+  /* ── 左栏 ── */
+  .rail{
+    position:sticky;top:78px;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:12px;box-shadow:var(--shadow);
+  }
+  .rail .gtitle{font-size:11px;color:var(--ink3);letter-spacing:1px;padding:4px 10px 8px}
+  .rail .item{
+    display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:10px;
+    font-size:13px;color:var(--ink2);margin-bottom:2px;cursor:default;position:relative;
+  }
+  .rail .item .ico{width:18px;text-align:center}
+  .rail .item.on{
+    background:var(--brand-soft);color:var(--brand-dark);font-weight:700;
+  }
+  .rail .item.on::before{
+    content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--brand);
+  }
+  .rail .new{
+    margin-left:auto;font-size:10px;background:var(--brand);color:#fff;border-radius:999px;padding:1px 6px;
+    font-weight:700;
+  }
+  .rail .hint{
+    margin-top:10px;padding:9px 10px;border-radius:10px;background:var(--amber-soft);
+    border:1px solid var(--amber-line);font-size:11px;line-height:1.65;color:#8A6420;
+  }
+
+  /* ── 页头 ── */
+  .pagehead{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px}
+  .pagehead h1{margin:0;font-size:23px;letter-spacing:.3px}
+  .pagehead p{margin:6px 0 0;font-size:12.5px;color:var(--ink2);line-height:1.65;max-width:660px}
+  .pagehead .sp{margin-left:auto}
+  .primary{
+    background:var(--brand);border:1px solid var(--brand);color:#fff;border-radius:10px;
+    padding:9px 16px;font-size:13px;font-weight:700;box-shadow:0 6px 16px rgba(232,65,60,.18);
+  }
+  .primary:hover{background:var(--brand-dark)}
+  .btn{
+    background:#fff;border:1px solid var(--line);color:var(--ink2);border-radius:9px;
+    padding:7px 12px;font-size:12.5px;
+  }
+  .btn:hover{border-color:#d9d2c7;color:var(--ink)}
+
+  .cols{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:20px;align-items:start}
+  .left{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .right{position:sticky;top:78px;min-width:0}
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:var(--shadow);
+  }
+  .card-h{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:14px 16px 0}
+  .card-h .t{font-size:14px;font-weight:800}
+  .card-h .s{font-size:11.5px;color:var(--ink3)}
+  .card-b{padding:12px 16px 16px}
+
+  /* ── 分段 ── */
+  .seg{display:inline-flex;background:#F4F0E9;border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg button{
+    border:0;background:transparent;color:var(--ink2);border-radius:8px;padding:6px 12px;font-size:12.5px;
+  }
+  .seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(43,39,35,.12)}
+  .seg.sm{padding:2px}
+  .seg.sm button{padding:4px 9px;font-size:11.5px;border-radius:7px}
+
+  /* ── 钩子卡 ── */
+  .hook{
+    border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px;margin-bottom:11px;
+    transition:border-color .15s, box-shadow .15s;position:relative;
+  }
+  .hook:hover{border-color:#e3dbcf}
+  .hook.off{opacity:.62;background:#FBFAF7}
+  .hook-h{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .tag{font-size:10.5px;font-weight:800;border-radius:999px;padding:2px 8px;letter-spacing:.3px}
+  .tag.material{background:var(--teal-soft);color:var(--teal);border:1px solid var(--teal-line)}
+  .tag.policy{background:var(--amber-soft);color:var(--amber);border:1px solid var(--amber-line)}
+  .hook-h .nm{font-size:13.5px;font-weight:800}
+  .hook-h .sp{margin-left:auto}
+  .hook .bodyx{
+    font-size:12px;color:var(--ink2);line-height:1.7;margin:8px 0 2px;white-space:pre-wrap;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .hook .pdfrow{
+    display:flex;align-items:center;gap:8px;margin:9px 0 2px;padding:8px 10px;
+    border:1px solid var(--line2);border-radius:10px;background:#FCFAF6;font-size:12px;color:var(--ink2);
+  }
+  .hook .pdfrow .ic{font-size:14px}
+  .hook .pdfrow .sz{color:var(--ink3);font-size:11px}
+  .hook .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px;font-size:11px;color:var(--ink3)}
+  .hook .meta .sp{margin-left:auto}
+  .pill{font-size:10.5px;border-radius:999px;padding:2px 8px;border:1px solid var(--line);background:#FAF8F4;color:var(--ink3)}
+  .pill.amber{background:var(--amber-soft);border-color:var(--amber-line);color:var(--amber)}
+  .pill.teal{background:var(--teal-soft);border-color:var(--teal-line);color:var(--teal)}
+  .linkbtn{border:0;background:transparent;color:var(--brand);font-size:12px;font-weight:700;padding:0}
+  .linkbtn:hover{text-decoration:underline}
+
+  .ratioRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .ratioRow .rlab{font-size:11.5px;color:var(--ink2);font-weight:700}
+  .ratioRow .rnow{font-size:11px;color:var(--ink3)}
+
+  /* 开关 */
+  .sw{position:relative;display:inline-block;width:38px;height:22px;flex:none}
+  .sw input{opacity:0;width:0;height:0;position:absolute}
+  .sw span{position:absolute;inset:0;background:#DCD6CC;border-radius:99px;transition:.18s}
+  .sw span::after{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  .sw input:checked + span{background:var(--brand)}
+  .sw input:checked + span::after{transform:translateX(16px)}
+
+  /* ── 预览 ── */
+  .pv-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line2)}
+  .pv-h .t{font-size:14px;font-weight:800}
+  .pv-h .sp{margin-left:auto}
+  .pv-body{padding:12px 14px 16px;max-height:calc(100vh - 210px);overflow:auto}
+  .sample{border:1px solid var(--line2);border-radius:12px;padding:11px 12px;margin-bottom:11px;background:#fff}
+  .sample .src{font-size:11px;color:var(--ink3);line-height:1.55}
+  .sample .src b{display:block;color:var(--ink2);font-size:12px;margin-bottom:2px}
+  .sample .src .ex{color:#8D857B;border-left:2px solid #EDE7DE;padding-left:8px;margin-top:5px}
+  .sample .bubble{
+    margin-top:9px;background:var(--brand-soft);border:1px solid #F6DAD7;border-radius:10px;
+    padding:9px 11px;font-size:12.5px;line-height:1.75;color:#3A332D;position:relative;
+  }
+  .sample .bubble .who{font-size:10.5px;color:#B06A67;font-weight:700;margin-bottom:2px}
+  .sample .bubble .dm-line{display:block;margin-top:5px}
+  .sample .bubble.plain{background:#F7F5F1;border-color:#ECE7DE}
+  .sample .bubble.dm{background:var(--teal-soft);border-color:var(--teal-line)}
+  .sample .bubble.dm .who{color:var(--teal)}
+  mark.hk{background:#FFEFC2;border-bottom:1.5px solid #E8C25B;border-radius:3px;padding:0 2px;color:inherit}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .bd{font-size:10.5px;border-radius:999px;padding:2px 8px;border:1px solid var(--line);color:var(--ink3);background:#FAF8F4}
+  .bd.ok{background:var(--green-soft);border-color:#C9E9D7;color:var(--green)}
+  .bd.warn{background:var(--amber-soft);border-color:var(--amber-line);color:var(--amber)}
+  .bd.bad{background:#FDF0EF;border-color:#F3CFCC;color:#B4443F}
+  .bd.teal{background:var(--teal-soft);border-color:var(--teal-line);color:var(--teal)}
+  .fuzzywarn{font-size:11px;color:var(--amber);margin-top:7px;line-height:1.55}
+  .empty{font-size:12px;color:var(--ink3);text-align:center;padding:26px 8px}
+
+  /* ── 弹层 ── */
+  .modal{position:fixed;inset:0;background:rgba(31,27,24,.38);display:none;align-items:center;justify-content:center;z-index:60;padding:20px}
+  .modal.open{display:flex}
+  .dlg{background:#fff;border-radius:18px;width:min(620px,100%);max-height:88vh;overflow:auto;box-shadow:0 24px 80px rgba(31,27,24,.24)}
+  .dlg-h{display:flex;align-items:center;padding:16px 18px 10px;border-bottom:1px solid var(--line2)}
+  .dlg-h .t{font-size:15px;font-weight:800}
+  .dlg-h .sp{margin-left:auto}
+  .dlg-b{padding:14px 18px}
+  .dlg-f{display:flex;gap:10px;justify-content:flex-end;padding:12px 18px 18px}
+  .field{margin-bottom:14px}
+  .field > label{display:block;font-size:12px;font-weight:700;color:var(--ink2);margin-bottom:6px}
+  .field .sub{font-weight:400;color:var(--ink3);font-size:11px;margin-left:6px}
+  .field input[type=text],.field textarea{
+    width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;
+    background:#FFFDFA;outline:none;line-height:1.65;
+  }
+  .field input[type=text]:focus,.field textarea:focus{border-color:#E9B7B4;box-shadow:0 0 0 3px rgba(232,65,60,.08)}
+  .field textarea{resize:vertical}
+  .field .hint{font-size:11px;color:var(--ink3);margin-top:5px;line-height:1.6}
+  .field .hint.warn{color:var(--amber)}
+  .typeSeg{display:inline-flex;background:#F4F0E9;border:1px solid var(--line);border-radius:10px;padding:3px}
+  .typeSeg button{border:0;background:transparent;padding:7px 14px;border-radius:8px;font-size:12.5px;color:var(--ink2)}
+  .typeSeg button.on{background:#fff;font-weight:800;color:var(--ink);box-shadow:0 1px 4px rgba(43,39,35,.12)}
+
+  /* 上传框 */
+  .upload{
+    display:flex;align-items:center;gap:12px;border:1.5px dashed #DCD3C5;border-radius:12px;
+    padding:14px;background:#FFFDFA;
+  }
+  .upload .ic{width:40px;height:40px;border-radius:10px;background:var(--teal-soft);border:1px solid var(--teal-line);
+    display:flex;align-items:center;justify-content:center;font-size:19px;flex:none}
+  .upload .tx{min-width:0;flex:1}
+  .upload .tx b{display:block;font-size:12.5px;color:var(--ink);word-break:break-all}
+  .upload .tx span{font-size:11px;color:var(--ink3)}
+  .upload .op{flex:none;display:flex;gap:8px;align-items:center}
+  .upload input[type=file]{display:none}
+
+  /* 预览推导 */
+  .derive{margin-top:10px;border:1px solid var(--line2);background:#FCFAF6;border-radius:10px;padding:9px 11px}
+  .derive .dt{font-size:10.5px;color:var(--ink3);margin-bottom:4px}
+  .derive .dv{font-size:12.5px;line-height:1.7;color:#3A332D}
+
+  .foot{font-size:11px;color:var(--ink3);margin-top:16px;line-height:1.7;text-align:center}
+
+  @media (max-width:1080px){
+    .cols{grid-template-columns:1fr}
+    .right{position:static}
+    .pv-body{max-height:none}
+  }
+  @media (max-width:900px){
+    .shell{grid-template-columns:1fr}
+    .rail{position:static}
+    .rail .item{display:none}
+    .rail .item.on{display:flex}
+    .rail .hint{display:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">🎣 钩子 · 可点演示</div>
+  <div class="note">演示里改的东西不会进你的真账号</div>
+  <div class="sp"></div>
+  <button class="ghost" id="btnReset">↺ 重置演示</button>
+</div>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="gtitle">🧭 账号规划</div>
+    <div class="item"><span class="ico">👥</span>基础配置</div>
+    <div class="item"><span class="ico">📋</span>问卷</div>
+    <div class="item"><span class="ico">👤</span>人设</div>
+    <div class="item"><span class="ico">🎭</span>IP 角色</div>
+    <div class="item"><span class="ico">💎</span>产品卖点</div>
+    <div class="item"><span class="ico">📚</span>知识库</div>
+    <div class="item"><span class="ico">✍</span>写稿禁忌</div>
+    <div class="item on"><span class="ico">🎣</span>钩子<span class="new">新</span></div>
+    <div class="hint">基础配置里原来那一行 🎣 已经并到这一页，不占两处。</div>
+  </aside>
+
+  <main>
+    <div class="pagehead">
+      <div>
+        <h1>🎣 钩子</h1>
+        <p>资料和销售政策集中放这儿。资料传一份 PDF，政策写一段正文；评论里政策金额含糊、资料直接说，私信里政策按正文报准数。所有场景都能用，不用逐张配。</p>
+      </div>
+      <div class="sp"></div>
+      <button class="primary" id="btnAdd">＋ 新建钩子</button>
+    </div>
+
+    <div class="cols">
+      <section class="left">
+
+        <!-- 钩子库 -->
+        <div class="card">
+          <div class="card-h">
+            <span class="t">钩子库</span>
+            <span class="s" id="hookCount">—</span>
+          </div>
+          <div class="card-b">
+            <div id="hookList"></div>
+          </div>
+        </div>
+
+        <div class="foot">这版是演示：字段、位置、档位都还能改；你点头后我再做进真界面。</div>
+      </section>
+
+      <!-- 预览 -->
+      <section class="right">
+        <div class="card">
+          <div class="pv-h">
+            <span class="t">👀 这一趟会发什么</span>
+            <span class="s" id="pvCount">6 条评论</span>
+            <span class="sp"></span>
+            <div class="seg" id="segView">
+              <button data-v="comment" class="on">评论</button>
+              <button data-v="dm">私信</button>
+            </div>
+          </div>
+          <div class="pv-body" id="pvBody"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- 编辑弹层 -->
+<div class="modal" id="modal">
+  <div class="dlg">
+    <div class="dlg-h">
+      <span class="t" id="dlgTitle">编辑钩子</span>
+      <span class="sp"></span>
+      <button class="ghost" id="dlgX">✕</button>
+    </div>
+    <div class="dlg-b">
+      <div class="field">
+        <label>类型</label>
+        <div class="typeSeg" id="typeSeg">
+          <button data-t="material">资料</button>
+          <button data-t="policy">销售政策</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>名字 <span class="sub">自己看的，不发给别人</span></label>
+        <input type="text" id="fName" placeholder="例：3-12 岁分龄表 / 99 元 3 节体验课">
+      </div>
+
+      <div id="materialFields">
+        <div class="field">
+          <label>资料文件 <span class="sub">传一个 PDF 就行</span></label>
+          <div class="upload">
+            <div class="ic">📄</div>
+            <div class="tx">
+              <b id="pdfName">还没选文件</b>
+              <span id="pdfMeta">只支持 PDF，单个不超过 20MB</span>
+            </div>
+            <div class="op">
+              <button class="btn" id="btnPdfPick">选择 PDF</button>
+              <button class="linkbtn" id="btnPdfClear" style="display:none">去掉</button>
+            </div>
+          </div>
+          <input type="file" id="fPdf" accept=".pdf,application/pdf">
+          <div class="hint">PDF 不上传：真界面在你电脑上把文字读出来，交给 AI 的只有文字。整页是图片的扫描件读不出字，会提示你换成能选中文字的版本。</div>
+        </div>
+      </div>
+
+      <div id="policyFields" style="display:none">
+        <div class="field">
+          <label>正文 <span class="sub">把政策写清楚，AI 自己会提炼</span></label>
+          <textarea id="fBody" rows="6" placeholder="例：99 元 3 节体验课，含 3 节课、1 次体测、1 份小礼物，适合第一次来的 3-12 岁孩子。想试试的私信我约时间。"></textarea>
+          <div class="hint" id="hintBody"></div>
+        </div>
+        <div class="derive">
+          <div class="dt">评论里 AI 会这么说（从正文提炼，金额含糊）</div>
+          <div class="dv" id="policyPreview">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-f">
+      <button class="btn" id="dlgCancel">取消</button>
+      <button class="primary" id="dlgSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  var DEFAULT_HOOKS = [
+    {
+      id:'p1', type:'policy', name:'99 元 3 节体验课',
+      body:'99 元 3 节体验课，含 3 节课、1 次体测、1 份小礼物，适合第一次来的 3-12 岁孩子。想试试的私信我约时间。',
+      ratio:0.3, on:true
+    },
+    {
+      id:'m1', type:'material', name:'3-12 岁分龄表',
+      pdf:{ name:'3-12岁分龄训练表.pdf', size:1887436 },
+      digest:'每个年纪先练什么、在家怎么陪练都写得很细',
+      on:true
+    }
+  ];
+
+  var SAMPLES = [
+    {
+      id:1, scene:'price', policy:'required',
+      title:'4 岁半想报体能班，一节课多少钱？',
+      src:'孩子 4 岁半，上课坐不住，想报个体能班，一节课大概多少钱？',
+      base:'4 岁半先看能不能听指令、离不离得开家长；价格每个班型不一样，评论里不方便报。'
+    },
+    {
+      id:2, scene:'age', material:true,
+      title:'3 岁半学画画是不是太早，坐不住',
+      src:'同问，我们 3 岁半是不是太早？上课十分钟就要起来走。',
+      base:'3 岁半不用卡岁数，看能不能拿笔涂完一张、听不听指令；坐不住先带他跑跳、单脚站。'
+    },
+    {
+      id:3, scene:'daily',
+      title:'周末带娃去公园晒太阳',
+      src:'天气好，带娃来公园跑一跑，晒晒太阳。',
+      base:'天气好带娃出来跑跑挺好，晒晒太阳比在家看电视强。'
+    },
+    {
+      id:4, scene:'local', policy:'active',
+      title:'成都南门有没有靠谱的儿童体能馆',
+      src:'娃 5 岁，跑跳不太稳，南门这边有没有靠谱的体能馆推荐？',
+      base:'5 岁先看跑跳稳不稳、听不听指令；馆多，先试一节最准。'
+    },
+    {
+      id:5, scene:'addr', policy:'required',
+      title:'你们馆在哪，怎么报名',
+      src:'想去看看，你们馆在哪？怎么报名？',
+      base:'公开评论里不写地址，你看我主页简介，或者私信我发你位置。'
+    },
+    {
+      id:6, scene:'recommend', policy:'active',
+      title:'体能和篮球先报哪个，纠结',
+      src:'6 岁，体适能和篮球先报哪个？怕耽误。',
+      base:'先看孩子缺什么：动作控制弱、老摔跤，先补体适能；跑跳稳、能听指令，直接上篮球也行。'
+    }
+  ];
+
+  var S = {
+    view: 'comment',
+    hooks: clone(DEFAULT_HOOKS),
+    editingId: null,
+    editingType: 'material',
+    pendingPdf: null
+  };
+
+  function clone(o){ return JSON.parse(JSON.stringify(o)); }
+  function $(id){ return document.getElementById(id); }
+  function esc(s){
+    return String(s == null ? '' : s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+  function hookById(id){
+    for (var i=0;i<S.hooks.length;i++) if (S.hooks[i].id===id) return S.hooks[i];
+    return null;
+  }
+  function firstPolicy(){
+    for (var i=0;i<S.hooks.length;i++) if (S.hooks[i].type==='policy' && S.hooks[i].on) return S.hooks[i];
+    return null;
+  }
+  function firstMaterial(){
+    for (var i=0;i<S.hooks.length;i++) if (S.hooks[i].type==='material' && S.hooks[i].on) return S.hooks[i];
+    return null;
+  }
+
+  function amountOf(t){
+    var m = String(t||'').match(/\d+(?:\.\d+)?\s*(?:元|块)/);
+    return m ? m[0] : '';
+  }
+  function fmtSize(n){
+    n = Number(n)||0;
+    if (n >= 1048576) return (n/1048576).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(n/1024)) + ' KB';
+  }
+  function splitSentences(a, b){
+    a = String(a||'').trim();
+    b = String(b||'').trim();
+    if (!b) return a;
+    if (!a) return b;
+    return /[。！？；]$/.test(a) ? (a + b) : (a + '。' + b);
+  }
+
+  /* ── 模拟 AI 从政策正文里提炼评论：金额一律含糊 ── */
+  function policyComment(h){
+    var body = String((h && h.body) || '').replace(/\s+/g, ' ').trim();
+    if (!body) return '';
+    var content = '';
+    var m = body.match(/(?:含|包括)\s*([^。；;\n]{2,42})/);
+    if (!m) m = body.match(/[：:]\s*([^。；;\n]{2,42})/);
+    if (m) {
+      content = m[1].split(/[，,]/).slice(0,1).join('，').replace(/[、，,。]+$/, '');
+    }
+    var out = '我们这边有个体验';
+    if (content) out += '，' + content;
+    if (amountOf(body)) out += '，花的钱差不多一顿家常饭';
+    out += '，想让孩子先试试的私信我';
+    return out;
+  }
+
+  /* ── 模拟 AI 读完 PDF 后的那句：演示用固定摘要，真界面从 PDF 正文提 ── */
+  function materialLine(h){
+    if (!h) return '';
+    var dig = String(h.digest || '').trim();
+    return '我整理了一份《' + h.name + '》' + (dig ? '，' + dig : '') + '，想要的私信我发你';
+  }
+
+  function policyDm(h){
+    var body = String((h && h.body) || '').trim();
+    return '我们这边：' + body;
+  }
+
+  /* ── 每条政策自己的曝光预算 ── */
+  function candidates(){
+    return SAMPLES.filter(function(s){ return s.policy === 'active'; }).length;
+  }
+  function allowedFor(h){
+    if (!h) return 0;
+    if (h.ratio >= 1) return candidates();
+    return Math.min(candidates(), Math.floor(SAMPLES.length * h.ratio));
+  }
+  function budgetText(h){
+    if (!h.on) return '已停用';
+    return h.ratio >= 1 ? '不限：有合适的机会就递' : ('这一趟最多主动递 ' + allowedFor(h) + ' 条');
+  }
+
+  /* ── 钩子列表 ── */
+  function renderHooks(){
+    var box = $('hookList');
+    var html = '';
+    S.hooks.forEach(function(h){
+      if (h.type === 'policy'){
+        var amt = amountOf(h.body);
+        var segHtml = '';
+        [[0.1,'10%'],[0.3,'30%'],[1,'不限']].forEach(function(p){
+          segHtml += '<button data-hid="' + h.id + '" data-ratio="' + p[0] + '"'
+            + (h.ratio === p[0] ? ' class="on"' : '') + '>' + p[1] + '</button>';
+        });
+        html += ''
+          + '<div class="hook' + (h.on ? '' : ' off') + '">'
+          +   '<div class="hook-h">'
+          +     '<span class="tag policy">销售政策</span>'
+          +     '<span class="nm">' + esc(h.name) + '</span>'
+          +     '<span class="sp"></span>'
+          +     '<label class="sw" title="启用 / 停用">'
+          +       '<input type="checkbox" data-toggle="' + h.id + '"' + (h.on ? ' checked' : '') + '>'
+          +       '<span></span>'
+          +     '</label>'
+          +   '</div>'
+          +   '<div class="bodyx">' + esc(h.body) + '</div>'
+          +   '<div class="ratioRow">'
+          +     '<span class="rlab">曝光档位</span>'
+          +     '<div class="seg sm">' + segHtml + '</div>'
+          +     '<span class="rnow">' + esc(budgetText(h)) + '</span>'
+          +   '</div>'
+          +   '<div class="meta">'
+          +     (amt ? '<span class="pill amber">评论里金额糊成「差不多一顿家常饭」</span>' : '<span class="pill">正文里没写金额</span>')
+          +     '<span class="pill teal">私信按正文报准数</span>'
+          +     '<span class="sp"></span>'
+          +     '<button class="linkbtn" data-edit="' + h.id + '">编辑</button>'
+          +   '</div>'
+          + '</div>';
+      } else {
+        html += ''
+          + '<div class="hook' + (h.on ? '' : ' off') + '">'
+          +   '<div class="hook-h">'
+          +     '<span class="tag material">资料</span>'
+          +     '<span class="nm">' + esc(h.name) + '</span>'
+          +     '<span class="sp"></span>'
+          +     '<label class="sw" title="启用 / 停用">'
+          +       '<input type="checkbox" data-toggle="' + h.id + '"' + (h.on ? ' checked' : '') + '>'
+          +       '<span></span>'
+          +     '</label>'
+          +   '</div>'
+          +   '<div class="pdfrow">'
+          +     '<span class="ic">📄</span>'
+          +     '<span>' + (h.pdf ? esc(h.pdf.name) : '还没传 PDF') + '</span>'
+          +     (h.pdf ? '<span class="sz">' + esc(fmtSize(h.pdf.size)) + '</span>' : '')
+          +     '<span class="sp" style="margin-left:auto"></span>'
+          +     (h.pdf ? '<span class="sz">AI 已读正文</span>' : '')
+          +   '</div>'
+          +   '<div class="meta">'
+          +     '<span class="pill teal">评论里直接说「我整理了一份…」</span>'
+          +     '<span class="pill">不占政策曝光档位</span>'
+          +     '<span class="sp"></span>'
+          +     '<button class="linkbtn" data-edit="' + h.id + '">编辑</button>'
+          +   '</div>'
+          + '</div>';
+      }
+    });
+    box.innerHTML = html || '<div class="empty">还没有钩子，点右上角「＋ 新建钩子」。</div>';
+    $('hookCount').textContent = S.hooks.length + ' 条 · ' + S.hooks.filter(function(h){return h.on;}).length + ' 条在用';
+  }
+
+  /* ── 预览 ── */
+  function renderPreview(){
+    var p = firstPolicy();
+    var m = firstMaterial();
+    var body = $('pvBody');
+
+    if (S.view === 'dm'){
+      body.innerHTML = renderDm(p, m);
+      $('pvCount').textContent = '私信版';
+      return;
+    }
+
+    var left = p ? allowedFor(p) : 0;
+    var pLine = p ? policyComment(p) : '';
+    var mLine = m ? materialLine(m) : '';
+    var html = '';
+
+    SAMPLES.forEach(function(s){
+      var addPolicy = false, cutPolicy = false, badges = [], fuzzy = '';
+
+      if (s.policy){
+        if (!p){
+          badges.push('<span class="bd">没有启用的政策钩子</span>');
+        } else if (s.policy === 'required'){
+          addPolicy = true;
+          fuzzy = pLine;
+          badges.push('<span class="bd warn">必递 · 政策</span>');
+        } else if (left > 0){
+          left--;
+          addPolicy = true;
+          fuzzy = pLine;
+          badges.push('<span class="bd ok">主动递 · 在档位内</span>');
+        } else {
+          cutPolicy = true;
+          badges.push('<span class="bd bad">主动递 · 到档位了，这条不递</span>');
+        }
+      }
+
+      var text = s.base;
+      if (addPolicy) text = splitSentences(text, pLine);
+
+      var addMat = false;
+      if (s.material){
+        if (m){
+          addMat = true;
+          text = splitSentences(text, mLine);
+          badges.push('<span class="bd teal">资料钩子 · 已递</span>');
+        } else {
+          badges.push('<span class="bd">资料钩子已关</span>');
+        }
+      }
+      if (!s.policy && !s.material) badges.push('<span class="bd">无钩子</span>');
+
+      html += ''
+        + '<div class="sample">'
+        +   '<div class="src"><b>' + esc(s.title) + '</b><div class="ex">' + esc(s.src) + '</div></div>'
+        +   '<div class="bubble' + (addPolicy || addMat ? '' : ' plain') + '">'
+        +     '<div class="who">将发出去的评论</div>'
+        +     highlight(text, addPolicy ? pLine : '', addMat ? mLine : '')
+        +   '</div>'
+        +   '<div class="badges">' + badges.join('') + '</div>'
+        +   (addPolicy && amountOf(p.body) ? '<div class="fuzzywarn">评论里不出现具体金额；正文里的「' + esc(amountOf(p.body)) + '」只在私信里报。</div>' : '')
+        +   (cutPolicy ? '<div class="fuzzywarn">这条政策这一趟主动递的名额用完了，只解决问题、不递政策。</div>' : '')
+        + '</div>';
+    });
+
+    body.innerHTML = html;
+    $('pvCount').textContent = SAMPLES.length + ' 条评论';
+  }
+
+  function highlight(text, policyLine, matLine){
+    var h = esc(text);
+    [policyLine, matLine].filter(Boolean).map(esc).forEach(function(a){
+      h = h.split(a).join('<mark class="hk">' + a + '</mark>');
+    });
+    return h;
+  }
+
+  function renderDm(p, m){
+    var html = '';
+    if (p){
+      var amt = amountOf(p.body);
+      html += ''
+        + '<div class="sample">'
+        +   '<div class="src"><b>问到体验 / 价格的人</b><div class="ex">私信里按政策正文说，钱报准数。</div></div>'
+        +   '<div class="bubble dm"><div class="who">私信会这么说</div>'
+        +     esc(policyDm(p)).split(esc(amt)).join(amt ? '<mark class="hk">' + esc(amt) + '</mark>' : '')
+        +   '</div>'
+        +   '<div class="badges"><span class="bd teal">政策 · 按正文报准数</span>'
+        +     (amt ? '<span class="bd warn">「' + esc(amt) + '」只在这里出现</span>' : '')
+        +   '</div>'
+        + '</div>';
+    }
+    if (m){
+      html += ''
+        + '<div class="sample">'
+        +   '<div class="src"><b>想要资料的人</b><div class="ex">资料类不模糊，直接给。</div></div>'
+        +   '<div class="bubble dm"><div class="who">私信会这么说</div>'
+        +     esc(materialLine(m)) + '<span class="dm-line">资料我直接发你，回我一句孩子几岁就行。</span>'
+        +   '</div>'
+        +   '<div class="badges"><span class="bd teal">资料 · 直接给</span></div>'
+        + '</div>';
+    }
+    if (!html){
+      html = '<div class="empty">钩子都停用了，私信里没有可递的东西。</div>';
+    }
+    return html;
+  }
+
+  function renderAll(){
+    renderHooks();
+    renderPreview();
+  }
+
+  /* ── 列表上的开关 / 档位 / 编辑 ── */
+  document.addEventListener('change', function(e){
+    var t = e.target;
+    if (t && t.getAttribute && t.getAttribute('data-toggle')){
+      var h = hookById(t.getAttribute('data-toggle'));
+      if (h){ h.on = !!t.checked; renderAll(); }
+    }
+  });
+
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    var editBtn = t.closest('[data-edit]');
+    if (editBtn){ openEditor(editBtn.getAttribute('data-edit')); return; }
+
+    var ratioBtn = t.closest('[data-ratio]');
+    if (ratioBtn){
+      var h = hookById(ratioBtn.getAttribute('data-hid'));
+      if (h){ h.ratio = parseFloat(ratioBtn.getAttribute('data-ratio')); renderAll(); }
+      return;
+    }
+
+    var viewBtn = t.closest('#segView button');
+    if (viewBtn){
+      S.view = viewBtn.getAttribute('data-v');
+      Array.prototype.forEach.call(document.querySelectorAll('#segView button'), function(x){ x.classList.remove('on'); });
+      viewBtn.classList.add('on');
+      renderPreview();
+      return;
+    }
+
+    if (t.closest('#btnPdfClear')){
+      S.pendingPdf = null;
+      paintPdf();
+      return;
+    }
+
+    if (t.closest('#btnPdfPick')){ $('fPdf').click(); return; }
+  });
+
+  /* ── 弹层 ── */
+  function openEditor(id){
+    var h = id ? hookById(id) : null;
+    S.editingId = h ? h.id : null;
+    S.editingType = h ? h.type : 'material';
+    S.pendingPdf = (h && h.type === 'material' && h.pdf) ? clone(h.pdf) : null;
+
+    $('dlgTitle').textContent = h ? '编辑钩子' : '新建钩子';
+    $('fName').value = h ? h.name : '';
+    $('fBody').value = (h && h.type === 'policy') ? h.body : '';
+    $('fPdf').value = '';
+
+    paintType();
+    paintPdf();
+    paintPolicyPreview();
+    $('modal').classList.add('open');
+    setTimeout(function(){ $('fName').focus(); }, 30);
+  }
+
+  function closeEditor(){ $('modal').classList.remove('open'); }
+
+  function paintType(){
+    var isPolicy = S.editingType === 'policy';
+    Array.prototype.forEach.call(document.querySelectorAll('#typeSeg button'), function(b){
+      b.classList.toggle('on', b.getAttribute('data-t') === S.editingType);
+    });
+    $('materialFields').style.display = isPolicy ? 'none' : '';
+    $('policyFields').style.display = isPolicy ? '' : 'none';
+  }
+
+  function paintPdf(){
+    var p = S.pendingPdf;
+    $('pdfName').textContent = p ? p.name : '还没选文件';
+    $('pdfMeta').textContent = p ? fmtSize(p.size) : '只支持 PDF，单个不超过 20MB';
+    $('btnPdfPick').textContent = p ? '换一个' : '选择 PDF';
+    $('btnPdfClear').style.display = p ? '' : 'none';
+  }
+
+  function paintPolicyPreview(){
+    var body = $('fBody').value.trim();
+    var amt = amountOf(body);
+    $('hintBody').className = 'hint' + (amt ? ' warn' : '');
+    $('hintBody').textContent = amt
+      ? '正文里的「' + amt + '」评论里会换成模糊说法，私信才报准数。'
+      : '没写金额也行：评论只讲价值和适龄段，价格等人私信来问。';
+    $('policyPreview').textContent = body ? policyComment({ body: body }) : '—';
+  }
+
+  document.addEventListener('change', function(e){
+    if (e.target && e.target.id === 'fPdf'){
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf'){
+        alert('只能传 PDF。');
+        e.target.value = '';
+        return;
+      }
+      if (f.size > 20 * 1024 * 1024){
+        alert('这个 PDF 超过 20MB，压缩一下再传。');
+        e.target.value = '';
+        return;
+      }
+      S.pendingPdf = { name: f.name, size: f.size };
+      paintPdf();
+    }
+  });
+
+  $('fBody').addEventListener('input', paintPolicyPreview);
+
+  document.querySelectorAll('#typeSeg button').forEach(function(b){
+    b.addEventListener('click', function(){
+      S.editingType = b.getAttribute('data-t');
+      paintType();
+      paintPolicyPreview();
+    });
+  });
+
+  $('dlgSave').addEventListener('click', function(){
+    var name = $('fName').value.trim();
+    if (!name){ $('fName').focus(); return; }
+
+    if (S.editingType === 'material' && !S.pendingPdf){
+      alert('先选一个 PDF 文件。');
+      return;
+    }
+    var body = $('fBody').value.trim();
+    if (S.editingType === 'policy' && !body){
+      $('fBody').focus();
+      return;
+    }
+
+    var h = S.editingId ? hookById(S.editingId) : null;
+    if (!h){
+      h = { id:'h' + Date.now(), on:true };
+      S.hooks.push(h);
+    }
+    h.type = S.editingType;
+    h.name = name;
+    if (h.type === 'material'){
+      h.pdf = clone(S.pendingPdf);
+      if (!h.digest) h.digest = '';
+      delete h.body; delete h.ratio;
+    } else {
+      h.body = body;
+      if (h.ratio == null) h.ratio = 0.3;
+      delete h.pdf; delete h.digest;
+    }
+    closeEditor();
+    renderAll();
+  });
+
+  $('dlgCancel').addEventListener('click', closeEditor);
+  $('dlgX').addEventListener('click', closeEditor);
+  $('modal').addEventListener('click', function(e){ if (e.target === $('modal')) closeEditor(); });
+
+  $('btnAdd').addEventListener('click', function(){ openEditor(null); });
+
+  $('btnReset').addEventListener('click', function(){
+    S.view = 'comment';
+    S.hooks = clone(DEFAULT_HOOKS);
+    S.editingId = null;
+    S.pendingPdf = null;
+    Array.prototype.forEach.call(document.querySelectorAll('#segView button'), function(x){
+      x.classList.toggle('on', x.getAttribute('data-v') === 'comment');
+    });
+    closeEditor();
+    renderAll();
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

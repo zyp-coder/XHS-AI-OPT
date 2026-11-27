@@ -19,7 +19,7 @@
     框二「怎么用、怎么收费」＝两层摊开（第一层新用户免费：50 次 AI 文本＋10 张图，用完填自己的 Key 接着免费、或买 30 元算力包；
       第二层按档位：239 真发笔记＋🎭IP玩法 / 399 获客·日常浏览 / 539 AI客服，都先免费试用 1 个月，每月 150 次文本＋150 张图＋2 条数字人）
       ＋「算力包」一张卡（30 元/份，＋150/30/2，30 天，每月最多 2 份，数字人改稿重做再扣 1 条）
-      ＋「扩展功能与安装」折叠（默认收起；两段＝怎么安装（路线＋一台挂一个）→ 装执行器四步＋按钮）。
+      ＋「扩展功能与安装」折叠（默认收起；两段＝怎么安装（路线＋一台挂一个）→ 装执行器五步＋按钮）。
     账号规划与设置不在这页展开；收费只在框二讲一次；两个折叠用同款样式（.fold-hd＋chev＋fadeIn）。
   · 2026-10-17 六次（测试反馈三条）：框一三块下拉通高；收费三档名右缩 12px；页尾标题改「想升级使用，请联系我」，
     导航③与页尾说明同步补「升级」口径。
@@ -35,7 +35,7 @@
     「看过」按号记 localStorage 'xhs_guide_seen:<账号id>'（没登录记 :anon），换号重新弹。
   出口（右上角，按来路动态）：从进门弹出来的 →「下一步：登录 / 领号」→ account.html（账号页，
     已登录会直接跳过账号页，按问卷进度去问卷或工作台）；
-    从工作台顶栏回看的（?from=bar）→「了解，开始进入系统。」→ popup.html?mode=big；「装执行器（四步）」→ setup.html
+    从工作台顶栏回看的（?from=bar）→「了解，开始进入系统。」→ popup.html?mode=big；「装执行器（五步）」→ setup.html
   ============================================================ -->
 <script src="gate.js"></script>
 <style>
@@ -240,7 +240,7 @@
   .buy-info .t { font-size: 16px; font-weight: 800; color: var(--ink); }
   .buy-info p { font-size: 13px; color: var(--ink2); line-height: 1.8; margin-top: 6px; }
   .buy-info b { color: var(--ink); }
-  /* 找我合作：点开系统介绍（web/intro.html） */
+  /* 找我合作：点开系统介绍（web/intro-deck.html 9 屏版） */
   .coop { margin: 14px 0 4px; padding: 14px 16px 15px; border: 1px solid #F0C3BE; background: var(--brand-soft); border-radius: 12px; }
   .coop .ct { font-size: 13.5px; font-weight: 800; color: var(--brand-deep); }
   .coop p { margin: 5px 0 10px; font-size: 12.5px; line-height: 1.75; color: var(--ink2); }
@@ -303,11 +303,9 @@
     <h2><span class="bno">①</span>三大功能<span class="sec">一条链：写内容 → 捞顾客 → 跟顾客</span></h2>
     <div class="gd-grid">
       <div class="gd-b" data-blk="note">
-        <div class="h"><span class="bno">①</span><span class="n">发笔记</span><span class="role">您要发的就 4 类，各有各的活</span></div>
+        <div class="h"><span class="bno">①</span><span class="n">发笔记</span><span class="role">您要发的就 2 类，各有各的活</span></div>
         <div class="gd-its">
-          <div class="gd-it"><div class="t">IP 玩法 <em>＝立人设</em></div><div class="d">为你量身订造的 IP 人设。</div><div class="cap">能出：图文</div></div>
-          <div class="gd-it"><div class="t">知识笔记 <em>＝立专业</em></div><div class="d">用专业知识来打动用户。</div><div class="cap">能出：思维导图 / 竖版视频 / 口播稿</div></div>
-          <div class="gd-it"><div class="t">引流笔记 <em>＝抓流量</em></div><div class="d">借热点、热梗、情绪、感悟，把路人吸进来。</div><div class="cap">能出：图文 / 竖版视频</div></div>
+          <div class="gd-it"><div class="t">知识笔记 <em>＝立专业</em></div><div class="d">用专业知识来打动用户：清单、对比、问答三种写法。</div><div class="cap">能出：长文 / 图文；发视频号可转视频</div></div>
           <div class="gd-it"><div class="t">案例笔记 <em>＝加信度</em></div><div class="d">帮你的案例视频制作切片和知识讲解。</div><div class="cap">能出：竖版视频</div></div>
         </div>
       </div>
@@ -387,7 +385,7 @@
       <div class="mpage">
         <div class="mk">素材</div>
         <div class="mv">
-          <p>备料的地方：切片台把原片切成能用的段，素材库按类收好。</p>
+          <p>备料的地方：切片台只管原片——导入后 AI 直接切完、点一下「确认这批」；切好的段都进素材库按类收好。</p>
           <ul>
             <li>视频段和图片混放，空集合标「待补充」。</li>
             <li>点进去看料、传图、连播；写稿出片直接取。</li>
@@ -534,7 +532,6 @@
         <ul>
           <li>免费那些全有</li>
           <li><b>替你发笔记</b>：排好队到点自己发，图文、视频都行</li>
-          <li><b>🎭 IP 玩法</b>：挑主题挑方式，AI 编好故事直接出图文</li>
         </ul>
       </div>
       <div class="tier">
@@ -582,17 +579,18 @@
       <div class="fold-body">
       <h3 class="fold-sec">怎么安装<span class="sec">扩展功能不用单独装——装好执行器它就通了</span></h3>
       <div class="gd-line"><div class="k">路线</div><div class="v">① 加我微信开通档位（二维码在本页最下方）→ ② 你账号那行长出<b>配对号</b>（一串码）→ ③ 把执行器装进浏览器 → ④ 点「挂上」，变 <b>🟢 在线待命</b>。装在哪台电脑就在哪台跑，干活时别关那个浏览器。</div></div>
-      <div class="gd-line"><div class="k">一台挂一个</div><div class="v">同一个配对号只能挂一台；换电脑就在新机照下面四步装好、用同一份安装包，旧的那台自动作废。</div></div>
+      <div class="gd-line"><div class="k">一台挂一个</div><div class="v">同一个配对号只能挂一台；换电脑就在新机照下面装好、用同一份安装包，旧的那台自动作废。</div></div>
 
-      <h3 class="fold-sec">装执行器（四步）</h3>
+      <h3 class="fold-sec">装执行器（五步 · 不用双击脚本）</h3>
       <div class="steps">
-        <div class="step"><div class="no">1</div><div><div class="t">解压，双击「装我.bat」</div><div class="d">用发你的那份安装包；<b>解压前先右键 zip →「属性」→ 勾「解除锁定」</b>，它就少被 Windows 拦。<span class="dim">（弹「Windows 已保护你的电脑」就点「更多信息」→「仍要运行」；弹「智能应用控制已阻止」、没有“仍要运行”，就照装机教程第 ⑦ 条手动装。）</span></div></div></div>
-        <div class="step"><div class="no">2</div><div><div class="t">扩展页里两下</div><div class="d">打开「开发者模式」→ 点「加载解压缩的扩展程序」→ 在选文件夹的窗口按 <kbd>Ctrl</kbd>+<kbd>V</kbd> → 点「选择文件夹」。</div></div></div>
-        <div class="step"><div class="no">3</div><div><div class="t">点执行器图标，点「挂上」</div><div class="d">配对号已经填好 → 变成 🟢 在线待命 就是挂上了。<span class="dim">（配对号在你账号那一行（头图下面），点一下能复制。）</span></div></div></div>
-        <div class="step"><div class="no">4</div><div><div class="t">这个浏览器别关</div><div class="d">关了就不干活，单会排着，回来接着跑。只能用 Chrome 或 Edge；360、QQ 浏览器装不了。</div></div></div>
+        <div class="step"><div class="no">1</div><div><div class="t">下载你自己那份安装包</div><div class="d">登录装机页下载，配对号已经填在包里，不用抄。<span class="dim">（别拿别人的包——用错包会挂到别人的号上。）</span></div></div></div>
+        <div class="step"><div class="no">2</div><div><div class="t">解锁 → 解压 → 把文件夹改名成你的代号</div><div class="d">右键 zip →「属性」→ 勾「<b>解除锁定</b>」→「全部解压」，解压出来的文件夹改名成代号（zip 文件名去掉 <code>.zip</code> 那一串）。</div></div></div>
+        <div class="step"><div class="no">3</div><div><div class="t">拖进 <code>%LOCALAPPDATA%\XhsHand</code></div><div class="d">地址栏粘这一串回车；没有这个文件夹就先新建一个叫 <code>XhsHand</code> 的，再把文件夹整个拖进去。装好的文件夹一挪就失效。</div></div></div>
+        <div class="step"><div class="no">4</div><div><div class="t">扩展页里两下</div><div class="d">地址栏输 <kbd>edge://extensions</kbd>（Chrome 是 <kbd>chrome://extensions</kbd>）→ 打开右上角「开发者模式」→「加载解压缩的扩展程序」→ 粘 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> → 点「选择文件夹」。</div></div></div>
+        <div class="step"><div class="no">5</div><div><div class="t">点图标「挂上」，这个浏览器别关</div><div class="d">配对号已经填好 → 变成 🟢 在线待命 就是挂上了，然后点「🌐 打开工作台（网页）」。<span class="dim">（关了就不干活，单会排着，回来接着跑。只能用 Chrome 或 Edge；360、QQ 浏览器装不了。）</span></div></div></div>
       </div>
       <div class="actions">
-        <a class="btn primary" href="setup.html">装执行器（四步）→</a>
+        <a class="btn primary" href="setup.html">装执行器（五步）→</a>
         <a class="btn ghost" href="tutorial.html">图文教程（每步点哪里）→</a>
         <a class="btn ghost" href="executor.html">装好能干什么（按档位看哪几格开着）→</a>
       </div>
@@ -608,7 +606,7 @@
     <div class="coop">
       <div class="ct">找我合作 · 先看这套系统是怎么来的</div>
       <p>一页看完：从这行为什么一直没走完这一步，到三块功能怎么接、一年算下来多少钱。看完想聊，扫码加我。</p>
-      <a class="btn primary" href="/intro.html" target="_blank" rel="noopener">找我合作 · 看完整介绍 →</a>
+      <a class="btn primary" href="/intro-deck.html" target="_blank" rel="noopener">找我合作 · 看完整介绍 →</a>
     </div>
     <div class="buy-box">
       <a class="buy-qr-wrap" href="assets/qr-wechat.png" target="_blank" rel="noopener" title="点开看大图">

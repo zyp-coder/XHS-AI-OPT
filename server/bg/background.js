@@ -628,6 +628,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     openNote: (data) => requireAutoWater(() => AutoWater.openNote(data.note)),
     removeSearchResult: (data) => requireAutoWater(() => AutoWater.removeSearchResult(data || {})),
     aiGenKeywords: (data) => handleAiGenKeywords(data || {}),
+    configPackGen: (data) => handleConfigPackGen(data || {}),
     // ── 版本/授权 ──
     getEdition: async () => { return await LicenseGuard.checkLicenseStatus(); },
     // ── 账号绑定 ──
@@ -734,6 +735,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // 🎬 字效出片（四条改版·①）：提重点 → 按重点出片稿＋分幕，两发都走 videoFilm 闸门
     genNoteFilmPicks: (data) => requireVideoFilm(() => genNoteFilmPicksBg(data || {})),
     genNoteFilmScript: (data) => requireVideoFilm(() => genNoteFilmScriptBg(data || {})),
+    // 🗂 知识笔记（2026-11-19）：选题后推荐形式 / 知识视频按幕挑素材标签（纯 AI，不碰平台）
+    aiKFormPick: (data) => requireKnowledge(() => aiKFormPickBg(data || {})),
+    aiKFilmPick: (data) => requireVideoFilm(() => aiKFilmPickBg(data || {})),
     // 🖋 图文分镜（三十改·图文并进写稿流）：发笔记闸门（三档都开）
     genNoteShots: (data) => requireNotePublish(() => genNoteShotsBg(data || {})),
     // ── 🌿 日常浏览（受 dailyBrowse 版本闸门控制）──
@@ -1489,23 +1493,46 @@ async function handleAiTopicBankBuild(data) {
     .map(x => String((x && (x.title || x)) || '').trim() + (x && x.category ? '［' + String(x.category).trim() + '］' : ''))
     .filter(Boolean);
   const existing = Array.isArray(data.existing) ? data.existing.map(x => String(x || '').trim()).filter(Boolean).slice(0, 40) : [];
-  const existingGroups = Array.isArray(data.groups) ? data.groups.map(x => String(x || '').trim()).filter(Boolean).slice(0, 8) : [];
+  // 栏目既能收纯名字（老调用），也能收 {name,type}；type=case 的是案例栏目
+  const existingGroups = [];
+  const etypeByName = {};
+  (Array.isArray(data.groups) ? data.groups : []).slice(0, 10).forEach(function (g) {
+    const name = String((g && typeof g === 'object' ? (g.name || g.title) : g) || '').trim().slice(0, 12);
+    if (!name || etypeByName[name]) return;
+    etypeByName[name] = (g && typeof g === 'object' && g.type === 'case') ? 'case' : 'know';
+    existingGroups.push(name);
+  });
+  // 案例库按天的真段：只有真有的那天才出案例题（没给日子就不出案例题，也不许编）
+  const cases = (Array.isArray(data.cases) ? data.cases : []).slice(0, 10).map(function (d) {
+    const day = String((d && d.day) || '').trim().slice(0, 16);
+    const segs = (Array.isArray(d && d.segs) ? d.segs : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 8);
+    return day ? { day: day, segs: segs } : null;
+  }).filter(Boolean);
   const count = Math.min(12, Math.max(4, parseInt(data.count, 10) || 8));
   if (!persona && !industry) throw new Error('人设和行业都还是空的，先去「人设」页生成一份再来');
-  const system = '你是小红书知识类内容策划。根据账号人设、行业和知识库标题，给这个账号排一张选题表。\n' +
-    '硬规矩：只使用给出的人设、行业、知识库标题里明确出现的信息，不编造数字、价格、案例、个人经历或效果承诺；题面里不许出现结论、清单（把料写尽）、产品名。\n' +
-    '每条题：title（≤20字，一个方向或一句具体的疑问/情境，读者点开想知道答案）；group（栏目名' + (existingGroups.length ? '，必须从【已有栏目】里照抄一个名字填，不许新建栏目' : '，从下面这 3~5 个栏目里选一个填，别一题一组') + '）；form（只能填 list / compare / qa 之一：能列成几条用 list，几个选项要横着比用 compare，是在回答一个具体问题用 qa）；brief（这条题讲什么，一句，≤30字）；why（为什么用这个写法，≤20字）。\n' +
+  const caseN = cases.length ? Math.min(3, cases.length, Math.max(1, count - 4)) : 0;
+  const knowN = count - caseN;
+  const system = '你是小红书内容策划。根据账号人设、行业、知识库标题' + (caseN ? '，以及案例库里真有的素材' : '') + '，给这个账号排一张选题表。\n' +
+    '硬规矩：只使用给出的信息，不编造数字、价格、案例、个人经历或效果承诺；题面里不许出现结论、清单（把料写尽）、产品名。\n' +
+    '每条题：title（≤20字，一个方向或一句具体的疑问/情境，读者点开想知道答案）；group（栏目名' + (existingGroups.length ? '，必须从【已有栏目】里照抄一个名字填，不许新建栏目' : '，从给出的栏目里选一个填，别一题一组') + '）；form；brief（这条题讲什么，一句，≤30字）；why（为什么用这个写法，≤20字）。\n' +
+    '【知识题】form 只能填 list / compare / qa 之一：能列成几条用 list，几个选项要横着比用 compare，是在回答一个具体问题用 qa。知识题从【知识库标题】里找，出 ' + knowN + ' 条。\n' +
+    (caseN
+      ? '【案例题】form 只能填 story / log 之一（story＝讲这一次的过程和结果；log＝按顺序记这一趟做了什么）；day 必须照抄【案例库真有的日子】里的某一天，不许自己编日子；seg 写这一天用到的段名（照抄当天列出的段名，逗号隔开；当天没列段名就留空）；一条题只讲一天的事，别把两天拼成一件。案例题出 ' + caseN + ' 条。\n'
+      : '这次没有案例库素材，只出知识题，不要编案例。\n') +
     (existingGroups.length
       ? '这是往已有表里补题：groups 原样照抄【已有栏目】（名字一字不改），不要加新栏目。\n'
-      : '栏目给 3~5 个，每个栏目写 name（≤8字）和 goal（这个栏目为的是什么，≤15字）；选题按知识图文/长文来，不出视频题。\n') +
+      : '栏目：知识栏目 3~4 个（type=know），每个写 name（≤8字）和 goal（这个栏目为的是什么，≤15字）' + (caseN ? '；再给 1 个案例栏目（type=case，名字如「真实案例」）' : '') + '。\n') +
     '题与题之间不要意思重复，也不要和【已有选题】重复；宁可少出，不要凑数。\n' +
-    '只输出JSON对象：{"name":"选题表名字(≤10字)","groups":[{"name":"栏目名","goal":"这个栏目为的是什么"}],"topics":[{"title":"题面","group":"栏目名","form":"list","brief":"讲什么","why":"为什么这么写"}]}，不要代码块。';
+    '只输出JSON对象：{"name":"选题表名字(≤10字)","groups":[{"name":"栏目名","goal":"这个栏目为的是什么","type":"know 或 case"}],"topics":[{"title":"题面","group":"栏目名","form":"list","day":"（案例题才填）","seg":"（案例题才填）","brief":"讲什么","why":"为什么这么写"}]}，不要代码块。';
   const user = (persona ? '【账号人设】\n' + persona + '\n\n' : '') +
     (industry ? '【行业】\n' + industry + '\n\n' : '') +
     (kb.length ? '【知识库标题】\n' + kb.join('\n') + '\n\n' : '【知识库标题】\n（还没有知识条目，只能按人设和行业出题）\n\n') +
+    (caseN ? '【案例库真有的日子】（案例题只能从这里挑）\n' + cases.map(function (d) {
+      return d.day + (d.segs.length ? '：' + d.segs.join('、') : '：（还没分段，就按这天整条写）');
+    }).join('\n') + '\n\n' : '') +
     (existingGroups.length ? '【已有栏目】\n' + existingGroups.join('\n') + '\n\n' : '') +
     (existing.length ? '【已有选题（不要重复）】\n' + existing.join('\n') + '\n\n' : '') +
-    '请出 ' + count + ' 条选题。';
+    '请出 ' + knowN + ' 条知识题' + (caseN ? ' + ' + caseN + ' 条案例题' : '') + '。';
   const r = await _chatAi(config, system, user, 2000);
   const parsed = Utils.extractJson(String(r || ''), false);
   if (!parsed || typeof parsed !== 'object') throw new Error('AI 未返回完整的选题表，请重试');
@@ -1517,32 +1544,54 @@ async function handleAiTopicBankBuild(data) {
     if (!name || gidByName[name]) return;
     const id = 'a' + (groups.length + 1);
     gidByName[name] = id;
-    groups.push({ id: id, name: name, goal: String((g && g.goal) || '').trim().slice(0, 30) });
+    const type = (String((g && g.type) || '').trim() === 'case' || etypeByName[name] === 'case') ? 'case' : 'know';
+    groups.push({ id: id, name: name, goal: String((g && g.goal) || '').trim().slice(0, 30), type: type });
   });
-  const FORMS = { list: 1, compare: 1, qa: 1 };
+  function ensureGroup(type) {
+    let g = groups.find(x => x.type === type);
+    if (g) return g.id;
+    const name = type === 'case' ? '真实案例' : '知识干货';
+    const id = 'a' + (groups.length + 1);
+    groups.push({ id: id, name: name, goal: type === 'case' ? '把真做过的事讲清楚' : '讲清楚一个知识', type: type });
+    gidByName[name] = id;
+    return id;
+  }
+  const caseDays = {};
+  cases.forEach(function (d) { caseDays[d.day] = d.segs; });
+  const KNOW_FORMS = { list: 1, compare: 1, qa: 1 };
+  const CASE_FORMS = { story: 1, log: 1 };
   const topics = [];
   const seen = {};
   (Array.isArray(parsed.topics) ? parsed.topics : []).forEach(function (t) {
     if (!t || typeof t !== 'object') return;
     const title = String(t.title || t.topic || '').trim().slice(0, 24);
     if (!title || seen[title]) return;
+    const day = String(t.day || t.date || '').trim().slice(0, 16);
+    if (day && !caseDays[day]) return;   // 案例题的日子案例库里没有：丢掉，不编
+    const isCase = !!day;
     seen[title] = 1;
+    let form = String(t.form || '').trim();
+    if (isCase ? !CASE_FORMS[form] : !KNOW_FORMS[form]) form = isCase ? 'story' : 'list';
+    const want = isCase ? 'case' : 'know';
     let gid = gidByName[String(t.group || '').trim()];
-    if (!gid) {   // AI 给的栏目名不在表里：并到第一个栏目（没有栏目就补一个默认的）
-      if (!groups.length) groups.push({ id: 'a1', name: '知识干货', goal: '讲清楚一个知识' });
-      gid = groups[0].id;
-    }
-    const form = FORMS[String(t.form || '').trim()] ? String(t.form).trim() : 'list';
+    if (!gid || (groups.find(g => g.id === gid) || {}).type !== want) gid = ensureGroup(want);
+    const segs = isCase ? String(t.seg || t.segs || '').split(/[，,、;；/\s]+/).map(x => x.trim())
+      .filter(x => x && caseDays[day].indexOf(x) >= 0).slice(0, 6) : [];
     topics.push({
       id: _aiTopicTid(title), gid: gid, group: (groups.find(g => g.id === gid) || {}).name || '', title: title,
-      carriers: ['image'], forms: [form], form: form,
+      kind: want,
+      carriers: isCase ? ['video'] : ['image'], forms: [form], form: form,
+      day: isCase ? day : '', segs: segs,
       brief: String(t.brief || '').trim().slice(0, 60),
       why: String(t.why || '').trim().slice(0, 40),
       fact: '',
     });
   });
   if (!topics.length) throw new Error('AI 没生成有效选题，请把人设和知识库补具体一点再试');
-  return { ok: true, name: String(parsed.name || 'AI 选题').trim().slice(0, 12), groups: groups, topics: topics };
+  return {
+    ok: true, name: String(parsed.name || 'AI 选题').trim().slice(0, 12), groups: groups, topics: topics,
+    caseN: topics.filter(x => x.kind === 'case').length, caseDays: cases.length,
+  };
 }
 
 /* ═══════════ 账号诊断工作流：内容规划 v2（成长阶段 + 手上有什么料 → 排产表 + 类型解锁地图）═══════════ */
@@ -1591,39 +1640,32 @@ async function handleAiNotePlan(data) {
   const kbText = kbArr.filter(e => e.isActive !== false && (e.title || e.content)).slice(0, 20)
     .map(e => (e.category ? '[' + e.category + '] ' : '') + (e.title || '（无标题）')).join('\n');
 
-  // 阶段 + 料 → 候选类型；每一类这一轮排几篇由【配比】定死，AI 不许自由发挥篇数
+  // 阶段 + 料：阶段只用来定口吻与系列建议，不再按五条线分篇（2026-11-19 老板拍：五条线不用了）
   const stage = NotePlan.detectStage(profile);
   const materials = NotePlan.materialsFromAnswers(answers, kbArr, persona);
-  const cands = NotePlan.candidatesFor(stage, materials);
-  const map = NotePlan.unlockMap(materials);
-  // 四十五改：调子退市，账号默认的卖货话术档＝账号阶段建议的那一档；📐 配比与 🖋 字数挂在每条线／每种写法上，写稿那一发才用
+  // 四十五改：调子退市，账号默认的卖货话术档＝账号阶段建议的那一档；🖋 字数挂在写法上，写稿那一发才用
   const acctTalk = '卖货话术 ' + NotePlan.talkAdviceFor(stage).talk.name;
   const perWeek = _parsePerWeek(answers) || 3;
   const arc = NotePlan.arcAdvice({ perWeek: perWeek, photoCount: materials.photoCount });
 
-  // 配比：阶段默认权重 + 用户在「发笔记 → 任务配置」里调过的覆盖值（note_plan_mix）→ 归一化成篇数。
-  //   料不够的类型这一轮排不了：它的篇数按权重让给能做的类型，并把原因记进 plan.short
-  const _mixStore = (await chrome.storage.local.get('note_plan_mix')).note_plan_mix || null;
-  const mixRows = NotePlan.mixOf(stage, _mixStore);
-  const _ok = function (t) { return cands.some(function (c) { return c.key === t; }); };
   /* 📅 栏目表 2026-10-30 并进周表：「每周固定发哪条线」只在「发笔记 → 笔记规划」的周表里设，
      栏目表不再占篇位、不再进提示词（note_columns 的老数据留着不删，只是不读了）。 */
   const cols = [];
-  const colsUse = [];
-  /* 这一批多少篇：固定 24（老板 2026-10-30：自动生成的别只限 12 篇）；
-     知识 / 引流 怎么分，按周表那几天点的「知识·xx / 引流·xx」来（知识线＝知识·干货，其余四条线算引流）。 */
+  /* 这一批多少篇：固定 24。知识 / 案例怎么分，按周表那几天排的是哪一类按天数比例分（没排周表就 3:1）。 */
   const planSize = NP_PLAN_BATCH;
   const weekSplit = _npPlanWeekSplit(config);
-  const mixOk = mixRows.filter(function (r) { return _ok(r.type); });
-  const alloc = (weekSplit.k || weekSplit.d)
-    ? _npPlanAllocByWeek(mixOk, planSize, weekSplit)
-    : NotePlan.allocate(mixOk, planSize);
-  const shortOf = mixRows.filter(function (r) { return !_ok(r.type); })
-    .map(function (r) {
-      const t = NotePlan.typeOf(r.type);
-      const ct = NotePlan.checkType(r.type, materials);
-      return { type: r.type, name: t ? t.name : r.type, text: ct.needText };
-    });
+  const _kdTotal = weekSplit.k + weekSplit.d;
+  const kCount = _kdTotal ? Math.max(0, Math.min(planSize, Math.round(planSize * weekSplit.k / _kdTotal))) : Math.round(planSize * 3 / 4);
+  const dCount = planSize - kCount;
+  /* 知识三种写法（清单 / 对比 / 问答）＋ 案例讲故事：
+     2026-11-26 撤讲述（老板拍）——排产不再出 desc 题，知识只在这三种里挑；老讲述题不再重排。 */
+  const _forms = (typeof TopicTable !== 'undefined' && TopicTable.FORMS) ? TopicTable.FORMS : {};
+  const _kForms = (typeof TopicTable !== 'undefined' && Array.isArray(TopicTable.KNOWLEDGE_FORMS)) ? TopicTable.KNOWLEDGE_FORMS : ['list', 'compare', 'qa'];
+  const formText = _kForms.map(function (k) {
+    const f = _forms[k]; if (!f) return '';
+    return '- ' + f.name + '：' + f.look + '；什么题适合：' + f.why;
+  }).filter(Boolean).join('\n');
+  const storyText = _forms.story ? ('- 讲故事：' + _forms.story.look + '；什么题适合：' + _forms.story.why) : '';
   /* 补批：老表整份留着（写过的标记、编号都不动），这一批接着往下编号；
      老题也带上，让 AI 别重排（重了的在下面落地时剔掉） */
   const _stPrev = await chrome.storage.local.get('note_plan');
@@ -1635,13 +1677,7 @@ async function handleAiNotePlan(data) {
   const batchNo = (append ? prevBatch : 0) + 1;
   const usedTitles = {};
   prevItems.forEach(function (it) { const t = _npTitleKey(it && it.title); if (t) usedTitles[t] = 1; });
-  const mixText = alloc.map(function (r) {
-    return '· ' + NotePlan.typeOf(r.type).name + ' ' + r.count + ' 篇（' + (r.goal || '') + '；例：' + (r.ex || '') + '）';
-  }).join('\n');
-  const kindText = alloc.map(function (r) {
-    const t = NotePlan.typeOf(r.type);
-    return '【' + t.name + '】底下可选的具体写法：' + NotePlan.kindsOfType(r.type).map(function (k) { return k.name + '（' + k.form + '）'; }).join('；');
-  }).join('\n');
+  const groupText = '· 知识 ' + kCount + ' 篇（写法三种：清单 / 对比 / 问答）\n· 案例 ' + dCount + ' 篇（固定「讲故事」）';
 
   const ctx = [
     '【账号信息】' + ('昵称:' + (profile.name || '未命名') + '；粉丝:' + (profile.fans || '读不到') + '；简介:' + String(profile.desc || '（暂无）').slice(0, 100)),
@@ -1658,44 +1694,47 @@ async function handleAiNotePlan(data) {
     acctTalk ? '【账号默认】' + acctTalk : '',
     ansText ? '【我对问卷的回答】\n' + ansText : '',
     '【系列建议】' + (arc.use === 'arc' ? '可以做系列' : '先做单篇') + '：' + arc.note,
-    weekSplit.text ? '【这周的周表（用户每周怎么排的）】' + weekSplit.text + '（知识 ' + weekSplit.k + ' 天 · 引流 ' + weekSplit.d + ' 天）' : '',
+    weekSplit.text ? '【这周的周表（用户每周怎么排的）】' + weekSplit.text + '（知识 ' + weekSplit.k + ' 天 · 案例 ' + weekSplit.d + ' 天）' : '',
     append ? '【这是补的第 ' + batchNo + ' 批】前面已经排过这些题（别重排、别换个说法再写一遍）：\n' + _npPrevTitlesText(prevItems)
       : '',
   ].filter(Boolean).join('\n\n');
 
   const system = [
-    '你是小红书账号的内容规划师。请为这个账号排一份可直接照做的【笔记排产表】。',
+    '你是小红书账号的内容规划师。请为这个账号出一批【选题】——每条选题后面附一个「怎么写」的建议。',
     '',
     '【当前阶段（已按粉丝量判好，不要改、不要跳过）】',
     NotePlan.describeStage(stage),
     '',
-    // 老板四十五改第 2 条：账号阶段的诊断跟着五条线走——每个阶段主用哪几条线、各几篇，由配比算出来
-    '【账号阶段 × 五条线（这一阶段主用哪几条线、各几篇）】\n' + NotePlan.describeStagePlay(_mixStore),
+    '【这一批出多少题（硬要求：一条不多一条不少，加起来正好 ' + planSize + ' 篇）】',
+    groupText,
+    (weekSplit.text ? '★ 知识 / 案例怎么分，照这周的周表：知识 ' + weekSplit.k + ' 天、案例 ' + weekSplit.d + ' 天。' : '★ 这周还没排周表，按知识 ' + kCount + ' 篇、案例 ' + dCount + ' 篇出。'),
     '',
-    '【这一批的配比（硬要求：每条线排几篇是定好的，一条不多一条不少，加起来正好 ' + planSize + ' 篇）】',
-    mixText,
-    (weekSplit.text ? '★ 知识 / 引流 怎么分，照这周的周表：知识 ' + weekSplit.k + ' 天、引流 ' + weekSplit.d + ' 天（知识线＝知识·干货，其余四条线算引流）。' : ''),
+    '【知识题的三种写法（每条给一个最贴题的建议，不必平均，也别全挤同一种）】',
+    formText,
     '',
-    '【五条线是什么、这一线底下有哪些具体写法（type 填中文线名也行）】',
-    NotePlan.describeTypes(cands.map(t => t.key)) || '（暂无可做类型）',
+    '【案例题的写法（固定这一种）】',
+    storyText,
     '',
-    '【具体写法清单（排每一条时从这里挑一种写法，让标题方向接地气）】',
-    kindText,
+    '【题面规矩】title 就是这一篇要用出去的标题（写稿时再给 6 条备选）。每条题面必须同时满足，一条不许破：',
+    '· 硬上限 20 字（标点、数字都算）：平台就卡 20 字，超一个系统只留前半截。写完自己数一遍；超了就删到 20 字以内，宁可少说一半也不许超。',
+    '· 一句话就要把人钩住：把结论、利益、反常识或身份说破（「XX 其实不是 YY」「做 X 的别急着 Y」「干了 12 年，我只留这 3 种」），让人一眼想点进来对号入座。',
+    '· 不许只抛一个没有答案的问题，不许「先看这个 / 再定 / 再说」这种拖尾；20 字里至少说清「谁 + 什么事 + 结论 / 好处」里的两样。',
+    '· 让不认得你的路人一眼看懂你在说哪件事：题面里带上这行的事物名（拿上面资料里出现过的具体名词，别自己造），不许只剩一串年龄、档位或数字——别人刷到不知道你是在哪行说这话的，就划过去了。',
+    '· 一句话说完一个点就收：别把三档、三个年龄段、三样东西全列进一条题面；不用冒号把题面切成两截；不出现「这 4 件事 / 3 个方法」这种自报数量；不用「可能 / 建议 / 或许 / 大概」这类软词。',
     '',
     '【硬规则，逐条遵守】',
-    '1. 篇数按上面【配比】来，一条线都不许少排或多排；顺序上把"立信任"的（感悟 / 知识·干货）往前放。',
+    '1. 篇数按上面来：知识 ' + kCount + ' 篇、案例 ' + dCount + ' 篇，一篇都不许多、不许少。',
     append ? '1b. 这是补的第 ' + batchNo + ' 批：前面排过的题不许再出现（换个说法也不行），要给下一批新题。' : '',
-    '2. 每条必须挂一条【凭据】（从业年限/服务过多少人/亲身经历/货源/资质），只能用人设卡里真实有的，不许编。',
-    '3. 每条要写清"这一条线在这个阶段是要干嘛"——上面配比里每条线都给了目标，照着落，别写成谁都一样的通稿。',
-    '4. scope 填 related（讲本行）/ samePeople（不讲产品，但读者还是同一拨人）/ breakout（破圈泛话题）。只有【热点】用 breakout，其余都用前两种。',
-    '5. 适合做系列的（感悟 / 知识·干货）可以排成 3-5 篇的系列：每篇必须独立能看（不许写"上篇说到"），收口篇只挂一个卖点。',
-    '6. 选题要具体到能直接照着写，"分享一些干货"这种空话不要。',
+    '2. 先想选题：每条要具体到能直接照着写，「分享一些干货」这种空话不要；一条只讲一件事。题面本身按上面【题面规矩】写。',
+    '3. 知识题：写法只在 清单 / 对比 / 问答 里挑一种，form 填 key（list / compare / qa）。写法只是建议，老板会按题自己定。',
+    '4. 案例题：form 固定 story，必须落在一件真事上（有场景、有过程、有具体动作），不是讲道理。',
+    '5. 每条必须挂一条【凭据】（从业年限/服务过多少人/亲身经历/货源/资质），只能用人设卡里真实有的，不许编。',
+    '6. 选题顺序上把立信任的、最想先写的往前放。',
     '7. 另外单独给一条【置顶/门面】笔记（我是谁 + 我能给你什么 + 去哪找我），它不进排产。',
     '8. 只用资料里有的信息，不编数据、不编案例；知识库没有的料就别引。',
-    '9. 产品出现在什么位置不用你操心，写稿时会按这条线／这种写法的节拍与篇幅配比来定。',
     '',
     '只输出严格 JSON（不要代码块、不要前后缀）：',
-    '{"contentFocus":"主要讲什么内容","targetPeople":"主要人群及需求","stageNote":"为什么定在这个阶段（一句话）","rhythm":"发布节奏（一周几篇/哪几天/什么时段）","perWeek":3,"timing":"时段","pinned":{"title":"置顶笔记标题方向","outline":"置顶要点"},"items":[{"no":1,"title":"选题标题方向","angle":"切入角度","type":"五条线之一","kind":"具体写法名","scope":"related","credential":"凭据（哪来的）","kb":"引用的知识库素材（没有就留空）","col":"栏目名（不属于任何栏目就留空）","day":0,"arc":{"name":"系列名","part":1,"total":3,"closing":false}}]}',
+    '{"contentFocus":"主要讲什么内容","targetPeople":"主要人群及需求","stageNote":"为什么定在这个阶段（一句话）","rhythm":"发布节奏（一周几篇/哪几天/什么时段）","perWeek":3,"timing":"时段","pinned":{"title":"置顶笔记标题方向","outline":"置顶要点"},"items":[{"no":1,"title":"题面（≤20字，可直接当标题）","angle":"切入角度","group":"knowledge 或 case","form":"知识填 list/compare/qa 之一；案例固定 story","variant":"留空（讲述已撤类）","credential":"凭据（哪来的）","kb":"引用的知识库素材（没有就留空）","arc":{"name":"系列名","part":1,"total":3,"closing":false}}]}',
   ].join('\n');
 
   // 一批 24 篇＝输出比以前长一倍，思考型模型 4096 很容易被思考吃满 → 走会放宽预算的那一发
@@ -1703,24 +1742,30 @@ async function handleAiNotePlan(data) {
   const d = Utils.extractJson(raw, false);
   if (!d || Array.isArray(d) || typeof d !== 'object' || !Array.isArray(d.items) || !d.items.length) throw new Error('AI 未返回完整的排产表，请重试');
 
-  // 归一化：类型不认识就退到配比里篇数最多的那一类；话题域越界拉回 related
-  const fallbackType = (alloc[0] && alloc[0].type) || 'howto';
+  // 归一化（2026-11-26 撤讲述：排产表只认「知识三写法 + 案例讲故事」）：
+  //   组不认识就按 form 有没有写 story 判；写法不认识的知识题退到清单；案例一律讲故事
+  const KNOWN_FORMS = { list: 1, compare: 1, qa: 1 };
   const items = d.items.map(function (it) {
     const src = (it && typeof it === 'object') ? it : {};
+    const groupRaw = String(src.group || '').trim();
+    const formRaw = (typeof TopicTable !== 'undefined' && TopicTable.formKey) ? TopicTable.formKey(src.form) : String(src.form || '');
+    const isCase = groupRaw === 'case' || /案例/.test(groupRaw) || formRaw === 'story';
+    const form = isCase ? 'story' : (KNOWN_FORMS[formRaw] ? formRaw : 'list');
+    /* 讲述已撤类：AI 万一还填 desc，归一化时退到清单，不落生 desc 题 */
+    const variant = '';
     const arcSrc = (src.arc && typeof src.arc === 'object' && src.arc.name) ? src.arc : null;
     const total = arcSrc ? Math.max(2, Math.min(6, parseInt(arcSrc.total, 10) || 3)) : 0;
     const part = arcSrc ? Math.max(1, Math.min(total, parseInt(arcSrc.part, 10) || 1)) : 0;
-    const kindSrc = NotePlan.kindOf(src.kind);
-    const typeSrc = NotePlan.typeOf(src.type);
-    const typeKey = typeSrc ? typeSrc.key : fallbackType;
-    const goalRow = alloc.filter(function (r) { return r.type === typeKey; })[0];
     return {
-      title: String(src.title || '').trim().slice(0, 60),
+      title: String(src.title || '').trim().slice(0, 60),   /* 20 字硬上限在下面统一压；这里只防 AI 吐出一整段 */
       angle: String(src.angle || '').trim().slice(0, 80),
-      type: typeKey,
-      kind: (kindSrc && kindSrc.type === typeKey) ? kindSrc.key : '',
-      goal: (goalRow && goalRow.goal) || '',
-      scope: (src.scope === 'breakout' || src.scope === 'samePeople') ? String(src.scope) : 'related',
+      group: isCase ? 'case' : 'knowledge',
+      type: isCase ? 'case' : 'howto',
+      /* 写法只是这条题的建议：老板按题自己写，写稿那一发才拿它定出口（长文 / 图文卡 / 视频） */
+      form: form, variant: variant,
+      kind: (typeof TopicTable !== 'undefined' && TopicTable.KIND_OF_FORM && TopicTable.KIND_OF_FORM[form]) || '',
+      goal: isCase ? '让人记住你是真干这行的，愿意信你说的话' : '给一个看完能存、能照着做的答案',
+      scope: 'related',
       credential: String(src.credential || '').trim().slice(0, 60),
       kb: String(src.kb || '').trim().slice(0, 60),
       col: '',
@@ -1729,6 +1774,44 @@ async function handleAiNotePlan(data) {
     };
   }).filter(it => it.title);
   if (!items.length) throw new Error('AI 没给出可用选题，请重试');
+
+  /* 题面硬上限 20 字：提示词已经写死；万一还有漏网的，只把那几条让 AI 压一遍。
+     最后还有压不回来的，按断点兜底截到 20（优先落在标点/空格后，不留半句尾巴）——表上绝不留超 20 的题。 */
+  const _titleLen = (s) => String(s || '').replace(/\s/g, '').length;
+  const _over = items.filter(it => _titleLen(it.title) > 20);
+  if (_over.length) {
+    try {
+      const sys2 = [
+        '你是小红书标题编辑。下面几条题面超过了 20 字硬上限，请逐条压到 20 字以内。',
+        '要求：1) 保留原来的结论 / 利益 / 反常识，别把它删掉；2) 保留这行的事物名，别改成空泛说法；3) 不自报数量、不用冒号切两截、不用「可能 / 建议 / 或许」这类软词；4) 只改题面，不许换题。',
+        '只输出严格 JSON：{"titles":[{"i":序号,"title":"压好的题面"}]}',
+      ].join('\n');
+      const list2 = _over.map(function (it, i) { return { i: i + 1, title: it.title, angle: it.angle || '' }; });
+      const raw2 = await _chatAiRetry(config, sys2, JSON.stringify({ titles: list2 }), 2048);
+      const d2 = Utils.extractJson(raw2, false);
+      const arr2 = (d2 && Array.isArray(d2.titles)) ? d2.titles : [];
+      arr2.forEach(function (r) {
+        const i = (parseInt(r && r.i, 10) || 0) - 1;
+        const src = _over[i];
+        const t = String((r && r.title) || '').trim();
+        if (src && t && _titleLen(t) <= 20) src.title = t;
+      });
+    } catch (_) {}
+  }
+  items.forEach(function (it) {
+    const s = String(it.title || '').replace(/\s+/g, '');
+    if (_titleLen(s) <= 20) return;
+    let cut = -1, n = 0;
+    for (let i = 0; i < s.length; i++) {
+      if (/[，,。.、；;：:！!？?—…·]/.test(s[i])) { if (n <= 19 && n >= 8) cut = i; continue; }
+      n++;
+      if (n >= 20) break;
+    }
+    // 断点截要走掉太多字（<14）就不认——宁可硬截 20，也别把后半句的结论/好处整段丢掉
+    let t = (cut >= 14 ? s.slice(0, cut) : s.slice(0, 20)).replace(/[，,。.、；;：:！!？?—…·]+$/, '');
+    if (String(t).length > 20) t = String(t).slice(0, 20).replace(/[，,。.、；;：:！!？?—…·]+$/, '');
+    if (t) it.title = t;
+  });
 
   /* 补批：先剔掉跟前面排过的重了的（AI 偶尔会换个说法接着写老题），再截到一批 24 篇——
      顺序反了的话，AI 前 24 条全是老题就把新题截没了 */
@@ -1764,21 +1847,25 @@ async function handleAiNotePlan(data) {
     items: items2,
     batch: batchNo,                               // 这是第几批（补批往上加；老表没这个字段的算第 1 批）
     batchSize: planSize,
-    mix: alloc,                                   // 这一批的目标篇数
-    mixWeights: mixRows.reduce(function (a, r) { a[r.type] = r.share; return a; }, {}),
-    short: shortOf,                               // 料不够、这一轮排不了的类（提示去补什么）
+    groupCounts: { knowledge: kCount, case: dCount },   // 这一批知识 / 案例各几篇
+    mix: [{ group: 'knowledge', count: kCount }, { group: 'case', count: dCount }],
+    mixWeights: {},
+    short: [],                                    // 料不够、这一轮排不了的类（五条线退市后不会再有）
     columns: cols,                                // 📅 栏目表已退市（2026-10-30 并进周表），留着空数组给老代码读
     weekText: weekSplit.text,                     // 周表那几天固定发什么（发笔记 ③ 与档案都显示）
     colProblems: [],
     style: config.noteStyle || null,
     materials: materials,
-    map: { unlocked: map.unlocked, groups: map.groups },
+    map: { unlocked: [], groups: [] },
     generatedAt: Date.now(),
   };
-  // 体检：这一阶段该排的线有没有排到、篇数与配比是否自洽（形态归线与写法自己管，调子已退市）
-  //   补批时只体检新这一批——老批的篇数早就按当时的配比核对过了
+  // 体检：这一批知识 / 案例的篇数有没有对上（补批时只看新这一批）
   const _checkItems = append ? items2.filter(function (it) { return Number(it.batch) === batchNo; }) : items2;
-  plan.problems = NotePlan.validatePlan({ items: _checkItems, mix: alloc }).problems;
+  const _kGot = _checkItems.filter(function (it) { return it.group !== 'case'; }).length;
+  const _dGot = _checkItems.filter(function (it) { return it.group === 'case'; }).length;
+  plan.problems = [];
+  if (_kGot !== kCount) plan.problems.push('知识题 ' + _kGot + ' 篇，应该是 ' + kCount + ' 篇');
+  if (_dGot !== dCount) plan.problems.push('案例题 ' + _dGot + ' 篇，应该是 ' + dCount + ' 篇');
   await chrome.storage.local.set({ note_plan: plan });
   return { plan, raw };
 }
@@ -1821,11 +1908,10 @@ function _npPrevTitlesText(items) {
     return (i + 1) + '. ' + String((it && it.title) || '').slice(0, 30);
   }).join('\n');
 }
-/** 🧩 行业选题表：账号资料里选了行业（现只有儿童体适能），排产表就是那张表——
- *  缺一条补一条，写过的按 tid 保留；没选行业的机器照旧走 AI 现排 */
-function _npIndustryKeyOf(cfg) {
-  const k = String((cfg && cfg.topicIndustry) || '');
-  return (k && typeof TopicTable !== 'undefined' && TopicTable.industry(k)) ? k : '';
+/** 🚫 行业选题表已撤（2026-11-19 老板拍：所有号一套逻辑）。
+ *  这里只认这个号自己存过的那张 AI 选题表（'ai'）——老配置里的 fitness/home/custom 一概不再走。 */
+function _npIndustryKeyOf() {
+  return (typeof TopicTable !== 'undefined' && TopicTable.industry('ai')) ? 'ai' : '';
 }
 /** 🧩 AI 生成的选题表存在号里（np_topic_bank），后台这几条路不经过页面——
  *  备稿 / 改写 / 写法预览前先把它装进 TopicTable，'ai' 这张表才认得出来。 */
@@ -1898,7 +1984,7 @@ async function _npPlanMarkDoneBg(item) {
 async function _npPlanBuildBg(data) {
   const cfg = await Storage.getConfig();
   await _npTopicBankEnsure();
-  const indKey = _npIndustryKeyOf(cfg);
+  const indKey = _npIndustryKeyOf();
   if (indKey) {
     const st = await chrome.storage.local.get('note_plan');
     const plan = await _npPlanIndustryEnsure(indKey, st.note_plan);
@@ -1972,8 +2058,8 @@ async function handleAiNoteStyleAdvice(data) {
     '【三个阶段分别怎么讲这句话（默认打法 + 每一阶段主用哪几条线、各几篇；你写的每一行都要落在这张表上，别另起一套讲法）】',
     NotePlan.describeStagePlay(mixStore),
     '',
-    '【五条线是什么、每条线底下有哪些具体写法】',
-    NotePlan.describeTypes(NotePlan.TYPES.map(t => t.key)),
+    '【两个分组是什么、知识底下有哪几种写法】',
+    NotePlan.describeTypes(NotePlan.LIVE_TYPES.map(t => t.key)),
     '',
     '要求：',
     '1. personaLine：用一句话写出 TA 的个人人设（≤40 字，套句式：我是做 X 的 Y，干了 N 年，擅长 X，能帮顾客 X）。',
@@ -2160,6 +2246,170 @@ async function handleAiGenKeywords(data) {
   return { keywords: out, playbook, raw };
 }
 
+/* 🧩 按人设配一轮（2026-11-19）：新号不该继承上一家的模板。
+   一次只出一项（cards / roles / taboo / keywords），只出候选、不写库；
+   写不写、替不替由界面「采用」时决定。 */
+async function handleConfigPackGen(data) {
+  const config = await Storage.getConfig();
+  if (!config.ai || (!config.ai.apiKey && !config.ai.fallbackApiKey)) throw new Error('还没配 AI，先到设置里填 Key');
+  const what = String((data && data.what) || '').trim();
+  if (what === 'cards') return await _packCardsGen(config);
+  if (what === 'roles') return await _packRolesGen(config);
+  if (what === 'taboo') {
+    const p = config.product || {};
+    const industry = [String(p.name || '').trim(), String(p.industry || p.category || '').trim()].filter(Boolean).join(' · ');
+    const r = await handleAiTabooBuild({
+      persona: getPersonaText(config),
+      industry: industry,
+      existing: (Array.isArray(p.tabooList) ? p.tabooList : []),
+    });
+    return { ok: true, what: 'taboo', taboos: (r && r.taboos) || [] };
+  }
+  if (what === 'keywords') {
+    const pbs = (Array.isArray(data && data.playbooks) ? data.playbooks : [])
+      .map(x => String(x || '').trim())
+      .filter(x => ['top', 'pain', 'latest', 'local', 'cross'].indexOf(x) >= 0);
+    const uniq = pbs.filter((x, i, a) => a.indexOf(x) === i).slice(0, 5);
+    if (!uniq.length) throw new Error('没指定要给哪个玩法找词');
+    let exist = [];
+    try { const sc = await drainGetScanCfg(); exist = ((sc && sc.keywords) || []).map(e => e && e.k).filter(Boolean); } catch (_) {}
+    const out = [];
+    for (const pb of uniq) {
+      try {
+        const r = await handleAiGenKeywords({ need: 8, playbook: pb, exclude: exist });
+        out.push({ playbook: pb, words: (r && r.keywords) || [] });
+        exist = exist.concat((r && r.keywords) || []);
+      } catch (e) { out.push({ playbook: pb, error: String((e && e.message) || e) }); }
+    }
+    return { ok: true, what: 'keywords', keywords: out };
+  }
+  throw new Error('不认识的配置项：' + (what || '（空）'));
+}
+
+/* 场景卡：从人设＋卖点＋知识库想「顾客会问什么」，不编评论原话——没有真评论的新号也能铺 */
+async function _packCardsGen(config) {
+  const persona = getPersonaText(config);
+  if (!persona) throw new Error('人设还是空的：先到「账号规划 → 问卷」生成一份，再来配');
+  if (typeof DrainCards === 'undefined') throw new Error('场景表组件没加载');
+  const { name, desc } = await _npProductContext(config);
+  let kbText = '';
+  try { kbText = (await _npProductContext(config, null, true, [name || '', '评论 常见问题 顾客'].join(' '))).kbText || ''; } catch (_) {}
+  const kbTitles = String(kbText || '').split('\n\n').map(s => String(s).split(/[：:]/)[0].trim()).filter(Boolean).slice(0, 10);
+  let topics = [];
+  try {
+    const d = await chrome.storage.local.get('note_plan');
+    const it = (d && d['note_plan'] && (d['note_plan'].items || d['note_plan'].topics)) || [];
+    topics = it.map(t => String((t && (t.title || t.angle)) || '').trim()).filter(Boolean).slice(0, 8);
+  } catch (_) {}
+  const exist = await DrainCards.getCards();
+  const existBrief = exist.map(c => '#' + c.id + '｜' + c.name).join('\n');
+
+  const system = [
+    '你是小红书「评论区获客」的顾问。根据这个账号的人设、产品卖点、知识库，想出 6~8 个「顾客最可能在别人笔记的评论区里问、或博主正文里会聊到」的场景；每个场景给几种情况和现成说法。',
+    '★ 这张表是给 AI 写评论当参考的：说法要像真人说话，能直接发在公开评论区。',
+    '【硬规矩】',
+    '1) 场景从顾客的疑问 / 顾虑来，不要行业黑话；name 用顾客会说的一句原话（≤24 字）。',
+    '2) 不编案例、不编数字、不编别人说的话；没有真材料就只讲判断，ex 一律给空数组。',
+    '3) 说法里不报价、不留微信 / 链接 / 电话 / 二维码，不承诺效果，不贬低同行，不做医疗或法律判断。',
+    '4) 讲到「发布」这一步，一律写成「你自己发、你自己点发布」；不许写「自动发」「帮你发」。',
+    '5) branches 写 1~3 种情况：cond＝什么情况；goal＝往哪带；say＝2~3 句，每句 6~80 字，带一个 angle，只能从这些里挑：' + DrainCards.ANGLES.join(' / ') + '。who 只写「不限」（拿不准都写不限）。',
+    '6) mat 只能填【知识库标题】里有的那一条，一字不改；没有就写「无（不需要素材）」，不许自己编标题。',
+    '7) forbid：这个场景不能说的一句话（如「不承诺效果」）。',
+    '8) types＝这张卡适用哪几类帖，从 bigv(大V帖) / help(求助咨询) / localbiz(同城本业) / localcross(同城异业) / normal(普通帖) / ad(广告招生) / sad(悲伤纠纷) 里选；拿不准给空数组。',
+    '只输出一个严格 JSON 对象，前后不要解释：',
+    '{"cards":[{"id":"short_id","name":"","when":"","branches":[{"who":"不限","cond":"","goal":"","say":[{"angle":"专业判断","text":""}]}],"mat":"","forbid":"","types":[]}]}',
+  ].join('\n');
+  const user = [
+    '【账号人设】\n' + persona,
+    '【我的产品】' + (name || '（未填）') + (desc ? '\n' + desc : ''),
+    kbText ? '【知识库标题与摘要】\n' + kbText : '',
+    topics.length ? '【已经定下的选题】' + topics.join('；') : '',
+    '【现有场景卡（别重复；顾客会问的不同场景才出）】\n' + (existBrief || '（暂无）'),
+  ].filter(Boolean).join('\n\n');
+
+  const raw = await _chatAiRetry(config, system, user, 5000);
+  const d = parseJsonObject(raw);
+  const list = (d && Array.isArray(d.cards)) ? d.cards.slice(0, 10) : [];
+  const out = [], seenName = [];
+  const norm = (s) => String(s == null ? '' : s).trim();
+  list.forEach((c, i) => {
+    if (!c || typeof c !== 'object') return;
+    const nm = norm(c.name);
+    if (!nm || seenName.some(x => x.slice(0, 6) === nm.slice(0, 6))) return;
+    const branches = (Array.isArray(c.branches) ? c.branches : []).map(b => {
+      b = b || {};
+      const say = (Array.isArray(b.say) ? b.say : []).map(x => {
+        const text = norm(typeof x === 'string' ? x : (x && (x.text || x.say)));
+        const angle = norm(x && x.angle) || '专业判断';
+        if (!text || text.length < 6 || text.length > 80) return null;
+        if (DrainCards.redlineHit(text) || DrainCards.looksMeta(text)) return null;
+        return { angle, text };
+      }).filter(Boolean).slice(0, 3);
+      if (!say.length) return null;
+      return { who: norm(b.who) === '同行' ? '同行' : '不限', cond: norm(b.cond), goal: norm(b.goal), say };
+    }).filter(Boolean).slice(0, 3);
+    if (!branches.length) return;
+    let id = norm(c.id).replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 24) || ('pk' + (i + 1));
+    while (exist.some(x => x.id === id) || out.some(x => x.id === id)) id += '2';
+    let mat = norm(c.mat);
+    if (mat && !/^无/.test(mat)) {
+      const core = mat.replace(/^知识库/, '').replace(/[「」【】]/g, '').trim();
+      const hit = kbTitles.some(t => core && t && (t.indexOf(core) >= 0 || core.indexOf(t) >= 0));
+      if (!hit) mat = '无（不需要素材）';
+    }
+    if (!mat) mat = '无（不需要素材）';
+    const card = DrainCards.normalizeCards([{
+      id, name: nm, when: norm(c.when), ex: [], branches,
+      mat, forbid: norm(c.forbid) || '不报价、不留联系方式、不承诺效果',
+      types: Array.isArray(c.types) ? c.types : [], src: ['人设'],
+    }])[0];
+    if (!card || !card.branches.length) return;
+    card.id = id;
+    out.push(card);
+    seenName.push(nm);
+  });
+  if (out.length < 3) throw new Error('AI 这次没排出可用的场景卡，再点一次试试');
+  return { ok: true, what: 'cards', cards: out };
+}
+
+/* 角色词：评论区会出现哪几类人 → 用于知识库匹配和条目分类 */
+async function _packRolesGen(config) {
+  const persona = getPersonaText(config);
+  if (!persona) throw new Error('人设还是空的：先到「账号规划 → 问卷」生成一份，再来配');
+  const { name, desc } = await _npProductContext(config);
+  const existNames = Object.keys(config.roleKeywords || {});
+  const system = [
+    '你是小红书账号的运营顾问。按人设和产品，列出「评论区里会出现的 3~5 类人」，以及每一类的识别词。',
+    '这些词用在这个号的知识库匹配上：评论 / 笔记里出现这些词，就判断对方是这类人，优先引用对应的知识。',
+    'name 2~10 字，是这类人的叫法（如「实体店老板」「新手店主」「同行」）；',
+    'keywords 每类 3~8 个，每个 1~6 字，是这些人自己会说的词；不要品牌名、不要空泛词（如「人」「用户」「大家」）、不要广告词。',
+    '只输出严格 JSON，不要代码块：{"roles":[{"name":"","keywords":["",""]}]}',
+  ].join('\n');
+  const user = [
+    '【账号人设】\n' + persona,
+    '【我的产品】' + (name || '（未填）') + (desc ? '\n' + desc : ''),
+    existNames.length ? '【现有角色（别重复）】' + existNames.join('、') : '',
+    '请给出这个号的评论角色词。',
+  ].filter(Boolean).join('\n\n');
+  const raw = await _chatAiRetry(config, system, user, 1200);
+  const d = parseJsonObject(raw);
+  const list = (d && Array.isArray(d.roles)) ? d.roles.slice(0, 6) : [];
+  const out = {}, used = {};
+  list.forEach(r => {
+    if (!r || typeof r !== 'object') return;
+    const nm = String(r.name || '').trim();
+    if (!nm || nm.length > 12 || out[nm]) return;
+    const kws = (Array.isArray(r.keywords) ? r.keywords : [])
+      .map(x => String(x == null ? '' : x).trim())
+      .filter(x => x && x.length <= 8 && !used[x]);
+    if (kws.length < 2) return;
+    kws.slice(0, 8).forEach(x => { used[x] = 1; });
+    out[nm] = kws.slice(0, 8);
+  });
+  if (Object.keys(out).length < 2) throw new Error('AI 这次没给出可用的角色词，再点一次试试');
+  return { ok: true, what: 'roles', roles: out };
+}
+
 /* ═══════════ 账号诊断工作流：深度评估报告（综合所有信息 → 完整整改方案）═══════════ */
 async function handleAiDeepReport(data) {
   const config = await Storage.getConfig();
@@ -2226,6 +2476,231 @@ function prodLabelOf(product) {
   if (!names.length) return '我的产品';
   const main = names[0], alias = names.slice(1);
   return alias.length ? main + '（又名：' + alias.join(' / ') + '）' : main;
+}
+
+/* 🗣 优惠政策模糊说（2026-11-15 老板定）：公开评论里钱模糊、上几节照说；私信问价才报准数。
+   档位跟钩子金额自动走，避免「299 元说成几十块」这种假话。说法库可在 基础配置 里改。 */
+const HOOK_TIERS = [
+  { phrases: ['几十块钱的事', '差不多一顿饭钱', '就当给孩子买杯奶茶'], word: '几十块钱' },
+  { phrases: ['一两百块钱的事', '差不多一顿好点的饭', '就当给孩子买件外套'], word: '一两百块' },
+  { phrases: ['几百块钱的事', '差不多一次短途出行的钱', '摊到每节课没多少'], word: '几百块' },
+];
+function _hookTierIdx(amount) {
+  if (!(amount > 0)) return 0;
+  return amount <= 100 ? 0 : amount <= 300 ? 1 : 2;
+}
+/* 🎣 钩子（2026-11-21）：资料＝名字＋PDF 要点；政策＝名字＋正文＋曝光档。
+   新数据读 config.hooks；老号没迁过时把 product.hook 当成第一条政策钩子（不写回配置）。 */
+function _hookListOf(config) {
+  const c = config || {};
+  if (Array.isArray(c.hooks)) {
+    return c.hooks.filter(h => h && typeof h === 'object' && (h.type === 'material' || h.type === 'policy' || h.type === 'case'));
+  }
+  const p = c.product || {};
+  const raw = String(p.hook || '').trim();
+  if (!raw) return [];
+  return [{
+    id: 'legacy', type: 'policy', name: raw.slice(0, 18), body: raw,
+    ratio: 0.3, on: true, inNote: p.hookInNote !== false,
+    noteSay: String(p.hookNoteSay || '').trim(), legacy: true,
+  }];
+}
+function _hookAmountIn(text) {
+  const m = String(text || '').match(/(\d+(?:\.\d+)?)\s*(元|块)/);
+  return m ? parseFloat(m[1]) : null;
+}
+function _hookPolicy(config) {
+  const p = (config && config.product) || {};
+  const hooks = _hookListOf(config);
+  const policies = hooks.filter(h => h.on !== false && h.type === 'policy');
+  const materials = hooks.filter(h => h.on !== false && h.type === 'material');
+  const cases = hooks.filter(h => h.on !== false && h.type === 'case');
+  const raw = String(p.hook || '').trim();
+  const m = raw.match(/(\d+(?:\.\d+)?)\s*(元|块)/);
+  const amount = m ? parseFloat(m[1]) : null;
+  const ti = _hookTierIdx(amount);
+  // 11-17：整句说法（种草式）优先；老数据没有 hookSay 才回落到金额档
+  const say = (Array.isArray(p.hookSay) ? p.hookSay : [])
+    .map(s => String(s || '').trim()).filter(Boolean);
+  const custom = (p.hookPhrases && Array.isArray(p.hookPhrases[ti])) ? p.hookPhrases[ti] : null;
+  const phrases = (say.length ? say : ((custom && custom.length ? custom : HOOK_TIERS[ti].phrases)))
+    .map(s => String(s || '').trim()).filter(Boolean);
+  const promo = p.hookPromo !== false
+    && (amount != null || /送|免费|体验|团购|优惠|活动|特价|秒杀/.test(raw));
+  const contents = raw.replace(/\d+(?:\.\d+)?\s*(元|块)/g, '')
+    .replace(/^[\s＝=，,、:：+\-]+/, '').replace(/\s{2,}/g, ' ').trim();
+  return {
+    raw, amount, ti, say, phrases,
+    noteSay: String(p.hookNoteSay || '').trim(),
+    inNote: p.hookInNote !== false,
+    promo, fuzzy: promo && p.hookFuzzy !== false, rotate: p.hookRotate !== false,
+    word: HOOK_TIERS[ti].word, contents: contents || raw,
+    hooks, policies, materials, cases,
+  };
+}
+/* 评论 / 通知回访里「能对客户说」的口径：每条评论必须带一个钩子；政策只给生活对比价；私信另走 _hookForDm */
+function _hookSayForComment(config) {
+  const h = _hookPolicy(config);
+  const lines = [];
+  if (h.materials.length || h.cases.length || h.policies.length) {
+    lines.push('钩子怎么带：这条评论必须带、且只带一个（资料 / 案例 / 政策三选一），别一段里塞两样，也别整段念。'
+      + '① 帖子里或对方的话刚好对得上——孩子怕、不敢、坐不住、学一半不想去 → 挑一个最贴的案例；问方法、要清单、问怎么选 → 挑一份资料；问体验、嫌贵、犹豫、问报名、问地址、同城有话题 → 用政策邀请；对得上就带对上的。'
+      + '② 都对不上：按帖子在讲什么挑最贴近的一类——讲孩子的状态就带案例，讲怎么练、怎么选就带资料，讲上课、报班、价格、体验就带政策；实在都不沾边，就用政策那句「我们这边有体验课，可以先过来看一下」收尾。'
+      + '③ 同一篇笔记下要连评几条：钩子换着用，同一份资料、同一个案例、同一句说法别连着重复。');
+  }
+  if (h.materials.length) {
+    lines.push('能递的资料（可以大大方方说，不算引流；只提资料本身，不贴全文、不报价）：');
+    h.materials.forEach(m => {
+      const name = String(m.name || '资料').trim();
+      const dig = String(m.digest || '').trim();
+      lines.push('- 《' + name + '》' + (dig ? '内容要点：' + dig : '')
+        + '。可以这样说：我这边整理了一份《' + name + '》，需要的话跟我说一声，我发你');
+    });
+  }
+  if (h.cases.length) {
+    lines.push('能说的服务案例（不带名字、学校、班级、门店和具体数字，也不许拿案例引到课程、价格、报名上）：');
+    h.cases.forEach(c => {
+      const name = String(c.name || '案例').trim();
+      const sit = String(c.situation || '').trim();
+      const act = String(c.action || '').trim();
+      const res = String(c.result || '').trim();
+      lines.push('- 【' + name + '】情况：' + sit + (act ? '；怎么处理：' + act : '') + (res ? '；后来：' + res : '')
+        + '。开口先说「哎，我有一个案例也是这样」，再把情况和结果压到 40 字上下（完整情形：' + sit + (res ? '，后来' + res : '') + '，别整段照念）');
+    });
+  }
+  if (h.policies.length) {
+    lines.push('能提的销售政策（不报金额；评论里一个具体金额都不许出现，也不写原价/现价；对方追问价，再用生活对比说，紧接一句「价格私信里说」；政策里怎么叫就怎么叫（体验课 / 试听 / 量房 / 看样），别硬套「体验课」三个字）：');
+    h.policies.forEach(pol => {
+      const body = String(pol.body || '').trim();
+      const amt = _hookAmountIn(body);
+      const word = amt == null ? '一顿家常饭的钱' : HOOK_TIERS[_hookTierIdx(amt)].word;
+      lines.push('- 【' + String(pol.name || '政策').trim() + '】政策内容：' + body
+        + '。先邀请、不提金额，说成「我们这边有体验课，可以先过来看一下」；对方追问价，再用「' + word + '」这类生活对比。');
+    });
+  }
+  if (lines.length) return lines.join('\n');
+  if (Array.isArray(config && config.hooks)) return '无（不提任何活动、价格、体验课）';
+  if (!h.raw) return '无（不提任何活动、价格、体验课）';
+  if (h.say.length) return h.say.join(' / ') +
+    '（挑最贴当下话题的一句，开头按评论略改；同一批换着说。种草式：先说由头→再说做了个小方案→含什么照说→钱用生活里能对比的东西说，一个具体金额都不许出现）';
+  if (!h.fuzzy || h.amount == null) return h.raw;
+  return h.phrases.join(' / ') + '（含 ' + h.contents + '；换着说，一个具体金额都不许出现）';
+}
+/* 每条评论必须带一个钩子（2026-11-23 定）：AI 自己带了就不动，漏了就按帖子内容补一句最贴的 */
+function _hookOnList(config) {
+  const h = _hookPolicy(config);
+  const on = (arr) => (arr || []).filter(x => x && x.on !== false);
+  return { material: on(h.materials), case: on(h.cases), policy: on(h.policies) };
+}
+function _hookHasInText(config, text) {
+  const t = String(text || '');
+  if (!t) return false;
+  if (/整理了一份|我整理过|我发你|需要的话我发|要的话说一声|资料/.test(t)) return true;
+  if (/案例|带过.*孩子|有个孩子|遇到过一个|接过类似|可以问我|可以找我/.test(t)) return true;
+  if (/过来看|来试|来玩|试一次|试听|体验一下|可以来|想来的话|量房|看样/.test(t)) return true;
+  const pools = _hookOnList(config);
+  if (pools.material.some(m => String(m.name || '').trim() && t.indexOf(String(m.name).trim()) >= 0)) return true;
+  return false;
+}
+function _hookPickForComment(config, seed, ctx) {
+  const pools = _hookOnList(config);
+  const txt = String(ctx || '');
+  let kind = '';
+  if (/怕|不敢|哭|坐不住|不想去|抗拒|焦虑|摔|绊|发呆/.test(txt)) kind = 'case';
+  else if (/怎么练|方法|选班|报班|选哪|清单|几步|练什么|先报什么/.test(txt)) kind = 'material';
+  else if (/体验|多少钱|价格|贵|报名|地址|试一试|试课/.test(txt)) kind = 'policy';
+  if (!pools[kind] || !pools[kind].length) {
+    kind = ['case', 'material', 'policy'].filter(k => pools[k] && pools[k].length)[0] || '';
+  }
+  if (!kind) return '';
+  const arr = pools[kind];
+  const v = Math.abs(Number(seed) || 0);
+  const _pref = kind === 'material'
+    ? (/报班|选班|避坑|试课|教练/.test(ctx) ? /选班|避坑/ : (/在家|平衡|单脚|摔|绊/.test(ctx) ? /在家|平衡/ : null))
+    : null;
+  const it = (_pref && arr.find(x => _pref.test(String(x.name || '')))) || arr[v % arr.length] || arr[0] || {};
+  if (kind === 'material') {
+    const name = String(it.name || '').trim() || '选班避坑清单';
+    const says = [
+      '我这边整理了一份《' + name + '》，需要的话我发你',
+      '《' + name + '》我这边有整理，要的话说一声',
+      '我整理过一份《' + name + '》，想看看可以找我'
+    ];
+    return says[v % says.length];
+  }
+  if (kind === 'case') {
+    const says = [
+      '哎，我这边带过情况差不多的孩子，后来愿意自己来了，想听可以问我',
+      '这种情况我这边遇到过，后来孩子肯自己试了，想看怎么弄的可以问我',
+      '我们馆也接过类似的，后来能自己上场了，想了解可以找我'
+    ];
+    return says[v % says.length];
+  }
+  /* 政策名里可能带金额，只按品类说，绝不把名字整段念出去 */
+  const pname = String(it.name || '').trim();
+  return /量房|上门/.test(pname) ? '我们这边可以先上门量房看一下'
+    : /看样|样板|样块|样品/.test(pname) ? '我们这边可以先来看看样'
+    : '我们这边有体验课，可以先过来看一下';
+}
+function _ensureHookLine(config, copy, seed, ctx) {
+  const t = String(copy || '').trim();
+  if (!t || _hookHasInText(config, t)) return t;
+  const add = _hookPickForComment(config, seed, ctx + ' ' + t);
+  if (!add) return t;
+  return t.replace(/[。！!，,；;\s]+$/, '') + '。' + add;
+}
+/* 生成后兜底：AI 漏出来的具体金额换成模糊价（只用于评论 / 通知回访） */
+function _fuzzyHookText(config, text) {
+  const h = _hookPolicy(config);
+  let t = String(text || '');
+  if (!h.policies.length) {
+    if (!h.fuzzy || !h.raw || h.amount == null) return t;
+    if (!/\d+(?:\.\d+)?\s*(元|块)/.test(t)) return t;
+    return t.replace(/\d+(?:\.\d+)?\s*(元|块)/g, h.word);
+  }
+  return t.replace(/(\d+(?:\.\d+)?)\s*(元|块)/g, (m, num) => HOOK_TIERS[_hookTierIdx(parseFloat(num))].word);
+}
+/* 私信：政策按正文报准数、资料同一句；没钩子就明说不提 */
+function _hookForDm(config) {
+  const h = _hookPolicy(config);
+  const lines = [];
+  if (h.materials.length) {
+    lines.push('资料（对方要就直接发文件）：');
+    h.materials.forEach(m => {
+      const name = String(m.name || '资料').trim();
+      const dig = String(m.digest || '').trim();
+      lines.push('- 《' + name + '》' + (dig ? dig + '；' : '') + '可以说：我整理了一份《' + name + '》，想要的私信我发你');
+    });
+  }
+  if (h.cases.length) {
+    lines.push('服务案例（私信里可以讲细一点，仍不点名、不写具体数字）：');
+    h.cases.forEach(c => lines.push('- 【' + String(c.name || '案例').trim() + '】情况：' + String(c.situation || '').trim()
+      + (c.action ? '；怎么处理：' + String(c.action).trim() : '')
+      + (c.result ? '；后来：' + String(c.result).trim() : '')));
+  }
+  if (h.policies.length) {
+    lines.push('销售政策（私信里可以按正文报准数）：');
+    h.policies.forEach(pol => lines.push('- 【' + String(pol.name || '政策').trim() + '】' + String(pol.body || '').trim()));
+  }
+  return lines.length ? lines.join('\n') : '无（不提任何活动、价格、体验课）';
+}
+/* 笔记结尾：只带政策、一次；资料永不进正文。没开/没政策就返回空串 */
+function _hookForNote(config) {
+  if (config && config.hooksNoteOn === false) return '';
+  const h = _hookPolicy(config);
+  const pol = h.policies.find(x => x.inNote !== false);
+  if (!pol) return '';
+  return String(pol.noteSay || pol.body || '').trim();
+}
+/* 笔记结尾的站内承接：优先政策钩子；没配政策时用账号自己写的「引导方式」（限一句、站内、无链接/电话/微信） */
+function _hookForNoteCta(config) {
+  const t = _hookForNote(config);
+  if (t) return t;
+  if (config && config.hooksNoteOn === false) return '';
+  const g = String(((config && config.product) || {}).guideText || '').trim();
+  if (!g || g.length > 40) return '';
+  if (/https?:|www\.|微信|加我|电话|二维码|群/.test(g)) return '';
+  return g;
 }
 
 // 口癖池 → 抽取 1-2 个自然口癖，注入话术；没配置用内置池
@@ -2427,6 +2902,7 @@ async function handleFindProspects(data) {
     product_guide: (config.product.guideText || '').trim()
       || '无（不引流：禁止引导对方去任何小程序/App/公众号/个人主页等平台，也不要出现“点我头像”“去搜”这类话；只自然分享产品/品牌本身的价值与口碑，讲完就收）',
     product_description: config.product.description || '',
+    product_hook: _hookSayForComment(config),
     tone_words: pickToneWords(config.scriptStyle),
     tone_profile: (config.scriptStyle?.toneProfile || '').trim(),
     persona_sample: (config.scriptStyle?.personaSample || '').trim(),
@@ -2669,7 +3145,7 @@ async function handleFindProspects(data) {
       : systemPrompt + _roleBlock;
   }
   /* 帖子类型（2026-11-12）：新口径传 noteTypes（可多个），老口径只有 noteType 一个，都认。
-     必须先声明：下面拼场景表时按「适用类型」挑卡，声明晚一步整段会被 catch 吞掉。 */
+     必须先声明：下面拼场景表时按类型挑卡（2026-11-22 起只在代码里筛，不再把适用类型印给 AI）。 */
   const _noteTypes = (Array.isArray(data && data.noteTypes) ? data.noteTypes : [])
     .map(t => String(t || '').toLowerCase()).filter(Boolean);
   const _noteType = String((data && (data.mainType || data.noteType)) || '').toLowerCase();
@@ -2685,13 +3161,13 @@ async function handleFindProspects(data) {
       systemPrompt += '\n\n' + DrainCards.sceneMenuText(_ccCards, { kind: 'reply', types: _noteTypes })
         + '\n\n【回评论·先认场景再写候选】\n'
         + (_noteTypes.length
-          ? ('这张帖判成：' + _noteTypes.join(' / ') + '。只从「适用类型」跟它对得上的卡里认；没勾适用类型的卡＝通用；都对不上就填 "scene":"none"，只给一句共情或一句判断。\n')
+          ? ('这张帖判成：' + _noteTypes.join(' / ') + '。都对不上就填 "scene":"none"，只给一句共情或一句判断。\n')
           : '')
         + '每条商机先认 scene（场景 id）和 branch（情况序号，从 1 数），对不上就填 "scene":"none"。\n'
-        + '按对应情况的「说法参考」改成 2～3 句 candidates，每句带一个 angle（共情接住/案例带人/方法拆解/数据实证/专业判断/避坑提醒/对比取舍/随口搭话）。\n'
+        + '按对应情况的「参考」改成 2～3 句 candidates，每句带一个 angle（共情接住/案例带人/方法拆解/数据实证/专业判断/避坑提醒/对比取舍/随口搭话）；同一个 angle 整批最多用 2 条。\n'
         + 'suggested_copies 可以留空——上层会从 candidates 里随机挑一句发，不按 AI 的顺序。\n'
         + 'scene="none" 时只给一句共情或一句专业判断；没有真材料就不许编案例、编数字、编别家孩子。\n'
-        + '每个 angle 整批最多用 2 条；跟最近 7 天发过的句子开头 6 个字相同、或连续 8 个字相同，一律别写。';
+        + '跟最近 7 天发过的句子开头 6 个字相同、或连续 8 个字相同，一律别写。';
       userPrompt += '\n\n（每条商机再加 "scene"（场景 id 或 none）、"branch"（情况序号）、"candidates":[{"angle":"...","text":"..."}]，给 2～3 句；suggested_copies 可留空）';
     }
   } catch (_) {}
@@ -2782,6 +3258,10 @@ async function handleFindProspects(data) {
       if (alt && !(typeof drainLooksMetaText === 'function' && drainLooksMetaText(alt))) rawCopies.push(alt);
     }
     if (rawCopies.length === 0) continue;
+    /* 每条必须带钩子：AI 漏了就在句尾补一句最贴的（资料 / 案例 / 体验邀请三选一） */
+    const _hookCtx = String(p.opportunity || '') + ' ' + String(p.original_comment || '') + ' ' + String(description || '') + ' ' + String(title || '');
+    const hookedCopies = rawCopies.map((c, i) => _ensureHookLine(config, c, Number(k) + i, _hookCtx)).filter(Boolean);
+    if (hookedCopies.length === 0) continue;
     // copy_labels：与建议话术一一对应，缺省时按“目的·话术”占位
     const rawLabels = (Array.isArray(p.copy_labels) ? p.copy_labels : []).map(String).filter(Boolean);
     const copy_labels = rawCopies.map((c, i) => ((rawLabels[i] && rawLabels[i].trim()) ? rawLabels[i].trim() : ''));
@@ -2794,7 +3274,7 @@ async function handleFindProspects(data) {
       // ★ 同城：location=评论人属地（AI 照抄评论列表里的属地），same_city=与我城市同省（AI 按【同城挡位】判）
       location: String(p.location || '').trim(),
       same_city: p.same_city === true || String(p.same_city || '').toLowerCase() === 'true',
-      suggested_copies: rawCopies,
+      suggested_copies: hookedCopies,
       copy_labels,
       best_index: 0,
       scene: _ccScene || '',
@@ -2833,6 +3313,59 @@ async function handleFindProspects(data) {
     }
     throw new Error('AI 未生成有效话术，请重试');
   }
+
+  /* 🗣 引流钩子（2026-11-15 老板定）：优惠政策一律模糊说——钱模糊、上几节照说。
+     AI 漏出具体金额就换成档位里的模糊价；关掉模糊才走老规矩（同一批最多 1 条带价）。 */
+  try {
+    const _h = _hookPolicy(config);
+    if (_h.fuzzy || _h.policies.length) {
+      let _cut = 0;
+      for (const _p of prospects) {
+        if (!Array.isArray(_p.suggested_copies)) continue;
+        _p.suggested_copies = _p.suggested_copies.map(c => {
+          const _t = String(c || '');
+          const _after = _fuzzyHookText(config, _t);
+          if (_after !== _t) _cut++;
+          return _after;
+        });
+      }
+      if (_cut) console.log('[小红书助手] 🗣 优惠模糊说：' + _cut + ' 条漏出的具体金额换成了「' + _h.word + '」');
+      /* 每批换着说：同样的说法在整批里均匀轮着用，后一条不跟紧挨着的那条撞 */
+      if (_h.rotate && _h.phrases.length > 1) {
+        const _cnt = {}; _h.phrases.forEach(ph => { _cnt[ph] = 0; });
+        let _last = '', _swapped = 0;
+        for (const _p of prospects) {
+          if (!Array.isArray(_p.suggested_copies)) continue;
+          _p.suggested_copies = _p.suggested_copies.map(c => {
+            const _t = String(c || '');
+            const _hit = _h.phrases.find(ph => _t.includes(ph));
+            if (!_hit) return _t;
+            const _pick = _h.phrases.slice().sort((x, y) => _cnt[x] - _cnt[y])
+              .find(ph => ph !== _last) || _h.phrases[0];
+            _cnt[_pick]++; _last = _pick;
+            if (_hit === _pick) return _t;
+            _swapped++;
+            return _t.split(_hit).join(_pick);
+          });
+        }
+        if (_swapped) console.log('[小红书助手] 🗣 说法轮着用了，' + _swapped + ' 条换了不跟前面重复');
+      }
+    } else if (_h.amount != null) {
+      const _price = String(_h.amount) + '元';
+      let _kept = false, _cut = 0;
+      for (const _p of prospects) {
+        if (!Array.isArray(_p.suggested_copies)) continue;
+        _p.suggested_copies = _p.suggested_copies.map(c => {
+          const _t = String(c || '');
+          if (!_t.includes(_price)) return _t;
+          if (!_kept) { _kept = true; return _t; }
+          _cut++;
+          return _t.split(_price).join('').replace(/\s{2,}/g, ' ').replace(/^[，,、\s]+/, '').trim();
+        });
+      }
+      if (_cut) console.log('[小红书助手] 🎣 这一批只留 1 条带价，其余 ' + _cut + ' 条把「' + _price + '」去掉了');
+    }
+  } catch (_) {}
 
   // ★★ 一次“选最佳”轻量调用：为给出 ≥2 条的商机挑最适合发的一版（best_index = 版本编号）
   try {
@@ -2905,7 +3438,7 @@ async function handleCommentCardsReplay(data) {
 
   const systemPrompt = [
     '你就是这家体适能馆的老板本人，在一条小红书笔记的评论区里回家长。',
-    '先认帖子和评论在说什么场景，再认是哪种情况；然后按配置表里对应情况的「说法参考」改写成 2～3 句候选。',
+    '先认帖子和评论在说什么场景，再认是哪种情况；然后按配置表里对应情况的「参考」改写成 2～3 句候选。',
     '现成说法只当参考，必须贴着这条评论改，不能原样照抄；也不要把「先问几岁」「给方法」这类思路解释出来。',
     '硬规矩：',
     '1) 每条只回到评论人关心的事，口语，2～3 句，不超过 70 字；',
@@ -3231,6 +3764,7 @@ async function handleChatFollowReply(data) {
     product_guide: (config.product.guideText || '').trim()
       || '无（不引流：禁止引导对方去任何小程序/App/公众号/个人主页等平台，也不要出现“点我头像”“去搜”这类话；只自然分享价值，讲完就收）',
     product_description: config.product.description || '',
+    product_hook: _hookSayForComment(config),
     persona_intro: getPersonaText(config),
     warmup_turns: '2', // 前 2 轮只闲聊，第 3 轮起才允许判断销售时机
     sold_flag: conv.sold
@@ -3283,7 +3817,7 @@ async function handleChatFollowReply(data) {
 
   // 小红书评论 300 字硬截断（与 content.js sendReplyToComment 同口径）
   const XHS_MAX_LEN = 300;
-  let finalReply = reply;
+  let finalReply = _fuzzyHookText(config, reply);   // 通知回访也是公开评论：钱一律模糊
   if (finalReply.length > XHS_MAX_LEN) {
     let cut = finalReply.slice(0, XHS_MAX_LEN);
     const lastPunc = Math.max(
@@ -4206,6 +4740,7 @@ async function handleGenerateDm(data) {
     note_title: (person.source && person.source.noteTitle) || '',
     product_name: prodLabelOf(config.product),
     product_description: config.product.description || '',
+    product_hook: _hookForDm(config),
     playbook_rule: '来源不明的线索：只按对方评论原话自然接话，别猜场景。',
     store_rule: '【提店口径】一个字都不提自己做什么、在哪、什么店：只像一个懂行的本地人说话。',
   };
@@ -4853,6 +5388,9 @@ async function handleSendNotifReply(data) {
   const tab = await _notifTab();
   const { idx, replyText, userId, userName, latestText } = data || {};
   if (idx == null || !replyText) throw new Error('参数不完整');
+  // 公开评论一律模糊价：不管哪条路生成的，发出去之前再兜一层（私信那条路不走这里）
+  let sendText = replyText;
+  try { sendText = _fuzzyHookText(await Storage.getConfig(), replyText); } catch (_) {}
   // 量控：按 notif_reply 场景每日上限，超限拦截
   try {
     const aiCs = await Storage.getAiCsConfig();
@@ -4863,7 +5401,7 @@ async function handleSendNotifReply(data) {
   try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] }); } catch (_) {}
   await _sleepBg(400);
   let res = null;
-  try { res = await sendTabMsg(tab.id, { action: 'replyNotification', data: { idx, replyText, userId, userName: userName || '', latestText: latestText || '' } }, 30000); }
+  try { res = await sendTabMsg(tab.id, { action: 'replyNotification', data: { idx, replyText: sendText, userId, userName: userName || '', latestText: latestText || '' } }, 30000); }
   catch (e) { res = { success: false, error: e.message }; }
   if (!res || !res.success) return { ok: false, error: (res && res.error) || '发送失败' };
   await aiCsBump('notif_reply').catch(() => {});
@@ -5822,11 +6360,11 @@ async function _npPlanPrepIndustryBg(cfg, indKey, now, day, dateStr) {
       const sc = stale[1], sp = stale[0];
       const gn = _npPlanGroupNameBg(pack, sc.gid);
       const why = TopicTable.groupOff(sc.gid)
-        ? '「' + gn + '」这组已下架——到「🗓 笔记规划」换一组'
+        ? '「' + gn + '」这组已下架——到「📅 发布排期」换一组'
         : ('「' + gn + '」只出知识图文，不能排到' + (sp === 'xhs' ? '小红书' : '抖音 / 视频号') + '那行——知识排小红书，抖音 / 视频号只排案例（只出视频）');
       return { skip: true, needPick: true, why: why };
     }
-    return { skip: true, needPick: true, why: '今天没排要发的——去「🗓 笔记规划」点一格，选一组题' };
+    return { skip: true, needPick: true, why: '今天没排要发的——去「📅 发布排期」点一格，选一组题' };
   }
   const st = await chrome.storage.local.get('note_plan');
   const plan = await _npPlanIndustryEnsure(indKey, st.note_plan);
@@ -5889,7 +6427,7 @@ async function _npPlanPrepIndustryBg(cfg, indKey, now, day, dateStr) {
   if (empty.length && !planToday.find(function (n) { return String(n.planSlot || '') === empty[0].slot; })) {
     return {
       skip: true, needPick: true,
-      why: '「' + _npPlanGroupNameBg(pack, empty[0].cell.gid) + '」这组写完了——到「🗓 笔记规划」换一组，或到「📒 笔记档案」找写过的那篇接着改',
+      why: '「' + _npPlanGroupNameBg(pack, empty[0].cell.gid) + '」这组写完了——到「📅 发布排期」换一组，或到「📒 我的笔记」找写过的那篇接着改',
     };
   }
   if (!want.length) return { skip: true, why: '今天没排要发的' };
@@ -5927,7 +6465,7 @@ async function _npPlanPrepBg(data) {
   const day = _npPlanDayKeyOf(now);
   const dateStr = _npPlanDateStrOf(now);
   await _npTopicBankEnsure();
-  const indKey = _npIndustryKeyOf(cfg);   // 🧩 选了行业：备稿按行业选题表里还没写的那一条出
+  const indKey = _npIndustryKeyOf();   // 🧩 这个号存过 AI 选题表：备稿按表里还没写的那一条出
   if (indKey) return await _npPlanPrepIndustryBg(cfg, indKey, now, day, dateStr);
   const row = _npPlanGridBg(cfg)[day] || {};
   const xhsKm = _npPlanKindMeta(row.xhs);
@@ -5935,10 +6473,15 @@ async function _npPlanPrepBg(data) {
     const m = _npPlanKindMeta(row[pid]);
     return !!(m && m.form === '视频');
   });
-  if (!xhsKm && !vidRows.length) return { skip: true, needPick: true, why: '今天没排要发的——去「🗓 笔记规划」点小红书那一行、选「知识·图文」；案例视频做成片后在「📒 笔记档案」点发布' };
-  /* 日常只排知识图文一篇；老库里还留着视频排法的话，下面这段照旧认（新排法不会再产生） */
+  if (!xhsKm && !vidRows.length) return { skip: true, needPick: true, why: '今天没排要发的——去「📅 发布排期」点小红书那一行、选「知识·图文」；案例视频做成片后在「📒 我的笔记」点发布' };
+  /* 日常只排知识图文一篇；老库里还留着视频 / 讲述排法的话，下面这段照旧认（新排法不会再产生） */
   const want = [];
-  if (xhsKm && xhsKm.form !== '视频') want.push({ form: xhsKm.form, line: xhsKm.line, plats: ['xhs'] });
+  if (xhsKm && xhsKm.form !== '视频') {
+    want.push({
+      form: xhsKm.form === 'desc' ? '视频' : xhsKm.form, line: xhsKm.line, plats: ['xhs'],
+      pform: xhsKm.form === 'desc' ? 'desc' : '', pvariant: xhsKm.form === 'desc' ? 'door' : '',
+    });
+  }
   if (vidRows.length) {
     const vm = _npPlanKindMeta(row[vidRows[0]]) || { line: 'k' };
     want.push({ form: '视频', line: vm.line, plats: vidRows });
@@ -5960,7 +6503,7 @@ async function _npPlanPrepBg(data) {
     if (!ex && !duo && otherToday.length) {
       return { skip: true, why: '今天这一篇已经在档案里了', id: String(otherToday[0].id) };
     }
-    todo.push({ form: w.form, line: w.line, plats: w.plats, existing: ex });
+    todo.push({ form: w.form, line: w.line, plats: w.plats, existing: ex, pform: w.pform || '', pvariant: w.pvariant || '' });
   }
   if (!todo.length) {
     const first = planToday[0] || todays[0];
@@ -5975,6 +6518,7 @@ async function _npPlanPrepBg(data) {
     const note = await _npPlanPieceBg({
       line: w.line, form: w.form, plat: w.plats, day: day, dateStr: dateStr, planTime: planTime, now: now,
       i: wi + 1, n: todo.length, industryKey: indKey,
+      pform: w.pform, pvariant: w.pvariant,     // 🎙 三行表排的讲述：写法／讲法带到口播稿那一步
     }, w.existing);
     made.push(note);
   }
@@ -6110,7 +6654,11 @@ async function _npPlanPieceBg(o, existing) {
       await _npPlanGenStep(tag + '正在写口播稿', o.i, o.n);
       let voice = '';
       try {
-        const vr = await genNoteVoiceScriptBg({ platform: pid, title: title, content: content, style: '', sellPoint: '', people: [] });
+        const vr = await genNoteVoiceScriptBg({
+          platform: pid, title: title, content: content, style: '', sellPoint: '', people: [],
+          // 只有带写法＝desc 的才塞讲法规矩；普通视频篇传空串＝照旧一个字都不多
+          talkVariant: String(o.pform || '') === 'desc' ? String(o.pvariant || 'door') : '',
+        });
         voice = String((vr && vr.script) || '').trim();
       } catch (e) { voice = ''; }
       if (!voice) boom('口播稿', 'AI 没写出口播稿');
@@ -6173,7 +6721,7 @@ async function _npPlanPieceBg(o, existing) {
   return note;
 }
 /** 规划里那几种「线 · 形式」（与 popup NP_WEEK_KINDS 同源；改了这边也要改）
- *  日常只排「知识·图文」一种（2026-11-09 老板拍）：案例只出视频、要现场素材，不进自动备稿。 */
+ *  日常只排知识图文（2026-11-09 拍：案例不进自动备稿；2026-11-26 撤讲述，周排不再出视频题）。 */
 function _npPlanKindMeta(k) {
   return ({
     '知识·图文': { line: 'k', form: '图文' },
@@ -6470,7 +7018,7 @@ async function _npPubStuckSyncFails() {
     };
     const longLive = (x) => {
       const n = byId[String(x.id)];
-      return !!(n && String(n.form || '') === '长文' && stillPending(x));
+      return !!(n && _npPubBgLongText(n) && stillPending(x));
     };
     const noimgLive = (x) => {
       const f = filesNow && filesNow[String(x.id)];   // 每篇存的是元数据对象，不是数组
@@ -6996,8 +7544,16 @@ function _npPubBgVerFor(pid, ver) {
 /** AI 适配改稿：按这家平台的口径出一版「发出去就是它」的稿；版式与 popup「👁 适配稿」契约一致
  *  {title, body, tags:[], marks:[{before,after}], at}——marks 只装真改过的句子（蓝底对照用） */
 async function _npPubBgAdapt(note, pid, force, regenNote) {
+  /* 稿上自己定了话题（案例线在③那一栏填的）：发布就用这份，一个不加一个不减 */
+  const keepTags = (Array.isArray(note.tags) ? note.tags : [])
+    .map(t => String(t || '').replace(/^#+/, '').replace(/[\s#]/g, '').trim())
+    .filter(Boolean).slice(0, 8);
+  const tagOut = () => keepTags.map(t => '#' + t);
   const cur = (note.pub && note.pub.adapted) || {};
-  if (!force && cur[pid] && String(cur[pid].body || '').trim()) return _npPubBgVerFor(pid, cur[pid]);
+  if (!force && cur[pid] && String(cur[pid].body || '').trim()) {
+    const v = _npPubBgVerFor(pid, cur[pid]);
+    return keepTags.length ? Object.assign({}, v, { tags: tagOut() }) : v;
+  }
   const config = await Storage.getConfig();
   if (!config.ai.apiKey && !config.ai.fallbackApiKey) throw new Error('未配置 API Key，请先到设置页填写');
   const meta = (Platforms.pubChannel && Platforms.pubChannel(pid)) || { nm: pid };
@@ -7008,7 +7564,12 @@ async function _npPubBgAdapt(note, pid, force, regenNote) {
     '1) 事实、卖点、故事、语气都不许动；能不改的句子就不改——只改违规的、或不合这家平台调性的地方；',
     '2) ' + lines,
     '3) 承接话术保持原样，不新增任何联系方式、链接、二维码类内容；',
-    '4) 标题也按这家口径过一遍' + (pid === 'xhs' ? '（小红书标题最多 20 字、含标点：超了由你自己压短，保住钩子，别把句子截成半截）' : '') + '；话题标签给 3~6 个、以 # 开头；',
+    '4) 标题也按这家口径过一遍' + (pid === 'xhs' ? '（小红书标题最多 20 字、含标点：超了由你自己压短，保住钩子，别把句子截成半截）' : '') +
+      (keepTags.length ? '；话题就用【原稿话题】这几个，原样照抄、以 # 开头，别加也别减；' : '；话题标签给 3~6 个、以 # 开头；'),
+    /* 📝 长文按图文发：整段正文进图文正文框，超了平台上限整篇发不上去 */
+    (note.form === '长文' && String(note.longPub || '') === 'img'
+      ? '4b) 这一篇是按图文发（第一张封面、后面是整段正文）：正文最多 900 字——超了就把小标题压成一句、并掉重复的解释，每条信息都留着；'
+      : ''),
     '5) 只输出一个 JSON 对象，前后不要任何解释文字：',
     '{"title":"改好的标题","body":"改好的正文","tags":["#话题1","#话题2"],"marks":[{"before":"原稿里那一句原话","after":"你改成的那句"}]}',
     '   marks 只列你真改过的句子：before＝原稿那一句（照抄），after＝改后那句（必须和 body 里的那几句一字不差）；没改过就给空数组。',
@@ -7019,6 +7580,7 @@ async function _npPubBgAdapt(note, pid, force, regenNote) {
   const user = [
     '【原稿标题】' + String(note.title || '').trim(),
     '【原稿正文】\n' + src,
+    keepTags.length ? '【原稿话题】' + tagOut().join(' ') : '',
     regenNote ? '【这次注意】' + String(regenNote) : '',
   ].filter(Boolean).join('\n\n');
   const raw = await _chatAiRetry(config, system, user, 4096);
@@ -7027,7 +7589,7 @@ async function _npPubBgAdapt(note, pid, force, regenNote) {
   return _npPubBgVerFor(pid, {
     title: String(v.title || note.title || '').trim(),
     body: String(v.body || '').trim(),
-    tags: (Array.isArray(v.tags) ? v.tags : []).map(t => String(t).trim()).filter(Boolean).slice(0, 8),
+    tags: keepTags.length ? tagOut() : (Array.isArray(v.tags) ? v.tags : []).map(t => String(t).trim()).filter(Boolean).slice(0, 8),
     marks: (Array.isArray(v.marks) ? v.marks : [])
       .filter(mk => mk && String(mk.before || '').trim() && String(mk.after || '').trim())
       .map(mk => ({ before: String(mk.before).trim(), after: String(mk.after).trim() }))
@@ -7376,12 +7938,17 @@ async function _npPubBgChGate(tabId) {
   }
   return { ok: true };
 }
+/** 📝 长文两种发法（2026-11-19 老板定）：longPub='img'＝封面＋整段正文按图文发（机器能自己发）；
+ *  其余（含老档没这一格）＝按小红书长文模式发——机器发不了，停在发布按钮前等人点。 */
+function _npPubBgLongText(note) {
+  return String((note && note.form) || '') === '长文' && String((note && note.longPub) || '') !== 'img';
+}
 async function _npPubBgDeliver(note, pid, adapted, opts) {
   const o = opts || {};
   if (!NP_PUB_BG_DELIVER_READY) return { todo: true };
   const meta = (typeof Platforms !== 'undefined' && Platforms.pubChannel) ? Platforms.pubChannel(pid) : null;
   if (!meta) return { ok: false, msg: '这家不认识了' };
-  const isLong = note.form === '长文';
+  const isLong = _npPubBgLongText(note);
   const isVideo = isLong ? false : _npPubBgIsVideoForm(note.form);
   const url = isVideo ? meta.postVideo : meta.postImg;   // 长文用发布页（里面含「写长文 / 文字」入口）
   if (!url) return { ok: false, msg: meta.nm + '没有能发的页面（视频号只收视频）' };
@@ -7442,7 +8009,7 @@ async function _npPubRunOne(note, slotKey, opts) {
   if (st === '已发') return { ok: true, sent: true };
   if (st !== '代发' && st !== '待发') return { skip: 'draft' };   // 「待发」＝改口前的老数据，照发
   const files = await _npPubBgGet(NP_PUB_BG_KEYS.FILES, {});
-  if (note.form !== '长文' && !(files && files[id])) return { skip: 'nofile' };   // 长文纯文字、不交图，绕开发料闸
+  if (!_npPubBgLongText(note) && !(files && files[id])) return { skip: 'nofile' };   // 长文按长文发＝纯文字、不交图，绕开发料闸
   if (typeof Platforms === 'undefined' || !Platforms.pubChannel) return { retry: true, why: '平台目录没装上' };
 
   let platforms = _npPubBgPlatsFor(note.form);
@@ -7649,8 +8216,9 @@ async function _npPubBgTick() {
       if (files && files[String(r.id)]) expired.push({ r: r, p: _npPubBgPlatsFor(n.form)[0] || 'xhs' });
       continue;
     }
-    /* 📝 长文：到点机器发不了（发不出去长文模式）——挂一条「等你点发布」，不试、不重试、不占额度 */
-    if (String(n.form || '') === '长文') { longDue.push(r); continue; }
+    /* 📝 长文按长文发：到点机器发不了（发不出去长文模式）——挂一条「等你点发布」，不试、不重试、不占额度；
+       选了「按图文发」的长文（带封面）不在这儿拦，往下走正常那趟 */
+    if (_npPubBgLongText(n)) { longDue.push(r); continue; }
     if (!(files && files[String(r.id)])) { noFileDue.push(r); continue; }   // 缺料：补完到点自动接着发（不记「试够」）
     const rec = st.ran[r.lineKey];
     const sameDay = !!(rec && rec.d === r.dateStr);
@@ -8457,6 +9025,25 @@ function _wizTalkOf(data) {
   return { talk: NotePlan.sellTalkOf(key), talkWins: !!wizTalk };
 }
 
+/** 六条暴论标题规则——单篇口与批量口共用这一份（行业专属名词不写死，具体名词一律从素材里取） */
+function _npHotTitlesBg(n, perNote) {
+  return [
+    perNote
+      ? n + ') 每篇的标题都要把结论、甚至原因说破，让人一看就想点进来对号入座；不许只抛一个没有答案的问题。'
+      : n + ') 标题给 6 条：每条都要把结论、甚至原因说破，让人一看就想点进来对号入座；不许只抛一个没有答案的问题。',
+    perNote
+      ? n + '-1) 三式各试一遍，交上来的那条挑最狠的——自问自答 / 翻案 / 比较：'
+      : n + '-1) 三种写法——自问自答 2 条、翻案 3 条、比较 1 条（至少 1 条要说“你问错了 / 你问反了 / 你搞错了”）：',
+    '   ① 自问自答：问一句，答案要是句结论、带后果；要说“你问错了 / 你问反了 / 你搞错了”这类，后半句直接点出读的人在这件事上常犯的哪一步；不许用“先看这个 / 看这条 / 再定 / 再说”这类指代和拖尾，也不许只给“正常”答案（照这个句式，内容换成这行里的那档事：如“要不要做？你问错了，贵不是关键”“能不能选？能，但你这样选就是白花钱”）。',
+    '   ② 翻案式（最暴）：把原因直接按到“你”头上，用第二人称，不许写成“有的人 / 好多人”这种把责任推给泛指的说法；可以狠到“被你拖的 / 被你省坏的 / 你自己惯出来的”，但必须对得上正文里一条具体做法，不许骂人、不许人身攻击。',
+    '   ③ 比较式：两样硬碰，直接给结论（句式：“A 和 B 差的是……”）。',
+    perNote
+      ? n + '-2) 标题写满 20 字就废了——平台上限正好 20 字，超了系统只留前半截，你的结论偏偏在后半截。所以：一句话说完一个点就收，别把三档、三个年龄段、三样东西全列进标题；不用冒号把标题切成两截，不许出现“这 4 件事 / 3 个方法”这种自报数量；不许“可能 / 其实 / 建议 / 或许”这类软词。'
+      : n + '-2) 每条 20 字以内——平台上限正好 20 字，超了系统只留前半截，结论偏偏在后半截；一句话说完一个点就收，别把三档、三个年龄段全列进一条里；不用冒号把标题切成两截，不许出现“这 4 件事 / 3 个方法”这种自报数量；不许“可能 / 其实 / 建议 / 或许”这类软词。',
+    n + '-3) 只冲“选错了什么、做错了哪一步、顺序搞反了”，不许否定品类本身（不许说“××没用”“别做××”）；不点名任何机构、品牌、老师；数字只用素材里有的；每条标题正文必须接得住。',
+  ];
+}
+
 async function aiRewriteNoteBg(data) {
   const config = await Storage.getConfig();
   if (!config.ai.apiKey && !config.ai.fallbackApiKey) throw new Error('未配置 API Key，请先在设置页面填写');
@@ -8499,6 +9086,9 @@ async function aiRewriteNoteBg(data) {
   const peopleRaw = (data && data.people) || {};                       // 所选人群：单对象 或 数组
   const people = Array.isArray(peopleRaw) ? peopleRaw : (peopleRaw ? [peopleRaw] : []);
   const persona = getPersonaText(config);
+  // 🎣 笔记里的钩子（基础配置一个家）：开关打开时每篇结尾自然带一次；可以写价
+  const hookNoteText = (typeof _hookForNoteCta === 'function' ? _hookForNoteCta(config) : _hookForNote(config));
+  const hookOnNote = !!hookNoteText;
   const pid = await _npPlatformOf(config, data);
   const prDraft = Platforms.rulesOf(pid, 'draft') || {};
   // ★ 按规划写这一篇：类型 + 具体写法 + 🖋 字数由规划里那一篇带下来（这篇怎么讲只有类型块一处说话）
@@ -8524,7 +9114,14 @@ async function aiRewriteNoteBg(data) {
   const _words = String((data && data.noteStyle && data.noteStyle.words) || '');
   // ★ 类型块（三十九改）：这一篇属于哪一类 → 必须走过哪几个节拍 + 这一类要写出来的东西 + 类样本。
   //   原先只喂 3 行（类名 + 写法名 + 目标），实测八篇同形（`scripts/dev/_type_matrix.py`）
-  const typeScript = NotePlan.describeTypeScript(planItem && planItem.type, planItem && planItem.kind,
+  /* 🧾 排产表带下来的写法建议（2026-11-19）：知识题按那一种写法拼规则（清单→长文、对比/问答→图文卡、
+     讲述→视频），不再走五条线那套类型块；案例（讲故事）仍走 case 那条线自己的节拍。 */
+  const planForm = String((planItem && planItem.form) || '');
+  const formSpec = (planForm && !indItem && typeof TopicTable !== 'undefined' && TopicTable.formSpec)
+    ? TopicTable.formSpec(planForm, String(planItem.variant || ''), { platform: pid, formWhy: String((data && data.formWhy) || '') })
+    : null;
+  const useFormRules = !!formSpec;
+  const typeScript = useFormRules ? '' : NotePlan.describeTypeScript(planItem && planItem.type, planItem && planItem.kind,
     { custom: config.noteStyle, words: _words });
   const planArc = (planItem && planItem.arc && planItem.arc.name) ? planItem.arc : null;
   // 📅 长期栏目里的这一篇：栏目是用户定死的定位，内容要一直贴着这个名字写（别串成别的栏目）
@@ -8553,12 +9150,18 @@ async function aiRewriteNoteBg(data) {
     (hot ? '⚠ 这条由头是 AI 报给你的，不是实时热搜、可能已经过时或记错：正文只借"大家正在聊这件事"这个由头与切入角度，**不许写出**具体日期、热搜名次、具体事件爆料或"最近很火"这类无法核实的说法；拿不准就不提它的时效。⚠ 只借公开内容（公开说的话 / 公开做的事），私事（绯闻 / 婚姻家庭 / 健康 / 私德）与"网传 / 疑似"的爆料一律不许写进正文。' : ''),
     (seed ? '★ 这次不是从零写：把「已在' + (seedSrc || '别的平台') + '发过的版本」改写成一条能直接发到' + Platforms.get(pid).name + '的' + Platforms.get(pid).contentWord + '——事实、人设保持一致，标题写法 / 正文结构 / 话题 / 长度全部按下面的平台规则来，别照搬原文结构。' : ''),
     // 挂着排产表里那一篇 → 报篇序；自己想的题（③ 里 AI 判的类）→ 只报这一篇属于哪一类，别报空篇序
-    (planItem
-      ? ((String(planItem.title || '').trim() || planItem.no)
-        ? '★ 本篇是账号内容规划里的第 ' + (planItem.no || '') + ' 篇《' + String(planItem.title || '') + '》' + (planType ? '，属于「' + planType.name + '」' : '') + (planKind ? '，具体写法用「' + planKind.name + '」——' + planKind.form : '') + '。'
-        : (planType ? '★ 本篇属于「' + planType.name + '」' + (planKind ? '，具体写法用「' + planKind.name + '」——' + planKind.form : '') + '。' : ''))
-      : ''),
+    //   写法带下来的那种只报篇序：类型 / 写法由下面的【这一篇的写法】说，别两处口径打架
+    (planItem && (String(planItem.title || '').trim() || planItem.no)
+      ? ('★ 本篇是账号内容规划里的第 ' + (planItem.no || '') + ' 篇《' + String(planItem.title || '') + '》' +
+        (useFormRules ? (String(planItem.form || '') === 'desc'
+          ? ('——这一篇归「🎙 讲述笔记」，讲法定在「' + (String(planItem.variant || '') === 'scene' ? '讲现场（一个现场＋一段真感受，标题要更爆）' : '讲门道（一条做法边演示边讲，必须点出最容易错的那一步）') + '」，照下面这套规矩写。')
+          : '。')
+          : ((planType ? '，属于「' + planType.name + '」' : '') + (planKind ? '，具体写法用「' + planKind.name + '」——' + planKind.form : '') + '。')))
+      : ((!useFormRules && planItem && planType)
+        ? ('★ 本篇属于「' + planType.name + '」' + (planKind ? '，具体写法用「' + planKind.name + '」——' + planKind.form : '') + '。')
+        : '')),
     typeScript,
+    ...(useFormRules ? [formSpec.header, formSpec.rule, formSpec.carrierRule, formSpec.imagePlan] : []),
     (isCaseNote ? (locAddrUse
       ? '【到店地址】' + locAddrUse + '——正文收尾自然带一句到店（只出现一次，像给熟人指路，不写成广告）；地址照上面原样用，不许改字、不许编。'
       : '【到店地址】账号资料里没填店地址，或选择不在正文写——正文就不提地址，发布定位照上面挂。') : ''),
@@ -8578,13 +9181,39 @@ async function aiRewriteNoteBg(data) {
     (persona ? '1d) ★ 人设一致：这是「账号人设」——' + persona + '。标题钩子、正文的口吻/人称/经历、话题都要贴合这个人设来写，读起来是"这个账号的我"发的，而不是泛泛的营销号。' : ''),
     '2) 知识库参考：提取其中具体数据/要点/方法真实自然地引用进正文，不要照抄原文，要专业、有干货、像真人分享；无关则以主题/通用经验为主，不要编造具体数字。',
     (kbPicked.length ? '2b) 本次【知识库参考】是用户点选的素材，正文要优先取材于它（可把其中的方法/要点分点讲透），别跑题去写别的。' : ''),
+    (useFormRules ? ('2c) 字数必须落在 ' + formSpec.len[0] + '~' + formSpec.len[1] + ' 字（这种写法在这家平台的区间），写完自己数：超了就删掉重复和铺垫的句子，不够就补这件事里的细节，不许靠排比、不许加一段总结凑字。') : ''),
     ...(prDraft.lines || []),
-    '7) ★ 正文只讲这一篇本身：不介绍产品、不带卖点、不写价格/优惠/购买，也不写"我们家的""这款"这类推销口吻——讲知识就只讲知识，讲经历就只讲经历。',
-    '7a) ★ 结尾不要引导：不写看主页 / 私信我 / 点我头像 / 评论区聊聊 / 关注我 / 加微信 / 群里见，也不放链接、二维码、电话；这一段内容讲完就收住。',
-    '7b) 标题给 6 条：同一篇的 6 个不同钩子（疑问 / 数字 / 痛点 / 反常识 / 身份代入 / 结果前置…），条条角度不同，别是同一句换词。',
+    (hookOnNote
+      ? '7) ★ 结尾自然带一次引流钩子（只带这一次，正文其它地方不介绍产品、不带卖点、不写"我们家的/这款"）：' + hookNoteText + '。可以写价格和活动内容；但不放链接、二维码、电话，也不写微信号。'
+      : '7) ★ 正文只讲这一篇本身：不介绍产品、不带卖点、不写价格/优惠/购买，也不写"我们家的""这款"这类推销口吻——讲知识就只讲知识，讲经历就只讲经历。'),
+    (hookOnNote
+      ? '7a) ★ 结尾承接只用钩子那一句里的站内说法（私信我 / 评论区说一声）；除了这句，不写看主页 / 点我头像 / 关注我 / 加微信，也不放链接、二维码、电话、群。'
+      : '7a) ★ 结尾不要引导：不写看主页 / 私信我 / 点我头像 / 评论区聊聊 / 关注我 / 加微信 / 群里见，也不放链接、二维码、电话；这一段内容讲完就收住。'),
+    ..._npHotTitlesBg('7b'),
+    '8) ★ 传播性（这篇要让人愿意看完、愿意存、愿意接话）：',
+    '8a) 正文前 100 字交底：第一句先说出读的人正碰上的那个具体处境，紧接一句话说清这篇的总目的，并列出他能拿走的三样东西（句式：“该不该××，这篇给你三样：怎么自己对照、按情况分别怎么办、掏钱前别踩的坑”——内容换成本行这档事）。不许讲别人的故事开头，也不许“很多人都……”“随着……”这类泛泛开头。',
+    '8b) 这篇是给人收藏的：每个板块都要有能回看的条目（具体做法 / 判断信号 / 为什么），不许只写形容词和结论；全文至少给一份读者自己能照着对照的清单。',
+    '8c) 标题和正文里的数字、标准、时长、价格只能来自【知识库参考】或人设里已有的事；素材里没有的数字一律不写——自己定的达标线（比如「站满 10 秒才算」）也算编数字，改成只说看什么、晃不晃。',
+    '8d) 正文收口只问一句读的人张口就能答的问题（几岁 / 多大面积 / 用了几年 / 预算多少——挑素材里答得出的那一个），不连问两三句，也不用对方先承认“我家有问题”，更不要“你怎么看”这类空问句；不借这句求关注 / 求私信（仍按 7a）；第 7 条要带钩子时，把这一句放在钩子前一句。',
+    '8e) 正文按小红书长文排版写，平台上限 1000 字、写到 850~950 字（宁少勿超，超了最后一句会被截）：',
+    '8e-1) 开头 2~3 行、90 字以内：一句她的处境 + 一句这篇给什么（三样）+ 一句让人想存的话。',
+    '8e-2) 排版：板块用「一、二、三、」当小标题，板块内条目用「· 」，正文里不要再套 1）2）3）列点。',
+    '8e-3) 板块一｜结论 + 自查：一句话判断 + 读者自己在家、在现场就能看出来的 3 个信号，每条「·」45~55 字，必须写清“怎么让他做 / 看哪一处 + 看到什么算有问题”，不展开举例。',
+    '8e-3a) 这 3 个信号只能用【知识库参考】里已经写明的判断点，照它原来的说法写；素材没给判断点，就写成“让他做一遍／只看一处，你注意哪一样”，绝不自己定达标线、不自造术语。',
+    '8e-3b) 板块一最后再加一条「在家自己先试」：给 1 个具体做法，写清怎么做、做几次、看什么，40~70 字，对方看完就能自己试。',
+    '8e-4) 板块二｜分档：按这个行当真实的分法切 3 档（年龄 / 户型面积 / 使用年限 / 预算档——用素材里出现过的那一种，别自己发明），每档一条「·」、85~100 字，必须四样齐全、按顺序各写一个分句，每个分句 20~30 字：“该做什么…”；“因为（这一档的实际情况）…”；“看信号是…”；“最常见的错是…”。少一样就是不合格，不补充说明、不举例子。',
+    '8e-5) 板块三｜最容易帮的倒忙：3 条，每条「·」45~55 字，必须“一句他自己常做的动作 + 一句为什么反而把这事耽误了”，不写“我见过很多”这类垫话，不编具体人和数字。',
+    '8e-6) 板块四｜掏钱前避坑：4 条，每条「·」30~45 字，写“看到什么就该换一家／别买” + 一句为什么。',
+    '8e-7) 收尾：一句结论 + 一句问话 + 钩子（钩子原话照抄，必须最后一句），合起来 60 字以内。',
+    '8e-8) 说人话、短句；每条落到对方那件具体的事上；不写套话、不夹英文、不堆四字词。',
+    '8e-9) 写完自己数一遍：全文去掉空行在 850~950 字之间，少于 850 字就是不合格。不够就把板块二每档的四个分句写全、板块一每个信号补一句“看到什么算有问题”；超了删板块四最后一条；不许删钩子、不许删板块一、不许删「在家自己先试」。',
+    '8f) 正文不写暴论、不煽动：正常口吻把标题那句判断解释透；标题提到要分开讲 / 给清单的，正文必须真给出来。',
+    '8g) 正文至少写一处“跟常见做法不一样的具体做法”，用【知识库参考】里有的（例如先看清对象再定方案、不承诺具体效果），不编、不点名同行。',
+    '8h) 标题里出现“被你……的”，正文板块三要有一句对应的、对方真在做的动作，不能只在标题里骂、正文不认。',
     ...Platforms.complianceOf(pid),
-    '只输出一个严格 JSON（不要任何解释/代码块/前后缀）：',
-    '{"titles":["标题A","标题B","标题C","标题D","标题E","标题F"],"content":"正文，可用\\n分段","tags":["标签1","标签2",...],"timeTip":"建议时段"}'
+    (useFormRules && formSpec.cardMode ? '7c) ' + formSpec.cardSpec : ''),
+    useFormRules ? formSpec.outputJson : '只输出一个严格 JSON（不要任何解释/代码块/前后缀）：',
+    useFormRules ? '' : '{"titles":["标题A","标题B","标题C","标题D","标题E","标题F"],"content":"正文，可用\\n分段","tags":["标签1","标签2",...],"timeTip":"建议时段"}'
   ];
   // 🧩 行业选题表：整段换成 TopicTable 那套（平台合规那几行照跟）
   const system = indItem
@@ -8598,6 +9227,8 @@ async function aiRewriteNoteBg(data) {
   const systemStr = system.filter(Boolean).join('\n');
   const userGeneric = [
     topic ? '【' + Platforms.topicWord(pid) + '】' + topic : '【' + Platforms.topicWord(pid) + '】（未填写，请自拟一个合适主题）',
+    (planItem && String(planItem.angle || '').trim() ? '【这一篇要讲的】' + String(planItem.angle).trim() : ''),
+    (planItem && String(planItem.kb || '').trim() ? '【这一篇要引用的知识】' + String(planItem.kb).trim() : ''),
     (people.length ? '【目标人群】' + people.map(p => (p.name || p.who || '') + (p.pain ? '｜痛点：' + p.pain : '')).join('；') : ''),
     '【知识库参考】' + '\n' + kbRef,
     (usedPool.length && !topic ? '【写过的，别撞】' + usedPool.join('；') : ''),
@@ -8630,8 +9261,9 @@ async function aiRewriteNoteBg(data) {
         if (p) {
           // 🧩 行业选题表这篇：字数按载体区间把关（超上限 30 字以上算不合格，带着一句改稿要求重来一发）
           const n = String(p.content || '').length;
-          if (indLen && n > indLen[1] + 30) {
-            lenRetry = '⚠ 上一发正文 ' + n + ' 字，超过这条载体的上限 ' + indLen[1] + ' 字（要求 ' + indLen[0] + '~' + indLen[1] + ' 字）：删掉重复和铺垫的句子，压回区间内，别靠排比凑字。';
+          const lenCap = indLen || (useFormRules ? formSpec.len : null);
+          if (lenCap && n > lenCap[1] + 30) {
+            lenRetry = '⚠ 上一发正文 ' + n + ' 字，超过这条载体的上限 ' + lenCap[1] + ' 字（要求 ' + lenCap[0] + '~' + lenCap[1] + ' 字）：删掉重复和铺垫的句子，压回区间内，别靠排比凑字。';
             if (bestLen < 0 || n < bestLen) { bestParsed = p; bestLen = n; }
             continue;
           }
@@ -8713,6 +9345,34 @@ function _npJsonRepair(s) {
   return out;
 }
 
+/** 正文超平台字数时的自动收口：先从后往前删「·」条目（最后一句钩子保住），
+    没得删了还超，就截到上限前最后一个整句、再把钩子那句接回去。 */
+function _npFitBody(text, cap) {
+  const src = String(text || '');
+  if (src.length <= cap) return src;
+  const lastTextIdx = (arr) => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i].trim()) return i; return -1; };
+  const lines = src.split('\n');
+  for (let guard = 0; guard < 40 && lines.join('\n').length > cap; guard++) {
+    const keep = lastTextIdx(lines);
+    let hit = -1;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (i !== keep && /^\s*[·•]/.test(lines[i])) { hit = i; break; }
+    }
+    if (hit < 0) break;
+    lines.splice(hit, 1);
+  }
+  const merged = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (merged.length <= cap) return merged;
+  const arr = merged.split('\n');
+  const end = lastTextIdx(arr);
+  const hook = end >= 0 ? arr[end] : '';
+  const head = arr.slice(0, end).join('\n');
+  const room = Math.max(0, cap - hook.length - 2);
+  const cut = Math.max(head.lastIndexOf('。', room), head.lastIndexOf('！', room), head.lastIndexOf('？', room));
+  const kept = cut > 0 ? head.slice(0, cut + 1) : head.slice(0, room);
+  return (kept + '\n' + hook).trim();
+}
+
 function parseNoteJson(text) {
   if (!text) return null;
   const s = _npJsonSlice(text) || String(text);
@@ -8727,6 +9387,7 @@ function parseNoteJson(text) {
     else d.titles = [];
     if (Array.isArray(d.tags)) d.tags = d.tags.map(t => String(t).trim()).filter(Boolean);
     else d.tags = [];
+    d.content = _npFitBody(d.content, 980);   // 小红书正文上限 1000 字，留 20 字余量
     // 封面三段式：长度兜底截断（title≤12、副标题≤16、卖点≤3条每条≤14）
     if (d.cover && typeof d.cover === 'object') {
       const cv = d.cover;
@@ -9542,6 +10203,11 @@ async function genNoteVoiceScriptBg(data) {
     .map(p => String((p && (p.name || p.who)) || '').trim()).filter(Boolean);
   const pid = await _npPlatformOf(config, data);
   const pv = Platforms.rulesOf(pid, 'voice') || {};
+  /* 🎙 讲述（2026-11-26 联动）：带讲法过来的这支照门道／现场的规矩念——规矩读选题表 desc.variants 那一处，不在这儿另写 */
+  const tv = String((data && (data.talkVariant || data.variant)) || '');
+  const talk = (tv === 'door' || tv === 'scene')
+    ? ((typeof TopicTable !== 'undefined' && TopicTable.formInfo) ? TopicTable.formInfo('desc', tv) : null)
+    : null;
   const system = [
     pv.role + pv.head,
     '硬要求：',
@@ -9550,7 +10216,8 @@ async function genNoteVoiceScriptBg(data) {
     '3) 忠于原笔记的事实，别新增原文没有的数字、案例或承诺；',
     '4) 开头 3 秒就要有钩子（提问/反常识/戳痛点），结尾把这段话说完就收住——不写看主页 / 私信我 / 评论区聊；',
     '5) 不承诺效果、不报数字化成效、不做保证性表述；',
-    styleRule ? '6) ' + styleRule : ((pv.lines && pv.lines[0]) || '')
+    styleRule ? '6) ' + styleRule : ((pv.lines && pv.lines[0]) || ''),
+    talk ? ('★ 这一条是🎙 ' + talk.name + '（' + talk.look + '）：\n' + (Array.isArray(talk.rule) ? talk.rule.join('\n') : String(talk.rule || ''))) : ''
   ].filter(Boolean).join('\n');
   const user = [
     title ? '【原笔记标题】' + title : '',
@@ -10257,6 +10924,70 @@ async function genNoteFilmScriptBg(data) {
   return { ok: true, outline: outline, scenes: scenes };
 }
 
+/* 🗂 知识笔记定形式（2026-11-19）：一条知识适合出长文／图文／视频，AI 判一次、给一句白话理由。
+   只看这条讲的什么，跟账号素材库的标签一起看——素材对得上，视频才落得了地。 */
+async function aiKFormPickBg(data) {
+  const config = await Storage.getConfig();
+  if (!config.ai.apiKey && !config.ai.fallbackApiKey) throw new Error('未配置 AI，请先到设置页填写 API Key');
+  const title = String((data && data.title) || '').trim();
+  const text = String((data && data.text) || '').trim().slice(0, 4000);
+  if (!text) throw new Error('这条知识是空的——先挑一条再定形式');
+  const system = [
+    '你是一名小红书内容编导：客户挑了一条知识，你要判断这条更适合用哪种写法来写。',
+    '知识只有三种写法（每种写法只有一个出口，出口不用你选）：',
+    '1) 清单：几个能数出来的点、步骤多、要让人照着做——出口是长文；',
+    '2) 对比：几个东西之间选、要一维一维比——出口是图文（一个维度一张表）；',
+    '3) 问答：读者最常问的那几句、问题不止一个——出口是图文（一个问题两张）。',
+    '只输出一个 JSON 对象，不要解释、不要 markdown 代码块：{"写法":"清单|对比|问答","为什么":"一句白话，说清为什么，别超过40字"}',
+  ].join('\n');
+  const user = [
+    title ? '【这条知识】' + title + '\n' + text : '【这条知识】\n' + text,
+  ].join('\n\n---\n\n');
+  const raw = await _chatAiRetry(config, system, user, 300, _npStreamProgress('kformpick'));
+  const obj = parseJsonObject(String(raw || '').replace(/```[a-zA-Z]*\n?/g, ''));
+  if (!obj) throw new Error('AI 这次没判出写法，再点一次试试');
+  /* 写法键 → 出口：清单＝长文、对比/问答＝图文（与 topic-table 的 out 一致） */
+  const _OUT = { list: 'text', compare: 'img', qa: 'img' };
+  const w = String(obj['写法'] || obj['形式'] || obj.form || '').trim();
+  const kind = w === '清单' ? 'list' : (w === '对比' ? 'compare' : (w === '问答' ? 'qa' : ''));
+  if (!kind) throw new Error('AI 这次没判出写法，再点一次试试');
+  return { ok: true, kind: kind, form: _OUT[kind], why: String(obj['为什么'] || obj.why || '').trim() };
+}
+
+/* 🎬 知识视频配画面（2026-11-19）：按幕去撞素材库的标签清单——一幕指一组标签，本机再按标签取段。
+   只让 AI 做「这一幕该拿哪类画面」，不搬时长、不搬文件名：时长和够不够长由本机算，算出来才拦。 */
+async function aiKFilmPickBg(data) {
+  const config = await Storage.getConfig();
+  if (!config.ai.apiKey && !config.ai.fallbackApiKey) throw new Error('未配置 AI，请先到设置页填写 API Key');
+  const scenes = (Array.isArray(data && data.scenes) ? data.scenes : [])
+    .map(s => ({ i: Number(s && s.i) || 0, text: String((s && s.text) || '').trim().slice(0, 200) }))
+    .filter(s => s.text).slice(0, 30);
+  const tags = (Array.isArray(data && data.tags) ? data.tags : [])
+    .map(t => String(t || '').trim()).filter(Boolean).slice(0, 60);
+  if (!scenes.length || !tags.length) return { ok: true, scenes: [] };
+  const system = [
+    '你是一名短视频剪辑：客户有一条口播稿，已经按句子切成几幕，素材库里每一段画面都挂着业务标签。',
+    '给每一幕挑画面标签——这一幕讲什么，就用讲那个东西的画面。',
+    '硬要求：',
+    '1) 只能从给定的【标签清单】里挑，原样写，别造新词；',
+    '2) 一幕最多 2 个标签；这一幕确实没有对得上的画面，就给空数组——别硬塞；',
+    '3) 同一段画面尽量别在两幕里重复用；',
+    '4) 只输出一个 JSON 对象，不要解释、不要 markdown 代码块：{"scenes":[{"i":0,"tags":["…"]}]}',
+  ].join('\n');
+  const user = [
+    '【标签清单】' + tags.join('、'),
+    '【分幕】\n' + scenes.map(s => s.i + '. ' + s.text).join('\n'),
+  ].join('\n\n---\n\n');
+  const raw = await _chatAiRetry(config, system, user, 1200, _npStreamProgress('kfilmpick'));
+  const obj = parseJsonObject(String(raw || '').replace(/```[a-zA-Z]*\n?/g, ''));
+  if (!obj) throw new Error('AI 这次没挑出画面，再点一次试试');
+  const out = (Array.isArray(obj.scenes) ? obj.scenes : []).map(s => ({
+    i: Number(s && s.i) || 0,
+    tags: (Array.isArray(s && s.tags) ? s.tags : []).map(t => String(t || '').trim()).filter(t => tags.indexOf(t) >= 0).slice(0, 2),
+  }));
+  return { ok: true, scenes: out };
+}
+
 /* 🖋 图文分镜（三十改·图文并进写稿流 → 四十八改接张数 → 五十一改改「挑重点」→ 11-02 改成「图是证据」）：
    不再挑重点句：先定「这件事＋变化」，再按证据链切一拍一拍——一条证据＝后面一张图，
    每张给 主角 / 这一拍 / 比上一张变了 / 景别构图 / 场景 / 表情 / 只能靠画面给的那层 / 出场 / 画面文字 / 字落在哪。
@@ -10403,8 +11134,8 @@ async function genNoteShotsBg(data) {
   const script = String((data && data.script) || '').trim();
   if (!script) throw new Error('这篇还没稿子——先把稿子整出来再提炼重点');
   const isKnow = !!(data && data.isKnow);
-  const typeKey = String((data && data.typeKey) || (isKnow ? 'howto' : 'tale'));
-  const typeName = String((data && data.typeName) || ({ howto: '知识·干货', tale: '感悟', hot: '热点', echo: '情绪', meme: '热梗' })[typeKey] || '知识·干货');
+  const typeKey = String((data && data.typeKey) || (isKnow ? 'howto' : 'case'));
+  const typeName = String((data && data.typeName) || ({ howto: '知识笔记', case: '案例笔记' })[typeKey] || '知识笔记');
   const coverOn = !!(data && data.coverOn);
   /* 2026-10-31 视觉层：这一篇能出场的人（名字＋主角），AI 只按名字点人，认不上的客户端会丢掉 */
   const chars = (Array.isArray(data && data.chars) ? data.chars : [])
@@ -11044,7 +11775,7 @@ async function handleDrainCardSuggest(data) {
     })
     .filter(r => r.peer)
     .slice(0, 30);
-  if (rows.length < 2) return { ok: true, cards: [], rows: rows.length, tip: '没归上卡的原话还不够 2 条，先攒着' };
+  if (rows.length < 2) return { ok: true, cards: [], rows: rows.length, tip: '读到的评论还不够 2 条，先跑一趟获客再来' };
 
   const exist = await DrainCards.getCards();
   const existIds = exist.map(c => c.id);
@@ -11052,7 +11783,7 @@ async function handleDrainCardSuggest(data) {
   const persona = getPersonaText(config);
 
   const system = [
-    '你是小红书商家「获客评论」的复盘员，只干一件事：把最近 3 天「没归上卡」的评论原话，归成 2~3 张候选场景卡。',
+    '你是小红书商家「获客评论」的复盘员，只干一件事：把最近 3 天打开过的笔记里读到的评论原话，归成 2~3 张候选场景卡。',
     '★ 只出候选，不写入：老板点「加入场景表」才会进表。宁可少出，也别凑数。',
     '【硬规矩】',
     '1) 同一个场景至少 2 条真实原话才出卡；只有 1 条的不出（先攒着）。',
@@ -11068,7 +11799,7 @@ async function handleDrainCardSuggest(data) {
     '{"cards":[{"id":"short_id","name":"","when":"","ex":[""],"branches":[{"who":"家长本人","cond":"","goal":"","say":[{"angle":"共情接住","text":""}]}],"mat":"","forbid":"","types":[],"srcN":2}]}',
   ].join('\n');
   const user = [
-    '【最近 3 天没归上卡的评论】\n' + JSON.stringify(rows),
+    '【最近 3 天打开过的笔记里读到的评论】\n' + JSON.stringify(rows),
     '【现有场景卡】\n' + existBrief.join('\n'),
     persona ? '【账号人设】' + persona : '',
   ].filter(Boolean).join('\n\n');
@@ -11106,10 +11837,10 @@ async function handleDrainCardSuggest(data) {
     // 4) 归一（who / angle / types 都在这里按白名单过滤）
     let id = String(c.id || '').replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 24) || ('ai' + Date.now().toString(36));
     while (existIds.indexOf(id) >= 0 || out.some(o => o.id === id)) id = id + '2';
-    const card = DrainCards.normalizeCards([Object.assign({}, c, { id: id, ex: exOk, src: ['复盘日志'], srcN: undefined })])[0];
+    const card = DrainCards.normalizeCards([Object.assign({}, c, { id: id, ex: exOk, src: ['打开过的笔记'], srcN: undefined })])[0];
     if (!card || !card.branches.length) return;
     card.id = id;
-    card.src = ['复盘日志'];
+    card.src = ['打开过的笔记'];
     card.revised = false;
     if (!card.forbid) card.forbid = '不报价、不留联系方式、不承诺效果';
     out.push(Object.assign({}, card, { srcN: hitRows.length }));
@@ -11205,10 +11936,10 @@ async function aiGenerateTopicsBg(data) {
       + '② 撑得起多种讲法：这个题底下能不能想出三个不同的场景 / 三件不同的小事？能，才留——后面要按这个题写出好几篇不同讲法的稿子；只能讲一件事的，换。'
       + '③ 别把剧情写进题：题里不许出现结论、反转、清单（"三个问题：A、B、C"这种把料写尽的）、答案式标题——topic 只给方向与场域，把"怎么讲"留给后面。',
     '把自检结论写进 alone 字段（一句话，≤30 字：不提产品，这个题对读者有什么用）。',
-    // ★ 给每个话题判一个"这一篇属于哪条线"（五条线见下）——用户自己想的题也能拿到这条线的节拍与戒条
-    '★ 顺带把每个话题归到下面五条线里最贴的一条，写进 type（只填 key，如 "tale"）；能判断出更细的写法就写进 kind（只能填这一条线底下列出的写法 key，判断不出留空）：',
-    NotePlan.describeTypes(NotePlan.TYPES.map(t => t.key)),
-    '只输出严格 JSON：{"topics":[{"topic":"话题域(短，不带结论/清单/产品名)","fact":"这个域底下的一句真事(具体情形，≤40字，不许编)","target":"","rationale":"","type":"","kind":"","alone":""}]}'
+    // ★ 给每个话题判一个"这一篇属于哪一组"（2026-11-20 收口：只有 知识笔记 一种进排产表；案例笔记不进）
+    '★ 每个话题都是「知识笔记」，type 一律填 "howto"；再按下面几种写法挑最贴的一种写进 kind（清单 / 对比 / 问答）——只能填 key，判断不出留空：',
+    NotePlan.describeTypes(['howto']),
+    '只输出严格 JSON：{"topics":[{"topic":"话题域(短，不带结论/清单/产品名)","fact":"这个域底下的一句真事(具体情形，≤40字，不许编)","target":"","rationale":"","type":"howto","kind":"","alone":""}]}',
   ].filter(Boolean).join('\n');
   const user = [
     '【产品】' + ((name || '') + (desc ? '｜' + desc : '')),
@@ -11318,7 +12049,7 @@ async function aiGenerateWriteVariantsBg(data) {
   const config = await Storage.getConfig();
   if (!config.ai.apiKey && !config.ai.fallbackApiKey) throw new Error('未配置 API Key，请先到设置页填写');
   const type = NotePlan.typeOf(String((data && data.type) || '').trim());
-  if (!type) throw new Error('先选一条线（感悟 / 情绪 / 热梗 / 热点 / 知识·干货）');
+  if (!type) throw new Error('先选一个分组（知识笔记 / 案例笔记）');
   const allKinds = NotePlan.kindsOfType(type.key);
   if (!allKinds.length) throw new Error('这条线底下没有可写的写法');
   // 分批出稿（2026-09-29）：前端按字数档把这条线拆成几组发过来（长档 2 篇一批），
@@ -11340,6 +12071,9 @@ async function aiGenerateWriteVariantsBg(data) {
   const _peopleQuery = people.map(p => p.name + (p.pain || ''));
   const _kbQuery = [topic, ..._peopleQuery].filter(Boolean).join(' ');
   const { kbText, kbPicked } = await _npProductContext(config, data && data.kbList, false, _kbQuery);
+  // 🎣 批量口也要带钩子：与单篇口同一份取法（政策钩子优先，没有就用资料里那句）
+  const hookNoteText = (typeof _hookForNoteCta === 'function' ? _hookForNoteCta(config) : _hookForNote(config));
+  const hookOnNote = !!hookNoteText;
   const hot = (data && data.hot && typeof data.hot === 'object' && String(data.hot.name || '').trim()) ? data.hot : null;
   // 字数档同源：逐条改过的那一档优先，没改过＝这条线／这种写法建议的那档（任务配置那张表里定的账号默认走同一条覆盖链）
   const _words = NotePlan.wordsOf(String((data && data.noteStyle && data.noteStyle.words) || ''))
@@ -11376,13 +12110,21 @@ async function aiGenerateWriteVariantsBg(data) {
       '；几篇都只借它的角度，别硬扯产品' + (String(hot.why || '').trim() ? '（④ 挑它的理由：' + String(hot.why).trim() + '）' : '') + '。' : ''),
     (hot ? '⚠ 这条由头是 AI 给的，不是实时热搜、可能过时或记错：正文只借"大家正在聊这件事"这个由头与切入角度，**不许写出**具体日期、热搜名次、具体爆料或"最近很火"这类无法核实的说法；拿不准就不提时效。⚠ 只借公开内容（公开说的话 / 公开做的事），私事（绯闻 / 婚姻家庭 / 健康 / 私德）与"网传 / 疑似"的爆料一律不许写进正文。' : ''),
     (type.key === 'hot' && !hot ? '⚠ 这批没有由头：一律当泛话题写，**不许**写出"最近""这几天""热搜上"这类无法核实的说法。' : ''),
-    '★ 正文只讲这一篇本身：不介绍产品、不带卖点、不写价格/优惠/购买，也不写"我们家的""这款"这类推销口吻——讲知识就只讲知识，讲经历就只讲经历。',
-    '★ 结尾不要引导：不写看主页 / 私信我 / 点我头像 / 评论区聊聊 / 关注我 / 加微信 / 群里见，也不放链接、二维码、电话；这一段内容讲完就收住。',
+    (hookOnNote
+      ? '★ 结尾自然带一次引流钩子（只带这一次，正文其它地方不介绍产品、不带卖点、不写"我们家的/这款"）：' + hookNoteText + '。可以写价格和活动内容；但不放链接、二维码、电话，也不写微信号。'
+      : '★ 正文只讲这一篇本身：不介绍产品、不带卖点、不写价格/优惠/购买，也不写"我们家的""这款"这类推销口吻——讲知识就只讲知识，讲经历就只讲经历。'),
+    (hookOnNote
+      ? '★ 结尾承接只用钩子那句里的站内说法（私信我 / 评论区说一声）；除了这句，不写看主页 / 点我头像 / 关注我 / 加微信，也不放链接、二维码、电话、群。'
+      : '★ 结尾不要引导：不写看主页 / 私信我 / 点我头像 / 评论区聊聊 / 关注我 / 加微信 / 群里见，也不放链接、二维码、电话；这一段内容讲完就收住。'),
     (people.length ? '★ 读者画像（每篇都对着这群人写）：' + people.map(p => p.name + (p.pain ? '｜痛点：' + p.pain : '')).join('；') : ''),
     (persona ? '★ 人设一致：这是「账号人设」——' + persona + '。读起来要像这个账号的自己写的。' : ''),
     (kbPicked ? '★ 【知识库资料】是用户为这次点选的素材，几篇都要从里面取材，别脱离它另起炉灶。'
       : (kbText ? '★ 【相关素材】按这次的卖点/人群从知识库筛出来，可以当取材依据。' : '')),
     '2) 素材里的具体数据/要点要真实自然地引进正文，别照抄原文；没给的料就不许编（编年代、人名、榜单、数字、"行业黑幕"都不许）。',
+    (type.key === 'howto' ? '★ 这条线是干货线，几篇都按「被收藏」写：前 100 字先一句处境＋一句这篇给什么＋列出三样能拿走的东西；正文用小标题分块（一、二、三），块内条目用「· 」；每篇给一份读者自己能照着对照的清单；收尾一句结论＋一句问话，问话之后才接钩子那句。' : ''),
+    (type.key === 'howto' ? '★ 干货要分档讲：按这个行当真实的分法（年龄 / 户型面积 / 使用年限 / 预算档——用素材里出现过的那一种）分 3 档，每档写清「该做什么、因为什么、看什么信号、最常见的错」；素材里没有的数字、标准、达标线一律不许编。' : ''),
+    (type.key === 'howto' ? '★ 上面这套只管干货够不够，不许把几篇写成同一个骨架：对比那篇先问后答，问答那篇一问一答，清单那篇分点。' : ''),
+    ..._npHotTitlesBg('2b', true),
     ...Platforms.complianceOf(pid),
     '★ 每篇字数控制在 ' + _words.range + '（这批全部同一个档，别一篇长一篇短没法比）；**按这档的中值收口**，宁可短而完整，不许每篇都顶着上限写——一批好几篇全顶上限会写不动、还会被截掉。',
     '只输出一个严格 JSON（不要解释/代码块/前后缀），variants 的顺序与篇数必须与上面写法清单一致：',
@@ -11419,7 +12161,7 @@ async function aiGenerateWriteVariantsBg(data) {
     .map((v, i) => {
       const key = _kindKeyOf(v, i);
       const meta = key ? NotePlan.kindOf(key) : null;
-      const content = String(v.content || '').trim();
+      const content = _npFitBody(String(v.content || '').trim(), 980);
       return {
         kind: want.indexOf(key) >= 0 ? key : '',
         kindName: (meta && meta.name) || '',

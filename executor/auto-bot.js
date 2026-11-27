@@ -416,6 +416,10 @@
       this.running = true;
       this.stopped = false;
       this.paused = false;
+      /* 🎯 这次要发多少条评论（队列页「这次跑 N 条评论」填的数）：0＝不限；真发到这个数就收工 */
+      this._quota = Math.max(0, Number(opts && opts.quota) || 0);
+      this._quotaUsed = 0;
+      this._quotaHit = false;
       /* 按计划歇着（等下一项到点）：遮罩的"卡住"判据要放过这段，不然定时轮每歇一次就报黄 */
       this.waiting = false;
       this.waitUntil = 0;    // 等到的时刻（遮罩上倒计时用；0＝没有确定时刻）
@@ -667,6 +671,10 @@
           try { await drainQueueHold(item, (e && e.message) === '手动停止' ? '被手动停止' : ('出错：' + ((e && e.message) || e))); } catch (_) {}
           throw e;
         }
+        if (self._quotaHit) {
+          botLog('🎯 这次要发的 ' + self._quota + ' 条评论已经发完，收工', 'success');
+          return true;
+        }
         if (r && r.drop) { dropped[ik] = true; continue; }
         /* 🛑 整队停（到上限 / 账号安全拦下 / 页面没接上）：这些不是某一项的问题，换一项也没用 */
         if (r && r.stop && r.global) {
@@ -733,6 +741,10 @@
       var card = self._qTypeName(item.scenario);
       self._guardStop = false;   // 🛡 总账拦下＝整项停下记欠账（额度已删，现在只留兜底）
       self._stats = { found: 0, comments: 0, notes: [] };
+      self._qSeen = 0; self._qTickAt = 0;   // 这一趟「已看第几篇」从头数，写回公网队列用
+      /* 这一趟的「全跳过」只算这一趟：上一趟的痕迹不能带到这一趟（分段回执按它记「今天跑够」） */
+      self._allSkipped = false;
+      self._skipOpenedToday = 0;
       /* 🧠 分段回执要说清"这一段是哪一行"（公网按它记账） */
       self._stats.segRow = {
         k: item.k, scenario: item.scenario, plat: item.plat || 'xhs',
@@ -746,8 +758,13 @@
       /* 拆行后 seq 是「第几次搜索」；同一个词的热门会连着出现三次（点赞/评论/收藏最多） */
       var cardLine = card + (item.passLabel ? ' · ' + item.passLabel : '');
       var seqUnit = item.scenario === 'daily' ? ' 轮' : (item.acct ? ' 次主页扫描' : ' 次搜索');
+      /* 接着上次没跑完的：把那次的「为什么没跑完」一起写出来，别只让人看到「接着」两个字 */
+      var _carryWhy = String(item.carryNote || '').replace(/\s+/g, ' ').trim();
+      var _carryTail = item.carry
+        ? '（接着上次没跑完的' + (_carryWhy ? '，上次卡在：' + _carryWhy.slice(0, 60) : '') + '）'
+        : '';
       botLog('▶ 第 ' + seq + seqUnit + '：' + cardLine + ' × 「' + (item.label || item.k) + '」' +
-        (item.carry ? '（接着上次没跑完的）' : '') + (item.manual ? '（手插到最前）' : ''), 'info');
+        _carryTail + (item.manual ? '（手插到最前）' : ''), 'info');
 
       // 🌿 日常流程：不走「搜索 → 灌水」那条路，单独跑（见 _runDailyItem）
       if (item.scenario === 'daily') return await self._runDailyItem(item, seq);
@@ -849,6 +866,20 @@
         }
         await self._checkStop();
       } finally { self.waiting = false; self.waitUntil = 0; self.waitWhy = ''; }
+    },
+
+    /* 这一趟跑到哪了（2026-11-13）：每翻一篇就把「已看第几篇 / 找到几篇 / 评论几条」写回公网那本队列。
+       限频 6 秒一次——每一步都写回，但别把存储和网络打满 */
+    _qTick: async function () {
+      var self = this;
+      var now = Date.now();
+      if (self._qTickAt && now - self._qTickAt < 6000) return;
+      self._qTickAt = now;
+      try {
+        var fn = (typeof window !== 'undefined' && typeof window.drainQueueTouch === 'function') ? window.drainQueueTouch : null;
+        if (!fn) return;
+        await fn({ n: self._qSeen || 0, foundN: (self._stats && self._stats.found) || 0, commentN: (self._stats && self._stats.comments) || 0 });
+      } catch (_) {}
     },
 
     /* 队列项的类型名（表格里的口径名，如「💬 最新」） */
@@ -1103,6 +1134,17 @@
         await chrome.storage.local.set({ drain_open_day: log });
       } catch (_) {}
     },
+    /* 没真发出去就撤掉「今天开过」：这一篇下一趟还能重试。
+       2026-11-13 老板定：发送失败/超时的帖被记成今天开过，当天再搜到就直接跳过，白丢一整天。 */
+    _openDayUnmark: async function (key) {
+      if (!key) return;
+      try {
+        var log = await this._openDayLog();
+        if (!log.items[key]) return;
+        delete log.items[key];
+        await chrome.storage.local.set({ drain_open_day: log });
+      } catch (_) {}
+    },
 
     /* ─── 口径「全部未灌过」：当前结果逐屏推进，看到就灌（已灌过/队列已跑过的跳过） ─── */
     _roundAll: async function () {
@@ -1141,6 +1183,7 @@
 
       while (screenGuard++ < SCREEN_MAX) {
         await self._checkStop();
+        await self._qTick();   // 翻到这一屏时把进度写回公网那本队列
         if (self._guardStop) break;   // 🛡 总账拦下 → 整轮收队，上层记欠账（额度已删，只留兜底）
         notes = $$('#noteList .note-item');
         _planAppend(_planItemsFrom(notes));
@@ -1158,9 +1201,11 @@
         }
         handledNotes[nid] = true; // 先登记，逐屏推进时据此跳过已处理的，防重复
         _seenNotes++;
+        self._qSeen = _seenNotes;
 
         // ★ 单篇出错只跳过本篇，绝不拖垮整轮（否则一异常整轮"断"）
         var noteTitle = '';
+        var _odMarkedKey = '';   // 这一篇刚记下的「今天开过」键（没真发出去时要撤掉）
         try {
           var titleEl = note.querySelector('.note-title');
           noteTitle = titleEl ? titleEl.textContent.trim().slice(0, 30) : ('#' + num);
@@ -1239,7 +1284,8 @@
           /* 打开成功就记「今天开过」（不等有没有评上）：竞对这类只收人不评论的，
              以前开完一痕不留，下一行/下一趟又把同一批全量重开一遍 */
           if (!isTop) {
-            try { await self._openDayMark(nid || ('t:' + (_tk || self._noteTitleKey(noteTitle)))); } catch (_) {}
+            _odMarkedKey = nid || ('t:' + (_tk || self._noteTitleKey(noteTitle)));
+            try { await self._openDayMark(_odMarkedKey); } catch (_) {}
           }
 
           /* 💧 TOP 活水：打开后先看我那条评论还在不在前排（位置 + 点赞）。
@@ -1273,6 +1319,11 @@
           var wRes = await self._waterCurrentNote(noteTitle, isTop ? null : note, nid);
           var sentCount = wRes ? wRes.count : 0;
           _planNote(nid, noteTitle, { st: 'done', c: sentCount, tm: _planTm() });
+          /* 一条没发成（发送失败 / 发送超时）→ 撤掉「今天开过」，下一趟还能重试；
+             AI 判「这篇不值得评 / 没人可回」这类是决定，照旧占掉当天 */
+          if (_odMarkedKey && sentCount <= 0 && wRes && (wRes.reason === 'failed' || wRes.reason === 'timeout')) {
+            try { await self._openDayUnmark(_odMarkedKey); _odMarkedKey = ''; } catch (_) {}
+          }
           if (isTop && sentCount > 0) {
             /* 这一篇补过了：6 小时内不再补（记在 drain_top_water，重启也不忘） */
             try { await self._topWaterMark(_twKey); topLog[_twKey] = Date.now(); } catch (_) {}
@@ -1295,7 +1346,10 @@
           // ===== 返回列表（恢复打开按钮），处理下一篇 =====
           await self._goBackToList();
           botLog('  ✅ 笔记 "' + noteTitle + '" 处理完毕', 'success');
+          if (self._quotaHit) break;
         } catch (e) {
+          /* 中途出错＝这篇没干完，别让它占掉「今天开过」 */
+          if (_odMarkedKey) { try { await self._openDayUnmark(_odMarkedKey); } catch (_) {} }
           _planNote(nid, noteTitle, { st: 'err', why: '出错', tm: _planTm() });
           botLog('  ⚠️ 处理笔记 "' + (noteTitle || ('#' + num)) + '" 出错：' + (e && e.message ? e.message : e) + '，跳到下一篇', 'warn');
           try { await self._goBackToList(); } catch (_) {}
@@ -1357,6 +1411,8 @@
       // 逐篇打开（追涨复核：无视已灌水标记）→ 等 AI → 发送 → 返回
       for (var pi = 0; pi < picked.length; pi++) {
         await self._checkStop();
+        self._qSeen = pi + 1;
+        await self._qTick();   // 每打开一篇就把进度写回公网那本队列
         if (self._guardStop) break;   // 🛡 总账拦下 → 整轮收队，上层记欠账（额度已删，只留兜底）
         var note = picked[pi];
         var nid = note.noteId || '';
@@ -1395,6 +1451,7 @@
               try { await window.NoteTrend.markWatered(nid); } catch (_) {}
             }
             await self._goBackToList();
+            if (self._quotaHit) break;
           }
         } catch (enote) {
           _planNote(nid, title, { st: 'err', why: '出错', tm: _planTm() });
@@ -1406,6 +1463,11 @@
       return true;
     },
 
+    /** 🎯 计一条真发出去的评论；到数就把 _quotaHit 立起来，外层收工 */
+    _quotaAdd: function (n) {
+      this._quotaUsed = (this._quotaUsed || 0) + (Number(n) || 1);
+      if (this._quota > 0 && this._quotaUsed >= this._quota) this._quotaHit = true;
+    },
     /** 停止 */
     stop: function () {
       this.paused = false;   // 暂停中也能直接停：先解掉暂停，让等着的那一处走到 _checkStop 抛错退出
@@ -1598,14 +1660,46 @@
         planTotal = Number(((_st['auto_water_state'] || {}).searchState || {}).planTotal) || 1;
       } catch (_) {}
       /* ★ 等的是「后台把这一轮搜完」，不是「面板亮没亮」：面板会沿用上一次的状态，等它等于白等。
-         换词 + 核词 + 点排序都要时间，BASE 给到 60 秒；同一个词的多个搜索动作再加。 */
-      var searchWaitMs = 60000 + 30000 * (Math.max(1, planTotal) - 1);
+         2026-11-12 全天日志实锤：页面已经停在目标词上的那几趟 3~41 秒就完；冷启动要换词的那几趟，
+         导航(≤15s) → 核对页面真换了名单(≤28s) → 点排序(≤29s) → 抓结果(≤31s)，60 秒根本不够，
+         一天十几趟被白判成「没跑起来」。底数给到 240 秒（2026-11-13 冷启动最长 143 秒；
+         2026-11-22 实锤 160 秒还在同城筛选那一步——页面那头点排序/同城各有两次重试，
+         最坏一串就顶掉 180 秒），同词多个搜索动作再加；中途有进展就续 60 秒，
+         总上限 = 底数 + 2 分钟——既不冤枉慢的，也不会真卡死还一直挂着。
+         2026-11-22 另加 15 秒心跳：等的时候每 15 秒冒一句「第几秒 / 哪个词 / 已抓几篇 / 正在点哪步」，
+         页面那头一报错立刻收手，不再闷等满额。 */
+      var searchWaitMs = 240000 + 30000 * (Math.max(1, planTotal) - 1);
+      var hardDeadline = Date.now() + searchWaitMs + 120000;
       if (planTotal > 1) botLog('  → 本词 ' + planTotal + ' 个搜索动作各搜一遍（等结果上限 ' + Math.round(searchWaitMs / 1000) + 's）', 'info');
-      botLog('  → 等这一轮搜索真跑完（最多 ' + Math.round(searchWaitMs / 1000) + ' 秒）…', 'info');
+      botLog('  → 等这一轮搜索真跑完（最多 ' + Math.round(searchWaitMs / 1000) + ' 秒，每 15 秒报一次进度）…', 'info');
+
+      /* 心跳那句怎么说：第几秒 · 哪个词 · 第几搜 · 已抓几篇 · 页面出错几次 · 正在点哪步 · 多久没动静 */
+      function _hbLine(ss, lastMoveAt) {
+        ss = ss || {};
+        var parts = ['⏳ 等搜索 ' + Math.round((Date.now() - t0) / 1000) + 's'];
+        var kw = String(ss.currentKeyword || item.k || '');
+        if (kw) parts.push('词「' + kw + '」');
+        if (Number(ss.planTotal) > 1) parts.push('第 ' + ((Number(ss.planIdx) || 0) + 1) + '/' + Number(ss.planTotal) + ' 搜');
+        if (ss.searching !== false) {
+          parts.push('已抓 ' + ((ss.foundNotes || []).length) + ' 篇');
+          var _peN = Number(ss.pageErrors) || 0;
+          if (_peN > 0) parts.push('页面出错 ' + _peN + ' 次');
+          if (ss.step) parts.push('正在：' + String(ss.step).slice(0, 40));
+          var _idle = Math.round((Date.now() - lastMoveAt) / 1000);
+          if (_idle >= 20) parts.push('已经 ' + _idle + 's 没动静');
+        } else {
+          parts.push('页面说已跑完，正在核对结果');
+        }
+        return parts.join(' · ');
+      }
 
       var st = null;
       var lastSs = null;
-      var deadline = Date.now() + searchWaitMs;
+      var lastProg = null;
+      var lastMoveAt = Date.now();
+      var hbSig = '';
+      var hbAt = Date.now();
+      var deadline = Math.min(hardDeadline, Date.now() + searchWaitMs);
       while (Date.now() < deadline) {
         await self._checkStop();
         st = null;
@@ -1613,8 +1707,24 @@
           var raw = await new Promise(function (res) { chrome.storage.local.get('auto_water_state', res); });
           st = raw['auto_water_state'] || null;
         } catch (_) {}
-        if (st && !st.error) {
+        if (st) {
+          /* ★ 页面那头已经报错了：别在这白等满一整轮（原先只认 searching，error 被当空气） */
+          if (st.error) {
+            var _emErr = '页面那头报错：' + String(st.error).replace(/\s+/g, ' ').slice(0, 160);
+            botLog('🔴 ' + _emErr + '（这一项先不算跑过，下一轮再试）', 'error');
+            self._qErr = { kind: 'hold', msg: _emErr };
+            return null;
+          }
           lastSs = st.searchState || null;
+          var _ssq = st.searchState || {};
+          var _prog = (Number(_ssq.planIdx) || 0) + ':' + ((_ssq.foundNotes || []).length) + ':' + (Number(_ssq.pageOk) || 0);
+          /* 后台还在往前走（换到下一搜 / 又抓到几篇 / 页面成功数变了）→ 把这条线往后挪，别在动的时候掐它 */
+          if (lastProg !== null && _prog !== lastProg) {
+            deadline = Math.max(deadline, Math.min(hardDeadline, Date.now() + 60000));
+          }
+          lastProg = _prog;
+          var _sig = _prog + ':' + (Number(_ssq.pageErrors) || 0) + ':' + String(_ssq.step || '');
+          if (_sig !== hbSig) { lastMoveAt = Date.now(); hbSig = _sig; }
           /* ★ 这一轮一跑完就收手——不再为「词对不上」死等到超时；词不对当场说清两个词 */
           if (_searchDoneThisRound(st.searchState, t0)) {
             var _gotKw = String((st.searchState || {}).currentKeyword || '');
@@ -1627,6 +1737,10 @@
             break;
           }
         }
+        if (Date.now() - hbAt >= 15000) {
+          hbAt = Date.now();
+          botLog('  ' + _hbLine((st && st.searchState) || lastSs, lastMoveAt), 'info');
+        }
         st = null;
         await sleep(700);
       }
@@ -1637,14 +1751,18 @@
           if (lastSs) {
             _info = ' · 后台词「' + (lastSs.currentKeyword || '—') + '」第 ' +
               ((Number(lastSs.planIdx) || 0) + 1) + '/' + (Number(lastSs.planTotal) || 1) + ' 搜' +
-              (lastSs.searching ? '·还在搜' : '·已跑完');
+              (lastSs.searching ? '·还在搜' : '·已跑完') +
+              ' · 已抓到 ' + ((lastSs.foundNotes || []).length) + ' 篇' +
+              ' · 页面成功 ' + (Number(lastSs.pageOk) || 0) + ' 次/出错 ' + (Number(lastSs.pageErrors) || 0) + ' 次' +
+              (lastSs.step ? ' · 最后停在：' + String(lastSs.step).slice(0, 40) +
+                (lastSs.stepAt ? '（' + Math.round((Date.now() - Number(lastSs.stepAt)) / 1000) + 's 前）' : '') : '');
           }
         } catch (_) {}
         try {
           var _tabs = await new Promise(function (res) { chrome.tabs.query({ url: '*://www.xiaohongshu.com/*' }, res); });
           if (_tabs && _tabs[0] && _tabs[0].url) _info += ' · 页面：' + String(_tabs[0].url).slice(0, 120);
         } catch (_) {}
-        var tmo = '搜索超时（' + Math.round(searchWaitMs / 1000) + 's）' + _info;
+        var tmo = '搜索超时（等了 ' + Math.round((Date.now() - t0) / 1000) + 's 还没跑完）' + _info;
         botLog('❌ ' + tmo + '，这一项先不算跑过', 'error');
         self._qErr = { kind: 'hold', msg: tmo };
         return null;
@@ -1654,9 +1772,11 @@
       var wantIds = (ss2.foundNotes || []).map(function (n) { return String((n && n.noteId) || ''); }).filter(Boolean);
       if (!wantIds.length) {
         var _pe = Number(ss2.pageErrors) || 0, _po = Number(ss2.pageOk) || 0;
-        /* 搜了但一篇没出来、而且有错误 → 当没跑成，留欠账；页面正常只是真没结果 → 这一项算跑完（0 篇） */
-        if (_pe > 0 && _po === 0) {
-          var _bad0 = '这一轮搜索没成功（换词/排序没过关），等下一轮再跑';
+        /* 页面一步都没跑成（pageOk=0）＝这趟根本没搜出来：不管有没有记错误，都留欠账。
+           页面正常、只是真没结果（pageOk>0）→ 照旧算跑完（0 篇）。 */
+        if (_po === 0) {
+          var _step = String(ss2.step || '').slice(0, 40);
+          var _bad0 = '这一轮搜索没跑成（页面一步都没成功' + (_pe > 0 ? '，出错 ' + _pe + ' 次' : '') + (_step ? '，最后停在：' + _step : '') + '），等下一轮再跑';
           botLog('⚠️ ' + _bad0, 'warn');
           self._qErr = { kind: 'hold', msg: _bad0 };
           return null;
@@ -1771,25 +1891,36 @@
 
     /* ─── 给内容脚本发消息（带超时兜底）：超时/无响应都 reject，调用方各自收拾 ─── */
     _tabSend: function (tabId, msg, timeoutMs) {
-      return new Promise(function (resolve, reject) {
-        var done = false;
-        var t = setTimeout(function () {
-          if (done) return;
-          done = true;
-          reject(new Error('页面无响应(' + Math.round((timeoutMs || 30000) / 1000) + 's)'));
-        }, timeoutMs || 30000);
-        try {
-          chrome.tabs.sendMessage(tabId, msg, function (resp) {
+      var once = function () {
+        return new Promise(function (resolve, reject) {
+          var done = false;
+          var t = setTimeout(function () {
             if (done) return;
             done = true;
-            clearTimeout(t);
-            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-            else if (!resp) reject(new Error('页面无响应'));
-            else resolve(resp);
-          });
-        } catch (e) {
-          if (!done) { done = true; clearTimeout(t); reject(e); }
-        }
+            reject(new Error('页面无响应(' + Math.round((timeoutMs || 30000) / 1000) + 's)'));
+          }, timeoutMs || 30000);
+          try {
+            chrome.tabs.sendMessage(tabId, msg, function (resp) {
+              if (done) return;
+              done = true;
+              clearTimeout(t);
+              if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+              else if (!resp) reject(new Error('页面无响应'));
+              else resolve(resp);
+            });
+          } catch (e) {
+            if (!done) { done = true; clearTimeout(t); reject(e); }
+          }
+        });
+      };
+      /* 页面整页刷新/换屏会把 content.js 冲掉，之后读正文、读评论区、发回复全报
+         Receiving end does not exist。这类错＝消息没送到页面（不会重复发评论）→ 补装一份重发一次。 */
+      return once().catch(async function (e) {
+        var m = String((e && e.message) || e);
+        if (!/Receiving end does not exist|Could not establish connection/i.test(m)) throw e;
+        try { await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['content.js'] }); } catch (_) {}
+        await sleep(900);
+        return once();
       });
     },
 
@@ -1805,6 +1936,22 @@
       if (await ping()) return true;
       try { await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['content.js'] }); } catch (_) {}
       await sleep(900);
+      return await ping();
+    },
+
+    /* ─── 这页还能不能回话（专治整页卡死）：卡死的页面连发消息都不回，所以每次探都带硬超时，
+       绝不干等。探不通先补装一份页面脚本再探一次；两回都不回＝这页死了，调用方自己收队。 ─── */
+    _pageAlive: async function (tabId, ms) {
+      if (!tabId) return false;
+      var ping = function () {
+        return Promise.race([
+          chrome.tabs.sendMessage(tabId, { action: 'checkSearchReady' }).then(function (r) { return !!r; }, function () { return false; }),
+          sleep(ms || 4000).then(function () { return false; }),
+        ]);
+      };
+      if (await ping()) return true;
+      try { await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['content.js'] }); } catch (_) {}
+      await sleep(1000);
       return await ping();
     },
 
@@ -1913,6 +2060,11 @@
           action: 'sendNoteComment', text: text, title: noteTitle || '', noteId: noteId || '',
         }, 60000);
       };
+      if (self._quota > 0 && self._quotaUsed >= self._quota) {
+        self._quotaHit = true;
+        botLog('  🎯 这次要发的评论已经发完（' + self._quota + ' 条），这篇不再发', 'info');
+        return { count: 0, reason: 'quota' };
+      }
       try { res = await _sendComment(); }
       catch (e) { res = { success: false, error: (e && e.message) || String(e) }; }
       /* 页面脚本掉线（整页刷新/扩展重载）→ 补装一份再发一次，别把这一条白扔掉 */
@@ -1925,15 +2077,51 @@
           try { res = await _sendComment(); }
           catch (e2) { res = { success: false, error: (e2 && e2.message) || String(e2) }; }
         }
+        /* 上一条操作还占着口＝这句没发出去（不是发失败被吞）→ 等 12 秒重发一次 */
+        if (res && !res.success && (res.busy || /等不到页面操作口|仍在进行中/.test(String((res && res.error) || '')))) {
+          botLog('  🔁 上一条操作还占着口 → 等 12 秒重发一次', 'warn');
+          await sleep(12000);
+          try { res = await _sendComment(); }
+          catch (e3) { res = { success: false, error: (e3 && e3.message) || String(e3) }; }
+        }
       }
       if (res && res.success) {
         try { if (typeof AccountGuard !== 'undefined') await AccountGuard.spend('comment', 1); } catch (_) {}
+        self._quotaAdd(1);
         botLog('  ✅ 已发一级评论（' + label + '）：' + text.slice(0, 60) + (text.length > 60 ? '…' : ''), 'success');
+        /* 评论记录／数据看板要这条：一级评论也是一句真发出去的评论，以前只记回评论区的，这条一直漏账 */
+        try { await self._logNoteComment(tId, noteTitle, text, sc); } catch (_) {}
         return { count: 1, reason: 'sent', comment: text };
       }
       var re = (res && res.error) || '发送没成功';
       botLog('  ⚠️ 一级评论发送失败：' + re, 'warn');
       return { count: 0, reason: 'failed', error: re };
+    },
+
+    /* ─── 把笔记下那条一级评论记进「评论记录」（source=note）。
+     *   popup.js 的 addWaterLog 不在（机器人跑在没带它的页面）时，按同一把加密钥匙自己写一本。 ─── */
+    _logNoteComment: async function (tId, noteTitle, text, sc) {
+      var entry = {
+        noteUrl: '', noteTitle: String(noteTitle || ''), author: '笔记作者',
+        comment: '', replyText: String(text || ''), source: 'note', scenario: String(sc || ''),
+      };
+      try {
+        var tab = await new Promise(function (res) {
+          try { chrome.tabs.get(tId, function (t) { res(t || null); }); } catch (_) { res(null); }
+        });
+        if (tab && tab.url) entry.noteUrl = tab.url;
+      } catch (_) {}
+      if (typeof addWaterLog === 'function') { await addWaterLog(entry); return; }
+      var key = 'watering_logs';
+      var got = await new Promise(function (res) { chrome.storage.local.get(key, res); });
+      var dp = (typeof DataPrivacy !== 'undefined') ? DataPrivacy : null;
+      var logs = dp ? await dp.unlock(key, got && got[key]) : (got && got[key]);
+      if (!Array.isArray(logs)) logs = [];
+      entry.ts = Date.now();
+      logs.unshift(entry);
+      if (logs.length > 500) logs.length = 500;
+      var val = dp ? await dp.lock(key, logs) : logs;
+      await new Promise(function (res) { chrome.storage.local.set({ [key]: val }, res); });
     },
 
     /* ─── 只收人不回复 —— 把评论区里 AI 判有商机的人收进获客清单（待触达），一条都不发。
@@ -2254,6 +2442,10 @@
             + '｜' + (planEff.collect ? '收人' : '不收人'))
             : (_typeMode === 'silent' ? '｜不留言 · 只收人' : (_typeMode === 'ignore' ? '｜没话题 · 整篇跳过' : '｜完全不碰'))), 'info');
       }
+      if (review && review.card) {
+        botLog('  🧩 按卡「' + (review.card.name || review.card.id) + '」'
+          + (review.card.branch ? ('（情况' + review.card.branch + '）') : '') + ' 说的', 'info');
+      }
       self._noteScenario = scEff;
       self._noteReview = review;
       snap.scenario = scEff || '';
@@ -2277,6 +2469,7 @@
           verdict: (review && review.verdict) || '',
           mode: planEff ? planEff.mode : '',
           typeMode: _typeMode,
+          typeId: (review && (review.mainType || ((review.noteTypes || [])[0] || ''))) || '',
           hasProspects: hasProsp,
           collect: planEff ? planEff.collect !== false : true,
           fallback: fallback,
@@ -2382,8 +2575,25 @@
       }
       botLog('  💬 发现 ' + sendBtns.length + ' 个潜在顾客', 'success');
 
+      /* 🚑 先探一次这篇的评论区页面：整页卡住时（今天 10:52 那篇就是这样）一条条点＝每条干等一分多钟，
+         一篇吃掉七八分钟、一条也发不出去。探不通就不点了，人照常收进获客清单，把时间留给下一篇。 */
+      var _tId0 = self.waterTabId || 0;
+      if (_tId0 && !(await self._pageAlive(_tId0))) {
+        self._deadPage = (self._deadPage || 0) + 1;
+        botLog('  🚑 这篇的评论区页面没回话（整页卡住）：不逐条点了，' + sendBtns.length + ' 个人' + (collectOn ? '只收进清单' : '这趟不处理'), 'warn');
+        if (collectOn) {
+          var _cp = await self._collectProspects(noteTitle, sendBtns, ncCount) || {};
+          _cp.reason = 'deadpage';
+          return await finishSnap(_cp,
+            '页面卡住：这篇没逐条回评（人已收进清单）', '详情页不回话（今天第 ' + self._deadPage + ' 次），点发送全超时');
+        }
+        return await finishSnap({ count: ncCount, reason: ncCount > 0 ? 'sent' : 'deadpage' },
+          '页面卡住：这篇没逐条回评', '详情页不回话（今天第 ' + self._deadPage + ' 次），点发送全超时');
+      }
+
       var sentCount = 0;
       var capHit = false;
+      var deadPage = false;
       var toProfile = []; // ★ 收集本篇新入清单的商机，结尾批量跑 AI 画像（获客逻辑）
       var myNames = await self._myNames();   // ★ 防自回复：一级评论刚发出去可能被扫成候选
       if (planEff && Number(planEff.cap) >= 1 && sendBtns.length > planEff.cap) {
@@ -2420,12 +2630,13 @@
         }
 
         // 重新查询发送按钮（★ 不能按固定下标 si 取：已发出的按钮会被 popup 打上 .watered 从列表移除，列表会“变短”，
-        //   用下标取会隔一个跳一个、漏发一半。改为每次都取“第一个还没处理过的”：未发出、且没失败过（无 data-send-done）才点；
-        //   已成功(.watered)被排除、已失败(仅 data-send-done)不重复点 → 不会对同一按钮原地死循环，也能发全。）
+        //   用下标取会隔一个跳一个、漏发一半。改为每次都取“第一个还没处理过的”：未发出、且没失败过（无 data-send-done）、
+        //   这趟没点过（无 data-tried）才点；★ data-tried 是防同一按钮点第二遍——页面慢但没死时，
+        //   上一条可能还在发送路上，再点一次就会对同一个人发两遍）
         var currentSendBtns = $$('#mainContent .send-btn:not(.watered)');
         var sendBtn = null;
         for (var _qi = 0; _qi < currentSendBtns.length; _qi++) {
-          if (!currentSendBtns[_qi].dataset.sendDone) { sendBtn = currentSendBtns[_qi]; break; }
+          if (!currentSendBtns[_qi].dataset.sendDone && !currentSendBtns[_qi].dataset.tried) { sendBtn = currentSendBtns[_qi]; break; }
         }
         if (!sendBtn) {
           botLog('  ⏭ 发送按钮已全部处理完（剩余都是已失败/已处理），返回列表', 'info');
@@ -2450,12 +2661,19 @@
             }
           }
         } catch (_) {}
+        if (self._quota > 0 && self._quotaUsed >= self._quota) {
+          self._quotaHit = true;
+          botLog('  🎯 这次要发的评论已经发完（' + self._quota + ' 条），剩下的人不回了', 'info');
+          break;
+        }
         botLog('📤 一键发送给 @' + author + ' (' + (si + 1) + '/' + sendBtns.length + ')', 'info');
         // 💬 评论条队列：本条进度（队列页 + 获客助手页都读这一行；sent 是本篇已发成功的条数）
         await self._cqLive({ kw: self._curKw, scenario: (self._noteScenario || self._curScenario), title: noteTitle, idx: (self._cqNoteIdx || 0), total: (self._cqNoteTotal || 0), author: author, ci: si + 1, cTotal: sendBtns.length, sent: sentCount });
 
         // 使用 MutationObserver 等待 .watered 类出现；
         // ★ 同时监听 data-send-done（popup 发送成功/失败都会置该标记）——失败时立即推进，不再干等超时
+        // ★ 等待时长要盖过页面那一头的发送预算（popup 给 sendReply 的超时是 60 秒）：
+        //   原先只等 20 秒就判「失败」去点下一个，可上一条其实还在发——既漏记成绩，又会对同一个人点第二遍
         var wateredPromise = new Promise(function (resolve, reject) {
           if (sendBtn.classList.contains('watered') || sendBtn.dataset.sendDone) {
             resolve();
@@ -2463,8 +2681,8 @@
           }
           var timer = setTimeout(function () {
             obs.disconnect();
-            reject(new Error('超时（20s）'));
-          }, 20000);
+            reject(new Error('超时（70s）'));
+          }, 70000);
           var obs = new MutationObserver(function () {
             if (sendBtn.classList.contains('watered') || sendBtn.dataset.sendDone) {
               clearTimeout(timer);
@@ -2477,6 +2695,7 @@
 
         // 点击发送（★ 单独 try：若元素刚被 SPA 回收/移除，click 抛错也不允许拖垮整篇——记一句继续发下一条）
         try {
+          sendBtn.dataset.tried = '1';
           sendBtn.click();
           botLog('  → 已点击发送，等待完成...', 'info');
         } catch (_e) {
@@ -2489,9 +2708,10 @@
           if (sendBtn.classList.contains('watered')) {
             botLog('  ✅ @' + author + ' 发送成功', 'success');
             sentCount++;
+            self._quotaAdd(1);
             try {
               var _rt = String(sendBtn.dataset.replyText || '').trim();
-              if (_rt && snap.replies.length < 20) snap.replies.push({ a: String(author).slice(0, 24), t: _rt.slice(0, 120) });
+              if (_rt && snap.replies.length < 20) snap.replies.push({ a: String(author).slice(0, 24), t: _rt.slice(0, 120), c: String(sendBtn.dataset.original || '').slice(0, 120) });
             } catch (_) {}
             try { if (typeof AccountGuard !== 'undefined') await AccountGuard.spend('comment', 1); } catch (_) {}
             // 💬 评论条队列：成功一条 → 刷新"本篇已发 N/M"
@@ -2538,9 +2758,20 @@
             }
           } else {
             botLog('  ⚠️ @' + author + ' 发送失败（popup 已结束本次处理），继续下一个', 'warn');
+            /* 探一次：探不通＝这页已经死了，剩下的不再一条条干等（能回话才继续点下一个） */
+            if (_tId0 && !(await self._pageAlive(_tId0))) {
+              deadPage = true;
+              botLog('  🚑 页面不回话了，这篇剩下的人这趟不点（下一篇照常跑）', 'warn');
+              break;
+            }
           }
         } catch (e) {
           botLog('  ⚠️ @' + author + ' 发送' + e.message + '，继续下一个', 'warn');
+          if (_tId0 && !(await self._pageAlive(_tId0))) {
+            deadPage = true;
+            botLog('  🚑 页面不回话了，这篇剩下的人这趟不点（下一篇照常跑）', 'warn');
+            break;
+          }
         }
       }
 
@@ -2554,6 +2785,15 @@
           await self._collectProspects(noteTitle, restBtns, 0);
         } else {
           botLog('  ⏭ 这一篇已回够 ' + planEff.cap + ' 个人，剩下 ' + restBtns.length + ' 个（这个玩法不收人，不再处理）', 'info');
+        }
+      }
+
+      // 页面死掉早停：剩下没点的人按「收不收人」处理，别让他们白白漏在清单外
+      if (deadPage) {
+        var restDead = $$('#mainContent .send-btn:not(.watered)').filter(function (b) { return !b.dataset.tried; });
+        if (restDead.length && collectOn) {
+          botLog('  📥 这篇还有 ' + restDead.length + ' 个人没回上，先收进获客清单', 'info');
+          await self._collectProspects(noteTitle, restDead, 0);
         }
       }
 
@@ -2574,11 +2814,11 @@
       }
 
       return await finishSnap(
-        { count: sentCount + ncCount, reason: (sentCount + ncCount) > 0 ? 'sent' : 'failed' },
+        { count: sentCount + ncCount, reason: (sentCount + ncCount) > 0 ? 'sent' : (deadPage ? 'deadpage' : 'failed') },
         (sentCount + ncCount) > 0
           ? ('已处理：评论区回了 ' + sentCount + ' 人' + (ncCount ? '，笔记下评了 1 条' : ''))
-          : '没评成：人点完了，但一条都没发出去',
-        (sentCount + ncCount) > 0 ? ('评论策略「' + (planEff ? (({ note: '只评笔记', both: '评笔记＋回评论区', reply: '只回评论区', people: '只收人' })[planEff.mode] || planEff.mode) : modeText) + '」') : '每条都发送失败/被拦下（详见上面的 ⚠️ 行）'
+          : (deadPage ? '没评成：这篇的评论区页面卡住，等回话没等到（不是话术问题）' : '没评成：人点完了，但一条都没发出去'),
+        (sentCount + ncCount) > 0 ? ('评论策略「' + (planEff ? (({ note: '只评笔记', both: '评笔记＋回评论区', reply: '只回评论区', people: '只收人' })[planEff.mode] || planEff.mode) : modeText) + '」') : (deadPage ? '详情页不回话 → 这篇提前收队，省下时间给下一篇' : '每条都发送失败/被拦下（详见上面的 ⚠️ 行）')
       );
     },
 

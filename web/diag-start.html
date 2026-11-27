@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一键试跑 · 只跑一篇</title>
+<style>
+  :root{--red:#E8413C;--ink:#2b2118;--paper:#fbf6ef;--line:#e6dccd}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 -apple-system,"Microsoft YaHei",sans-serif}
+  header{background:#fff;border-bottom:3px solid var(--red);padding:18px 22px}
+  header b{font-size:24px}
+  header span{display:block;color:#7a6b5c;margin-top:2px}
+  main{max-width:980px;margin:0 auto;padding:22px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  .row{display:flex;gap:22px;flex-wrap:wrap}
+  .kv{min-width:210px}
+  .kv i{display:block;font-style:normal;font-size:13px;color:#8a7a6a}
+  .kv b{font-size:18px}
+  .ok{color:#0a7d3d}.bad{color:#c22b26}
+  button{font:inherit;border:0;border-radius:10px;padding:14px 26px;cursor:pointer}
+  #go{background:var(--red);color:#fff;font-size:20px;font-weight:700;width:100%}
+  #go:disabled{background:#c9bdb0;cursor:not-allowed}
+  #again{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  #copy{background:#fff;border:1px solid var(--line);color:var(--ink);padding:8px 14px;font-size:14px}
+  #res{margin-top:14px;font:15px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+  h3{font-size:17px;margin:26px 0 8px}
+  #log{background:#1f1a16;color:#f2e9dd;border-radius:12px;padding:16px;min-height:240px;max-height:56vh;overflow:auto;
+       font:14px/1.75 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all;margin:0}
+  #log .t{color:#9b8a77}
+  .note{color:#7a6b5c;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <b>一键试跑</b>
+  <span>这一页只干一件事：替你在网页上点一次「开始」，然后把它回来的每一句话原样贴出来。</span>
+</header>
+<main>
+  <div class="card">
+    <div class="row">
+      <div class="kv"><i>登录状态</i><b id="vLogin">正在看…</b></div>
+      <div class="kv"><i>这个号</i><b id="vAcc">—</b></div>
+      <div class="kv"><i>执行器</i><b id="vHand">正在看…</b></div>
+      <div class="kv"><i>在跑的单</i><b id="vOrders">—</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <button id="go">下这一趟 · 只跑 1 篇</button>
+    <div id="res"></div>
+    <p class="note">跟工作台上那颗「开始」发的是同一张单；这里带了个限量：只跑 1 篇就停。跑起来后下面会一行行冒出执行器报回来的话。</p>
+  </div>
+
+  <h3>执行器报回来的每一行 <button id="copy">复制全部</button> <button id="again">只刷新状态</button></h3>
+  <pre id="log">（还没有）</pre>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s); };
+  var lastSig = '';
+
+  function api(path, body) {
+    return fetch(path, body === undefined ? { credentials: 'same-origin' }
+      : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .catch(function (e) { return { ok: false, error: '没连上服务器：' + e.message }; });
+  }
+
+  function hhmm(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); }
+
+  function paint(me, ord) {
+    var logged = !!(me && me.account);
+    $('vLogin').textContent = logged ? '已登录' : '没登录';
+    $('vLogin').className = logged ? 'ok' : 'bad';
+    $('vAcc').textContent = logged ? (me.account.name + '（' + me.account.tier + '）') : '—';
+    var h = ord && ord.hand;
+    if (h && h.paired) {
+      var age = Math.round((Date.now() - (h.lastSeen || 0)) / 1000);
+      var live = !!h.online;
+      $('vHand').textContent = (live ? '在线' : '不在线') + ' · ' + age + ' 秒前报到' + (h.version ? ' · v' + h.version : '') + (h.label ? ' · ' + h.label : '');
+      $('vHand').className = live ? 'ok' : 'bad';
+    } else {
+      $('vHand').textContent = ord && ord.ok ? '这台电脑还没挂上线' : '看不到';
+      $('vHand').className = 'bad';
+    }
+    var list = (ord && ord.orders) || [];
+    var flying = list.filter(function (c) { return c.state === 'queued' || c.state === 'sent'; });
+    $('vOrders').textContent = flying.length ? flying.length + ' 张在飞' : '没有';
+    $('vOrders').className = flying.length ? 'ok' : '';
+
+    var reps = (ord && ord.reports) || [];
+    var tail = reps.slice(-120);
+    var sig = tail.length + '|' + (tail.length ? tail[tail.length - 1].at : 0);
+    if (sig !== lastSig) {
+      lastSig = sig;
+      var box = $('log');
+      var nearBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+      box.innerHTML = tail.length ? tail.map(function (r) {
+        return '<span class="t">' + hhmm(r.at || Date.now()) + '</span>  ' + esc(r.text);
+      }).join('\n') : '（还没有）';
+      if (nearBottom) box.scrollTop = box.scrollHeight;
+    }
+  }
+
+  function refresh() {
+    return Promise.all([api('/api/auth/me'), api('/api/exec/orders', {})]).then(function (a) {
+      paint(a[0], a[1]);
+    });
+  }
+
+  $('go').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    $('res').textContent = '正在下单…';
+    api('/api/exec/order', {
+      kind: 'acquire',
+      params: { scope: 'all', pace: 'interval', manual: true, queueBehind: true, runQuota: 1 }
+    }).then(function (r) {
+      $('res').textContent = '服务器原话：' + JSON.stringify(r, null, 2);
+      btn.disabled = false;
+      return refresh();
+    });
+  });
+
+  $('again').addEventListener('click', function () { refresh(); });
+
+  $('copy').addEventListener('click', function () {
+    var txt = $('log').innerText;
+    var done = function () { $('copy').textContent = '已复制'; setTimeout(function () { $('copy').textContent = '复制全部'; }, 1500); };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(txt).then(done, fallbackCopy);
+    } else fallbackCopy();
+    function fallbackCopy() {
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { $('copy').textContent = '复制不了，手动框选'; }
+      document.body.removeChild(ta);
+    }
+  });
+
+  refresh();
+  setInterval(refresh, 3000);
+})();
+</script>
+</body>
+</html>

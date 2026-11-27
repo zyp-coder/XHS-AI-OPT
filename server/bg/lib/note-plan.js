@@ -52,29 +52,19 @@ const STAGES = [
   },
 ];
 
-/* ═══════════ 2. 五条线（配比单位，用户只认这五条）+ 每条线上的写法（用户可挑） ═══════════ */
-// 口径（2026-09-29 四十二改，老板原话：「笔记类型就写这几种，每种类型写4-5个，然后让用户来选」）：
-//   笔记类型收敛成**五条线**——感悟 / 情绪 / 热梗 / 热点 / 知识·干货；每条线底下 4-5 种**写法**。
-//   和上一版（八类 + 26 写法，写法只喂 AI）最大的差别：**写法是给用户挑的**——发笔记 ④ 那一步亲手选这一篇
-//   用哪种写法（不挑＝用 ③ 里 AI 给这个题判的那一种，或规划里那一篇带的）。
-//   每条线带六样"魂"（三十九改立的口径，原先挂在八类上，现在挂在线上）：
-//     beats  这条线必须走过哪几个节拍（顺序不许颠倒）
-//     must   必须写出来的那个东西 + 自检（写到什么程度算够）
-//     taboo  这条线的戒条
-//     samples 类样本（开篇 / 标题各一两条，照味道写、别照抄字句）
-//     shape  📐 篇幅配比（铺垫 / 广告 各占百分之几；这儿的三段是出厂底，折两段见 normShape）——四十五改起归线与写法，不再归调子
-//     words  🖋 建议字数档（短 / 中 / 长，见 WORDS；发笔记 ④ 可就地改这一篇的）
-//   写法自己的 beats/must/taboo/samples/shape/words 盖过所属线的（写法比线细，如「古代叙事」「抽象荒诞」「热点理解」）。
-//   账号默认在「发笔记 → 任务配置 → 内容基调」那些基调卡上改（存 config.noteStyle.lines / .kinds），代码里这份是出厂默认。
+/* ═══════════ 2. 两个分组（知识笔记 / 案例笔记）+ 知识底下的四种写法（用户可挑） ═══════════ */
+// 口径（2026-11-20 老板定案）：「分组我只有两种：知识笔记跟案例笔记。写法是知识笔记下面承载下来的那四种：
+//   对比问答是图文、清单是长文；讲述（原「描述」）是视频，2026-11-25 起独立成一类。案例笔记已经有很传统的一套（从切片台/素材库拿素材拼成片）。
+//   以前那些引流、吐槽、热点、热梗、讲故事，全部都不要了。」
+//   感悟 / 情绪 / 热梗 / 热点四条线保留**只是为了让老档案读得出名字**（off: true＝不再出现在任何可选清单里、
+//   不再进 AI 提示词）；新内容一律只在 知识笔记 / 案例笔记 两组里产生。
+//   每条线带六样"魂"（三十九改立的口径）：beats / must / taboo / samples / shape / words。
 // needs: 软提示（'kb' 需知识条目 / 'kbMany' 需多条可对比 / 'photo' 需真实照片 / 'chat' 需顾客反馈）
 //        缺料只提示"这条线你现在写不了"，不再拦排产
 // arc:   这条线是否适合做系列连载
-// form（needsForm / formBan）：形态归类型（四十改 A）——要不要分点 / 编号 / 一条条列，是形态问题。
-//   四十五改退市调子之后，形态只有这一处说话的人，不再有"两边打架"要兜底（formClashOf 已随调子删除）。
-//   ⚠ 别给所有线硬套 form——只给"形态就是魂"的那几处（知识·干货要 list、情绪/感悟禁 list）。
 const TYPES = [
   {
-    key: 'tale', name: '感悟', emoji: '🧭', role: '添人味', carrier: 'both', needs: [], arc: true,
+    key: 'tale', name: '感悟', emoji: '🧭', role: '添人味', carrier: 'both', needs: [], arc: true, off: true,
     formBan: ['list'],   // 感悟的形态是叙事，不是分点（姿势/版式类，类型要求分点时让位）
     what: '从自己的来路、现场、生活场景里讲一段真实的经历和体会，让人记住你是真干这行的',
     shape: { build: 20, core: 65, sell: 15 },   // 故事本身占大头，产品讲透了才点一句
@@ -93,7 +83,7 @@ const TYPES = [
     },
   },
   {
-    key: 'echo', name: '情绪', emoji: '💢', role: '换共鸣', carrier: 'both', needs: [], arc: false,
+    key: 'echo', name: '情绪', emoji: '💢', role: '换共鸣', carrier: 'both', needs: [], arc: false, off: true,
     formBan: ['list'],   // 这条线的形态是情绪，不是分点
     what: '抓知识库里的内容，写一个大家都不敢承认的情绪，让人感觉被生活打了一拳',
     shape: { build: 35, core: 60, sell: 5 },   // 情绪要铺透；这条线本身不许卖货
@@ -112,7 +102,7 @@ const TYPES = [
     },
   },
   {
-    key: 'meme', name: '热梗', emoji: '😹', role: '换转发', carrier: 'both', needs: ['kb'], arc: false,
+    key: 'meme', name: '热梗', emoji: '😹', role: '换转发', carrier: 'both', needs: ['kb'], arc: false, off: true,
     what: '用知识库的选题去套一个梗：网络热梗、文体切换（判决书 / 体检报告 / 游戏版本更新日志 / 客服工单 / 菜谱）、场景切换（游戏 / 直播 / 厨房 / 健身房 / 战场），越不搭越好',
     shape: { build: 45, core: 45, sell: 10 },   // 设定要铺开才像；梗写长了就散
     words: 'short',
@@ -130,7 +120,7 @@ const TYPES = [
     },
   },
   {
-    key: 'hot', name: '热点', emoji: '🔥', role: '破圈拉新', carrier: 'both', needs: [], arc: false,
+    key: 'hot', name: '热点', emoji: '🔥', role: '破圈拉新', carrier: 'both', needs: [], arc: false, off: true,
     what: '拿最近大家在聊的一件公开的事当由头，写一段自己的感悟，最后落到自己这群人 / 产品上（由头只是引子，不是选题）',
     shape: { build: 15, core: 70, sell: 15 },   // 热点只当一次由头，篇幅给自己的判断
     words: 'mid',
@@ -148,22 +138,41 @@ const TYPES = [
     },
   },
   {
-    key: 'howto', name: '知识·干货', emoji: '🧰', notTone: true, role: '换收藏', carrier: 'both', needs: ['kb'], arc: true,
-    needsForm: ['list'],   // 「分步、编号、一条条给」就是这条线的形态
-    what: '抓用户痛点，直接把解决方案给出来——看完能存、能照着做（这一组挂「知识」类型，不占基调）',
-    shape: { build: 10, core: 75, sell: 15 },   // 别铺垫，篇幅全给方案
+    key: 'howto', name: '知识笔记', emoji: '🧰', role: '讲专业', carrier: 'both', needs: ['kb'], arc: true,
+    what: '挑一条知识，从三种写法里选一种讲：对比 / 问答（图文）、清单（长文）——出口跟着写法定死（对着画面讲的那一档 2026-11-25 拉出去独立成「讲述笔记」）',
+    shape: { build: 10, core: 75, sell: 15 },   // 别铺垫，篇幅全给内容
     words: 'mid',
     beats: [
-      '第一句就把痛点说准：让人"对，我就是卡在这儿"——别铺垫、别寒暄',
-      '直接给方案：分步骤 / 分要点 / 一条条答，一步一步能照着做',
-      '点出最容易做错的那一步：为什么错、错了会怎样',
-      '收在"照着做就行"上——别收在感慨或吆喝上',
+      '第一句就把这件事说准：让人"对，我就是卡在这儿"——别铺垫、别寒暄',
+      '按选定的那种写法往下讲（四种写法各自的节拍见 KINDS）',
+      '点出最容易做错 / 最容易搞混的那一步：为什么错、错了会怎样',
+      '收在一句能照着用的话上——别收在感慨或吆喝上',
     ],
-    must: '读者照着能自己走完一遍。自检——把步骤打乱重排，如果有两步换过来也不影响结果，说明这个顺序是假的，回去改成真正有前后依赖的顺序；每一句都要能回答"这句话告诉我该怎么做"，答不上来的删掉。',
+    must: '读者看完能自己用上。自检——每一句都要能回答"这句话告诉我什么"，答不上来的删掉；对比要给出选哪个，问答要能照做，清单一条一条能单独拿去用。',
     taboo: '不许只讲道理不给动作；不许跳步（"剩下的以此类推"）；不许把关键那一步藏着等人来问；不许铺垫、不许煽情、不许讲自己的故事。',
     samples: {
       openers: ['先别急着动手，这几个数你先过一遍'],
       titles: ['照着这几步做完，你自己也能上手'],
+    },
+  },
+  /* 案例笔记：不挑写法、不问写法——固定走「案例成片」那条现成链（切片台/素材库挑素材、逐段讲解配音）。
+     选题 → 正文 → 搂素材 → 成片，这条路在 popup 的案例片台里，不经过这一层。 */
+  {
+    key: 'case', name: '案例笔记', emoji: '🎬', role: '加信度', carrier: 'video', needs: [], arc: false,
+    what: '把店里真事拍下来（或从素材库里挑），按发生顺序剪成一条，每段配讲解配音',
+    shape: { build: 30, core: 60, sell: 10 },
+    words: 'mid',
+    beats: [
+      '第一句就把人放进去：谁、什么时候、当时在干什么。不许先讲道理。',
+      '主体按发生顺序讲，必须有具体的动作和一个细节（一句对话 / 一个表情 / 一个数字）。',
+      '只讲这一件事，不许中途转去讲方法、讲道理。',
+      '结尾可以有一句自己的感受，但不许升华成「所以大家一定要……」。',
+    ],
+    must: '这事要能自己立住。自检——把产品名和账号名遮住，前面那大半段还像一段完整的事吗？遮住就散了，说明你写的是产品说明书的开头。',
+    taboo: '不许编当事人、年代、地名（记不准就写"有个人""老辈人讲"）；不许添加真事里没有的人物关系、时间、情节转折。',
+    samples: {
+      openers: ['那天来了个人，站在门口看了很久才开口'],
+      titles: ['讲个真事：他本来以为自己懂了'],
     },
   },
 ];
@@ -381,60 +390,56 @@ const KINDS = [
     taboo: '不许和稀泥——结尾可以承认"有人会不同意"（那是边界），但不许把立场收回去（说完又补"当然也要看情况"就是把话收回了）；不许为了反常识编理由；不许标题很硬、正文什么都没说；只借公开内容——明星 / 名人只许用公开说的话、公开做的事，私事（绯闻 / 婚姻家庭 / 健康 / 私德）与"网传 / 疑似"的爆料一律不许碰。',
     samples: { openers: ['全网都在说这件事好，我先说一句不好听的'], titles: ['关于这件事，我劝你先别急着站队'] } },
 
-  // ── 知识·干货：抓痛点，直接给方案 ──
-  { key: 'steps', type: 'howto', name: '教程步骤', form: '分步、编号、一步一个动作，顺序不能乱', ex: '照着这几步做完，你自己也能上手', needsForm: ['list'],
+  // ── 知识笔记：四种写法，出口由写法钉死（2026-11-20 老板定案）──
+  //   对比 / 问答 → 图文，清单 → 长文，讲述（键 desc）→ 视频。四个键同时是排产表、挑稿页、后台提示词唯一的一套词；desc 归讲述笔记一类。
+  { key: 'list', type: 'howto', name: '清单', out: 'long', form: '一条一条给，看完能直接拿去用', ex: '照着这 5 条做，自己在家也能练',
+    shape: { build: 10, core: 75, sell: 15 },
     beats: [
-      '先说清动手之前手上得有什么、心里得先明白什么',
-      '按顺序一个动作一个动作往下走——顺序不能乱，乱了这个方法就不成立',
-      '点一个最容易做错的地方：为什么错、错了会怎样',
-      '收在"照着做就行"上，别收在感慨或吆喝上',
+      '第一句说清「看完你能拿到什么」：几条、每条管什么用',
+      '一条一个独立的意思，不许两条讲同一件事',
+      '每一条都要能被读者直接拿去用（说清在哪儿做、做多久、看什么）',
+      '收在最后一条能照做的动作上，别再总结',
     ],
-    must: '读者照着能自己走完一遍。自检——把节拍打乱重排，如果有两步换过来也不影响结果，说明你这个顺序是假的，回去改成真正有前后依赖的顺序。',
-    taboo: '不许只讲道理不给动作；不许跳步（"剩下的以此类推"）；不许把关键那一步藏着等人来问。',
-    samples: { openers: ['先把要用的东西摆齐，这一步跳过，后面全是白干'], titles: ['照着这几步做完，你自己也能上手'] } },
-  { key: 'list', type: 'howto', name: '清单要点', form: 'N 个要点 / 一张表，可存可查', ex: '提前还款前，先看这 4 个数', needsForm: ['list'],
-    words: 'short',   // 清单要当场查得完，写长了没人存
+    must: '每一条都要能单独拿去用。自检——随机抽一条出来，问"照着这条我明天能不能动手"，不能就把这条改到能动手；条数按选题里那个数字来，不多不少。',
+    taboo: '不许凑数；不许一条里塞三件事；不许只给名词不给做法。',
+    samples: { openers: ['这几件事你先照着做，能省掉大半麻烦'], titles: ['照着这 4 步做完，你自己也能上手'] } },
+  { key: 'compare', type: 'howto', name: '对比', out: 'image', form: '一个维度一张表横着比，最后一张告诉你选哪个', ex: '两种练法差在哪，一张表看完',
+    words: 'long',
     beats: [
-      '先把这一篇能解决的那件事说准',
-      '一条一个要点，每条给一个能判断的标准（怎么算做到了 / 怎么算不行）',
-      '把最容易搞混的两条点出来，说清怎么区分',
-      '收在一张能照着查的清单上',
+      '第一句把要比的东西和维度摆出来：比谁、比哪几项，直接说「差在哪」',
+      '按维度一段一段比：一个维度一段，几个选项在同一维度下横着比',
+      '每个选项在同一维度下都要有具体值或具体做法，不许一边有数、一边只有形容词',
+      '必须给出判断条件：什么情况选哪个，用「你要是……就选……」说清',
     ],
-    must: '每一条都要能单独拿去用。自检——随机抽一条出来，问"照着这条我明天能不能动手"，不能就把这条改到能动手。',
-    taboo: '不许凑数（凑不满 N 条就写 N-2 条）；不许一条里塞三件事；不许只给名词不给判断标准。',
-    samples: { openers: ['这几个数你先过一遍，能省掉大半麻烦'], titles: ['动手之前，先看这 4 个数'] } },
-  { key: 'qna', type: 'howto', name: '答疑', form: '把被问最多的那个问题原样复述，一条条答清楚', ex: '征信花了还能贷款吗', needsForm: ['list'],
-    words: 'short',   // 一问一答，答完就收
+    must: '要比出结论。自检——把结论那句单独拎出来，如果它对谁都成立（"看情况""因人而异"），就是没写够；要有一个只有懂行的人说得出的具体差别。',
+    taboo: '不许和稀泥（"看情况""因人而异"）；不许一边有具体值一边只有形容词；不许结尾再总结一遍。',
+    samples: { openers: ['这两种做法，差的不只是价钱'], titles: ['一张表看清，你家孩子该选哪种'] } },
+  { key: 'qa', type: 'howto', name: '问答', out: 'image', form: '封面把问题全摊开，一个问题两张，最后一张告诉你怎么判断', ex: '孩子坐不住，到底该练什么',
+    shape: { build: 10, core: 75, sell: 15 },
     beats: [
-      '先把那个问题原样复述出来（谁问的、怎么问的）',
-      '一条一条答，每条收在一个可执行的动作或判断上',
-      '补一句提醒或例外情况',
-      '末尾留一句"还有别的问法就来问我"',
+      '第一句就是读者最常问的那一句原话，加引号',
+      '一篇讲 2~3 个问题，一个问题讲透，别凑成连环问答',
+      '每个问题先说清为什么会这样，原因落到人身上的具体表现',
+      '每个问题后面紧跟解法：先一句结论，再给 2~3 步当天能照做的动作',
     ],
-    must: '问题要原话复述，答案要能落地。自检——抽任何一条答案，问"照着这句话我明天能不能动手"，不能就重写；不许"建议多尝试""视情况而定"这类正确但没用的话。',
-    taboo: '不许泛泛给建议、不许"一般来说 / 视情况而定"这类话；不许把问题概括成一个大题目再答。',
-    samples: { openers: ['这个问题我被问了不止十次，今天摊开来说'], titles: ['你们问最多的那个问题，一次讲完'] } },
-  { key: 'pitfall', type: 'howto', name: '避坑鉴别', form: '教识别：怎么看、怎么验、怎么避；该说"你别买"就直说', ex: '这 3 类人别买，纯粹浪费钱',
+    must: '问题要原话复述，答案要能落地。自检——抽任何一条答案，问"照着这句话我明天能不能动手"，不能就重写。',
+    taboo: '不许泛泛给建议、不许"一般来说 / 视情况而定"；不许把问题概括成一个大题目再答。',
+    samples: { openers: ['这个问题我被问了不止十次，今天摊开来说'], titles: ['你们问最多的那三个问题，一次讲完'] } },
+  /* 讲述（键仍叫 desc）2026-11-26 起撤类：off=1 不再进用户可挑清单 / AI 提示词，老档案靠 key/别名照旧能读能改。
+     讲述原来的口径（对着画面讲、门道/现场两种讲法）留着只为止损老稿。 */
+  { key: 'desc', type: 'howto', cat: 'talk', catName: '讲述（旧）', name: '讲述', out: 'video', off: true,
+    form: '对着画面讲：演示一条做法（讲门道）或讲一个现场（讲现场）——按段落写，画面从素材库搂', ex: '孩子不敢跳，你先做这一步',
+    shape: { build: 10, core: 80, sell: 10 },
     beats: [
-      '先把坑摆出来：市面上常见的那几种做法 / 说法是什么样',
-      '教一个能当场用的验证动作（怎么看、怎么问、怎么试）',
-      '说清哪几类人别买 / 别碰——敢劝退才有人信',
-      '收在一句"你要是有这几个特征，就先别急"上',
+      '先认这条选题定的是哪种讲法：讲门道（一条做法边演示边讲）还是讲现场（一个现场＋一段真感受）——各自的节拍见 topic-table 的 desc.door / desc.scene',
+      '标题先立住：一句话带钩子（反差 / 悬念 / 具体到能看见），别写成一个名词短语',
+      '开口第一句人就站在现场：你在哪儿、正在做什么，不许先讲道理、不许「今天跟大家聊聊」',
+      '一段一个意思、一段配一类画面；搂不到画面的段落要么改写、要么补拍',
+      '自己的看法只许一句，落在一句真话上；不升华、不总结、不劝',
     ],
-    must: '要有一个当场能做的验证动作。自检——读完的人明天见到实物，能不能真动手验一下？只能"多注意"就是没写够。',
-    taboo: '不许只骂不教（说了坑却不说怎么避）；不许编"行业黑幕"（拿不准就写"我见过的"）；不许指名道姓踩同行。',
-    samples: { openers: ['先教你一招，当场就能验'], titles: ['这几类人，我劝你先别买'] } },
-  { key: 'calc', type: 'howto', name: '算账对比', form: '用算账代替说教：摆出数字和差额，把结论算给他看；多款摆一起就给"谁适合哪个"', ex: '同样还 10 万，两种还法差多少利息',
-    words: 'long',   // 账要一笔一笔摆开算，还要给"谁适合哪个"
-    beats: [
-      '先把要算的那笔账摆清楚：算的是什么、哪几个数',
-      '一样一样算下来，数字摆在明面上，别用形容词代替',
-      '给出结论：什么情况选哪个、差多少',
-      '收在一句"你自己按这几个数套一遍"上',
-    ],
-    must: '数字要能对上、结论要具体。自检——把结论那句单独拎出来，如果它对谁都成立（"性价比很高""值得入手"），就是没写够；要有一个只有懂行的人说不出的具体差别。',
-    taboo: '不许拿没影的数据充场面（每个数都要能回答"从哪来的"）；不许只夸不挑；不许含糊表态（"都挺好""看需求"）。',
-    samples: { openers: ['这笔账不算不知道，算完差得有点多'], titles: ['同样一件事，贵的和便宜的差在哪'] } },
+    must: '看完记住的是「这人是真懂，而且真在干这件事」。自检——这段能不能对着素材库里的一类画面念出来？搂不到画面的段落就是写飘了。200~330 字，念下来 45~70 秒。',
+    taboo: '不许编真事里没有的人物、时间、原话（拿不准的人名 / 次数 / 时长留空等老板填）；不许把讲法写成一条条没画面的干道理（那是清单／对比的活）；不许升华、不许「所以大家一定要」。',
+    samples: { openers: ['上周有个妈妈在门口站了二十分钟没进来', '这一步九成孩子会做错，你看他怎么伸手'], titles: ['她在门口站了二十分钟，没进来', '孩子不敢跳，你先做这一步'] } },
 ];
 
 // 置顶/门面：账号基建 1-2 篇，不进退排产；写法＝人设 + 价值清单 + 承接，要和主页简介对齐
@@ -586,25 +591,16 @@ const TOPIC_SCOPES = [
 //   所以 5 条线都给了权重也不会凑出 13 篇。
 const STAGE_MIX = {
   cold: [
-    { type: 'howto', share: 30, goal: '抓一个具体的痛点，把解决方案直接给出来——冷启动期收藏是最快的权重', ex: '一个能立刻照做的判断标准（3 步 / 一张表）' },
-    { type: 'tale', share: 25, goal: '把知识库抽象成一段故事讲出来，让人第一次刷到就记住你是干什么的、信你不骗人', ex: '把一道工艺 / 一段来路，换成古人的同类事讲一遍' },
-    { type: 'echo', share: 20, goal: '写一个大家都不敢承认的情绪，换共鸣与评论', ex: '一件大家心里都有、嘴上不说的事' },
-    { type: 'meme', share: 15, goal: '用梗点套选题，最容易被转发，把圈外人带进来', ex: '把这件事写成一份判决书 / 一套游戏任务' },
-    { type: 'hot', share: 10, goal: '借本周热点破圈，扩大曝光面', ex: '这周大家都在聊的那件事，你怎么看' },
+    { type: 'howto', share: 70, goal: '抓一个具体的痛点，把解决方案直接给出来——冷启动期收藏是最快的权重', ex: '一个能立刻照做的判断标准（3 步 / 一张表）' },
+    { type: 'case', share: 30, goal: '把店里真事拍成一条片，让人第一次刷到就知道你是干什么的、信你不骗人', ex: '一个人来店里的那半小时，剪成一条' },
   ],
   grow: [
-    { type: 'howto', share: 30, goal: '体系化：把常被问的问题做成专栏，强化"问他准没错"', ex: '把常被问的问题做成小专栏（"避坑 7 讲"式）' },
-    { type: 'tale', share: 20, goal: '讲故事换场景，把品类文化做成小系列，开始拉开和同行的差距', ex: '历史来路 / 我的来路做成系列，一篇一个场景' },
-    { type: 'echo', share: 20, goal: '情绪共鸣，提升好感度——让老粉认人不认号', ex: '一个具体场景 + 一点不敢承认的情绪' },
-    { type: 'meme', share: 15, goal: '用梗破圈，让内容有记忆点', ex: '同一件事，换三种文体各写一遍' },
-    { type: 'hot', share: 15, goal: '固定蹭热点，把人从圈子外拉进来', ex: '每周挑一条热点，讲它对这群人的影响' },
+    { type: 'howto', share: 65, goal: '体系化：把常被问的问题做成专栏，强化"问他准没错"', ex: '把常被问的问题做成小专栏（"避坑 7 讲"式）' },
+    { type: 'case', share: 35, goal: '拿做过的事说话，一段一段攒信度', ex: '一个老客从第一次到现在的变化' },
   ],
   mature: [
-    { type: 'tale', share: 25, goal: '品牌护城河：别人都在讲怎么挑，你在讲这个品类的来路与你的来路', ex: '去源头看一眼，把亲眼所见讲成一段故事' },
-    { type: 'howto', share: 25, goal: '行业洞察，建立壁垒', ex: '行情 / 趋势类年度判断：什么时候下手最合适' },
-    { type: 'echo', share: 20, goal: '品牌调性与身份认同', ex: '一句能当品牌口号的短句' },
-    { type: 'meme', share: 15, goal: '用梗保持年轻与传播力', ex: '用当红的文体写一遍你的老本行' },
-    { type: 'hot', share: 15, goal: '用品牌视角解读热点', ex: '用从业者视角解读一条大热点' },
+    { type: 'howto', share: 60, goal: '行业洞察，建立壁垒', ex: '行情 / 趋势类年度判断：什么时候下手最合适' },
+    { type: 'case', share: 40, goal: '品牌护城河：别人都在讲怎么挑，你在讲你亲手做过的那些事', ex: '店里十年来的几个节点，一条一条讲' },
   ],
 };
 
@@ -749,45 +745,35 @@ const LEGACY_TYPES = {
   vibe: 'echo',       // 文艺抽象型 → 情绪
 };
 const LEGACY_KINDS = {
-  compare: 'calc', caseStudy: 'scene', calc: 'calc', unbox: 'scene', customer: 'scene', repeat: 'scene',
-  steps: 'steps', identify: 'pitfall', explain: 'list', list: 'list',
-  behind: 'scene', diary: 'slice', myStory: 'myway', misstep: 'myway',
-  hotTake: 'hotFit', poll: 'mirror', selfTag: 'mirror', faq: 'qna',
-  stance: 'rant', dissuade: 'pitfall', rant: 'rant',
-  origin: 'history', history: 'history', craft: 'history',
-  abstract: 'absurd', relate: 'mirror',
-};
-/* 「案例」这一档内容类型（2026-11-09）：日常只剩知识 + 案例，案例稿得有自己的类型——
-   不补的话会被兜底算成「知识·干货」。它不进 AI 排产的那五条线（TYPES 不动），
-   只给标签 / 张数 / 旧稿对上用；写法固定按「讲故事」讲。 */
-const CASE_TYPE = {
-  key: 'case', name: '案例', emoji: '🎬', role: '加信度', carrier: 'video', needs: [], arc: false,
-  what: '今天 / 最近给谁做的、在哪、现场什么样、遇到什么、怎么处理、结果如何——实拍素材剪成一条',
-  shape: { build: 10, core: 75, sell: 15 },
-  words: 'short',
-  beats: [], must: '', taboo: '', samples: { openers: [], titles: [] }, caseOnly: true,
+  /* 2026-11-20 收词：老的五个知识写法折到新的四种（只给老档案显示用，不再出题） */
+  steps: 'list', list: 'list', qna: 'qa', explain: 'list', pitfall: 'list', calc: 'compare',
+  compare: 'compare', caseStudy: 'list', unbox: 'list', customer: 'list', repeat: 'list',
+  behind: 'list', diary: 'list', myStory: 'list', misstep: 'list',
+  hotTake: 'list', poll: 'qa', selfTag: 'qa', faq: 'qa',
+  stance: 'compare', dissuade: 'list', rant: 'list',
+  origin: 'list', history: 'list', craft: 'list',
+  abstract: 'list', relate: 'qa', scene: 'list', slice: 'list',
 };
 const TYPE_BY_KEY = {};
 TYPES.forEach(t => { TYPE_BY_KEY[t.key] = t; });
-TYPE_BY_KEY[CASE_TYPE.key] = CASE_TYPE;
 const KIND_BY_KEY = {};
 KINDS.forEach(k => { KIND_BY_KEY[k.key] = k; });
 const STAGE_BY_KEY = {};
 STAGES.forEach(s => { STAGE_BY_KEY[s.key] = s; });
 
-/* 显示名 → 代号：排产那一步的提示词允许「type 填中文线名」（知识·干货 / 感悟…），
- * 只认英文代号的话中文名会整片落到配比里篇数最多的那一类——12 篇全挤进「干货」，
- * 具体写法（kind）也一起丢掉。归一中文、全角符号、箭头后再比一次。 */
+/* 显示名 → 代号：排产那一步的提示词允许「type 填中文线名」（知识笔记 / 案例笔记…），
+ * 只认英文代号的话中文名会整片落到配比里篇数最多的那一类。归一中文、全角符号、箭头后再比一次。 */
 const _nameKey = (s) => String(s == null ? '' : s).replace(/[\s·・•\-—_\/｜|>→]/g, '');
 const TYPE_BY_NAME = {};
 TYPES.forEach(t => { TYPE_BY_NAME[_nameKey(t.name)] = t.key; });
-TYPE_BY_NAME[_nameKey(CASE_TYPE.name)] = CASE_TYPE.key;
 TYPE_BY_NAME['干货'] = 'howto';
 TYPE_BY_NAME['知识'] = 'howto';
-TYPE_BY_NAME['情绪共鸣'] = 'echo';
-TYPE_BY_NAME['梗'] = 'meme';
+TYPE_BY_NAME['知识干货'] = 'howto';
 const KIND_BY_NAME = {};
 KINDS.forEach(k => { KIND_BY_NAME[_nameKey(k.name)] = k.key; });
+/* 老名只读兼容（2026-11-25 描述 → 讲述）：老档案、老排产表里写「描述」「体验」的照样折到 desc */
+KIND_BY_NAME[_nameKey('描述')] = 'desc';
+KIND_BY_NAME[_nameKey('体验')] = 'desc';
 
 function typeOf(key) {
   const k = String(key || '');
@@ -980,21 +966,27 @@ function candidatesFor(stageKey, materials) {
   return list;
 }
 
-// 这条线底下有哪些写法（用户挑写法、AI 排产、喂提示词都走它）
+// 这条线底下有哪些写法（用户挑写法、AI 排产、喂提示词都走它）——off 的只留读，不出清单
 function kindsOfType(typeKey) {
   const t = typeOf(typeKey);
   const key = t ? t.key : String(typeKey || '');
-  return KINDS.filter(k => k.type === key);
+  return KINDS.filter(k => k.type === key && !k.off);
 }
 
 // 给 AI 的线清单：这条线是什么 + 底下有哪几种写法（写法是用户能挑的，所以要对得上名字）
+// 下架的旧线（off）不喂：2026-11-20 起只剩 知识笔记 / 案例笔记 两组
 function describeTypes(keys) {
   return (keys || []).map(k => {
-    const t = typeOf(k); if (!t) return '';
+    const t = typeOf(k); if (!t || t.off) return '';
     const carrier = t.carrier === 'video' ? '偏视频' : (t.carrier === 'image' ? '偏图文' : '图文/视频都行');
-    const kinds = kindsOfType(t.key).map(x => x.name).join('、');
-    return '- ' + t.name + '（' + t.what + '；作用：' + t.role + '；' + carrier + (t.arc ? '；适合做系列' : '') + '）\n  　写法（用户会挑其中一种）：' + kinds;
+    const ks = kindsOfType(t.key);
+    return '- ' + t.name + '（' + t.what + '；作用：' + t.role + '；' + carrier + (t.arc ? '；适合做系列' : '') + '）\n  ' +
+      (ks.length ? '　写法（用户会挑其中一种，出口跟着写法走）：' + ks.map(x => x.name + '→' + _outName(x.out)).join('、')
+                 : '　不挑写法：固定走素材成片（切片台挑素材、逐段讲解配音）');
   }).filter(Boolean).join('\n');
+}
+function _outName(o) {
+  return o === 'long' ? '长文' : (o === 'video' ? '视频' : (o === 'image' ? '图文' : String(o || '')));
 }
 
 // 形态词汇表（needsForm / formBan 只用这两个词，够用就好）：list＝分点/编号/一条条列；oneLine＝一句一段
@@ -1022,7 +1014,8 @@ function describeTypeScript(typeKey, kindKey, opts) {
   const must = (kk && kk.must) || t.must || '';
   const taboo = (kk && kk.taboo) || t.taboo || '';
   const sm = (kk && kk.samples) || t.samples || {};
-  const head = '★ 这一篇是「' + t.name + (kk ? ' · ' + kk.name : '') + '」——' + (kk ? kk.form : t.what);
+  /* 讲述有自己的类目名（2026-11-25）：写法上写着 catName 就用它，别让讲述稿顶着「知识笔记 · 讲述」的帽子 */
+  const head = '★ 这一篇是「' + ((kk && kk.catName) || t.name) + (kk ? ' · ' + kk.name : '') + '」——' + (kk ? kk.form : t.what);
   if (!beats.length) return head;
   const lines = [head];
   lines.push('· 第一优先级：正文**怎么讲**按这一类（这种写法）的节拍与形态来——与别的通用写法冲突时，以这一块为准。');
@@ -1058,9 +1051,17 @@ function describeStage(stageKey) {
   ].join('\n');
 }
 
+/* 这条写法钉死的出口：long（长文）/ image（图文）/ video（视频）；案例、没写＝空串 */
+function outOfKind(kindKey) {
+  const k = kindOf(kindKey);
+  return (k && k.out) || '';
+}
+const CASE_TYPE = TYPE_BY_KEY['case'] || null;
+const LIVE_TYPES = TYPES.filter(t => !t.off);
+
 const NotePlan = {
-  STAGES, TYPES, KINDS, PINNED, TOPIC_SCOPES, STAGE_MIX, CASE_TYPE,
-  typeOf, kindOf, kindsOfType, stageOf, detectStage, typesForStage,
+  STAGES, TYPES, KINDS, PINNED, TOPIC_SCOPES, STAGE_MIX, LIVE_TYPES, CASE_TYPE,
+  typeOf, kindOf, kindsOfType, outOfKind, stageOf, detectStage, typesForStage,
   mixOf, allocate, describeMix,
   materialsOf, materialsFromAnswers, checkType, unlockMap, validatePlan, arcAdvice,
   candidatesFor, describeTypes, describeTypeScript, describeStage,

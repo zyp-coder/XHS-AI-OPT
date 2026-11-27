@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>把「体验」单拆一类值不值 · 选题层归位</title>
+<style>
+:root{--ink:#1f2328;--mut:#6b7280;--line:#e5e7eb;--bg:#f7f8fa;--red:#ff2442;--blue:#2563eb;--green:#0f9d58;--purple:#7c3aed;--amber:#b45309}
+*{box-sizing:border-box}body{margin:0;padding:26px 18px 60px;background:var(--bg);color:var(--ink);
+font-family:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;line-height:1.62;font-size:14px}
+.wrap{max-width:1320px;margin:0 auto}h1{font-size:21px;margin:0 0 5px}.sub{color:var(--mut);font-size:13px;margin-bottom:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:17px 19px;margin:0 0 17px}
+.card h2{font-size:16.5px;margin:0 0 8px}.card h3{font-size:14px;margin:18px 0 7px;padding-left:9px;border-left:3px solid var(--red)}
+p{margin:0 0 8px}ol,ul{margin:0 0 10px;padding-left:21px}li{margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:12.8px;margin:4px 0 10px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f2f4f7;font-size:12px;position:sticky;top:0}
+.k{white-space:nowrap;font-weight:700}.yes{color:var(--green);font-weight:700}.no{color:#b91c1c;font-weight:700}
+.mut{color:var(--mut)}.badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;border:1px solid}
+.b1{background:#eef4ff;color:#2563eb;border-color:#d7e4ff}.b2{background:#f2fbf6;color:#0f9d58;border-color:#cdeedc}
+.b3{background:#faf5ff;color:#7c3aed;border-color:#e9d8fb}.b4{background:#fdf3e7;color:#b45309;border-color:#f3ddc0}
+.b0{background:#eef1f5;color:#4b5563;border-color:#e0e5ec}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:13px}
+.box{border:1px solid var(--line);border-radius:10px;padding:13px 14px;background:#fcfcfd}
+.box.good{border-top:3px solid var(--green)}.box.bad{border-top:3px solid #b91c1c}.box.mid{border-top:3px solid var(--amber)}
+.box b.t{display:block;font-size:13.5px;margin-bottom:6px}
+.big{font-size:15px;font-weight:700}.verdict{border-left:3px solid var(--red);background:var(--bg);padding:11px 14px;border-radius:0 8px 8px 0;margin-top:8px}
+.num{font-variant-numeric:tabular-nums}.fill{background:#fff3cd;border-radius:3px;padding:0 3px;font-size:12.3px}
+</style></head>
+<body><div class="wrap">
+
+<h1>把「体验笔记」单拆成一个大类，值不值</h1>
+<div class="sub">依据：体适能号选题表 23 道（<code>tmp/case-1121/store-sample.json</code>，11-21 快照）＋ 素材库实际盘点（12 个夹子、20 段切片、17 段画面，<b>总时长约 147 秒</b>）</div>
+
+<div class="card">
+<h2>结论先放这儿</h2>
+<p class="big">你这个想法的<b>内核是对的</b>——正文组织确实有两个相反方向；但<b>「单拆成第三个大类」这一步，现在拆早了，拆完八成是空转。</b></p>
+<p>原因不在概念，在<b>库存</b>：内容驱动那条链（先想讲什么 → 按幕找画面）要成立，前提是素材库里有对得上的画面、且打得上标签。你现在全库素材约 <b>2 分 27 秒</b>，场景清一色「一个室内馆 ＋ 教练辅助一个孩子」，标签只有 <code>现场</code>／<code>我本人</code> 两个值、<b>20 段里 15 段 tags 是空的</b>。一条体验视频要 45~60 秒——<b>拍两条就把库吃干</b>，而且 23 道题里真能配上画面的只有 2 道。</p>
+<p>所以我的建议是：<b>先把它拆成「两条链」，别急着拆成「三个类」。</b>具体做法是案例笔记入口加一颗「先有什么」的开关（有素材 → 素材长正文；想讲事 → 正文找画面），两条链跑同一批数据、同一个类目。等这条链跑出 15~20 条、素材标签补齐、你自然能说出「体验讲的和案例讲的差在哪」——<b>那时再升类目，判据是你攒出来的，不是我们现在猜的。</b>代价从「7 处代码＋两份镜像＋提示词＋客户包＋教程全改」降到「一个入口开关＋复用 11-19 已跑通的那台分幕出片」。</p>
+<div class="verdict">如果你听完还是想现在就分三类，我不拦，但有一条前置必须做：<b>先补素材标签＋定向补拍三类画面（进门脱鞋、下课跟家长说话、空镜场地）</b>。不补就上线，体验笔记里 8 成稿子会卡在「素材不够，还差 N 秒」那个拦截上——那才是真正会让你觉得「这个类目没用」的原因。</div>
+</div>
+
+<div class="card">
+<h2>拆开的好处（我认账的三条）</h2>
+<div class="grid">
+<div class="box good"><b class="t">1．正文组织方向相反，混在一起 AI 必须猜</b>
+<p>案例＝素材在前、正文从素材里长出来；体验＝内容在前、画面给内容打工。<b>这是唯一的硬好处</b>，也是你现在觉得描述稿「像案例笔记」的真正原因：同一条链既要按素材叙事、又要按内容讲解，两头都够不着，出来就是一段带画面的自我介绍。</p></div>
+<div class="box good"><b class="t">2．考核口径能分开</b>
+<p>体验讲知识/生活，看<b>完播、私信「怎么报名」</b>；案例讲变化，看<b>主页访问、评论问价、到店</b>。现在两类都记在「案例笔记」名下，数据混作一团，你根本看不出「该补拍哪种素材」。</p></div>
+<div class="box good"><b class="t">3．知识题里那些「非看不可」的有地方去了</b>
+<p>动作示范、场地怎么用、教练手法——这些写图文只能写到「及格」，写案例又不成故事。有一条内容驱动的链接着它们，知识笔记才真能干净地收在图文/长文里。</p></div>
+</div>
+
+<h2>代价（我不建议你忽略的三条）</h2>
+<div class="grid">
+<div class="box bad"><b class="t">1．卡料：现在只有 2 道题配得上画面</b>
+<p>23 道里，<b>⑯ 软包器械</b>素材严丝合缝（软垫、波速球、训练架、3 段空镜）；<b>⑤ 一节课怎么上</b>勉强对一半（有辅助训练，没进门、没下课交谈）。剩下的题要的是跳绳、单脚站、接球、家长说话——<b>库里一段都没有</b>。新类目开张，货架是空的。</p></div>
+<div class="box bad"><b class="t">2．判据落不到你手上</b>
+<p>「谁先长」在实际发笔记那天是很虚的感觉。同一批素材，你既可以先想好讲什么，也可以翻到一段再决定。<b>三类摆那儿，你每天还是在做一个「这算哪类」的选择</b>，而这个选择对发出去的效果没影响——对效果有影响的是标题和那 4 句话。</p></div>
+<div class="box bad"><b class="t">3．改面铺开一次收不回来</b>
+<p>现在全系统按 <code>type: howto/case</code> 两值写：归类表、chip 表、新建卡、选题弹层、出题与写稿提示词、发布台分组、复盘归类，7 处要扫；再加 web/server 两份镜像逐字节同步、PLAN_VERSION 6→7、客户包母版、教程两份。而收益只有「入口名字更准」。</p></div>
+</div>
+</div>
+
+<div class="card">
+<h2>选题层归位：23 道知识题该去哪条道</h2>
+<p class="mut">图例：<span class="badge b1">知识·图文</span> <span class="badge b2">知识·长文</span> <span class="badge b3">体验（内容驱动）</span> <span class="badge b4">案例（素材驱动）</span>　「补拍」＝这条今天出不来片，缺哪段画面</p>
+<table>
+<tr><th style="width:4%">#</th><th style="width:30%">选题</th><th style="width:8%">现在</th><th style="width:11%">归位</th><th style="width:8%">状态</th><th style="width:39%">为什么 · 缺什么</th></tr>
+<tr><td class="num">1</td><td class="k">孩子体质差不差，看这 4 个表现</td><td>清单✓</td><td><span class="badge b1">图文</span></td><td>已写</td><td>四个表现是一张自测表，收藏点在这。姊妹条＝四个动作实拍，<span class="no">缺拍</span>（单脚站/前跳/接球/爬箱各一段）</td></tr>
+<tr><td class="num">2</td><td class="k">在家就能做的 5 个动作，每天 10 分钟</td><td>清单✓</td><td><span class="badge b1">图文</span>＋<span class="badge b3">体验</span></td><td>已写</td><td><b>体验这条道的头号种子</b>：5 个动作不拍就是说不清。图文版照发（存着看），体验版要拍<b>居家场景</b>——现在库内全是馆内，<span class="no">缺拍</span></td></tr>
+<tr><td class="num">3</td><td class="k">报体适能班前必须问的 6 个问题</td><td>清单✓</td><td><span class="badge b2">长文</span></td><td>已写</td><td>六个问题纯文字最省事，一条能拿去问任何一家。画面帮不上</td></tr>
+<tr><td class="num">4</td><td class="k">3–6 / 7–9 / 10–12 各练什么</td><td>对比✓</td><td><span class="badge b1">图文</span></td><td>已写</td><td>三阶段一张横表，典型对比题；可升成<b>思维导图</b>（分龄三分叉）</td></tr>
+<tr><td class="num">5</td><td class="k">来试课之前，先知道我们一节课是怎么上的</td><td>描述✓</td><td><span class="badge b3">体验</span>＋<span class="badge b1">图文</span></td><td>已写</td><td><b>两条链都该跑</b>：图文发 80 分钟时间轴表（收藏），体验拍现场（信任）。素材半对——<span class="no">缺</span>进门脱鞋、下课跟家长说一句</td></tr>
+<tr><td class="num">6</td><td class="k">第一次进馆，我先让他跑一趟、跳两下、单脚站一下</td><td>清单</td><td><span class="badge b3">体验</span></td><td>待写</td><td>本质是「我怎么看」，<b>必须看见</b>才服人。跟 #7 是同题两半：#7 讲标准（图文），这条拍动作（视频）。<span class="no">缺</span>跑/跳/单脚站三段</td></tr>
+<tr><td class="num">7</td><td class="k">我为什么不先排课，先看孩子怎么跑跳</td><td>描述✓</td><td><span class="badge b1">图文</span></td><td>已写</td><td>比稿结论：价值在「四动作在家自测表」，写视频反而弱</td></tr>
+<tr><td class="num">8</td><td class="k">家长最常问的 3 个问题</td><td>问答</td><td><span class="badge b1">图文</span></td><td>待写</td><td>封面摊三问＋一问两屏，标准问答卡</td></tr>
+<tr><td class="num">9</td><td class="k">练体适能到底能不能长高</td><td>问答</td><td><span class="badge b2">长文</span></td><td>待写</td><td>要讲因果链（睡眠/饮食/遗传/训练各占什么），一屏装不下 → 长文</td></tr>
+<tr><td class="num">10</td><td class="k">体适能、篮球、跳绳先报哪个</td><td>对比✓</td><td><span class="badge b1">图文</span></td><td>已写</td><td>三选项×三维度对照表，最吃收藏的一类</td></tr>
+<tr><td class="num">11</td><td class="k">老摔跤，先在家看这 3 个动作</td><td>清单</td><td><span class="badge b1">图文</span>＋<span class="badge b3">体验</span></td><td>待写</td><td>图文给观察点；「落地砸响 vs 没声」这类<b>靠声音和画面</b>，体验版很值。<span class="no">缺</span>落地对比素材</td></tr>
+<tr><td class="num">12</td><td class="k">有没有进步，看这 4 个小变化</td><td>清单</td><td><span class="badge b1">图文</span>＋<span class="badge b4">案例</span></td><td>待写</td><td>图文列四条；<b>案例道有料</b>：库内「辅助抓单杠：从握杠到倒挂站稳」5 段就是现成 before→after</td></tr>
+<tr><td class="num">13</td><td class="k">到馆看场地，重点看这 4 个地方</td><td>清单</td><td><span class="badge b1">图文</span></td><td>待写</td><td>对照表；空镜够配图用（3 段场地空镜），不必单独出片</td></tr>
+<tr><td class="num">14</td><td class="k">8 个孩子和十几个孩子，差在哪</td><td>对比✓</td><td><span class="badge b1">图文</span></td><td>已写</td><td>三环节对比；体验版要两个班同框，<span class="no">缺拍</span>，先不动</td></tr>
+<tr><td class="num">15</td><td class="k">第一次来怕生，按这 3 步</td><td>问答</td><td><span class="badge b3">体验</span></td><td>待写</td><td>「怎么处理哭闹」讲文字像鸡汤，<b>拍到那两分钟才有信度</b>。<span class="no">缺</span>现场安抚素材（内置题库 f28 有这个故事，没画面）</td></tr>
+<tr><td class="num">16</td><td class="k">场地为什么做软包、器械按身高体重配</td><td>描述</td><td><span class="badge b3">体验</span>＋<span class="badge b1">图文</span></td><td>待写</td><td><b>全库唯一今天就能出片的体验题</b>：软垫、波速球、训练架、平衡木、空镜全对得上。姊妹图文＝到馆看 4 处对照表</td></tr>
+<tr><td class="num">17</td><td class="k">我不承诺保证长高，那我能保证什么</td><td>描述</td><td><span class="badge b1">图文</span></td><td>待写</td><td>立场题 → 「承诺对照表＋你自己能量的三个数」。配画面只会配成训练空镜，反而散</td></tr>
+<tr><td class="num">18</td><td class="k">几岁开始练合适，3/5/6 岁我先看什么</td><td>问答</td><td><span class="badge b1">图文</span></td><td>待写</td><td>分龄问答卡；跟 #4 共用一张表，别拆两篇写重了</td></tr>
+<tr><td class="num">19</td><td class="k">跑、跳、单脚站各能看出哪方面弱</td><td>对比</td><td><span class="badge b1">图文·导图</span></td><td>待写</td><td><b>最该上思维导图的一道</b>：一个根（动作底子）三叉（平衡/缓冲/左右差）</td></tr>
+<tr><td class="num">20</td><td class="k">试课别只看开不开心，看老师这 3 件事</td><td>清单</td><td><span class="badge b1">图文</span></td><td>待写</td><td>自查单，收藏款。体验版（拍教练蹲下示范）可与 #15 合并成一条</td></tr>
+<tr><td class="num">21</td><td class="k">所有孩子一套课练到底，问题出在哪</td><td>问答</td><td><span class="badge b2">长文</span></td><td>待写</td><td>讲机制、讲后果，要连着说三层 → 长文</td></tr>
+<tr><td class="num">22</td><td class="k">没打广告靠转介绍，家长会怎么观察我们</td><td>描述</td><td><span class="badge b1">图文</span>＋<span class="badge b4">案例</span></td><td>待写</td><td>图文＝6 处自查单（5 道描述题里最强收藏款）；案例道可用<b>用户 UGC 夹</b>里的反馈截图</td></tr>
+<tr><td class="num">23</td><td class="k">看照片、视频、反馈时看这 3 个细节</td><td>清单</td><td><span class="badge b1">图文</span></td><td>待写</td><td>三条都能写成字，纯图文</td></tr>
+</table>
+
+<div class="grid" style="margin-top:6px">
+<div class="box"><b class="t">23 道落位统计</b>
+<p>知识·图文 <b>15 道</b>（含 #19 走导图、#4/#10/#13/#17 走对照表）<br>知识·长文 <b>3 道</b>（#3 问题单、#9 长高因果、#21 机制）<br>沾视频 <b>8 道</b>：体验 6 道（#2/#5/#6/#11/#15/#16）＋ 案例 3 道（#12/#22 与体验重叠 #5）<br>——<b>而这 8 道里，今天素材够得着的只有 #16 一道。</b></p></div>
+<div class="box"><b class="t">真正该走案例道（从现有素材直接长正文）</b>
+<p>① 抓单杠：从握杠到倒挂站稳（5 段，最完整的一条真事）<br>② 两个孩子绳梯爬行、手撑地前进（11.4 秒）<br>③ 波速球上站不稳 → 扶着到能自己站（10.4 秒，教练手是主角）<br>④ 软垫箱上自己调姿势起身（两段的）<br>⑤ 蓝色训练架攀爬/下来/趴着（8.1 秒）<br><span class="mut">共 <b>147 秒</b>原料，够剪 2 条成片——这就是「案例道不缺故事、缺时长」的现状。</span></p></div>
+</div>
+</div>
+
+<div class="card">
+<h2>体验讲的 vs 知识讲的，内容上到底差哪一块（你问的那刀）</h2>
+<table>
+<tr><th style="width:22%">同一件事</th><th style="width:26%">知识笔记这么说</th><th style="width:26%">体验笔记这么说</th><th>案例笔记这么说</th></tr>
+<tr><td class="k">教练蹲下来说话</td><td>「看课先看这一下：站着的为什么不行」</td><td>拍一节课，镜头给到教练全程蹲着讲</td><td>某个怕生的孩子因为教练蹲下来才肯进门</td></tr>
+<tr><td class="k">单脚站</td><td>能站几秒算够、站不稳先练什么</td><td>现场给孩子示范怎么在家测这一下</td><td>一个娃从 2 秒到 9 秒这五周</td></tr>
+<tr><td class="k">场地</td><td>到馆看 4 处对照表</td><td>边指边讲：为什么包到一米二、跳箱怎么调档</td><td>家长第一次进来看完说的那句「原来不是一直上课」</td></tr>
+</table>
+<p><b>一刀两断的判法</b>：知识卖<b>判断标准</b>（读者带走一张表），体验卖<b>眼见为实</b>（读者带走「这家确实这么干」），案例卖<b>变化的证据</b>（读者带走「别人家孩子练成了」）。<b>同一条选题允许三种各发一遍，但要挂姊妹篇关系、不许同一天发。</b></p>
+</div>
+
+<div class="card">
+<h2>要现在就拆三类，这三件是前置（按顺序）</h2>
+<ol>
+<li><b>素材标签补齐</b>：20 段切片里 15 段没 tag，内容驱动那条链靠标签找画面，没标签等于没货架。先给全库补 4~6 个动作类标签（单脚站/落地/攀爬/抓杠/平衡木/绳梯）＋2 个场景类（馆内/居家）＋1 个人物类（家长）。</li>
+<li><b>定向补拍三件</b>（一次手机拍摄就够）：进门脱鞋那 10 秒、下课前跟家长说话那 15 秒、孩子跑/跳/单脚站各一段。这三件补上，#1/#5/#6/#7/#15 五道题同时被打通——<b>这是体验笔记能不能活的第一颗扣子。</b></li>
+<li><b>先跑 15~20 条再定性</b>：内容驱动和素材驱动各跑一轮，看拦下多少条、哪条完播高。跑完你手上会有自己的分界线，比我给的这套定义好用。</li>
+</ol>
+<p class="mut">第 1 件我建议无论如何先做——不拆三类也该做，因为案例成片挑段同样在靠这几个标签。</p>
+</div>
+
+</div></body></html>

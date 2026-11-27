@@ -3,16 +3,19 @@
    生成时：AI 只认场景/情况、按参考改写成 2～3 句候选；选哪句由程序随机，不交给 AI。
    发过的句子进 7 天账本：开头 6 个字相同、或连续 8 个字相同，就不再用。
    这张表里没有的评论＝「未收录」，只走共情/一句判断，不硬套、不编案例。
-   文件同时被网页和服务器后台加载；两边必须逐字节一致。 */
+   卡按号分开存：这一格在本号自己的账里（网页那份就是服务器上这个号的账本），
+   这个号没卡＝空表。内置那 14 张只在「按人设配一轮」判旧模板时用，不再顶到界面上。
+   本文件是面板这一代（比干活那几层多带「顺手存服务器」）；执行器读的是服务器那份，不走这里。 */
 (function (root) {
   'use strict';
 
   var KEY = 'drain_comment_cards';
+  var PUSH_KEY = 'drain_cards_push';
   var LOG_KEY = 'drain_comment_log';
   var VERSION = 1;
   var DAY = 86400000;
 
-  /* ── 默认 14 张卡（体适能/体智能一个号）── */
+  /* ── 内置 14 张（体适能/体智能一个号）：只当「按人设配一轮」认出旧模板的底，不再自动塞进任何号 ── */
   var DEFAULT_CARDS = [
     { id: 'sit', name: '孩子上课坐不住，十分钟就要起来走',
       when: '家长说孩子坐不住、老师说不专心、问是不是不适合；也可能只是随口抱怨一句。',
@@ -270,7 +273,6 @@
   var NT_IDS = NOTE_TYPES.map(function (t) { return t.id; });
 
   /* ── 小工具 ── */
-  function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function str(v) { return String(v == null ? '' : v).trim(); }
   function hasChrome() {
     try { return typeof chrome !== 'undefined' && chrome && chrome.storage && chrome.storage.local; } catch (_) { return false; }
@@ -333,17 +335,52 @@
     var d = await storeGet(KEY);
     var v = d && d[KEY];
     if (Array.isArray(v) && v.length) return normalizeCards(v);
-    if (v && typeof v === 'object' && Array.isArray(v.cards) && v.cards.length) return normalizeCards(v.cards);
-    return clone(DEFAULT_CARDS);
+    if (v && typeof v === 'object' && Array.isArray(v.cards)) return normalizeCards(v.cards);
+    return [];
+  }
+  /* 这一格的实话：本号存过没存过、什么时候存的、服务器收没收到（卡按号存，别号的不会串进来）*/
+  async function cardStatus() {
+    var d = await storeGet([KEY, PUSH_KEY]);
+    var v = d && d[KEY];
+    var list = Array.isArray(v) ? v : (v && typeof v === 'object' && Array.isArray(v.cards) ? v.cards : null);
+    var p = (d && d[PUSH_KEY]) || null;
+    return {
+      saved: !!v,
+      count: list ? list.length : 0,
+      savedAt: (v && typeof v === 'object' && Number(v.updatedAt)) || 0,
+      push: p ? { at: Number(p.at) || 0, count: Number(p.count) || 0, error: String(p.error || '') } : null,
+    };
   }
   async function saveCards(cards) {
     var list = normalizeCards(cards);
     await storeSet({ [KEY]: { v: VERSION, updatedAt: Date.now(), cards: list } });
+    pushToServer(list);
     return list;
   }
-  async function resetCards() {
-    if (!hasChrome()) return;
-    try { await chrome.storage.local.remove(KEY); } catch (_) {}
+  /* 「清空这个号的卡」：只清本号这一格，并把空表同步给服务器（执行器那头就没卡可套，回到不套场景的说法）。
+     名字沿用 resetCards 会让以为是「换回内置那 14 张」，2026-11-19 老板定：改成清空。 */
+  async function clearCards() {
+    await storeSet({ [KEY]: { v: VERSION, updatedAt: Date.now(), cards: [] } });
+    pushToServer([]);
+    return [];
+  }
+  /* 网页版多存一份到服务器（2026-11-19）：执行器评笔记前按号来取，两边读同一份卡。
+     扩展里没有这个口，失败就算了，不影响本地保存；收没收到记一笔给界面看。 */
+  function pushToServer(list) {
+    try {
+      if (typeof fetch !== 'function' || typeof document === 'undefined') return;
+      fetch('api/exec/cards/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cards: list }),
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        storeSet({ [PUSH_KEY]: j && j.ok
+          ? { at: Date.now(), count: Number(j.count) || 0, error: '' }
+          : { at: Date.now(), count: 0, error: String((j && j.error) || '服务器没回话').slice(0, 40) } });
+      }).catch(function (e) {
+        storeSet({ [PUSH_KEY]: { at: Date.now(), count: 0, error: String((e && e.message) || e).slice(0, 40) } });
+      });
+    } catch (_) {}
   }
   async function countCards(cards) {
     var list = cards || (await getCards());
@@ -372,31 +409,21 @@
       if (wantTypes.length && !cardApplies(c, wantTypes)) return false;
       return true;
     });
+    /* 2026-11-22 老板定：一张卡只给一句参考；适用类型、真评论例子、素材不再印进提示词——
+       真实号里的卡本来全是通用；老卡多出来的句子留在数据里，不删。 */
     var L = ['【评论场景表（只从这里认场景）】',
       '只从下面这些场景里认；对不上就 scene="none"，不许硬套、不许自己编场景。',
       '每条先认 scene（# 后面的 id）和 branch（情况序号，从 1 数）。',
-      '「对方是谁」是写这句话的人在冲着谁说：家长本人 / 同行 / 老师 / 路人；不认识、对不上就不提身份，按「不限」说。',
-      '候选写 2～3 句；每句标一个 angle（' + ANGLES.join(' / ') + '）。',
       '「说法参考」只当参考：必须换成自己的话，不许逐字照抄，也不许只改一两个字。',
       '没有真材料（案例、数字、分龄标准）就只讲判断，不许编故事、编数据、编别家孩子。',
       'scene="none"（未收录）时，最多一句共情或一句专业判断；拿不准就不给候选。',
-      '同一类（同一个 angle）整批最多 2 条。',
       ''];
     list.forEach(function (c) {
       L.push('#' + c.id + '｜' + c.name);
-      var tn = (c.types || []).map(function (id) {
-        var t = null;
-        NOTE_TYPES.some(function (x) { if (x.id === id) { t = x; return true; } return false; });
-        return t ? t.name : id;
-      });
-      L.push('  适用类型：' + (tn.length ? tn.join(' / ') : '通用（什么帖都能用）'));
       if (c.when) L.push('  什么时候用：' + c.when);
-      if (c.ex && c.ex.length) L.push('  真评论例子：' + c.ex.slice(0, 3).map(function (e) { return '「' + e + '」'; }).join(' '));
       (c.branches || []).forEach(function (b, i) {
         L.push('  情况' + (i + 1) + '：' + (b.who && b.who !== '不限' ? '【对方：' + b.who + '】' : '') + (b.cond || '') + (b.goal ? (' → ' + b.goal) : ''));
-        if (b.say && b.say.length) {
-          L.push('    说法参考：' + b.say.map(function (s, j) { return '（' + s.angle + '）' + s.text; }).join('；'));
-        }
+        if (b.say && b.say.length) L.push('    参考：（' + b.say[0].angle + '）' + b.say[0].text);
       });
       if (c.forbid) L.push('  这个场景不能说：' + c.forbid);
     });
@@ -604,7 +631,8 @@
     LOG_KEY: LOG_KEY,
     getCards: getCards,
     saveCards: saveCards,
-    resetCards: resetCards,
+    clearCards: clearCards,
+    cardStatus: cardStatus,
     countCards: countCards,
     normalizeCards: normalizeCards,
     normalizeCands: normalizeCands,

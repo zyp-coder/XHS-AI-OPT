@@ -1,0 +1,18 @@
+.code-input {
+  margin-top: 30rpx;
+  height: 120rpx;
+  border: 2rpx solid #e3e5ea;
+  border-radius: 18rpx;
+  text-align: center;
+  font-size: 56rpx;
+  letter-spacing: 18rpx;
+  font-weight: 700;
+  background: #fafbfc;
+}
+
+.code-ph {
+  font-size: 28rpx;
+  letter-spacing: 2rpx;
+  color: #b3b8c1;
+  font-weight: 400;
+}

@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>素材搬家 · 客满来</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; font: 14px/1.65 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f6f3ef; color: #26211d; }
+  .wrap { max-width: 780px; margin: 34px auto 60px; padding: 0 18px; }
+  .narrow { max-width: 560px; }
+  h1 { font-size: 21px; margin: 0 0 6px; }
+  .sub { color: #6b6259; margin-bottom: 18px; }
+  .card { background: #fff; border: 1px solid #e6ded5; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  label { display: block; font-weight: 700; margin-bottom: 6px; }
+  input[type=url] { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #d9cfc4; border-radius: 9px; font-size: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  button { padding: 9px 16px; border-radius: 9px; border: 1px solid #d9cfc4; background: #fff; font-size: 14px; font-weight: 700; cursor: pointer; color: #26211d; }
+  button.primary { background: #e8413c; border-color: #e8413c; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .bar { height: 10px; background: #efe8e1; border-radius: 99px; overflow: hidden; margin: 14px 0 8px; }
+  .bar > i { display: block; height: 100%; width: 0; background: #e8413c; transition: width .25s; }
+  .stat { display: flex; gap: 20px; flex-wrap: wrap; color: #4b433c; font-size: 13px; }
+  .stat b { font-size: 15px; color: #26211d; }
+  .log { margin-top: 12px; max-height: 260px; overflow: auto; background: #faf7f4; border: 1px solid #eee6de; border-radius: 10px; padding: 10px; font: 12px/1.7 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+  .tip { font-size: 12.5px; color: #8a8076; margin-top: 10px; }
+  .big { font-size: 17px; margin: 6px 0 4px; }
+  .ok { color: #1a7f37; } .bad { color: #c62828; } .warn { color: #b26a00; }
+  code { background: #f3ede7; padding: 1px 5px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1 id="h1">素材搬家</h1>
+  <div class="sub" id="sub">把一个旧地址下、这台电脑浏览器里存着的素材，原样搬到现在这个地址下。只在你这台电脑内部搬，不上传服务器、不改服务器上的任何东西。</div>
+
+  <!-- 新地址这一侧 -->
+  <div class="card" id="parentCard" hidden>
+    <label for="old">旧地址（素材现在锁在哪个地址名下）</label>
+    <input type="url" id="old" value="http://8.222.157.6" spellcheck="false">
+    <div class="row">
+      <button type="button" class="primary" id="go">开始搬家</button>
+      <button type="button" id="check">先看看有多少</button>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="stat">
+      <span>已搬 <b id="mDone">0</b> 条</span>
+      <span>已写 <b id="mBytes">0 MB</b></span>
+      <span>旧库共 <b id="mTotal">-</b> 条</span>
+      <span>跳过已有 <b id="mSkip">0</b> 条</span>
+      <span>失败 <b id="mFail">0</b> 条</span>
+      <span>速度 <b id="mSpeed">-</b></span>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="tip">点开始会弹一个小窗（旧地址那一侧），小窗别关，等它和这个页面都显示搬完。中途关了也没关系——重开再点「开始搬家」，已经搬过的会跳过。</div>
+  </div>
+
+  <!-- 旧地址那一侧（小窗里） -->
+  <div class="card" id="childCard" hidden>
+    <div class="big" id="cstat">正在连旧地址这一侧…</div>
+    <div class="log" id="clog"></div>
+    <div class="tip">这是搬家用的辅助窗口。搬完把两个窗口都关掉就行。</div>
+  </div>
+
+  <!-- 自检（任何一边都能开） -->
+  <div class="card" id="selfCard" hidden>
+    <div class="big" id="selfStat">正在读这个地址下的本机素材仓…</div>
+    <div class="log" id="selfLog"></div>
+    <div class="row"><button type="button" id="selfAgain">重新读一遍</button></div>
+    <div class="tip">这里只显示条数，不动任何数据。</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var DB = 'xhsCase', STORE = 'case', VER = 1;
+  var q = new URLSearchParams(location.search);
+  var rq0 = q.get('role') || 'parent';
+  var ROLE = (rq0 === 'child' || rq0 === 'self') ? rq0 : 'parent';
+  var CH = q.get('ch') || '';
+  var ACK_TIMEOUT = 60000;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function openDb() {
+    return new Promise(function (res, rej) {
+      var rq;
+      try { rq = indexedDB.open(DB, VER); } catch (e) { return rej(e); }
+      rq.onupgradeneeded = function () {
+        var db = rq.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'key' });
+      };
+      rq.onsuccess = function () { res(rq.result); };
+      rq.onerror = function () { rej(rq.error || new Error('本机素材仓打不开')); };
+    });
+  }
+  function allKeys(db) {
+    return new Promise(function (res, rej) {
+      var tx = db.transaction(STORE, 'readonly');
+      var rq = tx.objectStore(STORE).getAllKeys();
+      rq.onsuccess = function () { res(rq.result || []); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+  }
+  function getRec(db, key) {
+    return new Promise(function (res, rej) {
+      var tx = db.transaction(STORE, 'readonly');
+      var rq = tx.objectStore(STORE).get(key);
+      rq.onsuccess = function () { res(rq.result || null); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+  }
+  function putRec(db, key, blob) {
+    return new Promise(function (res, rej) {
+      var tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put({ key: key, blob: blob, at: Date.now() });
+      tx.oncomplete = function () { res(true); };
+      tx.onerror = function () { rej(tx.error || new Error('写不进这条')); };
+      tx.onabort = function () { rej(tx.error || new Error('写这条被中止')); };
+    });
+  }
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+    return n + ' B';
+  }
+  function makeLog(id) {
+    var el = $(id);
+    return function (msg, cls) {
+      if (!el) return;
+      var line = document.createElement('div');
+      if (cls) line.className = cls;
+      line.textContent = '[' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) + '] ' + msg;
+      el.appendChild(line);
+      el.scrollTop = el.scrollHeight;
+    };
+  }
+
+  /* ══════════ 自检：只看这个地址下本机存了多少条 ══════════ */
+  if (ROLE === 'self') {
+    $('wrap').className = 'wrap narrow';
+    $('parentCard').hidden = true;
+    $('childCard').hidden = true;
+    $('selfCard').hidden = false;
+    $('h1').textContent = '本机素材仓自检';
+    $('sub').textContent = '只读：看看这个地址下，这台浏览器里存了多少条素材。';
+    var sdb = null;
+    var selfRead = async function () {
+      $('selfStat').textContent = '正在读…';
+      try {
+        if (!sdb) sdb = await openDb();
+        var ks = await allKeys(sdb);
+        $('selfStat').innerHTML = '这个地址（<b>' + location.origin + '</b>）下，这台浏览器里存了 <b>' + ks.length + '</b> 条素材。';
+        $('selfLog').textContent = ks.length
+          ? ('前 ' + Math.min(20, ks.length) + ' 条的编号：\n' + ks.slice(0, 20).map(function (k) { return '· ' + k; }).join('\n'))
+          : '（一条也没有）';
+      } catch (e) {
+        $('selfStat').textContent = '读不出来：' + String((e && e.message) || e);
+      }
+    };
+    $('selfAgain').addEventListener('click', selfRead);
+    selfRead();
+    return;
+  }
+
+  /* ══════════ 旧地址那一侧（弹窗里跑） ══════════ */
+  if (ROLE === 'child') {
+    $('wrap').className = 'wrap narrow';
+    $('parentCard').hidden = true;
+    $('selfCard').hidden = true;
+    $('childCard').hidden = false;
+    $('h1').textContent = '素材搬家 · 旧地址一侧';
+    $('sub').textContent = '这个窗口负责把旧地址下的素材读出来、交给搬家页。不用动它。';
+    var clog = makeLog('clog');
+    var pwin = window.opener;
+    if (!pwin) {
+      $('cstat').innerHTML = '<span class="bad">这个页面被单独打开了。</span><br>请从新地址打开 <code>migrate.html</code>，点「开始搬家」，让它自动弹这个小窗。';
+      return;
+    }
+
+    var cdb = null, ckeys = [], csending = false, ackWaiters = {};
+
+    function cpost(msg) { try { pwin.postMessage(msg, '*'); } catch (_) {} }
+
+    window.addEventListener('message', function (e) {
+      if (e.source !== pwin) return;
+      var d = e.data || {};
+      if (!d || d.ch !== CH) return;
+      if (d.t === 'start') cstart(d.skip || []);
+      if (d.t === 'ack' || d.t === 'nack') {
+        var w = ackWaiters[d.key];
+        if (w) { delete ackWaiters[d.key]; w(d.t === 'ack'); }
+      }
+    });
+
+    function waitAck(key) {
+      return new Promise(function (res) {
+        var tm = setTimeout(function () { delete ackWaiters[key]; res(false); }, ACK_TIMEOUT);
+        ackWaiters[key] = function (ok) { clearTimeout(tm); res(ok); };
+      });
+    }
+
+    async function cstart(skipList) {
+      if (csending) return;
+      csending = true;
+      var skip = {};
+      for (var s = 0; s < skipList.length; s++) skip[String(skipList[s])] = 1;
+      var done = 0, bytes = 0, fail = [], t0 = Date.now(), lastAt = t0;
+      clog('开始往外搬了，一共 ' + ckeys.length + ' 条。');
+      for (var i = 0; i < ckeys.length; i++) {
+        var key = ckeys[i];
+        if (skip[key]) continue;
+        var rec = null;
+        try { rec = await getRec(cdb, key); } catch (_) { fail.push(key); continue; }
+        if (!rec || !rec.blob) continue;
+        var size = Number(rec.blob.size) || 0;
+        cpost({ t: 'item', ch: CH, key: key, blob: rec.blob });
+        var ok = await waitAck(key);
+        if (ok) { done++; bytes += size; } else { fail.push(key); }
+        var now = Date.now();
+        if (now - lastAt > 800) {
+          cpost({ t: 'progress', ch: CH, done: done, bytes: bytes, total: ckeys.length, fail: fail.length, speed: bytes / Math.max(0.001, (now - t0) / 1000) });
+          lastAt = now;
+        }
+      }
+      cpost({ t: 'done', ch: CH, done: done, bytes: bytes, fail: fail, total: ckeys.length });
+      clog('交完了：' + done + ' 条、' + fmtBytes(bytes) + '。这个小窗可以关了。', 'ok');
+      $('cstat').innerHTML = '<span class="ok">交完了：' + done + ' 条、' + fmtBytes(bytes) + '。</span><br>可以关掉这个小窗，回搬家页看结果。';
+      csending = false;
+    }
+
+    (async function () {
+      try {
+        cdb = await openDb();
+        ckeys = await allKeys(cdb);
+        $('cstat').innerHTML = '这个地址（<b>' + location.origin + '</b>）下，本机素材仓共 <b>' + ckeys.length + '</b> 条。';
+        if (!ckeys.length) {
+          $('cstat').innerHTML += '<br><span class="warn">一条也没有——这台浏览器的这个地址下没存过素材。</span>';
+        }
+        clog('已连上搬家页。');
+        cpost({ t: 'hello', ch: CH, total: ckeys.length });
+      } catch (err) {
+        var msg = String((err && err.message) || err);
+        $('cstat').innerHTML = '<span class="bad">本机素材仓打不开：' + msg + '</span>';
+        cpost({ t: 'fatal', ch: CH, msg: msg });
+      }
+    })();
+    return;
+  }
+
+  /* ══════════ 新地址这一侧（你现在打开的这页） ══════════ */
+  $('parentCard').hidden = false;
+  $('childCard').hidden = true;
+  $('selfCard').hidden = true;
+
+  var log = makeLog('log');
+  var newDb = null, hadKeys = {}, childWin = null, oldOrigin = '';
+  var running = false, lastBytes = 0, lastAt = 0, helloGuard = 0, closeWatch = 0;
+
+  function setBar(pct) { $('bar').style.width = Math.max(0, Math.min(100, pct)) + '%'; }
+  function setBusy(on) { $('go').disabled = on; $('check').disabled = on; $('old').disabled = on; }
+
+  function armGuard() {
+    if (helloGuard) clearTimeout(helloGuard);
+    helloGuard = setTimeout(function () {
+      helloGuard = 0;
+      if (!childWin) return;
+      log('5 秒了还没等到旧地址回话——小窗可能被浏览器拦了，或者这个地址打不开。', 'warn');
+    }, 5000);
+  }
+  function watchClose() {
+    if (closeWatch) clearInterval(closeWatch);
+    closeWatch = setInterval(function () {
+      if (!childWin) { clearInterval(closeWatch); closeWatch = 0; return; }
+      if (!childWin.closed) return;
+      clearInterval(closeWatch); closeWatch = 0;
+      if (running) {
+        log('小窗被关了，搬家中断。重开这一页再点「开始搬家」，已经搬过去的会跳过。', 'warn');
+        running = false; setBusy(false);
+      }
+    }, 1500);
+  }
+
+  window.addEventListener('message', async function (e) {
+    if (!childWin || e.source !== childWin) return;
+    if (oldOrigin && e.origin !== oldOrigin) return;
+    var d = e.data || {};
+    if (!d || d.ch !== CH) return;
+
+    function reply(msg) {
+      try { childWin.postMessage(msg, oldOrigin || '*'); } catch (_) {}
+    }
+
+    if (d.t === 'hello') {
+      if (helloGuard) { clearTimeout(helloGuard); helloGuard = 0; }
+      var total = Number(d.total) || 0;
+      $('mTotal').textContent = total;
+      $('mSkip').textContent = Object.keys(hadKeys).length;
+      log('旧地址那边能打开，本机素材仓共 ' + total + ' 条。', 'ok');
+      if (!running) { log('只做了检查，没有搬。'); setBusy(false); return; }
+      if (!total) { log('旧地址那格仓库是空的——这台电脑在这个地址下没存过素材。', 'warn'); running = false; setBusy(false); return; }
+      log('开始逐条搬，两个窗口都别关。');
+      reply({ t: 'start', ch: CH, skip: Object.keys(hadKeys) });
+      return;
+    }
+
+    if (d.t === 'item') {
+      var ok = false;
+      try { await putRec(newDb, d.key, d.blob); ok = true; } catch (err) { ok = false; }
+      reply({ t: ok ? 'ack' : 'nack', ch: CH, key: d.key });
+      return;
+    }
+
+    if (d.t === 'progress') {
+      var done = Number(d.done) || 0, bytes = Number(d.bytes) || 0, total = Number(d.total) || 0;
+      $('mDone').textContent = done;
+      $('mBytes').textContent = fmtBytes(bytes);
+      $('mFail').textContent = Number(d.fail) || 0;
+      if (total > 0) setBar(done / Math.max(1, total - Object.keys(hadKeys).length) * 100);
+      var now = Date.now();
+      if (now - lastAt > 1500) {
+        $('mSpeed').textContent = fmtBytes((bytes - lastBytes) / Math.max(0.001, (now - lastAt) / 1000)) + '/s';
+        lastAt = now; lastBytes = bytes;
+        log('已搬 ' + done + ' 条（' + fmtBytes(bytes) + '）');
+      }
+      return;
+    }
+
+    if (d.t === 'done') {
+      var dn = Number(d.done) || 0, by = Number(d.bytes) || 0;
+      setBar(100);
+      $('mDone').textContent = dn;
+      $('mBytes').textContent = fmtBytes(by);
+      $('mFail').textContent = (d.fail || []).length;
+      log('搬完了：' + dn + ' 条、' + fmtBytes(by) + '。', 'ok');
+      if ((d.fail || []).length) {
+        log('有 ' + d.fail.length + ' 条没搬过去（多半是那条文件本身坏了），清单：', 'bad');
+        (d.fail || []).forEach(function (k) { log('  · ' + k); });
+      }
+      log('现在回素材库刷新一下，随便点一段试试能不能播。');
+      running = false; setBusy(false);
+      return;
+    }
+
+    if (d.t === 'fatal') {
+      log('旧地址那边出错了：' + (d.msg || '未知'), 'bad');
+      running = false; setBusy(false);
+      return;
+    }
+  });
+
+  async function prep() {
+    try {
+      if (!newDb) newDb = await openDb();
+      hadKeys = {};
+      var ks = await allKeys(newDb);
+      for (var i = 0; i < ks.length; i++) hadKeys[String(ks[i])] = 1;
+      return true;
+    } catch (err) { log('这台地址的素材仓打不开：' + String((err && err.message) || err), 'bad'); return false; }
+  }
+
+  function readOld() {
+    var v = $('old').value.trim();
+    if (!v) { log('先填旧地址。', 'bad'); return ''; }
+    var u;
+    try { u = new URL(v); } catch (e) { log('旧地址不像个网址：' + v, 'bad'); return ''; }
+    oldOrigin = u.origin;
+    return oldOrigin;
+  }
+
+  function resetStat() {
+    $('mTotal').textContent = '-'; $('mDone').textContent = '0'; $('mBytes').textContent = '0 MB';
+    $('mSkip').textContent = '0'; $('mFail').textContent = '0'; $('mSpeed').textContent = '-';
+    setBar(0);
+  }
+
+  async function start(mode) {
+    if (!readOld()) return;
+    var w = window.open('', '_blank', 'width=560,height=740');
+    if (!w) { log('弹窗被浏览器拦住了：地址栏右边把「弹出式窗口」允许一下，再点一次。', 'bad'); return; }
+    childWin = w;
+    running = (mode === 'go');
+    setBusy(true);
+    resetStat();
+    log(mode === 'go' ? '准备中…' : '连旧地址看一眼…');
+    if (!(await prep())) { setBusy(false); running = false; try { w.close(); } catch (_) {} return; }
+    if (mode === 'go') log('新地址这格仓库里原来已经有 ' + Object.keys(hadKeys).length + ' 条，有的话会跳过。');
+    w.location.href = oldOrigin + '/migrate.html?role=child&ch=' + encodeURIComponent(CH);
+    armGuard();
+    watchClose();
+  }
+
+  $('check').addEventListener('click', function () { start('check'); });
+  $('go').addEventListener('click', function () { start('go'); });
+
+  CH = CH || ('m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+  var firstOld = q.get('old');
+  if (firstOld) $('old').value = firstOld;
+})();
+</script>
+</body>
+</html>

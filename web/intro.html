@@ -279,7 +279,7 @@
     <p>三块串成一条链，底子是账号：这个号是谁、卖什么、怎么说话，一次定好，三块都照它说。</p>
     <div class="three">
       <div class="c"><div class="nn">01</div><h4>评论区获客</h4><div class="r">捞顾客</div><p>正在问的人、已经在看同行的、同城的、大V 评论区的——挑对的人说对的话，不群发、不刷屏，留底。</p></div>
-      <div class="c"><div class="nn">02</div><h4>发笔记</h4><div class="r">立人设</div><p>知识笔记讲这行怎么选、怎么避坑；案例笔记一条视频讲一件事；主页门面跟着一起立住。</p></div>
+      <div class="c"><div class="nn">02</div><h4>发笔记</h4><div class="r">立人设</div><p>知识笔记讲这行怎么选、怎么避坑，发视频号能就地转成视频；案例笔记一条视频讲一件事；主页门面跟着一起立住。</p></div>
       <div class="c"><div class="nn">03</div><h4>AI客服</h4><div class="r">跟顾客</div><p>评论、赞藏、关注、私信都接住；问价不急着报，先问情况、讲价值，再递下一步。</p></div>
     </div>
     <div class="table">
@@ -319,7 +319,7 @@
         <button class="pbtn" type="button" data-open="film">看这条视频</button>
       </div>
     </div>
-    <p>两条线做完都进发布队列，到日子自己发；发到哪个号、什么时候发，一页都摊着，没成的能重来。发出去以后，评论区有人问，交给评论区获客；私信那头，AI 客服照你的话术接。</p>
+    <p>两类笔记做完都进发布队列，到日子自己发；发到哪个号、什么时候发，一页都摊着，没成的能重来。发出去以后，评论区有人问，交给评论区获客；私信那头，AI 客服照你的话术接。</p>
   </section>
 
   <!-- 08 跟顾客 -->
@@ -397,9 +397,10 @@
   var filmTimer = null, filmIdx = 0;
 
   var NOTE = {
-    title: '坐姿纠正半年，孩子怎么还驼？',
-    text: '孩子驼背，很多家长第一反应是盯坐姿，买矫正带，天天喊挺胸。这个做法不够。前两周一个五年级孩子的妈妈来找我，说坐姿纠正半年了，还是驼。我让他背对墙站直，后脑贴墙。不到一分钟，肩膀就塌下来了。不是故意坐歪，是后背那两片肌肉撑不住。含胸驼背常见的来源有三个。一是久坐、书包重，胸前紧、后背弱。二是视力不好，头往前伸。三是核心力量不够，站一会儿就往下塌。',
-    imgs: ['assets/note-preview/know-1.jpg', 'assets/note-preview/know-2.jpg', 'assets/note-preview/know-3.jpg']
+    title: '孩子驼背，真是坐姿的问题吗？',
+    text: '驼背来源就三种：坐姿、视力、后背力量。\n比的是怎么认、在家练什么、一天花多少。\n前两周一个五年级孩子，坐姿纠正了半年还是驼。\n我让他背对墙站直、后脑贴墙。\n不到一分钟，肩膀就塌下来了。\n不是故意坐歪，是后背那两片肌肉撑不住。\n最容易做错的一步：全算在坐姿上，天天喊坐直。\n孩子挺两分钟又塌，你喊的是态度，没练到肌肉。\n坐久了才塌、提醒一句能挺住，是坐得太久。\n老眯眼、歪头、往前凑，先去查视力。\n后脑贴墙撑不到一分钟，是后背和核心撑不住。\n还有一种别练：弯腰双手下垂，两侧背部不一样高。\n先去医院，练不管用。\n你要是只会喊坐直，这半年就白喊了。',
+    tags: '#儿童体适能 #孩子驼背 #儿童体态 #含胸驼背 #儿童运动',
+    imgs: ['assets/note-preview/real/know-1.jpg', 'assets/note-preview/real/know-2.jpg', 'assets/note-preview/real/know-3.jpg', 'assets/note-preview/real/know-4.jpg', 'assets/note-preview/real/know-5.jpg']
   };
 
   function noteHtml() {
@@ -407,16 +408,16 @@
       + '<img id="npPic" src="' + NOTE.imgs[0] + '" alt="图文配图">'
       + '<button class="ar prev" type="button" id="npPrev" aria-label="上一张">‹</button>'
       + '<button class="ar next" type="button" id="npNext" aria-label="下一张">›</button>'
-      + '<span class="cnt" id="npCnt">1 / 3</span>'
-      + '<span class="dots" id="npDots"><i class="on"></i><i></i><i></i></span>'
+      + '<span class="cnt" id="npCnt">1 / ' + NOTE.imgs.length + '</span>'
+      + '<span class="dots" id="npDots">' + NOTE.imgs.map(function (_, k) { return '<i' + (k === 0 ? ' class="on"' : '') + '></i>'; }).join('') + '</span>'
       + '</div>'
       + '<div class="np-txt">'
-      + '<div class="np-user"><span class="ava">小来</span>小来 · 少儿体能<span class="fu">关注</span></div>'
+      + '<div class="np-user"><span class="ava">超</span>超跃贝儿童运动馆<span class="fu">关注</span></div>'
       + '<h3>' + NOTE.title + '</h3>'
-      + '<p>' + NOTE.text + '</p>'
-      + '<p class="tags">#少儿体能 #坐姿 #体态</p>'
+      + '<p>' + NOTE.text.replace(/\n/g, '<br>') + '</p>'
+      + '<p class="tags">' + NOTE.tags + '</p>'
       + '</div>'
-      + '<div class="np-note">图文笔记预览 · 配图为素材库实拍；正式发布时按你的行业知识库重写。</div>';
+      + '<div class="np-note">图文笔记预览 · 图由系统按号里底子出，正文是「我的笔记」里那一篇的原文。</div>';
   }
 
   function bindNote() {
@@ -436,16 +437,16 @@
 
   function filmHtml() {
     return '<div class="film-wrap"><div class="film-stage" id="filmStage">'
-      + '<img src="assets/note-preview/film-1.jpg" alt="视频画面 1" class="on">'
-      + '<img src="assets/note-preview/film-2.jpg" alt="视频画面 2">'
-      + '<img src="assets/note-preview/film-3.jpg" alt="视频画面 3">'
-      + '<img src="assets/note-preview/film-4.jpg" alt="视频画面 4">'
+      + '<img src="assets/note-preview/real/film-1.jpg" alt="视频画面 1" class="on">'
+      + '<img src="assets/note-preview/real/film-2.jpg" alt="视频画面 2">'
+      + '<img src="assets/note-preview/real/film-3.jpg" alt="视频画面 3">'
+      + '<img src="assets/note-preview/real/film-4.jpg" alt="视频画面 4">'
       + '<div class="cap" id="filmCap"></div>'
       + '<button class="play" type="button" id="filmPlay" aria-label="播放"><span>▶</span></button>'
       + '<span class="prog"><i id="filmProg"></i></span>'
       + '</div></div>'
-      + '<div class="film-meta"><b>今天纠正一个孩子的落地动作</b><br>12 秒 · 4 段 · 挑段配讲解，字幕跟着念</div>'
-      + '<div class="np-note">案例视频预览：用的是真原片切出来的 4 段；正式成片在系统里连着播，带配音和字幕。</div>';
+      + '<div class="film-meta"><b>今天馆里的小记录</b><br>36 秒 · 真原片成片 · 配音＋字幕，截的 4 帧</div>'
+      + '<div class="np-note">案例视频预览：画面和字幕都是成片里原来的（字幕烧在画面上）。</div>';
   }
 
   function stopFilm() {
@@ -457,12 +458,12 @@
     var cap = document.getElementById('filmCap');
     var prog = document.getElementById('filmProg');
     var play = document.getElementById('filmPlay');
-    var caps = ['', '我让他先屈膝、脚掌先着地，再试一次。', '', ''];
+    var caps = ['', '', '', ''];
     filmIdx = 0;
     function show(n) {
       filmIdx = n % imgs.length;
       for (var k = 0; k < imgs.length; k++) imgs[k].className = k === filmIdx ? 'on' : '';
-      cap.textContent = caps[filmIdx] || ('第 ' + (filmIdx + 1) + ' 段');
+      cap.textContent = caps[filmIdx] || '';
       prog.style.width = ((filmIdx + 1) / imgs.length * 100) + '%';
     }
     show(0);

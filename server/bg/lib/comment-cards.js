@@ -372,31 +372,21 @@
       if (wantTypes.length && !cardApplies(c, wantTypes)) return false;
       return true;
     });
+    /* 2026-11-22 老板定：一张卡只给一句参考；适用类型、真评论例子、素材不再印进提示词——
+       真实号里的卡本来全是通用；老卡多出来的句子留在数据里，不删。 */
     var L = ['【评论场景表（只从这里认场景）】',
       '只从下面这些场景里认；对不上就 scene="none"，不许硬套、不许自己编场景。',
       '每条先认 scene（# 后面的 id）和 branch（情况序号，从 1 数）。',
-      '「对方是谁」是写这句话的人在冲着谁说：家长本人 / 同行 / 老师 / 路人；不认识、对不上就不提身份，按「不限」说。',
-      '候选写 2～3 句；每句标一个 angle（' + ANGLES.join(' / ') + '）。',
       '「说法参考」只当参考：必须换成自己的话，不许逐字照抄，也不许只改一两个字。',
       '没有真材料（案例、数字、分龄标准）就只讲判断，不许编故事、编数据、编别家孩子。',
       'scene="none"（未收录）时，最多一句共情或一句专业判断；拿不准就不给候选。',
-      '同一类（同一个 angle）整批最多 2 条。',
       ''];
     list.forEach(function (c) {
       L.push('#' + c.id + '｜' + c.name);
-      var tn = (c.types || []).map(function (id) {
-        var t = null;
-        NOTE_TYPES.some(function (x) { if (x.id === id) { t = x; return true; } return false; });
-        return t ? t.name : id;
-      });
-      L.push('  适用类型：' + (tn.length ? tn.join(' / ') : '通用（什么帖都能用）'));
       if (c.when) L.push('  什么时候用：' + c.when);
-      if (c.ex && c.ex.length) L.push('  真评论例子：' + c.ex.slice(0, 3).map(function (e) { return '「' + e + '」'; }).join(' '));
       (c.branches || []).forEach(function (b, i) {
         L.push('  情况' + (i + 1) + '：' + (b.who && b.who !== '不限' ? '【对方：' + b.who + '】' : '') + (b.cond || '') + (b.goal ? (' → ' + b.goal) : ''));
-        if (b.say && b.say.length) {
-          L.push('    说法参考：' + b.say.map(function (s, j) { return '（' + s.angle + '）' + s.text; }).join('；'));
-        }
+        if (b.say && b.say.length) L.push('    参考：（' + b.say[0].angle + '）' + b.say[0].text);
       });
       if (c.forbid) L.push('  这个场景不能说：' + c.forbid);
     });

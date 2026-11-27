@@ -171,7 +171,7 @@ window.XhsEdition = (() => {
     }
 
     /* 获客：没开就把整块收掉——连「获客」这扇门一起收，工作台只活在获客下面 */
-    const WATER_IDS = ['panelLeft', 'divider', 'subTabs', 'tabPlan', 'tabQueue', 'tabPool', 'tabHuokeCfg', 'huokeCfgContent', 'tabCommentAssistant'];
+    const WATER_IDS = ['panelLeft', 'divider', 'subTabs', 'tabPlan', 'tabQueue', 'tabPool', 'dqTabs'];
     const huoke = byId('tabHuoke');
     const banner = document.querySelector('.right-toolbar .toolbar-title');
     const delaysTab = document.querySelector('#setTabs [data-stab="delays"]');
@@ -191,10 +191,10 @@ window.XhsEdition = (() => {
     ['tabProspect', 'tabLeadCfg', 'leadCfgContent', 'tabLeadTaskCfg', 'leadTaskCfgContent']
       .forEach((id) => { f.prospectList ? on(byId(id)) : off(byId(id)); });
 
-    /* 发笔记（① 起）：免费档只到写稿——「笔记规划 / 工作台」两页收掉（档案照留）。
+    /* 发笔记（① 起）：免费档只到写稿——「发布台（发布排期 / 发布进度）」收掉（我的笔记照留）。
        旧副本还是一片「发布台」（tabNoteQueue）：这份文件两边共用，哪个在就管哪个 */
     ['tabNotePublish', 'noteTabs'].forEach((id) => { f.notePublish ? on(byId(id)) : off(byId(id)); });
-    [byId('tabNotePlan'), byId('tabNoteWork'), byId('tabNoteQueue')].forEach((el) => {
+    [byId('tabNoteDesk'), byId('tabNotePlan'), byId('tabNoteWork'), byId('tabNoteQueue')].forEach((el) => {
       if (el) { (f.notePublish && !draftOnly) ? on(el) : off(el); }
     });
 

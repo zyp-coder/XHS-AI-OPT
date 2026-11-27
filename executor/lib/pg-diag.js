@@ -99,7 +99,7 @@ async function renderDiagnosis(container) {
    界面上已不再显示 ①~⑨ 序号；说话风格并进了「人设」页的 tab，客服话术搬到「线索 → 任务配置」，内容基调搬到写稿 ③
    第 7 个「IP 角色」2026-10-30 从人设页的第三个横签拎出来单列：老板找不到，二级一眼看见才对；
    原第 6 项「规划」同日撤掉（排产表搬到「发笔记 → 笔记规划」） */
-const DIAG_STEPS = [1, 2, 3, 7, 4, 5];
+const DIAG_STEPS = [1, 2, 3, 7, 4, 5, 9];
 /** 基础配置「保存过」的判据：新数据看 baseSavedAt；老数据没这个字段，填过任一格或以前抓过主页就算保存过 */
 function _diagBaseSavedAtOf(cfg) {
   const c = cfg || {};
@@ -110,7 +110,6 @@ function _diagBaseSavedAtOf(cfg) {
   if ((Array.isArray(p.names) && p.names.length) || (p.name && p.name !== '我的产品')) return 1;
   if ((c.myAccountNames || []).length) return 1;
   if (c.myCity && (c.myCity.city || c.myCity.ipLocation || c.myCity.district || c.myCity.poi)) return 1;
-  if (c.topicIndustry) return 1;
   if (c.diagnosis && String(c.diagnosis.accountType || '').trim()) return 1;
   return 0;
 }
@@ -123,6 +122,7 @@ function _diagStepDone(t) {
   if (t === 1) return !!(_diagState.baseSavedAt || _diagState.profile);
   if (t === 2) return _diagQuizSubmitted() && !_diagState.quizDirty;
   if (t === 7) return !!(typeof _npChars !== 'undefined' && _npChars && _npChars.list && _npChars.list.length);
+  if (t === 9) return !!(Array.isArray(_diagState.hooks) && _diagState.hooks.length);   // 钩子：有一条就算配过
   if (!result || result.status !== 'done' || _diagState.quizDirty) return false;
   return true;
 }
@@ -149,7 +149,7 @@ function _diagPaintNav() {
   });
 }
 /* 节点号 → 画法：值即下面那几个 diagStep* 函数（函数声明会提升，写在这儿也能引用到） */
-const DIAG_VIEWS = { 1: diagStepBase, 2: diagStepQuiz, 3: diagStepPersona, 4: diagStepSell, 5: diagStepKb, 7: diagStepIpChars };
+const DIAG_VIEWS = { 1: diagStepBase, 2: diagStepQuiz, 3: diagStepPersona, 4: diagStepSell, 5: diagStepKb, 7: diagStepIpChars, 9: diagStepHooks };
 function diagGo(n, restoreView) {
   if (_diagState.busy && !restoreView) return;
   _diagStep = n;
@@ -199,14 +199,6 @@ function diagStepBase(body) {
       '<input id="diagDistrictInp" style="flex:1;box-sizing:border-box;" placeholder="区/县，如：高新区">' +
       '<input id="diagPoiInp" style="flex:1;box-sizing:border-box;" placeholder="门店名（可不填）"></div>' +
       '<div id="diagCityHint" class="diag-s1-tip"></div></div>' +
-      '<div class="diag-s1-sec"><div class="diag-s1-h">行业选题表 <span class="qhelp" tabindex="0" data-tip="选了以后，「发笔记 → 笔记规划」直接出这个行业的选题表：一条一行，标好组、载体和写法。不选＝还是由 AI 自己排产。">?</span></div>' +
-      '<select id="diagTopicIndustry" style="width:100%;box-sizing:border-box;">' +
-      '<option value="">不用（AI 自己排）</option>' +
-      ((typeof TopicTable !== 'undefined' && TopicTable.list) ? TopicTable.list().map(function (x) {
-        return '<option value="' + _dEsc(x.key) + '">' + _dEsc(x.name) + '</option>';
-      }).join('') : '') +
-      '</select>' +
-      '<div class="diag-s1-tip">选了以后，笔记规划页直接出这个行业的选题表。</div></div>' +
       ''
     );
   const chips = document.getElementById('diagAcctChips');
@@ -236,6 +228,541 @@ function _diagAcctPaint(type, keepInput) {
   });
 }
 /* 预填整页：产品名称 + 账号类型 + 昵称 + 城市（页顶一个 💾 全存） */
+function _hookNewId() { return 'hk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7); }
+function _hookLegacyName(raw) {
+  const t = String(raw || '').replace(/\s+/g, ' ').trim();
+  const m = t.match(/(\d+(?:\.\d+)?\s*(?:元|块)[^，,。；;\n]{0,16})/);
+  return (m ? m[1] : t).slice(0, 18) || '引流钩子';
+}
+/* 钩子列表：新数据读 config.hooks；老号第一次打开时把 product.hook 迁成一条政策钩子（只迁一次） */
+function _hookList(cfg) {
+  const c = cfg || {};
+  if (Array.isArray(c.hooks)) {
+    return c.hooks.filter(function (h) { return h && typeof h === 'object' && (h.type === 'material' || h.type === 'policy' || h.type === 'case'); });
+  }
+  const p = c.product || {};
+  const raw = String(p.hook || '').trim();
+  if (!raw) return [];
+  return [{
+    id: 'legacy', type: 'policy', name: _hookLegacyName(raw), body: raw,
+    ratio: 0.3, on: true, inNote: p.hookInNote !== false,
+    noteSay: String(p.hookNoteSay || '').trim(), legacy: true,
+  }];
+}
+function _hookAmountOf(text) {
+  const m = String(text || '').match(/(\d+(?:\.\d+)?)\s*(元|块)/);
+  return m ? parseFloat(m[1]) : null;
+}
+function _hookEnabled(list, type) {
+  return (Array.isArray(list) ? list : []).filter(function (h) {
+    return h && h.on !== false && (!type || h.type === type);
+  });
+}
+function _hookPolicyPreview(h) {
+  const body = String((h && h.body) || '').replace(/\s+/g, ' ').trim();
+  let content = '';
+  let m = body.match(/(?:含|包括)\s*([^。；;\n]{2,42})/);
+  if (!m) m = body.match(/[：:]\s*([^。；;\n]{2,42})/);
+  if (m) content = m[1].split(/[，,]/).slice(0, 1).join('，').replace(/[、，,。]+$/, '');
+  let out = '我们这边有个体验';
+  if (content) out += '，' + content;
+  if (_hookAmountOf(body) != null) out += '，花的钱差不多一顿家常饭';
+  out += '，想让孩子先试试的私信我';
+  return out;
+}
+function _hookMaterialPreview(h) {
+  const dig = String((h && h.digest) || '').trim();
+  return '我这边整理了一份《' + String((h && h.name) || '资料').trim() + '》' + (dig ? '，' + dig : '') + '，需要的话跟我说一声，我发你';
+}
+function _hookCasePreview(h) {
+  const s = String((h && h.situation) || '').replace(/\s+/g, ' ').trim();
+  const r = String((h && h.result) || '').replace(/\s+/g, ' ').trim();
+  let out = '我这儿有个类似的情况：' + (s || '（还没写情况）') + (r ? '，后来' + r : '') + '。';
+  return out.length > 80 ? out.slice(0, 80) + '…' : out;
+}
+function _hookFmtSize(n) {
+  const b = Number(n) || 0;
+  return b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
+}
+
+/* ── 资料 PDF：本机抠字 + AI 提要点；原件只存在这台电脑的 IndexedDB，不上传 ── */
+function _hookPdfDb() {
+  return new Promise(function (res, rej) {
+    const req = indexedDB.open('xhs_hooks_v1', 1);
+    req.onupgradeneeded = function () {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('pdfs')) db.createObjectStore('pdfs');
+    };
+    req.onsuccess = function () { res(req.result); };
+    req.onerror = function () { rej(req.error); };
+  });
+}
+async function _hookPdfPut(id, rec) {
+  const db = await _hookPdfDb();
+  await new Promise(function (res, rej) {
+    const tx = db.transaction('pdfs', 'readwrite');
+    tx.objectStore('pdfs').put(rec, id);
+    tx.oncomplete = res; tx.onerror = function () { rej(tx.error); };
+  });
+  db.close();
+}
+async function _hookPdfGet(id) {
+  const db = await _hookPdfDb();
+  const rec = await new Promise(function (res, rej) {
+    const tx = db.transaction('pdfs', 'readonly');
+    const rq = tx.objectStore('pdfs').get(id);
+    rq.onsuccess = function () { res(rq.result || null); };
+    rq.onerror = function () { rej(rq.error); };
+  });
+  db.close();
+  return rec;
+}
+async function _hookPdfExtract(file, onStage) {
+  if (!/\.pdf$/i.test(file.name || '') && file.type !== 'application/pdf') throw new Error('只支持 PDF 文件');
+  if (file.size > 20 * 1024 * 1024) throw new Error('这个 PDF 有 ' + _hookFmtSize(file.size) + '，超过 20MB，先压缩或拆成两份');
+  const pdfjs = await import(new URL('lib/vendor/pdfjs/pdf.min.js', location.href).href);
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('lib/vendor/pdfjs/pdf.worker.min.js', location.href).href;
+  const buf = await file.arrayBuffer();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: true }).promise;
+  const parts = [];
+  let total = 0;
+  for (let p = 1; p <= doc.numPages && total < 20000; p++) {
+    if (onStage) onStage('正在读第 ' + p + ' / ' + doc.numPages + ' 页…');
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    let s = '';
+    for (const it of tc.items) {
+      const str = String(it.str || '');
+      s += str;
+      if (it.hasEOL) s += '\n';
+      else if (/[A-Za-z0-9]$/.test(str)) s += ' ';
+    }
+    s = s.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+    if (s) { parts.push(s); total += s.length; }
+  }
+  try { doc.destroy(); } catch (_) {}
+  let text = parts.join('\n').replace(/([\u4e00-\u9fa5])\s+(?=[\u4e00-\u9fa5])/g, '$1');
+  if (text.replace(/\s/g, '').length < 20) throw new Error('这份 PDF 读不出文字（可能是扫描件或整页图片），换文字版 PDF 或 Word 再试');
+  return text.slice(0, 20000);
+}
+function _hookFallbackDigest(text) {
+  return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+async function _hookDigestWithAi(text, name) {
+  let ai = null;
+  try { const cfg = await _diagGetCfg(); ai = Object.assign({}, cfg.ai || {}); } catch (_) {}
+  if (!ai || (!ai.apiKey && !ai.fallbackApiKey)) return _hookFallbackDigest(text);
+  try {
+    const r = await AiClient.chatCompletion(Object.assign({}, ai, { temperature: 0.2, maxTokens: 260 }),
+      '你是资料整理助手。把下面这份资料提炼成 1 句话（40~80 字）：写清它讲什么、适合在评论区接哪类问题时提。只输出这句话，不要引号、不要客套。',
+      '资料名：' + name + '\n\n' + String(text || '').slice(0, 12000));
+    const d = String((r && r.content) || '').replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ').trim();
+    return d ? d.slice(0, 160) : _hookFallbackDigest(text);
+  } catch (_) { return _hookFallbackDigest(text); }
+}
+
+/* ── 页面 ── */
+function diagStepHooks(body) {
+  if (!body) return;
+  body.innerHTML = '<style>' +
+    '#diagStepBody .dh-wrap{display:flex;flex-direction:column;gap:10px}' +
+    '#diagStepBody .dh-row{border:1px solid #e7eaf0;border-radius:12px;background:#fff;padding:12px 14px}' +
+    '#diagStepBody .dh-tag{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px;letter-spacing:.3px}' +
+    '#diagStepBody .dh-tag.m{background:#eff8f5;color:#0f766e;border:1px solid #cfe7e1}' +
+    '#diagStepBody .dh-tag.p{background:#fff7e8;color:#b7791f;border:1px solid #f2dfb8}' +
+    '#diagStepBody .dh-tag.c{background:#eef2ff;color:#4553c7;border:1px solid #d9e0ff}' +
+    '#diagStepBody .dh-name{font-size:13.5px;font-weight:700;color:#1f1f1f}' +
+    '#diagStepBody .dh-line{font-size:12.5px;color:#555;line-height:1.7;margin-top:6px;white-space:pre-wrap;word-break:break-word}' +
+    '#diagStepBody .dh-meta{font-size:11px;color:#98a2b3;margin-top:5px;line-height:1.6}' +
+    '#diagStepBody .dh-acts{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:9px}' +
+    '#diagStepBody .dh-acts button{border:0;background:none;color:#e8413c;font-size:12px;font-weight:600;padding:0;cursor:pointer}' +
+    '#diagStepBody .dh-acts button.gray{color:#6b7280}' +
+    '#diagStepBody .dh-ratio{display:inline-flex;background:#f4f0e9;border:1px solid #ede7de;border-radius:9px;padding:2px}' +
+    '#diagStepBody .dh-ratio button{border:0;background:transparent;color:#6b645c;border-radius:7px;padding:4px 9px;font-size:11.5px;cursor:pointer}' +
+    '#diagStepBody .dh-ratio button.on{background:#fff;color:#2b2723;font-weight:700;box-shadow:0 1px 3px rgba(43,39,35,.12)}' +
+    '#diagStepBody .dh-sw{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#4b5563;cursor:pointer;font-weight:400}' +
+    '#diagStepBody .dh-empty{border:1px dashed #e3e6eb;border-radius:12px;padding:26px 12px;text-align:center;font-size:12.5px;color:#8a929e;line-height:1.8}' +
+    '#diagStepBody .dh-modal{position:fixed;inset:0;background:rgba(31,27,24,.42);z-index:99999;padding:20px;overflow:auto;display:none}' +
+    '#diagStepBody .dh-dlg{max-width:640px;margin:4vh auto;background:#fff;border-radius:16px;box-shadow:0 24px 80px rgba(31,27,24,.24)}' +
+    '#diagStepBody .dh-dlg-h{display:flex;align-items:center;padding:15px 18px 10px;border-bottom:1px solid #f1f3f6}' +
+    '#diagStepBody .dh-dlg-b{padding:14px 18px}' +
+    '#diagStepBody .dh-dlg-f{display:flex;justify-content:flex-end;gap:10px;padding:12px 18px 18px}' +
+    '#diagStepBody .dh-field{margin-bottom:13px}' +
+    '#diagStepBody .dh-field>label{display:block;font-size:12px;font-weight:700;color:#4b5563;margin-bottom:5px}' +
+    '#diagStepBody .dh-field input[type=text],#diagStepBody .dh-field textarea{width:100%;box-sizing:border-box;border:1px solid #e3e6eb;border-radius:9px;padding:8px 10px;font-size:13px;line-height:1.65;background:#fffdfa;outline:none}' +
+    '#diagStepBody .dh-seg{display:inline-flex;background:#f4f0e9;border:1px solid #ede7de;border-radius:9px;padding:2px}' +
+    '#diagStepBody .dh-seg button{border:0;background:transparent;padding:6px 14px;border-radius:7px;font-size:12.5px;color:#6b645c;cursor:pointer}' +
+    '#diagStepBody .dh-seg button.on{background:#fff;font-weight:700;color:#2b2723;box-shadow:0 1px 3px rgba(43,39,35,.12)}' +
+    '#diagStepBody .dh-prev{border:1px solid #f6dad7;background:#fdf1f0;border-radius:9px;padding:8px 10px;font-size:12.5px;line-height:1.7;color:#3a332d;margin-top:8px;white-space:pre-wrap}' +
+    '</style>' +
+    _diagCard(
+      _diagStepTitle('🎣 钩子 · 评论里能递出去的资料、政策和案例',
+        '<label class="dh-sw" style="margin-right:6px;"><input type="checkbox" id="diagHooksNote" style="width:auto;margin:0;"> 笔记结尾带一次政策</label>' +
+        '<button type="button" id="diagHookAdd" class="btn btn-primary" style="margin:0;">＋ 新建钩子</button>') +
+      '<div id="diagHooksMsg" role="status" style="font-size:12px;color:#0a7b5a;margin:6px 0;"></div>' +
+      '<div style="font-size:11.5px;color:#8a929e;line-height:1.7;margin-bottom:10px;">' +
+        '资料：帖子问到、或有人开口要，就主动递一句「我整理了一份…」，私信再发文件；销售政策：评论里先邀请试课、不提金额，对方追问价才用生活对比，私信报准数；服务案例：对方说到同类情况就接一句「哎，我有一个案例也是这样」，不点名、不写具体数字。一条评论最多带一个，三类都按帖子的情况由 AI 判断，不用逐张配场景。' +
+      '</div>' +
+      '<div id="diagHooksList" class="dh-wrap"></div>'
+    ) +
+    '<div class="dh-modal" id="diagHookModal">' +
+      '<div class="dh-dlg">' +
+        '<div class="dh-dlg-h"><span id="diagHookModalTitle" style="font-weight:700;font-size:15px;color:#1f1f1f;">新建钩子</span><span style="margin-left:auto;"><button type="button" id="diagHookClose" class="btn btn-outline" style="margin:0;">✕</button></span></div>' +
+        '<div class="dh-dlg-b">' +
+          '<div class="dh-field"><label>类型</label><div class="dh-seg" id="diagHookTypeSeg">' +
+            '<button type="button" data-htype="material" class="on">资料</button>' +
+            '<button type="button" data-htype="policy">销售政策</button>' +
+            '<button type="button" data-htype="case">服务案例</button>' +
+          '</div></div>' +
+          '<div class="dh-field"><label>名字 <span style="font-weight:400;color:#98a2b3;">自己看的，不发给别人</span></label>' +
+            '<input type="text" id="diagHookName" maxlength="40" placeholder="例：3-12 岁分龄表 / 99 元 3 节体验课"></div>' +
+          '<div id="diagHookMatBox">' +
+            '<div class="dh-field"><label>资料 PDF <span style="font-weight:400;color:#98a2b3;">20MB 以内；本机读字，不上传</span></label>' +
+              '<input type="file" id="diagHookPdf" accept=".pdf,application/pdf" style="font-size:12px;">' +
+              '<div id="diagHookPdfInfo" style="font-size:11.5px;color:#8a929e;line-height:1.7;margin-top:6px;">还没选文件。扫描件 / 整页图片的 PDF 读不出字，会当场提示。</div></div>' +
+          '</div>' +
+          '<div id="diagHookPolBox" style="display:none">' +
+            '<div class="dh-field"><label>政策正文 <span style="font-weight:400;color:#98a2b3;">多少钱、含什么、什么条件，照实写</span></label>' +
+              '<textarea id="diagHookBody" rows="6" placeholder="例：99 元 3 节体验课，含 3 节课、1 次体测、1 份小礼物，适合第一次来的 3-12 岁孩子。想试试的私信我约时间。"></textarea>' +
+              '<div class="dh-prev" id="diagHookPolPreview"></div>' +
+              '<div style="font-size:11px;color:#8a929e;line-height:1.6;margin-top:6px;">上面是评论里的说法预览：金额会自动换成「一顿家常饭」这类生活对比；私信才按正文报准数。</div></div>' +
+          '</div>' +
+          '<div id="diagHookCaseBox" style="display:none">' +
+            '<div class="dh-field"><label>什么情况 <span style="font-weight:400;color:#98a2b3;">不带名字、学校、班级、门店</span></label>' +
+              '<textarea id="diagHookCaseSituation" rows="2" placeholder="例：大班男孩，上课十分钟就开始扭，老师总点名。"></textarea></div>' +
+            '<div class="dh-field"><label>我们怎么处理</label>' +
+              '<textarea id="diagHookCaseAction" rows="2" placeholder="例：不硬压着坐，先练用力—放松的节奏和核心稳定。"></textarea></div>' +
+            '<div class="dh-field"><label>后来怎样</label>' +
+              '<textarea id="diagHookCaseResult" rows="2" placeholder="例：能坐完一节课的时间变长了。"></textarea>' +
+              '<div style="font-size:11px;color:#8a929e;line-height:1.6;margin-top:6px;">只写方向；课时数、提分、成交价这类能被追问核对的数字不写。</div></div>' +
+            '<div class="dh-prev" id="diagHookCasePreview"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="dh-dlg-f"><button type="button" id="diagHookCancel" class="btn btn-outline" style="margin:0;">取消</button>' +
+          '<button type="button" id="diagHookSaveBtn" class="btn btn-primary" style="margin:0;">保存</button></div>' +
+      '</div>' +
+    '</div>';
+  const $ = function (id) { return document.getElementById(id); };
+  $('diagHookAdd')?.addEventListener('click', function () { _diagHookOpen(''); });
+  $('diagHookClose')?.addEventListener('click', _diagHookClose);
+  $('diagHookCancel')?.addEventListener('click', _diagHookClose);
+  $('diagHookSaveBtn')?.addEventListener('click', _diagHookModalSave);
+  $('diagHooksNote')?.addEventListener('change', _diagHooksNoteToggle);
+  $('diagHookTypeSeg')?.querySelectorAll('[data-htype]').forEach(function (b) {
+    b.addEventListener('click', function () { _diagHookSetType(b.getAttribute('data-htype')); });
+  });
+  $('diagHookPdf')?.addEventListener('change', _diagHookPickPdf);
+  $('diagHookBody')?.addEventListener('input', _diagHookPaintPreview);
+  ['diagHookCaseSituation', 'diagHookCaseAction', 'diagHookCaseResult'].forEach(function (id) {
+    $(id)?.addEventListener('input', _diagHookPaintPreview);
+  });
+  _diagHooksLoad();
+}
+function _diagHookMsg(txt, bad) {
+  const el = document.getElementById('diagHooksMsg');
+  if (!el) return;
+  el.textContent = txt || '';
+  el.style.color = bad ? '#b42318' : '#0a7b5a';
+}
+async function _diagHooksLoad() {
+  try {
+    const cfg = await _diagGetCfg();
+    let migrated = false;
+    if (!Array.isArray(cfg.hooks)) {
+      const legacy = _hookList(cfg);
+      cfg.hooks = legacy;
+      if (cfg.hooksNoteOn == null) cfg.hooksNoteOn = !(cfg.product && cfg.product.hookInNote === false);
+      migrated = legacy.length > 0;
+    }
+    if (cfg.hooksNoteOn == null) cfg.hooksNoteOn = true;
+    if (migrated) await _diagSaveCfg(cfg);
+    _diagState.hooks = Array.isArray(cfg.hooks) ? cfg.hooks : [];
+    _diagState.hooksNoteOn = cfg.hooksNoteOn !== false;
+    _diagHooksPaint();
+    if (migrated) _diagHookMsg('老钩子已自动变成第一条政策钩子（正文＝原来那一句），不用重填。');
+    _diagPaintNav();
+  } catch (e) {
+    _diagHookMsg('读钩子失败：' + ((e && e.message) || e), true);
+  }
+}
+async function _diagHooksSave(cfg, msg) {
+  cfg.hooks = Array.isArray(_diagState.hooks) ? _diagState.hooks : [];
+  cfg.hooksNoteOn = _diagState.hooksNoteOn !== false;
+  await _diagSaveCfg(cfg);
+  if (msg) _diagHookMsg(msg);
+  _diagHooksPaint();
+  _diagPaintNav();
+}
+async function _diagHooksNoteToggle() {
+  const el = document.getElementById('diagHooksNote');
+  try {
+    const cfg = await _diagGetCfg();
+    _diagState.hooksNoteOn = !!el.checked;
+    await _diagHooksSave(cfg, el.checked ? '✅ 笔记结尾会带一次政策（资料不进笔记正文）。' : '✅ 笔记结尾不再带政策。');
+  } catch (e) { _diagHookMsg('保存失败：' + ((e && e.message) || e), true); }
+}
+function _diagHooksPaint() {
+  const box = document.getElementById('diagHooksList');
+  if (!box) return;
+  const noteEl = document.getElementById('diagHooksNote');
+  if (noteEl) noteEl.checked = _diagState.hooksNoteOn !== false;
+  const list = Array.isArray(_diagState.hooks) ? _diagState.hooks : [];
+  if (!list.length) {
+    box.innerHTML = '<div class="dh-empty">还没有钩子。<br>点右上「＋ 新建钩子」，加一份资料 PDF、写一条销售政策，或记一条服务案例。</div>';
+    return;
+  }
+  box.innerHTML = list.map(function (h) {
+    const isM = h.type === 'material';
+    const isC = h.type === 'case';
+    const tag = isM ? '<span class="dh-tag m">资料</span>'
+      : (isC ? '<span class="dh-tag c">服务案例</span>' : '<span class="dh-tag p">销售政策</span>');
+    const line = isM
+      ? ('📄 ' + _dEsc(h.pdfName || '（还没选 PDF）') + (h.pdfSize ? ' · ' + _hookFmtSize(h.pdfSize) : '') + (h.digest ? '\n' + _dEsc(h.digest) : ''))
+      : (isC
+        ? ('情况：' + _dEsc(h.situation || '（未填）') + '\n怎么处理：' + _dEsc(h.action || '（未填）') + '\n后来：' + _dEsc(h.result || '（未填）'))
+        : _dEsc(_hookPolicyPreview(h)));
+    const ratio = (isM || isC) ? '' :
+      '<span style="font-size:11px;color:#98a2b3;margin-left:2px;">评论曝光</span>' +
+      '<span class="dh-ratio" data-hid="' + _dEsc(h.id) + '">' +
+        [['0.1', '10%'], ['0.3', '30%'], ['1', '不限']].map(function (x) {
+          return '<button type="button" data-hratio="' + x[0] + '" class="' + (Number(h.ratio == null ? 0.3 : h.ratio) === Number(x[0]) ? 'on' : '') + '">' + x[1] + '</button>';
+        }).join('') +
+      '</span>';
+    return '<div class="dh-row" data-hid="' + _dEsc(h.id) + '">' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' + tag +
+        '<span class="dh-name">' + _dEsc(h.name || '（未命名）') + '</span>' +
+        '<span style="margin-left:auto;"><label class="dh-sw"><input type="checkbox" data-hon="' + _dEsc(h.id) + '"' + (h.on !== false ? ' checked' : '') + ' style="width:auto;margin:0;"> 启用</label></span>' +
+      '</div>' +
+      '<div class="dh-line">' + line + '</div>' +
+      (isM ? '<div class="dh-meta">帖子和资料对得上就主动递：我整理了一份《' + _dEsc(h.name || '资料') + '》' + (h.digest ? '（' + _dEsc(h.digest) + '）' : '') + '，需要的话跟我说一声，我发你</div>' : '') +
+      (isC ? '<div class="dh-meta">对方说到同类情况就接一句：' + _dEsc(_hookCasePreview(h)) + '（不点名、不写具体数字）</div>' : '') +
+      '<div class="dh-acts">' +
+        (isM ? '<button type="button" data-hact="download" data-hid="' + _dEsc(h.id) + '" class="gray">下载原件</button>' : '') +
+        '<button type="button" data-hact="edit" data-hid="' + _dEsc(h.id) + '">编辑</button>' +
+        '<button type="button" data-hact="delete" data-hid="' + _dEsc(h.id) + '" class="gray">删除</button>' +
+        (ratio ? '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">' + ratio + '</span>' : '') +
+      '</div>' +
+    '</div>';
+  }).join('');
+  box.querySelectorAll('[data-hon]').forEach(function (el) {
+    el.addEventListener('change', function () { _diagHookToggleOn(el.getAttribute('data-hon'), el.checked); });
+  });
+  box.querySelectorAll('[data-hratio]').forEach(function (el) {
+    el.addEventListener('click', function () { _diagHookSetRatio(el.closest('[data-hid]').getAttribute('data-hid'), Number(el.getAttribute('data-hratio'))); });
+  });
+  box.querySelectorAll('[data-hact]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      const id = el.getAttribute('data-hid'), act = el.getAttribute('data-hact');
+      if (act === 'edit') _diagHookOpen(id);
+      else if (act === 'delete') _diagHookDelete(id);
+      else if (act === 'download') _diagHookDownload(id);
+    });
+  });
+}
+async function _diagHookToggleOn(id, on) {
+  try {
+    const cfg = await _diagGetCfg();
+    _diagState.hooks = _hookList(cfg).map(function (h) { return h.id === id ? Object.assign({}, h, { on: !!on }) : h; });
+    await _diagHooksSave(cfg, on ? '✅ 已启用。' : '已停用这条钩子。');
+  } catch (e) { _diagHookMsg('保存失败：' + ((e && e.message) || e), true); }
+}
+async function _diagHookSetRatio(id, ratio) {
+  try {
+    const cfg = await _diagGetCfg();
+    _diagState.hooks = _hookList(cfg).map(function (h) { return h.id === id ? Object.assign({}, h, { ratio: ratio }) : h; });
+    await _diagHooksSave(cfg, '✅ 评论曝光已改成 ' + (ratio >= 1 ? '不限' : Math.round(ratio * 100) + '%') + '。');
+  } catch (e) { _diagHookMsg('保存失败：' + ((e && e.message) || e), true); }
+}
+async function _diagHookDelete(id) {
+  try {
+    const cfg = await _diagGetCfg();
+    const list = _hookList(cfg);
+    const h = list.find(function (x) { return x.id === id; });
+    if (!h) return;
+    if (!confirm('删除钩子「' + (h.name || '未命名') + '」？')) return;
+    _diagState.hooks = list.filter(function (x) { return x.id !== id; });
+    await _diagHooksSave(cfg, '已删除。');
+    if (h.type === 'material') { try { _hookPdfPut(id, null); } catch (_) {} }
+  } catch (e) { _diagHookMsg('删除失败：' + ((e && e.message) || e), true); }
+}
+async function _diagHookDownload(id) {
+  try {
+    const rec = await _hookPdfGet(id);
+    if (!rec || !rec.blob) {
+      _diagHookMsg('这台电脑上没存原件（换过电脑或清过浏览器数据）。PDF 内容仍能用来写评论。', true);
+      return;
+    }
+    const url = URL.createObjectURL(rec.blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = rec.name || '资料.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  } catch (e) { _diagHookMsg('取原件失败：' + ((e && e.message) || e), true); }
+}
+var _diagHookDraft = null;
+function _diagHookOpen(id) {
+  const list = Array.isArray(_diagState.hooks) ? _diagState.hooks : [];
+  const h = id ? list.find(function (x) { return x.id === id; }) : null;
+  _diagHookDraft = h ? JSON.parse(JSON.stringify(h)) : { id: '', type: 'material', name: '', body: '', ratio: 0.3, on: true, pdfName: '', pdfSize: 0, digest: '', situation: '', action: '', result: '' };
+  _diagHookDraft._file = null; _diagHookDraft._text = ''; _diagHookDraft._parsing = false;
+  document.getElementById('diagHookModalTitle').textContent = h ? '编辑钩子' : '新建钩子';
+  const nameEl = document.getElementById('diagHookName');
+  nameEl.value = String(_diagHookDraft.name || '');
+  nameEl.disabled = false;
+  document.getElementById('diagHookBody').value = String(_diagHookDraft.body || '');
+  document.getElementById('diagHookCaseSituation').value = String(_diagHookDraft.situation || '');
+  document.getElementById('diagHookCaseAction').value = String(_diagHookDraft.action || '');
+  document.getElementById('diagHookCaseResult').value = String(_diagHookDraft.result || '');
+  const pdfEl = document.getElementById('diagHookPdf');
+  pdfEl.value = ''; pdfEl.disabled = false;
+  _diagHookSetType(_diagHookDraft.type || 'material', true);
+  _diagHookPaintPreview();
+  const info = document.getElementById('diagHookPdfInfo');
+  info.textContent = _diagHookDraft.pdfName
+    ? ('已存：' + _diagHookDraft.pdfName + ( _diagHookDraft.pdfSize ? ' · ' + _hookFmtSize(_diagHookDraft.pdfSize) : '') + '（换一份就重新选）')
+    : '还没选文件。扫描件 / 整页图片的 PDF 读不出字，会当场提示。';
+  info.style.color = '#8a929e';
+  document.getElementById('diagHookModal').style.display = 'block';
+  nameEl.focus();
+}
+function _diagHookClose() {
+  const m = document.getElementById('diagHookModal');
+  if (m) m.style.display = 'none';
+  _diagHookDraft = null;
+}
+function _diagHookSetType(type, silent) {
+  if (!_diagHookDraft) return;
+  if (!silent && _diagHookDraft.id && _diagHookDraft.type !== type) {
+    _diagHookMsg('已经存过的钩子不能改类型；要换类型就删掉重建。', true);
+    return;
+  }
+  _diagHookDraft.type = type === 'policy' ? 'policy' : (type === 'case' ? 'case' : 'material');
+  document.querySelectorAll('#diagHookTypeSeg [data-htype]').forEach(function (b) {
+    b.classList.toggle('on', b.getAttribute('data-htype') === _diagHookDraft.type);
+    b.disabled = !!_diagHookDraft.id;
+  });
+  document.getElementById('diagHookMatBox').style.display = _diagHookDraft.type === 'material' ? '' : 'none';
+  document.getElementById('diagHookPolBox').style.display = _diagHookDraft.type === 'policy' ? '' : 'none';
+  document.getElementById('diagHookCaseBox').style.display = _diagHookDraft.type === 'case' ? '' : 'none';
+  _diagHookPaintPreview();
+}
+function _diagHookPaintPreview() {
+  if (!_diagHookDraft) return;
+  if (_diagHookDraft.type === 'case') {
+    const box = document.getElementById('diagHookCasePreview');
+    if (!box) return;
+    const sit = String((document.getElementById('diagHookCaseSituation') || {}).value || '');
+    const res = String((document.getElementById('diagHookCaseResult') || {}).value || '');
+    if (!sit.trim() && !res.trim()) { box.textContent = '评论里的说法会显示在这里。'; box.style.color = '#98a2b3'; return; }
+    box.style.color = '#3a332d';
+    box.textContent = _hookCasePreview({ situation: sit, result: res });
+    return;
+  }
+  const box = document.getElementById('diagHookPolPreview');
+  if (!box) return;
+  if (_diagHookDraft.type !== 'policy') { box.textContent = ''; return; }
+  const body = String((document.getElementById('diagHookBody') || {}).value || '');
+  if (!body.trim()) { box.textContent = '评论里的说法会显示在这里。'; box.style.color = '#98a2b3'; return; }
+  box.style.color = '#3a332d';
+  box.textContent = _hookPolicyPreview({ body: body });
+}
+async function _diagHookPickPdf() {
+  if (!_diagHookDraft) return;
+  const input = document.getElementById('diagHookPdf');
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const info = document.getElementById('diagHookPdfInfo');
+  const setInfo = function (t, bad) { info.textContent = t; info.style.color = bad ? '#b42318' : '#8a929e'; };
+  try {
+    _diagHookDraft._file = file;
+    _diagHookDraft._text = '';
+    _diagHookDraft._parsing = true;
+    _diagHookDraft.pdfName = file.name;
+    _diagHookDraft.pdfSize = file.size;
+    _diagHookDraft.digest = '';
+    const nameEl = document.getElementById('diagHookName');
+    if (nameEl && !nameEl.value.trim()) nameEl.value = String(file.name).replace(/\.pdf$/i, '').slice(0, 40);
+    setInfo('正在读 PDF…');
+    const text = await _hookPdfExtract(file, setInfo);
+    _diagHookDraft._text = text;
+    setInfo('已读出 ' + text.replace(/\s/g, '').length + ' 字，正在让 AI 提要点…');
+    const digest = await _hookDigestWithAi(text, file.name);
+    _diagHookDraft.digest = digest;
+    _diagHookDraft._parsing = false;
+    setInfo('✅ 读好了：' + digest + '（保存后才能在评论里用）');
+  } catch (e) {
+    _diagHookDraft._parsing = false;
+    _diagHookDraft._file = null;
+    _diagHookDraft._text = '';
+    _diagHookDraft.digest = '';
+    _diagHookDraft.pdfName = '';
+    _diagHookDraft.pdfSize = 0;
+    input.value = '';
+    setInfo(((e && e.message) || e), true);
+  }
+}
+async function _diagHookModalSave() {
+  if (!_diagHookDraft) return;
+  const btn = document.getElementById('diagHookSaveBtn');
+  const name = String((document.getElementById('diagHookName') || {}).value || '').trim();
+  if (!name) { _diagHookMsg('先给这个钩子起个名字。', true); document.getElementById('diagHookName')?.focus(); return; }
+  const type = _diagHookDraft.type;
+  if (type === 'policy') {
+    const body = String((document.getElementById('diagHookBody') || {}).value || '').trim();
+    if (!body) { _diagHookMsg('政策正文还没写。', true); document.getElementById('diagHookBody')?.focus(); return; }
+    _diagHookDraft.body = body;
+  } else if (type === 'case') {
+    const sit = String((document.getElementById('diagHookCaseSituation') || {}).value || '').trim();
+    if (!sit) { _diagHookMsg('先写「什么情况」。', true); document.getElementById('diagHookCaseSituation')?.focus(); return; }
+    _diagHookDraft.situation = sit;
+    _diagHookDraft.action = String((document.getElementById('diagHookCaseAction') || {}).value || '').trim();
+    _diagHookDraft.result = String((document.getElementById('diagHookCaseResult') || {}).value || '').trim();
+  } else {
+    if (_diagHookDraft._parsing) { _diagHookMsg('PDF 还在读，稍等一下再保存。', true); return; }
+    if (!_diagHookDraft.pdfName) { _diagHookMsg('先选一份资料 PDF。', true); return; }
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const cfg = await _diagGetCfg();
+    const list = _hookList(cfg).slice();
+    const editId = _diagHookDraft.id;
+    const rec = editId ? list.find(function (h) { return h.id === editId; }) : null;
+    const out = {
+      id: editId || _hookNewId(),
+      type: type,
+      name: name,
+      on: rec ? rec.on !== false : true,
+      ratio: type === 'policy' ? (rec && rec.ratio != null ? rec.ratio : 0.3) : undefined,
+      inNote: type === 'policy' ? (rec && rec.inNote != null ? rec.inNote : true) : false,
+      updatedAt: Date.now(),
+    };
+    if (type === 'material') {
+      out.pdfName = _diagHookDraft.pdfName;
+      out.pdfSize = Number(_diagHookDraft.pdfSize) || 0;
+      out.digest = String(_diagHookDraft.digest || '');
+    } else if (type === 'case') {
+      out.situation = _diagHookDraft.situation;
+      out.action = _diagHookDraft.action;
+      out.result = _diagHookDraft.result;
+    } else {
+      out.body = _diagHookDraft.body;
+      if (rec && rec.noteSay) out.noteSay = rec.noteSay;
+    }
+    if (rec) Object.assign(rec, out); else list.push(out);
+    _diagState.hooks = list;
+    if (cfg.hooksNoteOn == null) cfg.hooksNoteOn = true;
+    await _diagHooksSave(cfg, editId ? '✅ 已保存。' : '✅ 新钩子已保存。');
+    if (type === 'material' && _diagHookDraft._file) {
+      await _hookPdfPut(out.id, { blob: _diagHookDraft._file, name: out.pdfName, size: out.pdfSize, text: _diagHookDraft._text, at: Date.now() });
+    }
+    _diagHookClose();
+  } catch (e) {
+    _diagHookMsg('保存失败：' + ((e && e.message) || e), true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function diagBasePrefill() {
   try {
     const cfg = await _diagGetCfg();
@@ -244,7 +771,6 @@ async function diagBasePrefill() {
     _diagState.accountType = _diagState.accountType || (cfg.diagnosis || {}).accountType || '';
     _diagAcctPaint(_diagState.accountType);
     setV('diagAccountNames', (cfg.myAccountNames || []).join('\n'));
-    setV('diagTopicIndustry', String(cfg.topicIndustry || ''));
     await diagCityPaint();
   } catch (_) {}
 }
@@ -316,12 +842,6 @@ async function diagBaseSave() {
         if (pInp) pInp.dataset.init = pVal;
         cityNote = val ? ('发布定位记为「' + [val, dVal, pVal].filter(Boolean).join(' · ') + '」') : '同城城市已清空（不再做同城判断）';
       }
-    }
-    const indSel = document.getElementById('diagTopicIndustry');
-    if (indSel) {
-      const iv = String(indSel.value || '');
-      const keep = (typeof TopicTable !== 'undefined' && TopicTable.industry && TopicTable.industry(iv)) || iv === '';
-      if (keep) cfg.topicIndustry = iv;
     }
     cfg.baseSavedAt = Date.now();
     const type = ((document.getElementById('diagAcctCustom') || {}).value || '').trim();
@@ -2067,7 +2587,6 @@ function _diagBkBuild(cfg, stored, entries) {
     persona: (cfg && cfg.persona) || null,
     scriptStyle: (cfg && cfg.scriptStyle) || null,
     product: (cfg && cfg.product) || null,
-    topicIndustry: (cfg && cfg.topicIndustry) || '',
     knowledgeBase: Array.isArray(entries) ? entries : [],
     notePlan: (stored && stored.note_plan) || null,
     deepReport: (stored && stored.deep_report) || null,
@@ -2098,7 +2617,7 @@ function _diagBkDigest(b) {
 function _diagBkAny(b) {
   const acc = b.account || {};
   return !!((b.diagnosis && (((b.diagnosis.answers || []).length) || b.diagnosis.profile)) || (b.persona && b.persona.text) ||
-    b.product || b.scriptStyle || b.notePlan || b.deepReport || b.topicIndustry || (b.knowledgeBase || []).length || (acc.myCity && acc.myCity.city));
+    b.product || b.scriptStyle || b.notePlan || b.deepReport || (b.knowledgeBase || []).length || (acc.myCity && acc.myCity.city));
 }
 /** 写回账号资料：合并只补本机没有的资料，覆盖整份替换；知识库仍走 saveKnowledgeBase（合并按标题 / 覆盖整库） */
 async function _diagBkApply(bundle, mode) {
@@ -2117,7 +2636,6 @@ async function _diagBkApply(bundle, mode) {
   take('产品卖点', bundle.product, !!(cfg.product && (((cfg.product.sellPoints || []).length) || cfg.product.name)), function () { cfg.product = bundle.product; });
   take('话术风格', bundle.scriptStyle, !!(cfg.scriptStyle && Object.keys(cfg.scriptStyle).length), function () { cfg.scriptStyle = bundle.scriptStyle; });
   take('同城城市', (acc.myCity && acc.myCity.city) ? acc.myCity : null, !!(cfg.myCity && cfg.myCity.city), function () { cfg.myCity = acc.myCity; });
-  take('行业选题表', bundle.topicIndustry || null, !!cfg.topicIndustry, function () { cfg.topicIndustry = bundle.topicIndustry; });
   take('我的账号名', acc.myAccountNames, !!(Array.isArray(cfg.myAccountNames) && cfg.myAccountNames.length), function () { cfg.myAccountNames = acc.myAccountNames; });
   take('内容规划', bundle.notePlan, !!stored.note_plan, function () { write.note_plan = bundle.notePlan; });
   take('评估报告', bundle.deepReport, !!stored.deep_report, function () { write.deep_report = bundle.deepReport; });

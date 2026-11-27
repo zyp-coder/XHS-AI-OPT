@@ -826,7 +826,7 @@
     }
     // ── 一键灌水：驱动搜索页排序（排序由搜索动作清单自带；范围筛选已下线，不再勾「未看过」） ──
     if (request.action === 'applySearchFilter') {
-      applySearchFilter(request.sortKey || '')
+      applySearchFilter(request.sortKey || '', request.region || '')
         .then(r => sendResponse(r))
         .catch(e => sendResponse({ ok: false, error: e.message }));
       return true;
@@ -5343,6 +5343,29 @@ async function sendDmOnProfile(userLink, text) {
     return out;
   }
 
+  /* 2026-11-12：新版页面把「最多点赞」这类字写在带图标的按钮里（文字外面还套着 span），
+     只认「无子元素的叶子」会一个都找不到。这里放宽：去掉空白后文字完全相等就算，
+     只取最内层那一块；文字被拆成几个 span 也能点中。 */
+  function _xfsTextEls(q) {
+    const want = String(q || '').replace(/\s+/g, '');
+    const out = [];
+    if (!want) return out;
+    try {
+      const all = document.body ? document.body.getElementsByTagName('*') : [];
+      for (let i = 0; i < all.length && out.length < 300; i++) {
+        const n = all[i];
+        if (n.childElementCount > 6) continue;
+        if (String(n.textContent || '').replace(/\s+/g, '') !== want) continue;
+        let inner = false;
+        for (let c = 0; c < n.childElementCount; c++) {
+          if (String(n.children[c].textContent || '').replace(/\s+/g, '') === want) { inner = true; break; }
+        }
+        if (!inner) out.push(n);
+      }
+    } catch (_) {}
+    return out;
+  }
+
   async function _xfsClickExact(q, tries, gap) {
     for (let i = 0; i < (tries || 10); i++) {
       const els = _xfsExactEls(q);
@@ -5356,7 +5379,8 @@ async function sendDmOnProfile(userLink, text) {
   async function _xfsClickAny(labels, tries, gap) {
     for (let i = 0; i < (tries || 6); i++) {
       for (const q of labels) {
-        const els = _xfsExactEls(q);
+        let els = _xfsExactEls(q);
+        if (!els.length) els = _xfsTextEls(q);
         if (els.length) { try { els[els.length - 1].click(); } catch (_) {} return q; }
       }
       await new Promise(r => setTimeout(r, gap || 300));
@@ -5368,9 +5392,9 @@ async function sendDmOnProfile(userLink, text) {
   function _xhsSortOptions() {
     const out = [];
     try {
-      document.querySelectorAll('span, div, li, button').forEach(function (n) {
-        if (n.childElementCount > 2) return;
-        const t = String(n.textContent || '').trim();
+      document.querySelectorAll('span, div, li, button, a').forEach(function (n) {
+        if (n.childElementCount > 3) return;
+        const t = String(n.textContent || '').replace(/\s+/g, '');
         if (!t || t.length > 8) return;
         if (!/^(综合|最新|最多(点赞|评论|收藏)|(点赞|评论|收藏)最多)$/.test(t)) return;
         if (out.indexOf(t) < 0) out.push(t);
@@ -5379,15 +5403,36 @@ async function sendDmOnProfile(userLink, text) {
     return out;
   }
 
+  /* 点不上时带一句真实文字回来：页面上凡是带「赞/收藏/评论/筛选/排序」的短文字（最多 8 个）。
+     下一趟看日志就知道平台把排序写成什么了，不用再靠猜。 */
+  function _xfsProbeSortText() {
+    const out = [];
+    try {
+      const all = document.body ? document.body.getElementsByTagName('*') : [];
+      for (let i = 0; i < all.length && out.length < 8; i++) {
+        const n = all[i];
+        if (n.childElementCount > 2) continue;
+        const t = String(n.textContent || '').trim();
+        if (!t || t.length > 10) continue;
+        if (!/赞|收藏|评论|筛选|排序|最新|综合/.test(t)) continue;
+        if (out.indexOf(t) < 0) out.push(t);
+      }
+    } catch (_) {}
+    return out.length ? '；页面上带这些字的短文字：' + out.join(' / ') : '';
+  }
+
   // 「筛选」按钮：PC 搜索页的排序选项收在这个面板里，不点开页面上只看得到「综合」
   function _xfsFindFilterBtn() {
     try {
       const els = document.querySelectorAll('div, span, button, a');
       for (let i = 0; i < els.length; i++) {
         const n = els[i];
-        if (n.childElementCount > 1) continue;
-        const t = String(n.textContent || '').trim();
-        if (t === '筛选' || t === '筛选 ▼' || t === '筛选▾' || t === '筛选⌄' || t === '筛选 ∨') return n;
+        if (n.childElementCount > 3) continue;
+        const t = String(n.textContent || '').replace(/\s+/g, '');
+        if (t === '筛选' || t === '筛选▼' || t === '筛选▾' || t === '筛选⌄' || t === '筛选∨') return n;
+        let aria = '';
+        try { aria = String(n.getAttribute('aria-label') || n.getAttribute('title') || '').replace(/\s+/g, ''); } catch (_) {}
+        if (aria === '筛选' || aria === '排序') return n;
       }
     } catch (_) {}
     return null;
@@ -5405,17 +5450,161 @@ async function sendDmOnProfile(userLink, text) {
   async function _xfsOpenFilterPanel() {
     const btn = _xfsFindFilterBtn();
     if (!btn) return false;
-    const hasSort = () => _xhsSortOptions().some(t => /最多|点赞|收藏|评论/.test(t));
+    const hasPanel = () => _xhsSortOptions().some(t => /最多|点赞|收藏|评论/.test(t)) || _xhsRegionOptions().length > 0;
     try {
       _xfsHover(btn);
       btn.click();
       await new Promise(r => setTimeout(r, 350));
-      if (hasSort()) return true;
+      if (hasPanel()) return true;
       _xfsHover(btn.parentElement || btn);
       btn.click();
       await new Promise(r => setTimeout(r, 450));
-      return hasSort();
+      return hasPanel();
     } catch (_) { return false; }
+  }
+
+  // ── 同城筛选（2026-11-16）：点「筛选」→ 面板里选「同城」；选中后列表会换一批 ──
+  const _XHS_REGION_LABEL = { same: '同城', nearby: '附近' };
+  function _xhsRegionOptions() {
+    const out = [];
+    try {
+      document.querySelectorAll('span, div, li, button').forEach(function (n) {
+        if (n.childElementCount > 2) return;
+        const t = String(n.textContent || '').trim();
+        if (!/^(不限|同城|附近)$/.test(t)) return;
+        if (out.indexOf(t) < 0) out.push(t);
+      });
+    } catch (_) {}
+    return out;
+  }
+  function _xhsNodeVisible(n) {
+    try {
+      const r = n.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return false;
+      const st = getComputedStyle(n);
+      return st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) > 0.05;
+    } catch (_) { return false; }
+  }
+  async function _xfsClickRegion(label, tries) {
+    for (let i = 0; i < (tries || 8); i++) {
+      const els = _xfsExactEls(label).filter(_xhsNodeVisible);
+      if (els.length) {
+        let el = els[els.length - 1];
+        for (let up = 0; up < 3 && el; up++) {
+          try { el.click(); } catch (_) {}
+          await new Promise(r => setTimeout(r, 250));
+          if (!_xfsExactEls(label).some(_xhsNodeVisible)) return true;
+          el = el.parentElement;
+        }
+        return true;
+      }
+      await new Promise(r => setTimeout(r, 300));
+    }
+    return false;
+  }
+  function _xhsRegionMarked(label) {
+    try {
+      return _xfsExactEls(label).some(function (n) {
+        const c = String((n.className || '') + ' ' + ((n.parentElement && n.parentElement.className) || ''));
+        return /(^|[\s_-])(active|selected|checked|current)([\s_-]|$)/i.test(c) || (n.getAttribute && n.getAttribute('aria-selected') === 'true');
+      });
+    } catch (_) { return false; }
+  }
+  /* 「未看过」：筛选面板里的一项，勾上就只看还没刷过的笔记（2026-11-16 老板定：同城玩法都勾）。
+     有的版本没这一项 → 只记一条提醒，不把这一行判死。 */
+  const _XHS_UNSEEN_LABELS = ['未看过', '没看过', '未看过的笔记', '没看过的笔记'];
+  function _xhsUnseenEls() {
+    const out = [];
+    try {
+      document.querySelectorAll('span, div, li, button, a, label').forEach(function (n) {
+        if (n.childElementCount > 2) return;
+        const t = String(n.textContent || '').replace(/\s+/g, '');
+        if (_XHS_UNSEEN_LABELS.indexOf(t) < 0) return;
+        if (!_xhsNodeVisible(n)) return;
+        out.push(n);
+      });
+    } catch (_) {}
+    return out;
+  }
+  function _xhsUnseenMarked(el) {
+    try {
+      let n = el;
+      for (let up = 0; up < 3 && n; up++) {
+        const c = String(n.className || '');
+        if (/(^|[\s_-])(active|selected|checked|current)([\s_-]|$)/i.test(c)) return true;
+        if (n.getAttribute && (n.getAttribute('aria-checked') === 'true' || n.getAttribute('aria-selected') === 'true')) return true;
+        if (n.querySelector) {
+          const inp = n.querySelector('input[type="checkbox"], input[type="radio"]');
+          if (inp && inp.checked) return true;
+        }
+        n = n.parentElement;
+      }
+    } catch (_) {}
+    return false;
+  }
+  async function _xfsClickUnseen() {
+    const els = _xhsUnseenEls();
+    if (!els.length) return { found: false, marked: false };
+    if (_xhsUnseenMarked(els[0])) return { found: true, marked: true };
+    let el = els[els.length - 1];
+    for (let up = 0; up < 3 && el; up++) {
+      try { el.click(); } catch (_) {}
+      await new Promise(r => setTimeout(r, 350));
+      if (_xhsUnseenMarked(el)) return { found: true, marked: true };
+      el = el.parentElement;
+    }
+    return { found: true, marked: false };
+  }
+
+  /* 先在面板里点一次；列表没变就「不限 → 同城」再点一遍，逼它重新筛。
+     返回 changed=列表真的换了一批（这一点算成功） */
+  async function applySearchRegion(region) {
+    const out = { ok: false, applied: [], changed: false, options: [], reason: '' };
+    try {
+      const label = _XHS_REGION_LABEL[region];
+      if (!label) { out.reason = '未知同城档：' + region; return out; }
+      const beforeUrl = String(location.href);
+      let before = _xhsResultsSig();
+      if (!(await _xfsOpenFilterPanel())) { out.reason = '没找到「筛选」按钮'; return out; }
+      await new Promise(r => setTimeout(r, 500));
+      out.options = _xhsRegionOptions();
+      if (!(await _xfsClickRegion(label, 8))) {
+        out.reason = '筛选面板里没找到「' + label + '」'
+          + (out.options.length ? '（看到：' + out.options.join(' / ') + '）' : '（没看到不限/同城/附近）');
+        return out;
+      }
+      out.applied.push('region:' + region);
+      const waitChange = async (ms) => {
+        const until = Date.now() + ms;
+        while (Date.now() < until) {
+          await new Promise(r => setTimeout(r, 400));
+          if (String(location.href) !== beforeUrl) return true;
+          if (_xhsResultsSig() !== before) return true;
+          if (_xhsRegionMarked(label)) return true;
+        }
+        return false;
+      };
+      out.changed = await waitChange(6000);
+      if (!out.changed && out.options.indexOf('不限') >= 0) {
+        // 这一搜之前已经是同城：先切回「不限」再点回「同城」，让列表真的重筛一次
+        await _xfsOpenFilterPanel();
+        await new Promise(r => setTimeout(r, 400));
+        await _xfsClickRegion('不限', 6);
+        await new Promise(r => setTimeout(r, 1200));
+        before = _xhsResultsSig();
+        await _xfsOpenFilterPanel();
+        await new Promise(r => setTimeout(r, 400));
+        if (await _xfsClickRegion(label, 6)) out.changed = await waitChange(6000);
+      }
+      /* 同城玩法顺带勾「未看过」：只看还没刷过的笔记 */
+      const un = await _xfsClickUnseen();
+      out.unseen = un.found ? (un.marked ? 'on' : 'unclear') : 'missing';
+      out.ok = out.changed;
+      if (!out.ok) out.reason = '点了「' + label + '」但列表没变（筛选可能没生效）';
+    } catch (e) {
+      out.reason = (e && e.message) || String(e);
+    }
+    return out;
   }
 
   // 搜索结果卡片签名：换词 / 换排序生效后，这一串会变
@@ -5440,15 +5629,29 @@ async function sendDmOnProfile(userLink, text) {
   }
 
   // 在搜索页应用排序：先试直接点（有的版本选项常显），点不到再点「筛选」开面板/点开下拉；点完等列表换一批
-  async function applySearchFilter(sortKey) {
+  async function applySearchFilter(sortKey, region) {
     const out = { ok: false, applied: [], changed: false, options: [], reason: '' };
     try {
+      if (region) {
+        const rr = await applySearchRegion(region);
+        out.options = (rr && rr.options) || [];
+        if (!rr || !rr.ok) {
+          out.reason = '同城筛选没点上（' + ((rr && rr.reason) || '页面没回话') + '）';
+          return out;
+        }
+        out.applied = out.applied.concat(rr.applied || []);
+        out.changed = !!rr.changed;
+        out.unseen = rr.unseen;
+      }
       const labels = _XHS_SORT_ALTS[sortKey] || [];
-      if (!labels.length) { out.reason = '未知排序：' + sortKey; return out; }
+      if (!labels.length) {
+        if (region) { out.ok = true; return out; }
+        out.reason = '未知排序：' + sortKey; return out;
+      }
       /* 换完词后结果卡片可能先出来、筛选条晚半拍：先等它画出来，别在半截页面上点空 */
       const barUntil = Date.now() + 8000;
       while (Date.now() < barUntil) {
-        if (_xfsExactEls('综合').length || _xfsExactEls('最新').length || _xfsFindFilterBtn()) break;
+        if (_xfsExactEls('综合').length || _xfsExactEls('最新').length || _xfsTextEls('综合').length || _xfsFindFilterBtn()) break;
         await new Promise(r => setTimeout(r, 350));
       }
       out.options = _xhsSortOptions();
@@ -5474,8 +5677,9 @@ async function sendDmOnProfile(userLink, text) {
         }
       }
       if (!hit) {
+        out.options = _xhsSortOptions();
         out.reason = '页面上没找到「' + labels.join(' / ') + '」'
-          + (out.options.length ? '（页面选项：' + out.options.join(' / ') + '）' : '（没看到排序选项）');
+          + (out.options.length ? '（页面选项：' + out.options.join(' / ') + '）' : '（没看到排序选项' + _xfsProbeSortText() + '）');
         return out;
       }
       out.applied.push('sort:' + sortKey + '=' + hit);

@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>描述题比稿 · 5 道知识题各写三版（视频 / 清单长文 / 图文）</title>
+<style>
+:root{--red:#ff2442;--ink:#1f2328;--mut:#6b7280;--line:#e5e7eb;--bg:#f7f8fa;--soft:#fff5f6;--green:#0f9d58;--amber:#b45309}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 20px 60px;background:var(--bg);color:var(--ink);
+font-family:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;line-height:1.65;font-size:14px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:22px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 18px}
+.card h2{font-size:17px;margin:0 0 4px}
+.card h3{font-size:14px;margin:22px 0 8px;padding-left:9px;border-left:3px solid var(--red)}
+.tag{display:inline-block;background:var(--soft);color:var(--red);border:1px solid #ffd9de;border-radius:999px;
+padding:1px 9px;font-size:11.5px;font-weight:700;margin-right:6px;vertical-align:2px}
+.tag.g{background:#e9f7ef;color:var(--green);border-color:#c8ecd6}
+.tag.a{background:#fdf3e7;color:var(--amber);border-color:#f5e0c4}
+.tag.n{background:#eef1f5;color:#4b5563;border-color:#e0e5ec}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:10px}
+.ver{border:1px solid var(--line);border-radius:10px;padding:13px 14px;background:#fcfcfd}
+.ver.video{border-top:3px solid #7c3aed}
+.ver.long{border-top:3px solid #2563eb}
+.ver.img{border-top:3px solid #0f9d58}
+.ver b.h{display:block;font-size:13px;margin-bottom:8px}
+.ver h4{font-size:12.5px;color:var(--mut);margin:12px 0 4px;font-weight:700;letter-spacing:.3px}
+.ver p{margin:0 0 7px;font-size:13.2px}
+ol,ul{margin:0 0 8px;padding-left:20px}
+li{margin-bottom:5px;font-size:13.2px}
+.screen{border:1px dashed #d7dce3;border-radius:8px;padding:8px 10px;margin-bottom:6px;background:#fff}
+.screen i{font-style:normal;font-size:11px;color:var(--mut);display:block}
+.meta{font-size:12px;color:var(--mut);background:#f4f6f8;border-radius:7px;padding:7px 10px;margin-top:10px}
+.verdict{margin-top:12px;border-left:3px solid var(--green);background:#f2fbf6;padding:10px 13px;border-radius:0 8px 8px 0;font-size:13.4px}
+.verdict.no{border-color:#c9ced6;background:#f5f6f8;color:#3f4650}
+.fill{background:#fff3cd;border-bottom:1px dashed #b45309;padding:0 3px;border-radius:3px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 10px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#f4f6f8;font-size:12px}
+.flow{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fff}
+.big{font-size:15px;font-weight:700}
+.q{margin:9px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fcfcfd}
+.q b{display:block;margin-bottom:3px}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>描述题比稿：5 道知识题，各写三版，看哪版真能吃到收藏</h1>
+<div class="sub">
+体适能号 · 选题表里 <code>form=desc</code>（出口钉死视频）的全部 5 道 · 稿子按系统现用口径写：视频＝一段一画面口播（200~350 字）、长文＝一条一条讲透、图文＝一屏一个点<br>
+<span class="fill">黄底</span> ＝ 我不掌握的真实数据，稿里留了占位，你填完才是终稿（不替你编数字）<br>
+数据源：<code>tmp/case-1121/store-sample.json</code>（11-21 快照）。若现在表里的描述题不止这 5 道，把标题发我，我照同一个模板补。
+</div>
+
+<div class="card">
+<h2>先给结论（看完 5 道题 15 版稿之后）</h2>
+<div class="cols" style="grid-template-columns:1fr">
+<div class="flow">
+<p class="big">1．这 5 道里没有一道是「只有视频才讲得了」——但有 1 道（第 3 题）画面不可替代。</p>
+<p>把三版摆开比，描述题真正的毛病不是「写成视频不对」，是<b>它们本来就不是一批同质题</b>：第 1、3 题讲的是一个<b>现场</b>（到馆看见什么），第 2、4、5 题讲的是<b>一套判断标准</b>（家长自己该看哪几条）。前者靠画面，后者靠结构化文字。系统现在按写法一刀切出口，就把两类揉成了同一种，所以你越看越像跟案例笔记重复。</p>
+<p class="big">2．收藏点几乎全落在「可带走的清单／对照表」上，不在视频里。</p>
+<p>视频版的价值是<b>信任与转化</b>（家长看完知道这家怎么上课、敢不敢来）；图文／长文版的价值才是<b>收藏与转发</b>（存下来去别家试课时对着挑）。这 5 道里 4 道我把主力票投给文字结构化，视频版建议留作同一题的第二形态，而不是唯一形态。</p>
+<p class="big">3．你提的两类架构，比稿结果是支持的——但命名建议再收一层。</p>
+<p>知识笔记＝只讲「怎么判断、怎么做」，出口锁在图文／长文，表达用结构化（思维导图、对照表、问答清单）；下面那一类不叫「知识案例」，建议叫<b>体验笔记</b>——它装的是现场、过程、Vlog、真事，出口只有视频，素材组装成片。第 3 题这种「一个现场 ＋ 一张可存清单」的，就<b>一题两用</b>：体验笔记拍现场、知识笔记发检查表，两条互不重复。</p>
+</div>
+</div>
+</div>
+
+<!-- ═══════════════ 题 1 ═══════════════ -->
+<div class="card">
+<h2>① 来试课之前，先知道我们一节课是怎么上的 <span class="tag n">k3 选课避坑</span><span class="tag g">已写 done</span></h2>
+<div class="sub">题眼：家长在门口问「八十分钟孩子到底在干什么」 · 现有出口＝视频 · 素材：进门、热身、主线、收尾实拍</div>
+<div class="cols">
+
+<div class="ver video">
+<b class="h">🎬 视频版（现口径 · 口播 5 幕 ≈ 60 秒）</b>
+<div class="screen">幕1｜进门<i>画面：孩子脱鞋、光脚踩垫子</i><p>一节八十分钟，从进门那一下就开始——鞋自己脱，光脚上垫子。</p></div>
+<div class="screen">幕2｜前二十分钟<i>画面：跑、跳、爬全景</i><p>前二十分钟全是跑跳爬，不练花样，就是把身体叫醒。</p></div>
+<div class="screen">幕3｜中间四十分钟<i>画面：教练扶单脚站／摆平衡木</i><p>中间这四十分钟不是一个班一套动作，是按每个孩子卡住的那一步练——你家孩子卡平衡，就练平衡。</p></div>
+<div class="screen">幕4｜最后十分钟<i>画面：孩子自己疯玩</i><p>最后十分钟自由玩。这段不是送的，是他自己敢试新动作的时候。</p></div>
+<div class="screen">幕5｜收尾<i>画面：下课前跟家长说一句</i><p>下课我会跟你讲一句今天他卡在哪、下周怎么接。</p></div>
+<div class="meta"><b>钩子</b>：把家长问不出来的那句话替他问了｜<b>收藏点</b>：几乎没有——看完记不住几层，只能记「这家有流程」｜<b>素材门槛</b>：≥5 段实拍，合计要撑得住 60 秒</div>
+</div>
+
+<div class="ver long">
+<b class="h">📝 长文版（清单写法 · 一条一段）</b>
+<p>一节八十分钟，我拆成四段讲给你听。你下次试课，就按这四段对着看，看不上号的直接问。</p>
+<p><b>第一段 · 进门 5 分钟。</b>孩子自己脱鞋、光脚踩垫子。这段是看教练有没有蹲下来跟孩子说话——站着喊话的，孩子一整节课都在仰头。</p>
+<p><b>第二段 · 前二十分钟跑跳爬。</b>不排队、不喊口号，就是让身体先动起来。这二十分钟你数一下孩子喘不喘：不喘就是没上量。</p>
+<p><b>第三段 · 中间四十分钟按卡点练。</b>这是最容易被糊弄的一段。同一个班里，练的东西应该不一样——全班做同一个动作、教练站在中间喊「再来一次」，那就是把四十分钟当一节课上。</p>
+<p><b>第四段 · 最后十分钟自由玩。</b>有家长觉得这是浪费。这段恰恰是他敢试不敢试的分水岭，也是你观察教练的地方：他在旁边看着，还是在跟家长聊天。</p>
+<p>下课教练如果能用一句话说清「你家孩子今天卡在哪」，这节试课就没白来。</p>
+<div class="meta"><b>钩子</b>：替你问出门口那句话｜<b>收藏点</b>：四段各自「你看什么」——家长存下来当试课检查表用｜<b>字数</b>：约 400 字，纯文字笔记可直接发</div>
+</div>
+
+<div class="ver img">
+<b class="h">🖼 图文版（4 屏卡 · 一屏一个时间段）</b>
+<div class="screen">屏1 封面<p>一节 80 分钟，孩子到底在里头干什么<br><i>小字：四段拆开讲，试课时你照着看</i></p></div>
+<div class="screen">屏2 时间轴表<p>
+<table><tr><th>时段</th><th>在练什么</th><th>你该看什么</th></tr>
+<tr><td>进门 5′</td><td>自己脱鞋上垫</td><td>教练蹲不蹲下来说话</td></tr>
+<tr><td>0–20′</td><td>跑跳爬</td><td>孩子喘不喘</td></tr>
+<tr><td>20–60′</td><td>按卡点分头练</td><td>全班是否同一动作</td></tr>
+<tr><td>60–70′</td><td>自由玩</td><td>教练在看着还是在聊天</td></tr></table></p></div>
+<div class="screen">屏3 怎么选那一段<p>最该盯的是中间四十分钟。<br>全班一个动作＝没分层次；<br>三个以上动作同时在练＝真的在看孩子。</p></div>
+<div class="screen">屏4 下课问一句<p>「他今天卡在哪、下次怎么接？」<br>答得出＝这节有价值；答不出＝只是来玩了一次。</p></div>
+<div class="meta"><b>钩子</b>：封面就是家长心里那句话｜<b>收藏点</b>：那张时间轴表——能存下来带进别家试课｜<b>出图</b>：4 张信息卡，不需要实拍</div>
+</div>
+
+</div>
+<div class="verdict"><b>我的判断：图文为主（第 4 屏那句判断是关键收藏理由），视频留作同题第二形态。</b>这题的干货是「每段你该看什么」，是能带走的东西，不是一段流程录像。视频版我建议不删、改挂到体验笔记（现场实拍更有说服力），但吃收藏的是那张表。</div>
+</div>
+
+<!-- ═══════════════ 题 2 ═══════════════ -->
+<div class="card">
+<h2>② 我为什么不先给你排课，而是先看孩子怎么跑跳 <span class="tag n">k3</span><span class="tag g">已写 done</span><span class="tag a">系列 2/4</span></h2>
+<div class="sub">题眼：交代排课流程＝先看动作 → 记问题 → 按年龄和动作分班 · 依据：馆里主要靠转介绍，每天自己带孩子</div>
+<div class="cols">
+
+<div class="ver video">
+<b class="h">🎬 视频版（口播 4 幕 ≈ 45 秒）</b>
+<div class="screen">幕1<p>你不问我价格，先问我怎么排课——我一般反过来：先让我看孩子跑两步。</p></div>
+<div class="screen">幕2｜看什么<i>画面：单脚站／往前跳／接球</i><p>就看四个动作：单脚站、往前跳、接球、爬上低跳箱。二十秒左右走完。</p></div>
+<div class="screen">幕3｜为什么<i>画面：我在本子上记</i><p>这四个动作能看出他会不会用劲、敢不敢离地、眼睛跟不跟得上东西。看不出来就不该给你排班。</p></div>
+<div class="screen">幕4<p>看完我再跟你说该进哪个班。你要是只想先试听、不想被看，也直说，我不勉强。</p></div>
+<div class="meta"><b>钩子</b>：反常识（不报价先看人）｜<b>收藏点</b>：弱——四个动作记住了但不知道算不算合格</div>
+</div>
+
+<div class="ver long">
+<b class="h">📝 长文版（清单写法）</b>
+<p>为什么我不当场给你排课。因为排错了比不排更费时间——一个动作笨拙的孩子进了「全班同练」的班，前三个月就是在陪跑。</p>
+<p><b>第一步：先看四个动作，不看年龄。</b>单脚站（睁眼／闭眼）、原地往前跳、接我手抛的球、爬上低跳箱下来。四个走完不到一分钟。</p>
+<p><b>第二步：每个动作只记一件事。</b>站——能撑几秒；跳——落地有没有声音；接——眼睛跟不跟球；爬——是手脚一起上还是只靠手撑。</p>
+<p><b>第三步：按问题分班，不按岁数分班。</b>同样是六岁，一个是不敢离地，一个是敢跳但落地砸响，这两种进同一个班两边都练不到。</p>
+<p><b>第四步：才轮到报课时段。</b>到这一步你问价格、问次数，我都能答。</p>
+<p>你要是觉得被看动作别扭，就先上一节试听课，我下课后单独跟你讲我看到了什么——排课照样往后放。</p>
+<div class="meta"><b>钩子</b>：说清「排错了更费时间」这个代价｜<b>收藏点</b>：四个动作各看什么，家长能存着回家自己试</div>
+</div>
+
+<div class="ver img">
+<b class="h">🖼 图文版（5 屏 · 问答式）</b>
+<div class="screen">屏1 封面<p>为什么不先排课，先让孩子跑两步<br><i>在家自己也能测的 4 个动作</i></p></div>
+<div class="screen">屏2 四个动作自测表<p>
+<table><tr><th>动作</th><th>怎么做</th><th>及格线</th></tr>
+<tr><td>单脚站</td><td>睁眼站，再闭眼</td><td>睁眼 <span class="fill">__ 秒</span>／闭眼不倒</td></tr>
+<tr><td>往前跳</td><td>双脚起、双脚落</td><td>落地没大声</td></tr>
+<tr><td>接球</td><td>手抛soft球，5 次</td><td>接住 <span class="fill">__ 次</span></td></tr>
+<tr><td>爬低箱</td><td>自己上去再下来</td><td>手脚一起用</td></tr></table></p></div>
+<div class="screen">屏3 为什么不能只看岁数<p>都 6 岁：一个不敢离地，一个敢跳但砸地响。<br>进同一个班＝两边都练不到。</p></div>
+<div class="screen">屏4 对不上号先练哪个<p>站不稳 → 先练落地和单脚站<br>不敢跳 → 先做矮的、有人接<br>接不住 → 先练抛接和追视</p></div>
+<div class="screen">屏5 收尾<p>这四个动作在家客厅就能做完，五分钟。<br>做完再决定要不要报班，谁都不亏。</p></div>
+<div class="meta"><b>钩子</b>：把「被考察」翻成「你在家自己就能测」｜<b>收藏点</b>：第 2 屏那张自测表 ＋ 第 4 屏「对不上先练什么」｜<b>出图</b>：5 张卡，无需实拍</div>
+</div>
+
+</div>
+<div class="verdict"><b>我的判断：图文完胜，视频版可以撤。</b>这题的核心价值是一张「家长自己在家测」的表；写成视频就变成「我如何如何」，读者带不走东西。这类「我为什么这样干」的说明，用文字结构化比口播划算得多。</div>
+</div>
+
+<!-- ═══════════════ 题 3 ═══════════════ -->
+<div class="card">
+<h2>③ 我们的场地为什么做软包、器械为什么按身高体重配 <span class="tag n">k1</span><span class="tag">未写</span><span class="tag a">系列 3/5</span></h2>
+<div class="sub">题眼：交代场地器械是什么、怎么用、检查消毒到哪步 · 凭据：软包、器械按身高体重配、定期检查消毒</div>
+<div class="cols">
+
+<div class="ver video">
+<b class="h">🎬 视频版（口播 5 幕 ≈ 55 秒）</b>
+<div class="screen">幕1<i>画面：全景，墙边软包</i><p>先说最贵的一笔钱花在哪了——不是器械，是墙。</p></div>
+<div class="screen">幕2｜软包为什么<i>画面：孩子撞上去、弹开</i><p>跑跳的孩子不会往旁边让，撞的是墙角和柱子。包到一米二，是为了让他敢全力跑。</p></div>
+<div class="screen">幕3｜器械按身高配<i>画面：同一个跳箱调三档</i><p>跳箱不是统一高度。按身高和体重调档，重的孩子落得多，档位要更低。</p></div>
+<div class="screen">幕4｜检查<i>画面：紧螺丝、拖垫子</i><p>每天开课前紧一遍螺丝、垫子拖一遍；<span class="fill">多久换一次垫子：__ </span>。</p></div>
+<div class="screen">幕5<p>这些你站着看一眼看不出来，得让孩子撞一次才知道包得够不够高。</p></div>
+<div class="meta"><b>钩子</b>：钱花在哪了（反直觉）｜<b>收藏点</b>：中——「包到一米二」这种硬数字能被记住｜<b>素材门槛</b>：必须有现场实拍，替不了</div>
+</div>
+
+<div class="ver long">
+<b class="h">📝 长文版（清单写法）</b>
+<p>去任何一家儿童体能馆，先别问有没有空调，问这五件事。</p>
+<p><b>一、墙包到多高。</b>孩子撞墙的位置就在腰和背，软包包到一米二以上才算包到位；只包踢脚线的是给检查看的。看的时候用手按，能按下去又有弹性的才算。</p>
+<p><b>二、垫子多久换。</b>垫子塌了比没有更危险——摔上去直接碰地。问一句「这批垫子用了多久」，答不上来的自己体会。</p>
+<p><b>三、器械是不是可调档。</b>只有一个高度的跳箱，等于所有孩子练同一个难度。好的馆是同一个器械调出三档，看孩子当天状态换。</p>
+<p><b>四、按什么给孩子定档。</b>应该看身高和落地承受，不是看年龄。同一岁的两个孩子档位不一样才是正常的。</p>
+<p><b>五、谁去紧螺丝、多久一次。</b>每天开课前有没人动手紧一遍，这个习惯比场馆多大都值。</p>
+<p>这五条你站在门口三十秒就能看完，比看装修有用。</p>
+<div class="meta"><b>钩子</b>：把「你家场地好」换成「你到任何一家都这么挑」｜<b>收藏点</b>：五条全都能带走｜<b>风险</b>：自夸味会被这个改法卸掉</div>
+</div>
+
+<div class="ver img">
+<b class="h">🖼 图文版（4 屏卡）</b>
+<div class="screen">屏1 封面<p>看儿童体能馆，先别看器械，看这 4 处<br><i>门口站着 30 秒就能看完</i></p></div>
+<div class="screen">屏2 对照表<p>
+<table><tr><th>看哪</th><th>合格的</th><th>糊弄的</th></tr>
+<tr><td>墙软包</td><td>包到 1.2m 以上，按下去有弹</td><td>只包踢脚线</td></tr>
+<tr><td>垫子</td><td>答得出用了多久</td><td>塌边、接缝裂开</td></tr>
+<tr><td>跳箱</td><td>同一台能调 3 档</td><td>只有一个高度</td></tr>
+<tr><td>定档</td><td>按身高体重</td><td>按年龄一刀切</td></tr></table></p></div>
+<div class="screen">屏3 追问两句<p>「这批垫子多久了」<br>「谁每天紧螺丝」<br>答得上来的，管理就落在人身上。</p></div>
+<div class="screen">屏4 收尾<p>场地安全这件事，家长不需要懂器材，只需要会看这四张对照。</p></div>
+<div class="meta"><b>钩子</b>：30 秒看完四处｜<b>收藏点</b>：合格／糊弄对照表（收藏天花板）｜<b>出图</b>：4 张卡</div>
+</div>
+
+</div>
+<div class="verdict"><b>我的判断：这题该拆成两条——正是「一题两用」的典型。</b>图文那版「到馆看四处」对照表是全场收藏最强的一张，归<b>知识笔记</b>；而软包高度、孩子撞上去弹开那一幕，画面不可替代，归<b>体验笔记</b>实拍。写成「我们的场地为什么这样做」的视频，其实是把这两件事混成了一条自我说明——这也是你觉得它跟案例笔记重复的根源。</div>
+</div>
+
+<!-- ═══════════════ 题 4 ═══════════════ -->
+<div class="card">
+<h2>④ 我不会承诺「保证长高」「包体测满分」，那我能保证什么？ <span class="tag n">k1</span><span class="tag">未写</span><span class="tag a">系列 4/5</span></h2>
+<div class="sub">题眼：先说不承诺什么，再说能保证的 · 凭据：先看动作再排课、分龄小班、家长能看过程、不贬低同行</div>
+<div class="cols">
+
+<div class="ver video">
+<b class="h">🎬 视频版（口播 4 幕 ≈ 40 秒）</b>
+<div class="screen">幕1<p>有两句话我在馆里从不讲：保证长高、包体测满分。</p></div>
+<div class="screen">幕2<p>谁敢跟你保证这两句，你就问他一句：那练不到的怎么退？十有八九答不上来。</p></div>
+<div class="screen">幕3<i>画面：上课现场／家长在窗外</i><p>我能保证的是三件过程：先看你孩子动作再排班、小班不超过 <span class="fill">__ 人</span>、每节课下课我告诉你他卡在哪。</p></div>
+<div class="screen">幕4<p>结果我不敢保证。保证不了的东西我不写。</p></div>
+<div class="meta"><b>钩子</b>：立场句，有情绪张力｜<b>收藏点</b>：中——口播情绪好但没带走的东西｜<b>风险</b>：容易被读成影射同行，稿里已避开点名</div>
+</div>
+
+<div class="ver long">
+<b class="h">📝 长文版（对照＋清单）</b>
+<p>报任何运动班之前，把「承诺」这两个字拆开看。我把自己馆里的实话摊在这儿。</p>
+<p><b>我不承诺的两件事。</b>一是不承诺长高——长高牵扯睡眠、饮食、遗传，运动只是其中一环，谁跟你打包票都是在赌你没法归因。二是不承诺体测满分——孩子的体重、学校测试那天的状态我控制不了。</p>
+<p><b>我敢承诺的是过程，一共三条。</b>① 先看动作再排班，不按岁数一刀切；② 一个教练最多带 <span class="fill">__ 个孩子</span>，超了我拆班；③ 每节课下课一句话告诉你今天卡在哪、下周怎么接。</p>
+<p><b>你可以拿这三条去问任何一家。</b>问的不是「能不能保证」，是「多久给我一次反馈、练没练到看不出来我怎么知道」。</p>
+<p>练三个月你自己会看到变化：单脚站能撑几秒、跳下来还有没有声音、接球五次接住几次。这三个数比任何承诺都准，在家客厅就能量。</p>
+<div class="meta"><b>钩子</b>：不承诺什么（先自曝边界）｜<b>收藏点</b>：最后那段「三个数在家能量」——把判断权交回家长｜<b>字数</b>：约 380 字</div>
+</div>
+
+<div class="ver img">
+<b class="h">🖼 图文版（4 屏卡）</b>
+<div class="screen">屏1 封面<p>报运动班，先听他敢不敢说「我不保证」<br><i>不承诺什么／能保证什么，摊开给你看</i></p></div>
+<div class="screen">屏2 承诺对照表<p>
+<table><tr><th>这话</th><th>我的态度</th><th>为什么</th></tr>
+<tr><td>保证长高</td><td>不承诺</td><td>还有睡眠、饮食、遗传</td></tr>
+<tr><td>包体测满分</td><td>不承诺</td><td>体重和当天状态不在我手上</td></tr>
+<tr><td>先试课就报名额</td><td>不催</td><td>动作我还没看完</td></tr></table></p></div>
+<div class="screen">屏3 我保证的三条<p>① 先看动作再排班 ② 一个教练最多 <span class="fill">__ 人</span> ③ 下课告诉你卡在哪</p></div>
+<div class="screen">屏4 你自己能量三个数<p>单脚站几秒｜跳下来响不响｜接球 5 次接住几次<br><i>三个月后再量一遍，比承诺准</i></p></div>
+<div class="meta"><b>钩子</b>：封面那句「敢不敢说不保证」｜<b>收藏点</b>：屏2 对照表 ＋ 屏4 三个数｜<b>出图</b>：4 张卡</div>
+</div>
+
+</div>
+<div class="verdict"><b>我的判断：知识笔记（图文／长文），不是视频。</b>这题的力量在「承诺对照＋你自己能量的三个数」，是能存能转发给配偶看的东西。口播版情绪顺，但收藏不站它。真要发视频，发的是「下课我怎么跟家长说今天卡在哪」那种现场片段——那才是体验笔记该干的活。</div>
+</div>
+
+<!-- ═══════════════ 题 5 ═══════════════ -->
+<div class="card">
+<h2>⑤ 我们馆没怎么打广告，主要靠家长转介绍：一个家长会怎么观察我们 <span class="tag n">k3</span><span class="tag">未写</span><span class="tag a">系列 1/2</span></h2>
+<div class="sub">题眼：只做儿童体能、靠转介绍；讲家长来一趟能看什么 · 凭据：有真实反馈截图和聊天记录</div>
+<div class="cols">
+
+<div class="ver video">
+<b class="h">🎬 视频版（口播 5 幕 ≈ 60 秒）</b>
+<div class="screen">幕1<i>画面：门头、进门</i><p>我们馆没投过广告。来的人，一半以上是家长带过来的。</p></div>
+<div class="screen">幕2<p>所以家长在馆里怎么观察我，我其实挺愿意你看的——看三处就够。</p></div>
+<div class="screen">幕3<i>画面：课上，教练蹲下</i><p>一看上课：教练是不是蹲下来跟孩子说话，是不是只喊不纠。</p></div>
+<div class="screen">幕4<i>画面：全景数人数</i><p>二看班额：一个教练带几个，你站在门口数得过来。</p></div>
+<div class="screen">幕5<i>画面：下课前跟家长说一句／反馈截图</i><p>三看下课前那两句，他讲的是「挺开心的」，还是「他平衡还差一点、下周怎么接」。</p></div>
+<div class="meta"><b>钩子</b>：不投广告靠转介绍（可信度）｜<b>收藏点</b>：弱于图文——三处能记住但不成体系</div>
+</div>
+
+<div class="ver long">
+<b class="h">📝 长文版（清单写法）</b>
+<p>我们馆不投广告，来的家长多半是别人介绍过来的。所以我把家长其实会看的东西写出来——你拿这份去看任何一家，都比看装修靠谱。</p>
+<p><b>一、看上课，别看试听课。</b>试听课是哄着玩的。你要看的是常规课：同一个班里，有没有人在练不一样的东西。</p>
+<p><b>二、数教练。</b>站门口数一下：几个教练、几个孩子。这一个数比课程顾问讲的所有理念都实在。</p>
+<p><b>三、看教练蹲不蹲。</b>全程站着喊「再高一点」的，孩子一整节课都在仰头看他。蹲下来的那个，才在看动作。</p>
+<p><b>四、听下课那两句话。</b>是「今天玩得挺开心」，还是「他落地还是砸地，下周先练从矮处往下跳」。</p>
+<p><b>五、看有没有人在门口等着说第二句。</b>老家长会不会主动跟新家长搭话，这个装不出来。</p>
+<p><b>六、看孩子自己说不说得出来练了什么。</b>下课问他「今天练了什么」，说不出来的课，上十次也白上。</p>
+<p>这六条我全都欢迎你来查，包括第五条——你要是在我馆里看到教练站着讲一整节，直接来问我。</p>
+<div class="meta"><b>钩子</b>：把自家底牌摊开给家长当工具｜<b>收藏点</b>：六条完整一张单，试课前翻出来用｜<b>字数</b>：约 420 字</div>
+</div>
+
+<div class="ver img">
+<b class="h">🖼 图文版（4 屏卡）</b>
+<div class="screen">屏1 封面<p>挑儿童体能班，别看装修，看这 6 处<br><i>一位教练写的自查单（我们自己也不怕被看）</i></p></div>
+<div class="screen">屏2 六条自查单<p>
+① 看常规课不看试听课<br>② 数几个教练带几个孩子<br>③ 看教练蹲不蹲下来说话<br>④ 听下课改讲「玩得好」还是「卡在哪」<br>⑤ 看老家长会主动跟新家长搭话吗<br>⑥ 问孩子「今天练了什么」，说不出＝白上</p></div>
+<div class="screen">屏3 最该盯的两条<p>第 2 条和第 6 条。<br>班额当场能数，孩子当场能问，<br>这两条谁也糊弄不了你。</p></div>
+<div class="screen">屏4 收尾<p>这条单你存着，去哪家都照着一处处看。<br>看三家你自己就有数了。</p></div>
+<div class="meta"><b>钩子</b>：「别看装修」＋「6 处」数字｜<b>收藏点</b>：整张单就是收藏本体，还自带转发（家长互相发）｜<b>出图</b>：4 张卡</div>
+</div>
+
+</div>
+<div class="verdict"><b>我的判断：图文，且这是 5 道里最像爆款的一版。</b>「存着去别家照着一处处看」是标准收藏动机，比口播强得多。视频版建议换成实拍——就拍一节课里教练蹲下、数人数、下课前那两句，挂体验笔记，跟这张单互相引流。</div>
+</div>
+
+<!-- ═══════════════ 架构 ═══════════════ -->
+<div class="card">
+<h2>比稿之后的两类架构（照你说的方向，收一版口径）</h2>
+<table>
+<tr><th style="width:14%">类别</th><th style="width:24%">里面装什么</th><th style="width:22%">出口</th><th>表达手段 / 收藏点从哪来</th></tr>
+<tr><td><b>知识笔记</b></td><td>可带走的判断标准：怎么看、怎么选、怎么练、怎么避坑</td><td>图文为主、长文为辅（<b>不出视频</b>）</td><td>Markdown 结构化三件套：<b>对比表格</b>（合格／糊弄、A／B 怎么选）、<b>问答清单</b>（读者最常问的 2~3 句）、<b>知识思维导图</b>（分阶段／分类别一张图摊开）。收藏点＝那张表、那张单</td></tr>
+<tr><td><b>体验笔记</b><br>（原「案例笔记」扩容）</td><td>案例、真事、课堂现场、探馆、Vlog、训练记录——一切「必须看见」的</td><td>只有视频（素材组装成片）</td><td>一段一画面、逐段配音；画面从切片台／素材库搂，不够就拦。价值＝信任与转化，不指望收藏</td></tr>
+</table>
+
+<h3>这么分带来的三个好处（对着比稿说的）</h3>
+<div class="flow">
+<p>① <b>不再有「描述」这个夹生写法</b>：它之所以像跟案例笔记重复，是因为它同时想干两件不同的事——交代现场（体验）和交代标准（知识）。按上面一拆，重复感就没了，不用你在两个入口里挑形式。</p>
+<p>② <b>选题表上那两排 chip（怎么发／怎么讲）塌缩成一颗</b>：选了类别，出口就定了（知识→图文/长文，体验→视频）。你之前说「形式没有一定更好」——对，所以形式不再是被选的维度，改成<b>知识底下选结构</b>（表格／问答／导图），体验底下选素材日期。真正被认真选的变成<b>标题钩子</b>。</p>
+<p>③ <b>一题两用有了规则</b>：像第 ③ 题那种（现场不可替代 ＋ 有硬表可存），固定发两条：体验笔记拍现场，知识笔记发对照表。系统里给个「同题姊妹篇」的关系，不至于看起来像凑数。</p>
+</div>
+
+<h3>5 道题按新架构落位</h3>
+<table>
+<tr><th>#</th><th>题</th><th>主力落位</th><th>另一形态</th></tr>
+<tr><td>①</td><td>来试课之前，先知道我们一节课是怎么上的</td><td>知识·图文（80 分钟时间轴表）</td><td>体验·实拍一节课（已 done，留底）</td></tr>
+<tr><td>②</td><td>我为什么不先排课，先看孩子怎么跑跳</td><td>知识·图文（4 动作在家自测表）</td><td>视频版撤</td></tr>
+<tr><td>③</td><td>场地为什么做软包、器械按身高体重配</td><td>知识·图文（到馆看 4 处对照表）</td><td>体验·实拍软包与调档（<b>建议保留</b>）</td></tr>
+<tr><td>④</td><td>不承诺保证长高，那我能保证什么</td><td>知识·图文（承诺对照＋三个数）</td><td>长文版可选替代</td></tr>
+<tr><td>⑤</td><td>没打广告靠转介绍，家长会怎么观察我们</td><td>知识·图文（6 处自查单）←<b>最强</b></td><td>体验·拍蹲下／数人数／下课那两句</td></tr>
+</table>
+<p><small>结论倾向：<b>5 道里 4 道主力走知识图文，只有 ③ 的画面不可替代</b>——这就是「描述」这个写法可以退休、视频该整体并入体验笔记的实证依据。</small></p>
+</div>
+
+<!-- ═══════════════ 待填 ═══════════════ -->
+<div class="card">
+<h2>稿子里的空，只有你能填</h2>
+<ul>
+<li>一节 80 分钟的分段是否准确（进门／前 20′ 跑跳爬／中间 40′ 分头练／最后 10′ 自由玩）——取自内置题库里那条真事，你现在的课表还这样吗？</li>
+<li>一个教练最多带几个孩子（内置说法是「原来 12 个、后来改成最多 8 个」，要用哪个数？）</li>
+<li>软包包到多高、垫子多久换一批、跳箱能调几档——第 ③ 题两张表全指着这几个数</li>
+<li>四个自测动作的及格线（单脚站几秒、接球 5 次接住几次，按你实际判课的标准）</li>
+<li>来馆家长里转介绍占比（第 ⑤ 题「一半以上」是我按常见说法暂填，别照发）</li>
+</ul>
+</div>
+
+<!-- ═══════════════ 下一步 ═══════════════ -->
+<div class="card">
+<h2>你点头前我不动代码——这三件事定了我就往下走</h2>
+<div class="q"><b>1．比稿结论认不认？</b>认 → 我把「描述」从知识写法里摘掉（老键只读保留、不炸老档案），知识笔记出口收到图文／长文，视频整条挪进体验笔记。</div>
+<div class="q"><b>2．下面那类叫什么？</b>体验笔记 ⭐推荐（你自己在说的词，装案例／现场／Vlog，出口只有视频）｜知识案例｜门店实拍｜你再给一个。</div>
+<div class="q"><b>3．「一题两用」要不要开？</b>开 → 系统里给个姊妹篇关系（知识发表、体验发画面）；不开 → 一道题只允许落一类，另一形态要发就另起一题。</div>
+<p style="margin-top:12px"><small>顶置留底／退回重发那套流量循环我不扔，等这两类架构定了再接上——它落在「体验笔记 vs 知识笔记 各自的判定口径」上会更准（收藏看图文，转化看视频）。</small></p>
+</div>
+
+</div>
+</body>
+</html>

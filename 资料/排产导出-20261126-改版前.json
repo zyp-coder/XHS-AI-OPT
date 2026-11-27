@@ -1,0 +1,1066 @@
+{
+ "exportedAt": "2026-11-26T06:13:04.944Z",
+ "planVersionLive": 6,
+ "accounts": {
+  "__template__": {
+   "name": "",
+   "phone": "",
+   "v": 3,
+   "src": "",
+   "builtAt": 0,
+   "items": [
+    {
+     "no": 1,
+     "title": "买瓷砖前先自查这 3 条：色差往往不是砖的问题",
+     "tid": ""
+    },
+    {
+     "no": 2,
+     "title": "同一档预算，钱怎么花在刀刃上：一张账摆给你看",
+     "tid": ""
+    },
+    {
+     "no": 3,
+     "title": "被问最多的问题：瓷砖到底多少钱一片",
+     "tid": ""
+    },
+    {
+     "no": 4,
+     "title": "从量尺到送货 7 步：每一步验什么",
+     "tid": ""
+    },
+    {
+     "no": 5,
+     "title": "我从送货小工做起，为什么最后自己盘下了建材店",
+     "tid": ""
+    },
+    {
+     "no": 6,
+     "title": "一个算错损耗的下午，老客户教我的事",
+     "tid": ""
+    },
+    {
+     "no": 7,
+     "title": "“抛釉砖”三个字是怎么来的：一道釉的来路",
+     "tid": ""
+    },
+    {
+     "no": 8,
+     "title": "装修到一半才发现，预算全砸在看不见的地方",
+     "tid": ""
+    },
+    {
+     "no": 9,
+     "title": "今天劝退了一单，心里反而踏实",
+     "tid": ""
+    },
+    {
+     "no": 10,
+     "title": "把一片劣质砖写成一份“体检报告”",
+     "tid": ""
+    },
+    {
+     "no": 11,
+     "title": "如果买建材是一场游戏：你到第几关开始崩",
+     "tid": ""
+    },
+    {
+     "no": 12,
+     "title": "这周大家都在说“装修降级”，建材这笔钱能不能省",
+     "tid": ""
+    }
+   ]
+  },
+  "demo_deco_full": {
+   "name": "家居·沙发软装",
+   "phone": "",
+   "v": 3,
+   "src": "",
+   "builtAt": 0,
+   "items": [
+    {
+     "no": 1,
+     "title": "买沙发先量这 3 个尺寸，再谈风格",
+     "tid": ""
+    },
+    {
+     "no": 2,
+     "title": "同一档预算，沙发窗帘灯具怎么分才不出戏",
+     "tid": ""
+    },
+    {
+     "no": 3,
+     "title": "被问最多的问题：一套沙发到底多少钱",
+     "tid": ""
+    },
+    {
+     "no": 4,
+     "title": "进店试沙发 5 步，别只坐三秒",
+     "tid": ""
+    },
+    {
+     "no": 5,
+     "title": "我从送货小工做起，为什么最后自己盘下了家居店",
+     "tid": ""
+    },
+    {
+     "no": 6,
+     "title": "给一户小户型配完整屋软装，是哪几步",
+     "tid": ""
+    },
+    {
+     "no": 7,
+     "title": "一张沙发的来路：框架、海绵、面料是怎么配起来的",
+     "tid": ""
+    },
+    {
+     "no": 8,
+     "title": "装修最怕的不是贵，是家具进场不像一个家",
+     "tid": ""
+    },
+    {
+     "no": 9,
+     "title": "今天劝一个业主先别买大沙发，他反而谢谢我",
+     "tid": ""
+    },
+    {
+     "no": 10,
+     "title": "给一套沙发写份「体检报告」",
+     "tid": ""
+    },
+    {
+     "no": 11,
+     "title": "把配软装当成排兵布阵：客厅、卧室、餐厅各守哪一关",
+     "tid": ""
+    },
+    {
+     "no": 12,
+     "title": "这周大家都在说「装修降级」，家居这笔钱能不能省",
+     "tid": ""
+    }
+   ]
+  },
+  "acc_b24810d08175": {
+   "name": "儿童体适能馆",
+   "phone": "13900000101",
+   "v": 6,
+   "src": "",
+   "builtAt": 0,
+   "items": [
+    {
+     "no": 1,
+     "title": "孩子体质差不差，看这 4 个表现",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": "f1"
+    },
+    {
+     "no": 2,
+     "title": "在家就能做的 5 个动作，每天 10 分钟",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": "f7"
+    },
+    {
+     "no": 3,
+     "title": "报体适能班前必须问的 6 个问题",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": "f12"
+    },
+    {
+     "no": 4,
+     "title": "3–6 岁、7–9 岁、10–12 岁，每个阶段该练什么",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": "f18"
+    },
+    {
+     "no": 5,
+     "title": "来试课之前，先知道我们一节课是怎么上的",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": "f43"
+    },
+    {
+     "no": 6,
+     "title": "孩子第一次进馆，我先让他跑一趟、跳两下、单脚站一下",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 7,
+     "title": "我为什么不先给你排课，而是先看孩子怎么跑跳",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 8,
+     "title": "家长最常问我的3个问题：几岁开始、先报什么、能不能长高",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 9,
+     "title": "练体适能到底能不能长高？我只说能控制和不能保证的",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 10,
+     "title": "体适能、篮球、跳绳先报哪个？按孩子动作底子分三种情况看",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 11,
+     "title": "孩子老摔跤，先在家看这3个动作，不用急着报班",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 12,
+     "title": "孩子练了有没有进步，别只看跑得快：看这4个小变化",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 13,
+     "title": "到馆里看场地，重点看这4个地方，比听介绍有用",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 14,
+     "title": "一个班8个孩子和十几个孩子，上课时差在哪？看三个环节",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 15,
+     "title": "孩子第一次来怕生，我会按这3步让他先动起来",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 16,
+     "title": "我们的场地为什么做软包、器械为什么按身高体重配",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 17,
+     "title": "我不会承诺“保证长高”“包体测满分”，那我能保证什么？",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 18,
+     "title": "孩子几岁开始练体适能合适？3岁、5岁、6岁来的孩子我先看什么",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 19,
+     "title": "跑、跳、单脚站，各自能看出孩子哪方面弱？",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 20,
+     "title": "试课时别只看孩子开不开心，看老师有没有做这3件事",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 21,
+     "title": "所有孩子一套课练到底，问题出在哪？",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 22,
+     "title": "我们馆没怎么打广告，主要靠家长转介绍：一个家长会怎么观察我们",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 23,
+     "title": "家长看照片、视频和反馈时，重点看这3个细节",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    }
+   ]
+  },
+  "acc_b7e92c1818f6": {
+   "name": "德维尔·简奢全屋定制（广州）",
+   "phone": "11111111111",
+   "v": 6,
+   "src": "",
+   "builtAt": 0,
+   "items": [
+    {
+     "no": 1,
+     "title": "德维尔是谁：2005 年在广州从化建厂，二十年只做全屋定制这一件事",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 2,
+     "title": "「简奢」到底是什么意思：意式优雅加东方柔美，不靠堆装饰",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 3,
+     "title": "板材环保就查三样：等级、胶、认证——照着这张单子去问",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 4,
+     "title": "「你们板材零甲醛吗」——这几句最常被问的，我一条条答",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 5,
+     "title": "8 大空间一次排完：从入户到储物间，一张清单对下来",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 6,
+     "title": "5 大产品系统各管什么：柜类、护墙板、房门、橱柜、成品家具",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 7,
+     "title": "门墙柜一体 vs 东拼西凑：颜色、线条、收口、返工四个维度横着比",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 8,
+     "title": "极简、轻奢、法式、新中式：四种风格一维一张表，最后告诉你选哪个",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 9,
+     "title": "全屋定制报价怎么算：投影、展开、五金、设计费，拆开给你看",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 10,
+     "title": "投影计价 vs 展开计价：同一张柜子两种算法，差在哪",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 11,
+     "title": "全屋定制最容易踩的三个坑：一页问题一页解法",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 12,
+     "title": "从量尺到安装一般要走哪几步：拿这张单子对进度",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 13,
+     "title": "去门店看板看样，该问哪几句：几个问题问完你就知道靠不靠谱",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 14,
+     "title": "广州门店在哪、怎么找我们：增城新塘先看板和样，再量尺",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 15,
+     "title": "老房翻新和小户型，钱该花在哪：四问四答",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 16,
+     "title": "一次排完全屋 vs 分几次做：哪种更适合你家",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 17,
+     "title": "收纳先列三件事：谁用、放什么、多久拿一次",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 18,
+     "title": "简奢整家定制到底包到哪：从柜子到房门，支持到哪为止、谁适合",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    }
+   ]
+  },
+  "acc_0741eb73127c": {
+   "name": "家居·沙发软装（广州）",
+   "phone": "13360308932",
+   "v": 6,
+   "src": "",
+   "builtAt": 0,
+   "items": [
+    {
+     "no": 1,
+     "title": "干了16年家居建材，我为什么开口第一句总是“先量尺寸，再谈风格”",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 2,
+     "title": "预算别按好看程度分：天天坐的沙发、天天躺的床垫先给足，装饰性的后补",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 3,
+     "title": "这点预算怎么分到沙发、窗帘、灯具、柜子上：一份先量后分的清单",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 4,
+     "title": "装修报价单拿到手，我先看哪几行：一份照着划的检查清单",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 5,
+     "title": "同样的东西为什么报价差一截：材料、工艺、辅料、人工四个维度横着比一遍",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 6,
+     "title": "户型不大怎么规划：先走一遍动线，再谈设计和布局",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 7,
+     "title": "小户型先买什么后买什么：一份按顺序排的采购清单",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 8,
+     "title": "沙发怎么选：尺寸、材质、颜色三个维度，先量再挑",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 9,
+     "title": "布艺、真皮、科技布沙发横着比：一张表一个维度，看完知道你家该选哪种",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 10,
+     "title": "买沙发最容易翻车的五个尺寸：量错一个就得退货",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 11,
+     "title": "床垫怎么选：软硬、厚度、材质怎么定，先看你每天躺多久",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 12,
+     "title": "床和床垫的尺寸怎么配：1.5米还是1.8米，先看你家卧室剩多少过道",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 13,
+     "title": "定制柜和成品柜怎么选：从尺寸、预算、交付周期、后期改动四个维度比",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 14,
+     "title": "做柜子报价里最容易加钱的地方：一份下单前逐条问清的清单",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 15,
+     "title": "窗帘怎么挑：遮光、垂感、色温搭配，先看你家这间房用来干嘛",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 16,
+     "title": "遮光率、克重、褶皱倍数：窗帘参数怎么横着看，才不会买错",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 17,
+     "title": "窗帘尺寸怎么量：离地多少、做几倍褶、轨道留多长",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 18,
+     "title": "灯具怎么挑：色温、显色、瓦数，三个参数先看明白再谈造型",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 19,
+     "title": "3000K、4000K、6000K到底选哪个：按房间和用途横着比一遍",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 20,
+     "title": "五金怎么挑：铰链、滑轨、拉手，先看天天开合的那几个",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 21,
+     "title": "五金预算怎么分：铰链、滑轨、拉手、水龙头，哪几个不能省",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 22,
+     "title": "装修最常被问的六个问题，我一次答完：预算、动线、沙发、柜子、窗帘、灯具",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 23,
+     "title": "“别人家都这么装”到底该不该跟：五个业主最常问的选择题，一个个答",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 24,
+     "title": "尺寸、预算、搭配，业主问得最多的三个问题：答完再教你怎么自己判断",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    }
+   ]
+  },
+  "acc_a32528fcdfb3": {
+   "name": "齐美生活·旧房改造",
+   "phone": "17620936502",
+   "v": 6,
+   "src": "",
+   "builtAt": 0,
+   "items": [
+    {
+     "no": 1,
+     "title": "我是旧房翻新的技术管家：我这摊事到底是干什么的",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 2,
+     "title": "一站式旧房服务到哪为止：翻新、局改、修缮、保洁各管什么",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 3,
+     "title": "小单和一站式差在哪：装修公司、路边师傅、我们三家放一起比",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 4,
+     "title": "10-15年老房：小修和翻新分别做到哪一步（收口）",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 5,
+     "title": "老房拆改前先分清：哪几面墙不能动，怎么自己先看一眼",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 6,
+     "title": "顾客最常问我的三类问题：多少钱、工艺怎么做、样样都做是不是样样稀松",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 7,
+     "title": "老房水电要不要全换：看线径、管材、配电箱三处再决定",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 8,
+     "title": "卫生间防水怎么做：附加层、闭水48小时，一张照做单子",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 9,
+     "title": "卫生间返潮、漏水先查哪里：别一上来就砸砖",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 10,
+     "title": "老房窗户要不要换：隔音、保温、漏水，一维一张表",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 11,
+     "title": "老房层高矮、采光差怎么救：少吊顶、浅色、灯光三招",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 12,
+     "title": "墙面开裂、空鼓：先修还是铲到砖，收敛篇",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 13,
+     "title": "住着人怎么改：分区、成品保护、工期，一张安排单",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 14,
+     "title": "厨房改造：烟道、燃气、下水，三处先定再动工",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 15,
+     "title": "旧房改造怎么验收：水电、防水、泥木、安装，一张对照单（收口）",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 16,
+     "title": "旧房改造的增项从哪来：拆开才看见的那些问题",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 17,
+     "title": "一站式老房翻新流程：从量尺到售后，一共几步",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 18,
+     "title": "旧房改造预算怎么分：拆改、水电、防水、泥木、安装（收口）",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    }
+   ]
+  },
+  "acc_81c9ac8bad21": {
+   "name": "客满来",
+   "phone": "13790058932",
+   "v": 6,
+   "src": "",
+   "builtAt": 0,
+   "items": [
+    {
+     "no": 1,
+     "title": "客满来是干什么的：写稿、配图、接评论，一条线说清",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 2,
+     "title": "我不承诺你涨粉，也不承诺你出单——那我承诺什么",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 3,
+     "title": "它做不到什么：三件事别指望它",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 4,
+     "title": "钱怎么算：软件按月、AI 按量，一栏一栏说",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 5,
+     "title": "评论区接话，先看人再看话：顺序反了就白费劲",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 6,
+     "title": "知识库里只录三样：真实数字、真实案例、你自己的身份",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 7,
+     "title": "写笔记时这几句话千万别出现",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 8,
+     "title": "同样的题，模板稿和你本人写的差在哪",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 9,
+     "title": "图文和视频两条线，你这种店先走哪条",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 10,
+     "title": "一个题怎么变成一套图：一条线走完",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 11,
+     "title": "主页门面两篇＋一周排着来：账号规划就这么点事",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 12,
+     "title": "名单：聊过谁、跟到哪一步，别记在脑子里",
+     "form": "desc",
+     "carrier": "video",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 13,
+     "title": "三个候选挑一条发，我按这个顺序比",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 14,
+     "title": "正文不贴微信外链，那别人怎么找到你",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 15,
+     "title": "回评论：套话和像人话，差在哪",
+     "form": "compare",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 16,
+     "title": "换行业、换品类，之前录的资料还在不在",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 17,
+     "title": "发布那一下为什么必须你自己点",
+     "form": "qa",
+     "carrier": "image",
+     "group": "knowledge",
+     "tid": ""
+    },
+    {
+     "no": 18,
+     "title": "先免费试一个月：这一个月怎么跑才不算白试",
+     "form": "list",
+     "carrier": "long",
+     "group": "knowledge",
+     "tid": ""
+    }
+   ]
+  },
+  "acc_3fc590a8ca1d": {
+   "name": "黄卡卡",
+   "phone": "13226423438",
+   "v": 3,
+   "src": "",
+   "builtAt": 0,
+   "items": [
+    {
+     "no": 1,
+     "title": "买瓷砖前先自查这 3 条：色差往往不是砖的问题",
+     "tid": ""
+    },
+    {
+     "no": 2,
+     "title": "同一档预算，钱怎么花在刀刃上：一张账摆给你看",
+     "tid": ""
+    },
+    {
+     "no": 3,
+     "title": "被问最多的问题：瓷砖到底多少钱一片",
+     "tid": ""
+    },
+    {
+     "no": 4,
+     "title": "从量尺到送货 7 步：每一步验什么",
+     "tid": ""
+    },
+    {
+     "no": 5,
+     "title": "我从送货小工做起，为什么最后自己盘下了建材店",
+     "tid": ""
+    },
+    {
+     "no": 6,
+     "title": "一个算错损耗的下午，老客户教我的事",
+     "tid": ""
+    },
+    {
+     "no": 7,
+     "title": "“抛釉砖”三个字是怎么来的：一道釉的来路",
+     "tid": ""
+    },
+    {
+     "no": 8,
+     "title": "装修到一半才发现，预算全砸在看不见的地方",
+     "tid": ""
+    },
+    {
+     "no": 9,
+     "title": "今天劝退了一单，心里反而踏实",
+     "tid": ""
+    },
+    {
+     "no": 10,
+     "title": "把一片劣质砖写成一份“体检报告”",
+     "tid": ""
+    },
+    {
+     "no": 11,
+     "title": "如果买建材是一场游戏：你到第几关开始崩",
+     "tid": ""
+    },
+    {
+     "no": 12,
+     "title": "这周大家都在说“装修降级”，建材这笔钱能不能省",
+     "tid": ""
+    }
+   ]
+  }
+ }
+}

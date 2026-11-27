@@ -13,6 +13,8 @@
  *     /api/exec/report     报句话（进度/异常）{handId,token,text}
  *     /api/exec/notesnap   一篇跑完留痕：{handId,token,snap}（正文＋读到的评论＋为什么评/不评）
  *     /api/exec/notesnap/get 网页点开某篇/复制某天：{id} 或 {all:1} → {snap,snaps}
+ *     /api/exec/cards/get  取本号的评论场景卡 {handId,token} → {cards,at}（执行器评笔记前用）
+ *     /api/exec/cards/save 网页保存场景卡 {cards} → {count}（网页面板每次保存/补卡顺手存一份）
  *     /api/exec/ai         AI 出门口 {handId,token,system,user,maxTokens} → {content,usage}
  *                          （执行器自己不落 AI Key；要 AI 说话的动作都发到这儿，服务器拿真 Key 出网）
  *     /api/exec/blob       素材取回 {handId,token,blobId} → {name,mime,b64}
@@ -46,8 +48,8 @@
  *   （authGate，与网页登录共用同一本 IP 账——试错太多次歇一会）。
  *
  * 2026-10-15（发放页 · 配对号）：执行器上岗凭据从「手机号+密码」换成「配对号」——/api/exec/pair
- *   认 code（网页侧登录仍是手机号+密码，认人分账本）；码在开档位那一刻由 genCode 生成、长期不变，
- *   免费档不生成；老板换码＝作废重发＋把已挂机器踢下线（kick）。 */
+ *   认 code（网页侧登录仍是手机号+密码，认人分账本）；码在注册那一刻由 genCode 生成、长期不变，
+ *   缩档也不收；老板换码＝作废重发＋把已挂机器踢下线（kick）。 */
 
 import { createRequire } from 'node:module';
 import { createHash, webcrypto } from 'node:crypto';
@@ -310,13 +312,37 @@ export function createExecChannel(ctx) {
     return out;
   }
 
+  /* 认号记录要带「哪台机器」：网页据此才敢写「已登录」——不是这台认的就别写绿。
+     执行器重挂会换 handId，挂上当场就重认一遍，所以记 handId 不会长期错账。 */
+  function machineLabelOf(ua) {
+    const s = String(ua || '');
+    const os = /Windows NT 10\.0/.test(s) ? 'Windows'
+      : /Windows NT 6\.1/.test(s) ? 'Windows 7'
+        : /Mac OS X/.test(s) ? 'macOS'
+          : /Android/.test(s) ? 'Android'
+            : /iPhone|iPad/.test(s) ? 'iOS' : '';
+    const br = (s.match(/Edg\/(\d+)/) || s.match(/Chrome\/(\d+)/) || null);
+    return [br ? (s.indexOf('Edg/') >= 0 ? 'Edge ' : 'Chrome ') + br[1] : '', os].filter(Boolean).join(' · ');
+  }
+  function machineOf(hand) {
+    if (!hand) return { handId: '', label: '' };
+    return {
+      handId: String(hand.handId || ''),
+      label: String(hand.label || '').trim() || machineLabelOf(hand.ua),
+    };
+  }
+
   function bindStateOf(acc) {
     const raw = (acc && acc.bind_state) || {};
     const out = {};
     for (const p of Object.keys(BIND_LABEL)) {
       const s = raw[p];
       out[p] = s && typeof s === 'object'
-        ? { status: String(s.status || ''), saw: cleanBinding(s.saw) || null, at: Number(s.at) || 0 }
+        ? {
+          status: String(s.status || ''), saw: cleanBinding(s.saw) || null, at: Number(s.at) || 0,
+          handId: String(s.handId || ''),           // 哪台机器的执行器认的（空＝老记录，没记下机器）
+          machine: String(s.machine || ''),         // 机器签名（Edge 141 · Windows）
+        }
         : null;
     }
     return out;
@@ -389,6 +415,52 @@ export function createExecChannel(ctx) {
     return { ok: true, binding: acc.bindings[p], bound: true };
   }
 
+  /* 客户本人换号（2026-11-16）：机器读到的新号跟绑定不一样时，本人在网页上点一下换过去。
+     跟老板换绑的区别：机器留着（只换号，不踢下线）、在飞单作废、留一条换号记录给老板看。 */
+  const SWITCH_MAX = 3;                 // 24 小时内最多换 3 次（防手滑反复切）
+  const SWITCH_WINDOW = 86400000;
+  async function switchBinding(acc, platform, raw, hand) {
+    const p = String(platform || '');
+    if (!BIND_LABEL[p]) return { ok: false, error: '不认识的平台：' + (p || '(空)') };
+    const b = cleanBinding(raw);
+    if (!b) return { ok: false, error: '没读到' + BIND_LABEL[p] + '号——先在浏览器里登录，再点「认一下」' };
+    acc.bindings = bindingsOf(acc);
+    const cur = acc.bindings[p] || null;
+    if (cur && sameBinding(cur, b)) return { ok: false, same: true, error: '现在绑的就是这个号，不用换' };
+    store.bind_switches = Array.isArray(store.bind_switches) ? store.bind_switches : [];
+    const now = Date.now();
+    const recent = store.bind_switches.filter((s) => s && s.accountId === acc.id && now - (s.at || 0) < SWITCH_WINDOW).length;
+    if (recent >= SWITCH_MAX) {
+      return { ok: false, error: `24 小时里已经换了 ${recent} 次——到上限了，确需再换找给你开通的人` };
+    }
+    const from = cur ? cleanBinding(cur) : null;
+    acc.bindings[p] = Object.assign({}, b, { boundAt: (cur && cur.boundAt) || now, switchedAt: now });
+    if (acc.bind_state) delete acc.bind_state[p];
+    const m = machineOf(hand);
+    const n = failInFlight(acc.id, '换号了：旧号手上的单作废，换完重新排');
+    store.bind_switches.push({
+      at: now, accountId: acc.id, accountName: acc.name || '', platform: p,
+      from, to: b, handId: m.handId || '', machine: m.label || '', by: 'self',
+    });
+    if (store.bind_switches.length > 800) store.bind_switches.splice(0, store.bind_switches.length - 800);
+    log('SRV', `🔁 本人换号：${acc.name}（${acc.id}）${BIND_LABEL[p]} `
+      + `${from ? (from.displayId || from.uid) : '(空)'} → ${b.displayId || b.uid}${b.name ? '（' + b.name + '）' : ''}`
+      + `${n ? `；在飞 ${n} 单作废` : ''}`);
+    await persist();
+    return { ok: true, from, to: b, failed: n, bindings: bindingsOf(acc), bindState: bindStateOf(acc) };
+  }
+
+  /* 这一个号最近换过几次（后台名单页显示用） */
+  function switchesOf(accountId, limit) {
+    const list = Array.isArray(store.bind_switches) ? store.bind_switches : [];
+    return list.filter((s) => s && s.accountId === accountId).slice(-(limit || 5)).reverse();
+  }
+  /* 这个号一共换过几次（2026-11-18：名单行标「换过 N 次」，明细只给最近几条） */
+  function switchCountOf(accountId) {
+    const list = Array.isArray(store.bind_switches) ? store.bind_switches : [];
+    return list.filter((s) => s && s.accountId === accountId).length;
+  }
+
   /* 老板换绑：只清这个平台、只踢这台机器（客户下次挂线只补这一格） */
   async function clearBinding(acc, platform) {
     const p = String(platform || '');
@@ -443,15 +515,19 @@ export function createExecChannel(ctx) {
   }
 
   /* 执行器开窗认完号报上来：只记账 + 记一条日志（错号时后台/网页据此提醒） */
-  function reportBindCheck(acc, results) {
+  function reportBindCheck(acc, results, hand) {
     if (!results || typeof results !== 'object') return;
     acc.bind_state = acc.bind_state || {};
+    const m = machineOf(hand);
     for (const p of Object.keys(BIND_LABEL)) {
       const r = results[p];
       if (!r || typeof r !== 'object') continue;
       const status = ['ok', 'mismatch', 'loggedout', 'unknown'].includes(String(r.status)) ? String(r.status) : 'unknown';
       const saw = cleanBinding(r.saw);
-      acc.bind_state[p] = { status, saw: saw || null, at: Number(r.at) || Date.now() };
+      acc.bind_state[p] = {
+        status, saw: saw || null, at: Number(r.at) || Date.now(),
+        handId: m.handId, machine: m.label,
+      };
       if (status === 'mismatch' && saw) {
         const b = bindingsOf(acc)[p];
         log('EXT', `⛔ ${(acc && acc.name) || ''}${BIND_LABEL[p]}号对不上：绑的是 ${b ? (b.displayId || b.uid) : '—'}，现在登的是 ${saw.displayId || saw.uid}`);
@@ -1188,12 +1264,12 @@ export function createExecChannel(ctx) {
       const acc = code ? Object.values(store.accounts).find((a) => (a.pairCode || '') === code) : null;
       if (!acc) {
         if (ctx.authGate) ctx.authGate.fail(ip);
-        return done(res, 200, { ok: false, error: '配对号不对——照抄网页上你账号那行里的那串；还没开通档位就没有码，找给你网址的人' });
+        return done(res, 200, { ok: false, error: '配对号不对——照抄网页上你账号那行里的那串（注册就有，点一下能复制）' });
       }
       if (ctx.authGate) ctx.authGate.ok(ip);
       /* 演示号只逛不真跑：不给挂线——公用的号挂上真电脑就变成替来人发平台动作了 */
       if (acc.kind === 'demo') {
-        return done(res, 200, { ok: false, error: '演示号不能挂执行器（只用来逛）——注册自己的号、开通档位后才有配对号' });
+        return done(res, 200, { ok: false, error: '演示号不能挂执行器（只用来逛）——注册自己的号，用你那行里的配对号挂' });
       }
       const tier = accTier(acc);
       if (rankOf(tier) < 1) {
@@ -1226,18 +1302,36 @@ export function createExecChannel(ctx) {
       const r = bindPlatform(c.acc, body.platform, body.binding);
       /* 读到的号和绑的不一样：记下来，网页/后台据此提醒（不自动换绑） */
       if (r.mismatch) {
+        const m = machineOf(c.h);
         c.acc.bind_state = c.acc.bind_state || {};
-        c.acc.bind_state[String(body.platform)] = { status: 'mismatch', saw: cleanBinding(body.binding), at: Date.now() };
+        c.acc.bind_state[String(body.platform)] = {
+          status: 'mismatch', saw: cleanBinding(body.binding), at: Date.now(),
+          handId: m.handId, machine: m.label,
+        };
       }
       await persist();
       return done(res, 200, Object.assign({ bindings: bindingsOf(c.acc) }, r));
+    }
+
+    /* 客户本人换号（执行器面板「换成这个号」2026-11-18）：跟网页那条走同一套——
+       新号只认最近一次认号读到的那个，不让人手填；24 小时 3 次、在飞单作废、留换号记录都在 switchBinding 里。 */
+    if (path === '/api/exec/switch-binding') {
+      const c = checkCred(body);
+      if (!c.ok) return done(res, 200, { ok: false, error: c.reason });
+      const platform = String(body.platform || 'xhs');
+      const bs = (c.acc.bind_state || {})[platform] || {};
+      if (bs.status !== 'mismatch' || !bs.saw) {
+        return done(res, 200, { ok: false, error: '还没读到你现在登录的号——先在那行点一次「认一下」' });
+      }
+      const r = await switchBinding(c.acc, platform, bs.saw, c.h);
+      return done(res, 200, r);
     }
 
     /* 认号结果（执行器开窗认完报上来）：只记账，不拦单；错号在网页顶上提醒 */
     if (path === '/api/exec/bind-report') {
       const c = checkCred(body);
       if (!c.ok) return done(res, 200, { ok: false, error: c.reason });
-      reportBindCheck(c.acc, body.results);
+      reportBindCheck(c.acc, body.results, c.h);
       await persist();
       return done(res, 200, { ok: true, bindState: bindStateOf(c.acc) });
     }
@@ -1377,6 +1471,20 @@ export function createExecChannel(ctx) {
       if (c.h) { c.h.pauseOn = false; c.h.pauseAt = 0; }
       /* 发布单：按 detail 里每家各自的结果落账（流水 / 已发 / 补发账 / 等您接手） */
       try { await recordPublishAck(c.acc, cmd); } catch (e) { log('SRV', '发布回执落账失败：' + ((e && e.message) || e)); }
+      /* AI 客服私信：把「真发出去几条」落成按天的账（数据看板第 4 个数用它；
+         订单流水只留 200 单，剪掉就补不回来了，不能直接当账）
+         低意向被拦、私信受限没发成的，执行器回 ok=false，这里不计。 */
+      if (body.ok && cmd.kind === 'leads' && String((cmd.params || {}).op || '') === 'dm') {
+        let n = 0;
+        try { const d = JSON.parse(String(body.detail || '')); n = Number(d && d.sent) || 0; } catch (_) {}
+        if (!n) n = Array.isArray((cmd.params || {}).people) ? cmd.params.people.length : (cmd.params && cmd.params.person ? 1 : 0);
+        if (n > 0) {
+          const dmBag = bookBagFor(c.acc.id);
+          const dmLog = Array.isArray(dmBag.ai_dm_log) ? dmBag.ai_dm_log : (dmBag.ai_dm_log = []);
+          dmLog.push({ at: cmd.doneAt || Date.now(), n: n, id: cmd.id });
+          if (dmLog.length > 2000) dmLog.splice(0, dmLog.length - 2000);
+        }
+      }
       /* 搜索链：首轮立链 / 后续轮推进 / 失败停手（网页从 /api/exec/orders 的 chain 读） */
       if (!wasVoided) applyChainAck(c.acc, cmd, body);
       log('EXT', `${body.ok ? '✅' : '⚠️'} 回执（${KIND_LABEL[cmd.kind] || cmd.kind}）：${c.acc.name}${cmd.note ? ' — ' + cmd.note : ''}${cmd.needLogin ? '（要扫码登录）' : ''}`);
@@ -1524,6 +1632,26 @@ export function createExecChannel(ctx) {
             });
           }
           if (fresh.length) {
+            /* 🗓 每天回了多少条：明细只留最近 500 条，看板光数明细会把月合计顶死在 500，
+               所以另记一本按天的累计数（这本不跟明细裁）。头一次到这儿先拿现有明细补一遍旧的。 */
+            const dayKey = (ts) => {
+              const d = new Date(Number(ts) || Date.now());
+              return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            };
+            let wd = (bag.watering_daily && typeof bag.watering_daily === 'object' && !Array.isArray(bag.watering_daily))
+              ? bag.watering_daily : null;
+            if (!wd) {
+              wd = {};
+              cur.forEach((x) => {
+                const ts = Number(x && x.ts);
+                if (ts) { const k = dayKey(ts); wd[k] = (Number(wd[k]) || 0) + 1; }
+              });
+            }
+            fresh.forEach((x) => { const k = dayKey(x.ts); wd[k] = (Number(wd[k]) || 0) + 1; });
+            /* 留最近 90 天：够管月看板，也不让这本一直长 */
+            bag.watering_daily = Object.fromEntries(
+              Object.entries(wd).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 90),
+            );
             bag.watering_logs = fresh.concat(cur).sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0)).slice(0, 500);
           }
         }
@@ -1547,6 +1675,22 @@ export function createExecChannel(ctx) {
             .sort((a, b) => (Number(b[1].wateredAt) || 0) - (Number(a[1].wateredAt) || 0))
             .slice(0, 300);
           bag.auto_water_history = Object.fromEntries(keep);
+        }
+        /* 🤖 AI 回评日账：客户机是按天累计的数，这里按天取大的那个（重传/重装都不会越加越多） */
+        if (w.aiCs && typeof w.aiCs === 'object' && !Array.isArray(w.aiCs)) {
+          const cur = (bag.ai_cs_daily && typeof bag.ai_cs_daily === 'object' && !Array.isArray(bag.ai_cs_daily))
+            ? bag.ai_cs_daily : {};
+          for (const k of Object.keys(w.aiCs).slice(0, 400)) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(k))) continue;
+            const r = w.aiCs[k];
+            if (!r || typeof r !== 'object') continue;
+            const n = Math.max(0, Number(r.notif_reply) || 0);
+            if (!n) continue;
+            const old = Math.max(0, Number((cur[k] || {}).notif_reply) || 0);
+            cur[String(k)] = Object.assign({}, cur[k] || {}, { notif_reply: Math.max(old, n) });
+          }
+          const keep = Object.entries(cur).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 400);
+          bag.ai_cs_daily = Object.fromEntries(keep);
         }
       }
       if (Array.isArray(body.stuckOps)) {
@@ -1575,9 +1719,21 @@ export function createExecChannel(ctx) {
       const system = String(body.system || '');
       const user = String(body.user || '');
       if (!system && !user) return done(res, 200, { ok: false, error: '空的 AI 请求' });
+      /* 城市只认账号规划（2026-11-22）：执行器可能跑着旧代码、本机缓存也可能是旧城市，
+         出口这一关按账号规划的「基础配置」统一改写；笔记正文在 user 里，只动开头那行【城市】，不碰正文。 */
+      const bag = (typeof ctx.bookBagFor === 'function' ? ctx.bookBagFor(c.acc.id) : null) || {};
+      const planCity = String((((bag.config || {}).myCity || {}).city) || '').trim();
+      const fixSys = (s) => planCity ? String(s || '')
+        .replace(/^(\s*)【城市】[^\n]*$/gm, (m, sp) => sp + '【城市】' + planCity)
+        .replace(/我的城市：[^（(\n]{1,12}/g, () => '我的城市：' + planCity)
+        .replace(/就在[^，。\n]{1,12}做这一行/g, () => '就在' + planCity + '做这一行') : String(s || '');
+      const sysOut = fixSys(system);
+      const usrOut = planCity
+        ? user.replace(/^(\s*)【城市】[^\n]*$/gm, (m, sp) => sp + '【城市】' + planCity)
+        : user;
       try {
-        const r = await ctx.aiChat({ system, user, maxTokens: Number(body.maxTokens) || 0, accountName: c.acc.name });
-        log('EXT', `🤖 代出网 AI（${c.acc.name}）：${String(user).replace(/\s+/g, ' ').slice(0, 40)}…`);
+        const r = await ctx.aiChat({ system: sysOut, user: usrOut, maxTokens: Number(body.maxTokens) || 0, accountName: c.acc.name });
+        log('EXT', `🤖 代出网 AI（${c.acc.name}）：${String(usrOut).replace(/\s+/g, ' ').slice(0, 40)}…`);
         return done(res, 200, { ok: true, content: String((r && r.content) || ''), usage: (r && r.usage) || {} });
       } catch (e) {
         return done(res, 200, { ok: false, error: '服务器 AI 出网失败：' + ((e && e.message) || e) });
@@ -1643,6 +1799,53 @@ export function createExecChannel(ctx) {
       const s = id ? (store.exec_note_snaps[acc.id] || []).find(x => x && x.id === id) : null;
       if (!s) return done(res, 200, { ok: false, error: '这条记录已经不在了（服务器只留最近一批）' });
       return done(res, 200, { ok: true, snap: s });
+    }
+
+    /* 🧩 评论场景卡（2026-11-19）：卡在网页面板上改，执行器按号取——两边读的同一份。
+       网页侧保存认 cookie；执行器取卡认 handId+token。只存卡本身，不在这里解读。 */
+    if (path === '/api/exec/cards/save') {
+      const acc = resolveAccount(req);
+      if (!acc) return done(res, 200, { ok: false, error: '先登录', demo: 'need-account' });
+      const list = (Array.isArray(body.cards) ? body.cards : [])
+        .filter(c => c && typeof c === 'object' && String(c.id || '').trim())
+        .slice(0, 40)
+        .map(c => {
+          const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
+          return {
+            id: clip(c.id, 24),
+            name: clip(c.name, 80),
+            when: clip(c.when, 300),
+            types: (Array.isArray(c.types) ? c.types : []).slice(0, 8).map(x => clip(x, 20)),
+            ex: (Array.isArray(c.ex) ? c.ex : []).slice(0, 6).map(x => clip(x, 120)),
+            branches: (Array.isArray(c.branches) ? c.branches : []).slice(0, 8).map(b => ({
+              cond: clip(b && b.cond, 160),
+              goal: clip(b && b.goal, 160),
+              who: clip(b && b.who, 20),
+              say: (Array.isArray(b && b.say) ? b.say : []).slice(0, 6).map(s => ({
+                angle: clip(s && s.angle, 20),
+                text: clip(s && s.text, 160),
+              })),
+            })),
+            forbid: clip(c.forbid, 200),
+            mat: clip(c.mat, 200),
+            src: (Array.isArray(c.src) ? c.src : []).slice(0, 6).map(x => clip(x, 20)),
+          };
+        });
+      store.exec_comment_cards = store.exec_comment_cards || {};
+      store.exec_comment_cards[acc.id] = { cards: list, at: Date.now() };
+      persist();
+      return done(res, 200, { ok: true, count: list.length });
+    }
+
+    if (path === '/api/exec/cards/get') {
+      const c = checkCred(body);
+      if (!c.ok) return done(res, 200, { ok: false, error: c.reason });
+      const rec = (store.exec_comment_cards || {})[c.acc.id] || null;
+      return done(res, 200, {
+        ok: true,
+        cards: (rec && Array.isArray(rec.cards)) ? rec.cards : null,
+        at: (rec && Number(rec.at)) || 0,
+      });
     }
 
     if (path === '/api/exec/orders') {
@@ -1831,6 +2034,9 @@ export function createExecChannel(ctx) {
       bindStateOf,
       bindPlatform,
       clearBinding,
+      switchBinding,              // 客户本人换号（网页/执行器面板上认到别的号时点确认）
+      switchesOf,                 // 换号记录（后台名单页读）
+      switchCountOf,              // 换号总次数（名单行标「换过 N 次」）
       bindLabel: BIND_LABEL,
       /* 分平台暂停（2026-10-25）：后台读写，排期/下单共用同一份判断 */
       platformPauseOf,

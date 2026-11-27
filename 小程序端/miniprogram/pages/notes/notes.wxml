@@ -1,0 +1,38 @@
+<view class="wrap">
+  <view wx:if="{{loading}}" class="empty">正在读笔记…</view>
+  <block wx:else>
+    <view wx:if="{{err}}" class="err">{{err}}</view>
+
+    <view wx:if="{{account}}" class="card">
+      <view class="row">
+        <view>
+          <view class="big" style="font-size:34rpx;">{{account.name}}</view>
+          <view class="muted small">{{account.tierLabel || account.tier}}</view>
+        </view>
+        <view class="pill">{{notes.length}} 篇</view>
+      </view>
+      <view class="muted small" style="margin-top:12rpx;">只列还没归档的稿子。能发的才亮「发布」；缺素材的要去电脑上补。</view>
+    </view>
+
+    <view wx:if="{{!notes.length}}" class="card empty">还没有笔记。先去电脑上的工作台写稿、备素材。</view>
+
+    <view wx:for="{{notes}}" wx:key="id" class="card">
+      <view class="note-title">{{item.title}}</view>
+      <view class="note-meta">
+        <text class="pill {{item.statusClass}}">{{item.status}}</text>
+        <text>{{item.meta}}</text>
+      </view>
+      <view class="note-meta">
+        <text>发：{{item.platText}}</text>
+      </view>
+      <view class="btn-row">
+        <button
+          class="btn {{item.ready ? 'primary' : 'ghost'}}"
+          disabled="{{!item.ready}}"
+          bindtap="publishNote"
+          data-id="{{item.id}}"
+        >{{item.btnText}}</button>
+      </view>
+    </view>
+  </block>
+</view>

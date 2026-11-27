@@ -57,6 +57,16 @@ function inClock(from, to, nowMs) {
   if (x < y) return cur >= x && cur < y;
   return cur >= x || cur < y;   // 跨零点
 }
+/* 「每周自动跑」没写过＝默认开（2026-11-19 老板定：队列排好自己起，不用人点开始）；明确关过的照旧关。
+   时段默认每天 09:00–18:00，跟面板归一化、执行器那边同一口径 */
+function qaOf(bag) {
+  const raw = bag && bag.drain_scan_cfg && bag.drain_scan_cfg.queueAuto;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    /* 有对象但没带 enabled（老配置、或别处只写了时段）＝跟面板归一化一样算开，别两边口径打架 */
+    return raw.enabled === undefined ? Object.assign({}, raw, { enabled: true }) : raw;
+  }
+  return { enabled: true, days: [], from: '09:00', to: '18:00' };
+}
 /* 队列整条「每周自动跑」（镜像 background.js _queueAutoOn：enabled + 星期 + 时段；起==止＝全天） */
 function qWinOn(qAuto, nowMs) {
   const a = (qAuto && typeof qAuto === 'object') ? qAuto : {};
@@ -455,7 +465,7 @@ export function createExecSched(ctx) {
      日常浏览在队列里就是普通一行（两轮 2 小时、一天 6 轮由客户端按队列派生），这里不再单独特判。
      什么时候许派由 exec-guard 判（静默/起床/发布缓冲）；每日动作额度已删（2026-11-09 老板定）。 */
   async function jobSeg(acc, hand, bag, now, did) {
-    const qWin = qWinOn(bag.drain_scan_cfg && bag.drain_scan_cfg.queueAuto, now);
+    const qWin = qWinOn(qaOf(bag), now);
     const dbWin = dbWinOn(bag.daily_browse_config, now);
     if (!qWin && !dbWin) return false;
     /* 老板暂停了某一头：那一头的趟跳过（别的平台照跑）；这份队列派的平台全暂停才整趟不派
@@ -510,6 +520,7 @@ export function createExecSched(ctx) {
         try {
           if (reconcile(acc, now, did)) dirty = true;                    // 回执对账：熔断/静默也照做
           if (syncGuard(acc, now)) dirty = true;                         // 执行器回传的实际动作数搬进公网这本账
+          if (stampSchedView(acc, h, bag, now)) dirty = true;            // 网页那一行「下一单约几点」
           if (store.exec_killed) continue;                               // ⛔ 熔断中：不派新单
           /* 什么时候许开工：公网一个人说了算（静默/起床/发布前后缓冲） */
           const wall = guard.wall(acc.id, now, { leadUntil: nextNoteDue(bag, now) });
@@ -569,6 +580,81 @@ export function createExecSched(ctx) {
     timer = setInterval(() => { tick().catch((e) => console.error('[sched] 看表出错：', e && e.message)); }, TICK_MS);
     if (timer.unref) timer.unref();
     console.log('[sched] 排期到点自动下单已上岗：每 60 秒看一次表（发布队列到点 / 队列每周自动跑 / 日常浏览每天自动跑）');
+  }
+
+  /* ── 「下一单大概几点」：写给网页看的那一行（2026-11-16 老板要的透明度）
+   *   以前网页只知道时段、不知道服务器下一单什么时候来，看着像"偷偷起"。
+   *   每钩算一次写进这口账号的账本 key `exec_sched_view`；网页读的是同一本账（不加新接口）。
+   *   字段 { on, qOn, dbOn, days, from, to, segs, lastSegAt, nextAt, why, at }
+   *   nextAt＝0 且没有 why ＝这一两分钟就派；有 why ＝现在不动，原因写在 why。 ── */
+  const WEEK_ALL = [0, 1, 2, 3, 4, 5, 6];
+  function qaDays(win) {
+    const ds = Array.isArray(win && win.days) ? win.days.map(Number).filter((n) => n >= 0 && n <= 6) : [];
+    return ds.length ? ds : WEEK_ALL.slice();
+  }
+  /* 下一个「时段开头」：今天还没到就今天；过了就往后找允许的星期（最多看 8 天） */
+  function nextWinStart(win, now) {
+    const from = toMin(win && win.from), to = toMin(win && win.to);
+    const days = qaDays(win);
+    const same = from == null || to == null || from === to;
+    const hh = same ? 0 : Math.floor(from / 60), mm = same ? 0 : from % 60;
+    for (let i = 0; i < 8; i++) {
+      const d = new Date(now); d.setDate(d.getDate() + i);
+      if (days.indexOf(d.getDay()) < 0) continue;
+      const x = new Date(d); x.setHours(hh, mm, 0, 0);
+      if (x.getTime() >= now) return x.getTime();
+    }
+    return 0;
+  }
+  function schedViewOf(accId, bag, hand, now) {
+    const qa = qaOf(bag);
+    const dbCfg = (bag && bag.daily_browse_config) || null;
+    const dbAuto = (dbCfg && dbCfg.autorun && typeof dbCfg.autorun === 'object') ? dbCfg.autorun : {};
+    const g = guard.rec(accId, now);
+    const v = {
+      on: false, qOn: !!qa.enabled, dbOn: !!(dbCfg && dbCfg.enabled && dbAuto.enabled),
+      days: qaDays(qa), from: String(qa.from || ''), to: String(qa.to || ''),
+      segs: Number(g.segs) || 0, lastSegAt: Number(g.lastSegAt) || 0,
+      nextAt: 0, why: '', at: now,
+    };
+    v.on = v.qOn || v.dbOn;
+    if (!v.on) return v;
+    if (store.exec_killed) { v.why = '服务器暂停了派单'; return v; }
+    if (!online(hand)) { v.why = '机器不在线'; return v; }
+    const winStartOf = () => {
+      const starts = [];
+      if (v.qOn) starts.push(nextWinStart(qa, now));
+      if (v.dbOn) starts.push(nextWinStart(dbAuto, now));
+      return starts.filter((x) => x > 0).sort((a, b) => a - b)[0] || 0;
+    };
+    const wall = guard.wall(accId, now, { leadUntil: nextNoteDue(bag, now) });
+    if (wall) {
+      v.why = String(wall.text || '现在不动');
+      v.nextAt = Math.max(Number(wall.at) || 0, winStartOf());
+      return v;
+    }
+    if (!((v.qOn && qWinOn(qa, now)) || (v.dbOn && dbWinOn(dbCfg, now)))) {
+      v.why = '不在时段里';
+      v.nextAt = winStartOf();
+      return v;
+    }
+    if (activeCmdOf(accId, now)) { v.why = '正在跑这一趟'; return v; }
+    const since = Math.max(Number(g.lastSegDoneAt) || 0, Number(g.lastSegAt) || 0);
+    const gapMs = (g.segGapMs > 0 ? g.segGapMs : SEG_GAP_LO_MIN * 60000);
+    const cand = since ? since + gapMs : 0;
+    v.nextAt = (cand && cand > now) ? cand : 0;   // 0＝这一两分钟就看下一眼
+    return v;
+  }
+  /* 值变了才写（别每 60 秒都把整本账刷一次盘） */
+  function stampSchedView(acc, hand, bag, now) {
+    const v = schedViewOf(acc.id, bag, hand, now);
+    const p = bag.exec_sched_view;
+    const same = p && p.on === v.on && p.qOn === v.qOn && p.dbOn === v.dbOn
+      && p.why === v.why && p.segs === v.segs
+      && Math.abs((Number(p.nextAt) || 0) - v.nextAt) < 60000;
+    if (same) return false;
+    bag.exec_sched_view = v;
+    return true;
   }
 
   /* 网页要看的「为什么现在没动 / 今天实际干了多少」 */

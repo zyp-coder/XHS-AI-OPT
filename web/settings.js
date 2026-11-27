@@ -166,17 +166,11 @@ const WT_DEFAULT_TABOO = [
   '不替家长下医疗判断',
 ];
 const WT_CASE_STYLES = {
-  report: '课后汇报',
-  single: '单动作拆解',
-  qa: '家长问答',
-  diary: '现场日记',
-  contrast: '前后对比',
-  quote: '家长口吻转述',
-  checklist: '报班前三条提醒',
-  reverse: '结果倒叙',
-  roll: '挨个孩子一句',
-  myth: '常见误区纠错',
-  detail: '两三个画面两个细节',
+  process: '过程汇报', single: '单点拆解', contrast: '前后对比', qa: '问答', diary: '现场日记', quote: '口吻转述',
+  list: '清单', reverse: '结果倒叙', myth: '误区纠错', detail: '细节特写', roll: '挨个说一句', calc: '算账',
+  fitmove: '动作拆解', fitchange: '课上变化', fitparent: '家长最常问', fitemo: '情绪处理', fitcoach: '教练视角', fitprep: '报班前提醒',
+  homem: '量尺搭配', homeinstall: '送货安装', homeaccept: '验收细节', homequote: '业主原话', homebudget: '预算怎么分', homeredo: '翻新前后',
+  cusboard: '板材五金', cusprice: '计价方式', cusquote: '报价单怎么看', cussched: '工期安装', cusmyth: '柜体设计误区', cusfactory: '工厂/工地实拍',
 };
 
 async function loadWriteTaboo() {
@@ -205,7 +199,7 @@ document.getElementById('wtSaveBtn')?.addEventListener('click', async () => {
     cfg.product.caseRotate = true;
   } else {
     cfg.product.caseRotate = false;
-    cfg.product.caseStyle = WT_CASE_STYLES[style] ? style : 'report';
+    cfg.product.caseStyle = WT_CASE_STYLES[style] ? style : 'process';
   }
   await setStorage('config', cfg);
   showMsg('wtSaveMsg', cfg.product.tabooList.length
@@ -449,10 +443,10 @@ const DELAY_DEFAULT = { browseDwell: {min:0,max:0}, typingCharDelay: {min:0,max:
 const DELAY_KEYS = Object.keys(DELAY_DEFAULT);
 
 // ═══ 拟人化挡位（0~5）：表在 lib/delay-presets.js（与弹窗顶部选择器同一张） ═══
-// 挡位刻度（0 极速·裸跑 … 5 极致从容）由表渲染，别再手写一份
+// 2026-11-18 起用六颗档位按钮，点哪档就是哪档；#delayPreset 滑块留着当状态真源（别的代码还读它），只是不显示
 function renderDelayTicks() {
-  const row = document.getElementById('delayTickRow'); if (!row) return;
-  row.innerHTML = DELAY_PRESETS.map(p => `<span>${p.level} ${p.short}</span>`).join('');
+  const row = document.getElementById('delayGearRow'); if (!row) return;
+  row.innerHTML = DELAY_PRESETS.map(p => `<button type="button" class="gear" data-lvl="${p.level}" role="radio" aria-checked="false"><span class="g-num">${p.level}</span><span class="g-name">${p.short}</span></button>`).join('');
 }
 
 function _delayVal(k) {
@@ -615,6 +609,11 @@ function renderPreset(level, cfg) {
   const descEl = document.getElementById('delayPresetDesc');
   const estEl = document.getElementById('delayPresetEst');
   if (slider) slider.value = level;
+  document.querySelectorAll('#delayGearRow .gear').forEach(b => {
+    const on = Number(b.dataset.lvl) === p.level;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
   if (nameEl) nameEl.textContent = '挡位 ' + p.level + ' · ' + p.name;
   if (descEl) descEl.textContent = '每日建议 ' + p.daily + ' 篇 ｜ ' + p.desc;
   const roundVal = _roundPerValue();
@@ -622,24 +621,48 @@ function renderPreset(level, cfg) {
   if (roundEl) roundEl.textContent = (roundVal <= 0 ? '不限（以每日上限为准）' : '≤ ' + roundVal + ' 篇');
   if (estEl) estEl.textContent = (roundVal > 0 ? _fmtMin(_estimateRoundSec(cfg || _presetCfgFromInputs(), roundVal)) : '每轮不限，无法预估');
 }
+// 从没填过停留（或旧版「裸跑」清零残留）：所有键都缺或全 0
+function _delayCfgIsBlank(cfg) {
+  return DELAY_KEYS.every(k => {
+    const v = cfg[k];
+    if (v == null) return true;
+    const mi = Number(v && typeof v === 'object' ? v.min : v) || 0;
+    const ma = Number(v && typeof v === 'object' ? v.max : v) || 0;
+    return mi === 0 && ma === 0;
+  });
+}
 async function presetOnLoad() {
   renderDelayTicks();
   const saved = (await getStorage('delay_config')) || {};
   const savedLvl = await getStorage('delay_preset');
+  // 一次都没动过挡位、停留也是空的 → 默认落在 2 挡「标准拟人」，并落盘给跑活那边用
+  if (savedLvl == null && _delayCfgIsBlank(saved)) {
+    const p2 = DELAY_PRESETS.find(p => p.level === 2) || DELAY_PRESETS[0];
+    fillDelayInputs(p2.cfg);
+    try { await setStorage('delay_preset', 2); await setStorage('delay_config', p2.cfg); } catch (_) {}
+    renderPreset(2, p2.cfg);
+    return;
+  }
   let level = (savedLvl != null) ? Number(savedLvl) : _closestPreset(saved);
   if (!_presetLevelFromTable(level)) level = 2;
   renderPreset(level, saved);
 }
-document.getElementById('delayPreset')?.addEventListener('input', async (e) => {
-  const lvl = Number(e.target.value);
+async function applyPresetLevel(lvl) {
   const p = DELAY_PRESETS.find(x => x.level === lvl);
   if (!p) return;
   fillDelayInputs(p.cfg);
   renderPreset(lvl, p.cfg);
-  // 拖完即生效：与弹窗顶部那个挡位选择器写同一份真源（delay_preset + delay_config），不必再点保存
+  // 点完即生效：与弹窗顶部那个挡位选择器写同一份真源（delay_preset + delay_config），不必再点保存
   await setStorage('delay_preset', lvl);
   await setStorage('delay_config', p.cfg);
   showMsg('delaySaveMsg', '✅ 已套用 挡位' + lvl + '（' + p.name + '），已生效', 'ok');
+}
+document.getElementById('delayGearRow')?.addEventListener('click', (e) => {
+  const b = e.target.closest('.gear'); if (!b) return;
+  applyPresetLevel(Number(b.dataset.lvl));
+});
+document.getElementById('delayPreset')?.addEventListener('input', (e) => {
+  applyPresetLevel(Number(e.target.value));
 });
 // 每轮篇数在「⚙️ 高级配置 → 灌水频率与去重」里改：换值后挡位卡上的预计时间跟着重算
 document.getElementById(DELAY_PRESET_ROUND_ID)?.addEventListener('input', () => {
@@ -707,9 +730,10 @@ async function applyEditionToSettings() {
     document.getElementById('tab-leadtask')?.remove();
   }
 
-  // 跑活节奏：② 升级版起（随获客开通），入口在 获客 → ⚙️ 设置，
-  // 设置页这条侧栏撤掉；没开通获客的档（① 基础版 / 自定义包）留着兜底，否则那档没地方改节奏
-  if (ed.features && ed.features.autoWater) {
+  // 跑活节奏：② 升级版起（随获客开通），入口在 获客 → 获客规划 → 🕒 设置（内嵌这份页面），
+  // 设置页这条侧栏撤掉；没开通获客的档（① 基础版 / 自定义包）留着兜底，否则那档没地方改节奏。
+  // 内嵌（?embed=1#delays）时不能撤：入口本身就是只要这一页
+  if (ed.features && ed.features.autoWater && !_EMBED) {
     document.querySelector('.tab-item[data-tab="delays"]')?.remove();
   }
 

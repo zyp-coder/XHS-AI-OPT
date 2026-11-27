@@ -1,0 +1,88 @@
+<view class="wrap">
+  <view wx:if="{{loading}}" class="empty">正在读状态…</view>
+  <block wx:else>
+    <view wx:if="{{err}}" class="err">{{err}}</view>
+
+    <block wx:if="{{view}}">
+    <view class="card">
+      <view class="row">
+        <view>
+          <view class="big">{{view.accountName}}</view>
+          <view class="muted small">{{view.tier}}</view>
+        </view>
+        <view class="small">
+          <text class="dot {{view.handOnline ? 'ok' : ''}}"></text>{{view.handText}}
+        </view>
+      </view>
+      <view wx:if="{{view.handSeen}}" class="muted small" style="margin-top:10rpx;">最近心跳 {{view.handSeen}}</view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">现在</view>
+      <view class="row">
+        <view class="big" style="font-size:34rpx;">{{view.currentLabel}}</view>
+        <view class="pill {{view.busy ? 'blue' : ''}}">{{view.busy ? '忙' : '空闲'}}</view>
+      </view>
+      <view wx:if="{{view.currentNote}}" class="muted small" style="margin-top:12rpx;">{{view.currentNote}}</view>
+      <view wx:if="{{view.lastReport}}" class="list-item" style="margin-top:18rpx;">
+        <view class="small">{{view.lastReport}}</view>
+        <view class="muted small">{{view.lastReportAgo}}</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">今天</view>
+      <view class="row" style="text-align:center;">
+        <view style="flex:1;">
+          <view class="big">{{view.ready}}</view>
+          <view class="muted small">篇可发</view>
+        </view>
+        <view style="flex:1;">
+          <view class="big">{{view.pending}}</view>
+          <view class="muted small">篇待发</view>
+        </view>
+        <view style="flex:1;">
+          <view class="big">{{view.pubToday}}</view>
+          <view class="muted small">今天已发</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">开始获客</view>
+      <view class="muted small">按设置让执行器跑一轮；跑的平台可以选。</view>
+      <view class="chips">
+        <view
+          wx:for="{{plats}}"
+          wx:key="key"
+          class="chip {{item.on ? 'on' : ''}} {{item.disabled ? 'off' : ''}}"
+          bindtap="togglePlat"
+          data-key="{{item.key}}"
+        >{{item.label}}{{item.tip}}</view>
+      </view>
+      <view class="btn-row">
+        <button class="btn primary" bindtap="startAcquire">开始获客</button>
+        <button class="btn danger" bindtap="stopRun">停止这一趟</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">发布</view>
+      <view class="muted small">只发已经备好素材的笔记；真正去平台发的是你电脑上的执行器。</view>
+      <view class="btn-row">
+        <button class="btn" bindtap="goNotes">去选笔记（{{view.ready}} 篇可发）</button>
+      </view>
+    </view>
+
+    <view wx:if="{{view.reports.length}}" class="card">
+      <view class="card-title">最近动静</view>
+      <view class="list">
+        <view wx:for="{{view.reports}}" wx:key="idx" class="list-item">
+          <view class="small">{{item.text}}</view>
+          <view class="muted small">{{item.ago}}</view>
+        </view>
+      </view>
+    </view>
+    </block>
+  </block>
+</view>

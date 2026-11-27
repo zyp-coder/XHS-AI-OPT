@@ -435,7 +435,7 @@ function initHeaderMenu() {
   // ❓ 帮助说明（原名新手引导）：点的时候带上「你现在停在哪一块」，说明页据此翻到对应模块（没停在一块＝从头看）
   const guideLink = document.getElementById('hdrGuideLink');
   if (guideLink) {
-    const GUIDE_MOD = { tabNotePublish: 'note', tabHuoke: 'huoke', tabProspect: 'ai', tabDiagnose: 'account', tabSettings: 'settings' };
+    const GUIDE_MOD = { tabHuoke: 'huoke', tabProspect: 'ai', tabDiagnose: 'account', tabSettings: 'settings' };
     guideLink.addEventListener('click', () => {
       const on = document.querySelector('#mainTabs .main-tab.active');
       const mod = on && GUIDE_MOD[on.id];
@@ -1127,17 +1127,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('bqMiniGo')?.addEventListener('click', (e) => { e.preventDefault(); switchMainTab('queue'); });
   // 队列页脚注 → 回获客规划改排班和词
   document.getElementById('qGoPlan')?.addEventListener('click', (e) => { e.preventDefault(); switchMainTab('plan'); });
-  // 发笔记：点一级项落到「笔记档案」（这块的主页）；写稿 / 出图 / 出片都是它的衍生页，从档案里进
-  document.getElementById('tabNotePublish')?.addEventListener('click', () => switchMainTab('noteArchive'));
-  // 发笔记的二级：笔记规划（哪天发什么）+ 笔记档案（主入口）+ 工作台（发的动态）+ 素材 + 复盘
-  document.getElementById('tabNotePlan')?.addEventListener('click', () => switchMainTab('notePlan'));
-  document.getElementById('tabNoteArchive')?.addEventListener('click', () => switchMainTab('noteArchive'));
-  document.getElementById('tabNoteWork')?.addEventListener('click', () => switchMainTab('noteWork'));
-  document.getElementById('tabNoteBench')?.addEventListener('click', () => switchMainTab('noteBench'));
-  document.getElementById('tabNoteReview')?.addEventListener('click', () => switchMainTab('noteReview'));
-  // 复盘页两个横 tab（📋 选题盘点与规划 / 📈 已发复盘）＝静态按钮，初始化时就绑上
-  document.querySelectorAll('#noteReviewContent .audit-tab').forEach(el =>
-    el.addEventListener('click', () => npAuditGo(el.getAttribute('data-atab') || 'topics')));
+  // 发笔记界面（导航 / 规划 / 档案 / 工作台 / 素材 / 复盘）2026-11-27 从客户包撤掉：客户在网页上发，
+  // 包里只留获客 / 客服 / 后台干活；旧名字切页一律落回获客工作台（见 switchMainTab）。
+  // 复盘页两个横 tab（📋 选题盘点与规划 / 📈 已发复盘）2026-11-27 随复盘页一起撤了。
   document.getElementById('tabDiagnose')?.addEventListener('click', () => switchMainTab('diagnose'));
   // 设置：整台配置中心在弹窗内（左栏一条分隔线之下）；它的二级＝13 个配置页
   document.getElementById('tabSettings')?.addEventListener('click', () => switchMainTab('settings'));
@@ -1195,17 +1187,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     const huoke = document.getElementById('tabHuoke');
     if (!huoke || !huoke.classList.contains('xhs-ed-off')) return;
     const active = document.querySelector('#mainTabs > .main-tab.active');
-    if (!active || active.id === 'tabHuoke') switchMainTab('noteArchive');
+    if (!active || active.id === 'tabHuoke') switchMainTab('settings');
   });
 
   /* ★ 先应用版本限制（隐藏不属于本版本的功能、到期锁定）；读完档位再选落点：
-     有获客 → 获客·工作台；没有获客 → 发笔记·笔记档案。
-     首帧的菜单已由服务器按档位预藏好，这里只管接上锁与默认页 */
+     有获客 → 获客·规划；没有获客 → 设置。
+     （客户包 2026-11-27 起不带发笔记界面，原来「没有获客 → 笔记档案」的落点跟着换掉） */
   try {
     await Promise.race([applyEditionToPopup(), new Promise((r) => setTimeout(r, 4000))]);
   } finally {
     const canHuoke = (typeof XhsEdition === 'undefined') || XhsEdition.has('autoWater');
-    switchMainTab(canHuoke ? 'plan' : 'noteArchive');
+    switchMainTab(canHuoke ? 'plan' : 'settings');
   }
   // 初始化顶部租户切换器
   initHeaderAccount();   // 顶栏账号胶囊：三盏平台灯 / 配对号 / 执行器 / 退出（2026-10-30 合并掉「⬇️ 执行器」那颗）
@@ -1279,16 +1271,10 @@ let _wbPlat = 'xhs';            // 工作台看哪边：xhs＝评论助手 / dy�
    表里没写的页（以后新加的）自动退回取该项提示语的首句。切页由 MutationObserver 认——
    switchMainTab 那 20 多个分支不用各补一行 */
 const PAGE_HERO = {
-  tabNotePublish: '写稿、出图、出片，一篇一篇攒主页',
   tabHuoke: '去别人的评论区，找想买的顾客',
   tabProspect: '谁来了、谁该去聊：通知与私信',
   tabDiagnose: '把你的店说清楚，AI 才写得像你',
   tabSettings: '换产品、换 AI、账号保护和备份',
-  tabNotePlan: '哪天发、发什么；凌晨自动备稿，到点自动发',
-  tabNoteArchive: '写过的每一篇都在这，随时接着改',
-  tabNoteWork: '发布跑到哪一步，谁卡住了要你接手',
-  tabNoteBench: '切原片、整理成素材——切片台和素材库都在这一页',
-  tabNoteReview: '回看哪类内容发得好',
   tabPlan: '去哪儿找、怎么评——词和排班、笔记类型表都在这一页',
   tabQueue: '今天跑什么、跑到哪：正在跑、还没跑、跑完了',
   tabCommentAssistant: '当前笔记的评论分析、商机、一键回复',
@@ -1483,124 +1469,12 @@ function switchMainTab(name, arg) {
     else openSettingsTab('');
     return;
   }
-  if (name === 'notePublish') {
-    // 写稿：不再有独立的二级 tab，它是「笔记档案」的衍生页 —— 左栏二级停在「笔记档案」上
-    // arg ＝ 进档的那一篇（档案那行的「下一步」带过来）；老口径传 'new'＝起新的一篇——现走档案页顶「✍️ 新建笔记」那条六卡路，不再传
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';     // 二级栏只属于「发笔记」，跟在它正下方
-    _markNote(tabNoteA);
-    if (nc) nc.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    if (nc && (!_notePublishLoaded || arg)) {
-      _notePublishLoaded = true;
-      renderNotePublish(nc, (arg && arg !== 'new') ? arg : null);
-    }
-    return;
-  }
-  if (name === 'noteFacade') {
-    // 🪟 门面这条流：主页顶上那两格（个人介绍 / 成交承接）专用的一条，不借写稿向导那五站。
-    // 页就搭在「写稿」那一页的容器上（同一个衍生页位子，左栏二级照样停在「笔记档案」），但它自己一份状态 _npFac。
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    _markNote(tabNoteA);
-    if (nc) nc.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    if (nc && arg) npOpenFacadeFlow(nc, arg);
-    return;
-  }
-  if (name === 'noteOut') {
-    // 出图页：按「档案里的某一篇」出图（定风格流派 → 断句出图提示词 / 口播稿）；发出去那一步到档案行尾点「🚀 发布」。
-    // 入口只在笔记档案那一行；出的料写回那一档，所以它跟正文一样留在档案里。
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    _markNote(tabNoteA);
-    if (noc) noc.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    if (noc && arg) npOpenOutput(noc, arg);
-    return;
-  }
-  if (name === 'noteCase') {
-    // 🎬 视频生成台（案例工作流）：按「档案里的某一篇」进料 → 剪切＋定义 → 大组装出片。
-    // 入口在档案那行「下一步」（dir='c' 的篇专走这条流）；视频本体进 IndexedDB，档案只记段与名字。
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    _markNote(tabNoteA);
-    const ccc = $('noteCaseContent');
-    if (ccc) ccc.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    if (ccc && arg) npOpenCase(ccc, arg);
-    return;
-  }
-  if (name === 'noteBench') {
-    // ✂ 切片台：只做生产——导入这一批、挑片切段、整批放进一个文件夹；每次切入都重渲染
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    _markNote(tabNoteB);
-    if (nbc) nbc.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    if (nbc) renderNoteBench(nbc);
-    return;
-  }
-  if (name === 'noteAssets') {
-    // 📚 素材库：只放整理好的文件夹和段；每次切入都重渲染（刚入库的段要立刻能搜到）
-    // arg === 'legacy'：程序性跳转（如档案「缺料集合」）要落到改版前的老素材页，点左栏进来仍是新素材库
-    _npLibLegacyOpen = arg === 'legacy';
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    _markNote(tabNoteB);
-    if (nas) nas.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    if (nas) renderNoteAssets(nas);
-    return;
-  }
-  if (name === 'noteArchive') {
-    // 笔记档案：每次切入都重渲染（刚定稿/改过状态的那篇要立刻反映出来）
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    _markNote(tabNoteA);
-    if (nac) nac.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    if (nac) renderNoteArchive(nac);
-    return;
-  }
-  if (name === 'notePlan') {
-    // 🗓 笔记规划：哪天发 / 发什么 / 凌晨备稿 / 几点发——每次切入都重渲染（刚改的排法立刻反映）
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    _markNote(tabNoteP);
-    const npc = $('notePlanContent');
-    if (npc) npc.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    if (npc) renderNotePlan(npc);
-    return;
-  }
-  if (name === 'noteWork') {
-    // 🛠 工作台：发布跑到哪一步 + 最近发过 + 等您接手（只读动态，不放排期操作）
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    _markNote(tabNoteW);
-    const nwc = $('noteWorkContent');
-    if (nwc) nwc.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    if (nwc) renderNoteWork(nwc);
-    return;
-  }
-  if (name === 'noteReview') {
-    // 复盘分析：选题盘点 + 已发复盘，每次切入都跑一次（档案 / 知识库 / stats 变了跟着重算）
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    const nrc = $('noteReviewContent');
-    if (nrc) nrc.style.display = '';
-    _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
-    _markNote($('tabNoteReview'));
-    npAuditGo('topics');
-    return;
-  }
+  /* 发笔记界面（规划 / 档案 / 工作台 / 切片台 / 素材库 / 复盘 / 写稿 / 出图 / 案例 / 门面）2026-11-27 从客户包撤掉：
+     客户在网页上点，包里只留获客 / 客服 / 后台干活。旧名字若还从没删干净的老代码里切过来，一律落回获客工作台，不空屏。 */
+  if (/^note(?:Publish|Facade|Out|Case|Bench|Assets|Archive|Plan|Work|Review)$/.test(name)) { name = 'comment'; }
   if (name === 'noteFilm') {
-    // 字效编辑器：口播稿 → 分幕 → 配音 → 本机出片（台子就搭在本页 #filmPane 上，不再隔一层网页）——入口＝档案那一行的「下一步」
-    _markTop(tabNote); _hideSub(); _hideAll();
-    if (noteTabs) noteTabs.style.display = '';
-    _markNote(tabNoteA);   // 从档案衍生的站内页：二级栏停在「笔记档案」上
+    // 字效编辑器：口播稿 → 分幕 → 配音 → 本机出片——不挂导航；后台凌晨录片 / 派单时程序性切进来
+    _markTop(null); _hideSub(); _hideAll();
     if (fmc) fmc.style.display = 'flex';   // 外壳三段（顶栏／工作流条／内容）竖着排，内容那格自己滚
     _setPanelLeftVisible(false); _setToolbarMode('prospectList'); _setProspectCleanMode(true);
     if (!npFilmLocked()) filmPaneGo();   // 免费档不把台子请进来：顶上工作流照画，台面给升级说明（先露出来再请，尺寸才量得准）
@@ -2760,7 +2634,7 @@ function npKFormHtml(w) {
       return { k: k, v: '', ic: m.ic, t: m.t, d: m.d, out: m.out };
     });
   return '<div style="margin-top:14px;border-top:1px dashed var(--line);padding-top:11px;">' +
-    '<div style="font-size:12px;font-weight:700;color:#333;margin-bottom:7px;">' + (talk ? '🎙 讲述笔记 · 怎么个讲法' : '这条怎么写？') + '</div>' +
+    '<div style="font-size:12px;font-weight:700;color:#333;margin-bottom:7px;">' + (talk ? '🎙 讲述（旧） · 怎么个讲法' : '这条怎么写？') + '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
     cards.map(c => {
       const on = talk ? (cur === 'desc' && curVar === c.v) : cur === c.k;
@@ -14614,7 +14488,7 @@ function npRetireLab(r) {
   if (d === 'c') return '🎬 案例';
   if (d === 'f') return '🪟 门面';
   // 讲述篇：写法在 kKind 上（form 只记载体＝视频），老数据里直接记 desc 的也认
-  if (String((r && r.kKind) || '') === 'desc' || String((r && r.form) || '') === 'desc') return '🎙 讲述' + (r.variant === 'scene' ? '·现场' : r.variant === 'door' ? '·门道' : '');
+  if (String((r && r.kKind) || '') === 'desc' || String((r && r.form) || '') === 'desc') return '🎙 讲述（旧）' + (r.variant === 'scene' ? '·现场' : r.variant === 'door' ? '·门道' : '');
   return '🗂 知识';
 }
 /** ↻ 退回重排：认题号就把排产表里那条改回「没写」，认不到题号就按标题补挂一条知识条目。
@@ -18473,14 +18347,10 @@ const npArAttr = (s) => esc(String(s == null ? '' : s)).replace(/"/g, '&quot;');
  *  「发到哪」单独一列（weekPlanPlat）：小红书 / 抖音 / 视频号 逐条列出、可多勾。
  *  视频篇只写口播稿＋分镜，成片到档案里点「出片」录（浏览器里实时录，不占服务器）。 */
 const NP_WEEK_KINDS = [
+  /* 2026-11-26 撤讲述/引流：周排只排知识图文（老格子里别的排法读时清掉） */
   { k: '知识·图文', line: 'k', form: '图文', icon: '📚' },
-  { k: '知识·长文', line: 'k', form: '长文', icon: '📚' },
-  { k: '知识·视频', line: 'k', form: '视频', icon: '📚' },
-  /* 🎙 讲述（2026-11-26 联动）：公网面板能排这一档，这边只认它、显示它（选择列表里不摆，客户自己排不动） */
-  { k: '讲述·视频', line: 'k', form: 'desc', carrier: '视频', icon: '🎙' },
-  { k: '引流·图文', line: 'd', form: '图文', icon: '🔥' },
-  { k: '引流·长文', line: 'd', form: '长文', icon: '🔥' },
-  { k: '引流·视频', line: 'd', form: '视频', icon: '🔥' },
+
+
 ];
 /** 发到哪（2026-10-31 改）：三家平台逐条列出、可多勾；抖音 / 视频号只收视频，小红书三种都收。
  *  weekPlanPlat 存逗号串（如 'xhs,douyin'）；老值 xhs|douyin|channels|dy_ch|all 读时自动归一。 */
@@ -18706,7 +18576,7 @@ async function npPlanSetDay(wp, day, kind) {
    一天三格各管各的线；抖音/视频号只收视频，图文长文只在小红书那行；
    同一天视频只认一条线，共用一支片（改了一格，其余视频格自动跟线）。 */
 const NP_PLAN_GRID_FORMS = {
-  xhs: ['知识·图文', '知识·长文', '知识·视频', '引流·图文', '引流·长文', '引流·视频'],
+  xhs: ['知识·图文'],
   douyin: ['知识·视频', '引流·视频'],
   channels: ['知识·视频', '引流·视频'],
 };
@@ -22280,6 +22150,277 @@ async function renderNoteWork(container) {
 let _npPubAsk = null;   // {id, sel:[], busy}
 let _npPubAskBound = false;
 function npPubAskClose() { const m = document.getElementById('npPubAsk'); if (m) m.style.display = 'none'; _npPubAsk = null; }
+
+/* ── 🎥 知识转视频（2026-11-26 老板拍，B5–B9）：只给视频号 ──
+   图文那篇就地派生：一张图一段正文（该段大字＋该段配图做底），每张 3~6 秒（默认 4），
+   前 1.5 秒一张 3:4 封面；不配音、不上字幕，只垫片台现成 BGM（13%）；竖屏 1080×1920，总长 15~60 秒。
+   产物落 filmDocs（key＝篇 id），发布照现有视频号通道走；抖音那边没有这颗钮。 */
+const NP_TV_HEAD = 1.5, NP_TV_SEC_DEF = 4, NP_TV_SEC_MIN = 3, NP_TV_SEC_MAX = 6;
+const NP_TV_TOTAL_MAX = 60, NP_TV_MAX_SLIDES = 15;
+const NP_TV_BGM = [{ k: 'piano', n: '轻音乐（默认）' }, { k: 'beat', n: '轻快节奏' }, { k: 'off', n: '不垫音乐' }];
+/** 这篇能不能转：知识（图文 / 长文）才有，视频类与老讲述不转 */
+function npTvCan(n) {
+  if (!n || !n.id) return false;
+  if (String(n.dir || '') !== 'k') return false;
+  const f = String(n.form || '');
+  const wasTv = String(n.filmKind || '') === '知识转视频';   // 转过的还能再转（改秒数 / 换音乐）
+  if (npPubIsVideoForm(f) && !wasTv) return false;
+  if (!wasTv && f !== '图文' && f !== '长文' && f !== '') return false;
+  return wasTv || !!(String(n.draft || '').trim() || String(n.longform || '').trim() || (npImgRowsOf(n) || []).length);
+}
+/** 视频版标题：默认拿原题裁短钩子（≤20 字），允许在发布台改 */
+function npTvDefTitle(n) {
+  let t = String((n && n.title) || '').replace(/[（(]还没定[名题][)）]/g, '').replace(/[【】\[\]]/g, '').trim();
+  if (t.length > 20) {
+    const cut = t.split(/[，,。！？!?；;：:、\s]/).filter(Boolean);
+    let acc = '';
+    for (const c of cut) { if ((acc + c).length > 20) break; acc += c; }
+    t = acc || t.slice(0, 20);
+  }
+  return t.slice(0, 20);
+}
+/** 长文没有配图行：按段落／句子切成 ≤15 段（每段 ≤56 字），一段一张 */
+function npTvLongSegments(text, max) {
+  const out = [];
+  const lim = Number(max) || 56;
+  String(text || '').split(/\n+/).forEach(p => {
+    const sents = String(p || '').split(/(?<=[。！？!?；;])/).map(s => s.trim()).filter(Boolean);
+    let cur = '';
+    (sents.length ? sents : [String(p || '').trim()]).forEach(s => {
+      if (!s) return;
+      if (cur && (cur + s).length > lim) { out.push(cur); cur = ''; }
+      cur += s;
+    });
+    if (cur) out.push(cur);
+  });
+  return out.filter(Boolean);
+}
+/** 这篇的“一张图一段”：封面图 ＋ 正文各段（文字＋底图），图从素材库取（缺图就纯色底） */
+async function npTvSlides(n) {
+  const rows = npImgRowsOf(n) || [];
+  let cover = null, items = [];
+  for (const r of rows) {
+    const sh = r.shots || {};
+    const list = [];
+    if (sh.cv && sh.cv.on !== false) cover = sh.cv;
+    (sh.items || []).forEach(it => { if (it && !it.off) list.push(it); });
+    if (list.length) { items = list; break; }
+  }
+  let assets = [];
+  try { assets = await npAsAssetsRead(); } catch (_) {}
+  const byId = {};
+  assets.forEach(a => { if (a && a.id) byId[String(a.id)] = a; });
+  const pickIdOf = (it) => {
+    const t = String((it && it.txtImg) || '');
+    if (t && byId[t]) return t;
+    const ids = (it && it.imgs) || [];
+    return ids.length ? String(ids[ids.length - 1]) : '';
+  };
+  const load = async (it) => {
+    const id = pickIdOf(it || {});
+    if (!id) return null;
+    try {
+      const f = await npPubAssetFile(id, byId);
+      return f ? await createImageBitmap(f) : null;
+    } catch (_) { return null; }
+  };
+  let list = items.map(it => ({
+    text: String(it.text || it.copyMain || (it.lines || []).join('') || '').trim(),
+    it: it,
+  }));
+  if (!list.length) {
+    const cards = Array.isArray(n.cards) ? n.cards : [];
+    if (cards.length) list = cards.map(c => ({ text: String((c && (c.title || (c.lines || []).join(''))) || '').trim(), it: null }));
+  }
+  if (!list.length) {
+    list = npTvLongSegments(n.longform || n.draft || '').map(t => ({ text: t, it: null }));
+  }
+  list = list.filter(x => x.text).slice(0, NP_TV_MAX_SLIDES);
+  for (const x of list) x.img = x.it ? await load(x.it) : null;
+  const coverImg = cover ? await load(cover) : (list.find(x => x.img) ? list.find(x => x.img).img : null);
+  return { coverImg, slides: list };
+}
+/** 铺满（cover）：宽高比不对就裁，不拉伸 */
+function npTvFillImg(ctx, img, W, H) {
+  if (!img) return false;
+  const iw = img.width || img.naturalWidth || 0, ih = img.height || img.naturalHeight || 0;
+  if (!iw || !ih) return false;
+  const sc = Math.max(W / iw, H / ih);
+  ctx.drawImage(img, (W - iw * sc) / 2, (H - ih * sc) / 2, iw * sc, ih * sc);
+  return true;
+}
+function npTvFont(fs, weight) { return (weight || 900) + ' ' + Math.max(8, Math.round(fs)) + 'px "Microsoft YaHei","PingFang SC",sans-serif'; }
+/** 按宽度折行（标点不落行首太难看，卡在标点后断） */
+function npTvWrap(ctx, s, maxW) {
+  const lines = []; let line = '';
+  for (const ch of String(s || '')) {
+    if (line && ctx.measureText(line + ch).width > maxW) {
+      if ('，。！？、；：…”“’》）'.indexOf(ch) >= 0) { lines.push(line + ch); line = ''; }
+      else { lines.push(line); line = ch; }
+    } else line += ch;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function npTvText(ctx, s, x, y, fs, color, maxW) {
+  if (!s) return;
+  ctx.font = npTvFont(fs, 900);
+  const tw = ctx.measureText(s).width;
+  if (maxW && tw > maxW) { fs = Math.max(10, fs * maxW / tw); ctx.font = npTvFont(fs, 900); }
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+  ctx.lineWidth = Math.max(2, fs * 0.09); ctx.strokeStyle = 'rgba(0,0,0,.85)';
+  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+  ctx.strokeText(s, x, y);
+  ctx.fillStyle = color || '#fff'; ctx.fillText(s, x, y);
+  ctx.restore();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+/** 一张 3:4 封面（1080×1440）：主图做底＋标题大字＋一句钩子 */
+function npTvCoverCanvas(img, title, sub) {
+  const W = 1080, H = 1440;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#14171c'; c.fillRect(0, 0, W, H);
+  if (npTvFillImg(c, img, W, H)) { try { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, 0, W, H); } catch (_) {} }
+  const g = c.createLinearGradient(0, H * 0.34, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.82)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const t = String(title || '').trim();
+  let fs = 96;
+  c.font = npTvFont(fs, 900);
+  let lines = npTvWrap(c, t, W - 160);
+  while (lines.length > 2 && fs > 64) { fs -= 8; c.font = npTvFont(fs, 900); lines = npTvWrap(c, t, W - 160); }
+  lines = lines.slice(0, 2);
+  const lh = fs * 1.18;
+  let y = H - 250 - (lines.length - 1) * lh;
+  lines.forEach(ln => { npTvText(c, ln, W / 2, y, fs, '#fff', W - 140); y += lh; });
+  const sb = String(sub || '').trim().slice(0, 22);
+  if (sb) {
+    c.font = npTvFont(40, 700);
+    npTvText(c, sb, W / 2, H - 150, 40, 'rgba(255,255,255,.92)', W - 200);
+  }
+  return cv;
+}
+/** 竖屏一张：该段配图铺满＋压暗，字压在中间偏下 */
+function npTvDrawSlide(ctx, W, H, s) {
+  ctx.fillStyle = '#14171c'; ctx.fillRect(0, 0, W, H);
+  if (!npTvFillImg(ctx, s.img, W, H)) {
+    const g0 = ctx.createLinearGradient(0, 0, W, H);
+    g0.addColorStop(0, '#1d2129'); g0.addColorStop(0.6, '#251a1b'); g0.addColorStop(1, '#3a1b18');
+    ctx.fillStyle = g0; ctx.fillRect(0, 0, W, H);
+  }
+  const g = ctx.createLinearGradient(0, H * 0.2, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,.12)'); g.addColorStop(0.55, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,.8)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const text = String(s.text || '').trim();
+  if (!text) return;
+  let fs = 68;
+  ctx.font = npTvFont(fs, 900);
+  let lines = npTvWrap(ctx, text, W - 180);
+  while (lines.length > 6 && fs > 40) { fs -= 6; ctx.font = npTvFont(fs, 900); lines = npTvWrap(ctx, text, W - 180); }
+  if (lines.length > 8) lines = lines.slice(0, 8);
+  const lh = fs * 1.32;
+  let y = H * 0.56 - (lines.length - 1) * lh / 2;
+  lines.forEach(ln => { npTvText(ctx, ln, W / 2, y, fs, '#fff', W - 160); y += lh; });
+}
+/** 真转一条：切段 → 画封面 → 逐帧编码（只垫 BGM）→ 落 film:<篇id> ＋ filmDocs，篇就地变视频版 */
+async function npTvMake(note, opt) {
+  const n = note || {};
+  const o = opt || {};
+  const W = 1080, H = 1920;
+  await filmPaneGo();
+  if (!window.Encoder || !window.Voice) throw new Error('出片引擎没请进来——重开弹窗再试');
+  const { coverImg, slides } = await npTvSlides(n);
+  if (!slides.length) throw new Error('这篇还没正文可拆——先回写稿把那篇写出来');
+  let sec = Math.min(NP_TV_SEC_MAX, Math.max(NP_TV_SEC_MIN, Number(o.sec) || NP_TV_SEC_DEF));
+  let dur = NP_TV_HEAD + slides.length * sec;
+  if (dur > NP_TV_TOTAL_MAX) { sec = Math.max(NP_TV_SEC_MIN, Math.floor((NP_TV_TOTAL_MAX - NP_TV_HEAD) / slides.length * 10) / 10); dur = NP_TV_HEAD + slides.length * sec; }
+  if (dur < 15) { sec = Math.min(NP_TV_SEC_MAX, Math.ceil((15 - NP_TV_HEAD) / slides.length * 10) / 10); dur = NP_TV_HEAD + slides.length * sec; }
+  const title = String(o.title || npTvDefTitle(n)).trim().slice(0, 20) || npTvDefTitle(n);
+  const sub = String(slides[0].text || '').slice(0, 22);
+  const coverCv = npTvCoverCanvas(coverImg, title, sub);
+  const bgCv = document.createElement('canvas'); bgCv.width = W; bgCv.height = H;
+  const bgc = bgCv.getContext('2d');
+  bgc.fillStyle = '#0d1117'; bgc.fillRect(0, 0, W, H);
+  try { bgc.filter = 'blur(28px) brightness(.7)'; } catch (_) {}
+  npTvFillImg(bgc, coverImg, W, H);
+  try { bgc.filter = 'none'; } catch (_) {}
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d', { alpha: false });
+  const draw = (c, t) => {
+    if (t < NP_TV_HEAD) {
+      c.drawImage(bgCv, 0, 0);
+      c.drawImage(coverCv, 0, (H - 1440) / 2);
+      return;
+    }
+    const i = Math.min(slides.length - 1, Math.floor((t - NP_TV_HEAD) / sec));
+    npTvDrawSlide(c, W, H, slides[i]);
+  };
+  draw(ctx, 0);
+  const sr = (window.Voice && Voice.SR) || 24000;
+  let pcm = null;
+  if (String(o.bgm || 'piano') !== 'off') {
+    try {
+      const b = await Voice.bgm(String(o.bgm || 'piano'), dur, sr);
+      if (b && b.length) pcm = Voice.mix([{ pcm: b, gain: 0.13 }]);
+    } catch (_) {}
+  }
+  const blob = await Encoder.encode({
+    canvas: cv, dur, draw,
+    audio: pcm ? { pcm, sampleRate: sr } : undefined,
+    onProgress: (i, total) => { if (typeof o.onProgress === 'function') o.onProgress(i / total, dur); },
+  });
+  if (!blob || !blob.size) throw new Error('没拿到成片');
+  try { await npCasePut('film:' + String(n.id), blob); } catch (_) { throw new Error('片子存本机没成——再点一次'); }
+  /* 这篇开小窗时按图文备过料：把待发区换成这一条片，视频号通道才拿得到（发完自动清） */
+  try {
+    const f = new File([blob], (title || '成片') + '.mp4', { type: blob.type || 'video/mp4' });
+    await npPubStageFiles(String(n.id), [f], true);
+  } catch (_) {}
+  const row = { id: npFilmRowId(), kind: '知识转视频', key: String(n.id), updatedAt: Date.now(), sec: sec, bgm: String(o.bgm || 'piano'), dur: dur, title: title };
+  await npNotesSync(async () => {
+    const list = await npNotesAll();
+    const i = list.findIndex(x => x && String(x.id) === String(n.id));
+    if (i < 0) return;
+    const w = list[i];
+    const old = Array.isArray(w.filmDocs) ? w.filmDocs.filter(x => x && x.kind !== '知识转视频') : [];
+    w.filmDocs = [row].concat(old);
+    w.filmKind = '知识转视频';
+    w.kOut = 'film';
+    w.form = '视频';
+    if (!w.titlePrev) w.titlePrev = String(w.title || '');
+    w.title = title;
+    w.updatedAt = Date.now();
+    try { await chrome.storage.local.set({ [NP_NOTES_KEY]: list }); } catch (_) {}
+  });
+  return { dur: dur, sec: sec, n: slides.length, title: title };
+}
+/** 发布小窗里那张「转视频」面板 */
+function npTvPanelHtml(n, tv, done) {
+  const sec = Number(tv && tv.sec) || NP_TV_SEC_DEF;
+  const bgm = String((tv && tv.bgm) || 'piano');
+  const busy = !!(tv && tv.busy);
+  const secOpt = [3, 3.5, 4, 4.5, 5, 5.5, 6].map(v => '<option value="' + v + '"' + (Math.abs(v - sec) < 0.01 ? ' selected' : '') + '>' + v + ' 秒</option>').join('');
+  const bgmOpt = NP_TV_BGM.map(b => '<option value="' + b.k + '"' + (b.k === bgm ? ' selected' : '') + '>' + b.n + '</option>').join('');
+  return '<div data-tv="box" style="margin-top:12px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:#fbfaf7;">' +
+    '<div style="font-size:11.5px;font-weight:700;color:#333;">🎥 视频号要视频——先转一条</div>' +
+    '<div style="margin-top:3px;font-size:10.5px;color:#8a929e;line-height:1.6;">图文就地转竖屏片：一张图一段正文，前 1.5 秒一张封面；不配音，只垫背景音乐。抖音那边没有这一步（走原生图文）。</div>' +
+    '<div style="margin-top:7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#4b5563;">' +
+      '<span>每张</span><select id="npTvSec" style="font-size:11px;padding:3px 5px;border:1px solid var(--line);border-radius:7px;background:#fff;">' + secOpt + '</select>' +
+      '<span>· 音乐</span><select id="npTvBgm" style="font-size:11px;padding:3px 5px;border:1px solid var(--line);border-radius:7px;background:#fff;">' + bgmOpt + '</select>' +
+    '</div>' +
+    '<div style="margin-top:6px;display:flex;align-items:center;gap:6px;">' +
+      '<span style="font-size:11px;color:#4b5563;flex:none;">标题</span>' +
+      '<input id="npTvTitle" maxlength="20" value="' + npArAttr(npTvDefTitle(n)) + '" style="flex:1;min-width:0;font-size:11.5px;padding:4px 7px;border:1px solid var(--line);border-radius:7px;" placeholder="短钩子，≤20 字">' +
+    '</div>' +
+    '<div style="margin-top:8px;display:flex;align-items:center;gap:8px;">' +
+      '<button type="button" data-npa="tvgo" id="npTvBtn"' + (busy ? ' disabled' : '') + ' style="border:none;background:var(--c-brand,var(--xhs-red));color:#fff;font-size:11.5px;font-weight:700;border-radius:8px;padding:6px 12px;cursor:' + (busy ? 'wait' : 'pointer') + ';font-family:var(--font-ui);">' + (busy ? '正在转…' : (done ? '🔄 重新转一条' : '🎥 转视频')) + '</button>' +
+      '<span id="npTvHint" style="font-size:10.5px;color:' + (done ? '#2e7d32' : '#8a929e') + ';">' + (busy ? '页面别关，转完就能勾视频号发' : (done ? '已出片——直接勾视频号点「就发这几家」' : '转完会落进这一篇的成片，照现有视频号通道发')) + '</span>' +
+    '</div>' +
+  '</div>';
+}
 function npPubAskBind() {
   if (_npPubAskBound) return;
   _npPubAskBound = true;
@@ -22298,6 +22439,13 @@ function npPubAskBind() {
       return;
     }
     if (t.closest('[data-npa="go"]')) { await npPubAskGo(); return; }
+    if (t.closest('[data-npa="tvgo"]')) { await npTvGoAsk(); return; }
+  });
+  mask.addEventListener('change', async function (ev) {
+    if (!_npPubAsk) return;
+    const t = ev.target;
+    if (t && t.id === 'npTvSec') { _npPubAsk.tv = Object.assign({}, _npPubAsk.tv, { sec: Number(t.value) || NP_TV_SEC_DEF }); return; }
+    if (t && t.id === 'npTvBgm') { _npPubAsk.tv = Object.assign({}, _npPubAsk.tv, { bgm: String(t.value || 'piano') }); return; }
   });
 }
 async function npPubAskOpen(noteId) {
@@ -22321,7 +22469,7 @@ async function npPubAskOpen(noteId) {
     const a = new Date(e.at); a.setHours(0, 0, 0, 0);
     return a.getTime() === z.getTime();
   });
-  _npPubAsk = { id: String(n.id), sel: can.filter(p => sw[p] !== false && !(sentM[p] && sentM[p].ok) && !(p === 'channels' && chToday)), busy: false };
+  _npPubAsk = { id: String(n.id), sel: can.filter(p => sw[p] !== false && !(sentM[p] && sentM[p].ok) && !(p === 'channels' && chToday)), busy: false, tv: { sec: NP_TV_SEC_DEF, bgm: 'piano', busy: false } };
   let mask = document.getElementById('npPubAsk');
   if (!mask) {
     mask = document.createElement('div');
@@ -22338,6 +22486,11 @@ async function npPubAskPaint() {
   if (!s || !mask) return;
   const n = await npArFindById(s.id); if (!n) { npPubAskClose(); return; }
   const can = npPubPlatsFor(n.form || '');
+  /* 🎥 知识图文那一篇：发布小窗里多摆一格「视频号」（现有通道表按形式不给它，转视频这一档补上） */
+  const tvCan = npTvCan(n);
+  const canChips = can.concat(tvCan && npPubMultiPlatOn() && can.indexOf('channels') < 0 ? ['channels'] : []);
+  let hasTv = false;
+  if (tvCan) { try { hasTv = !!(await npArFilmProbe(n.id)); } catch (_) {} }
   const sw = await npPubSwitchGet();
   const sentRec = await npPubGet(NP_PUB_SENT_KEY, {});
   const sentM = (sentRec && sentRec[n.id]) || {};
@@ -22353,19 +22506,22 @@ async function npPubAskPaint() {
     const sent = !!(sentM[p] && sentM[p].ok);
     const swOn = npPubSwitchOnSync(sw, p);
     const quota = p === 'channels' && chToday;
-    const ownWhy = npPubPlatWhyOfNote(n, p);   // 这一篇的平台 ≠ 这一家（全平台那天两篇各发各的）
+    const ownWhy = (p === 'channels' && tvCan) ? '' : npPubPlatWhyOfNote(n, p);   // 这一篇的平台 ≠ 这一家（全平台那天两篇各发各的）
     const dis = sent || !swOn || quota || !!ownWhy;
     const on = !dis && s.sel.indexOf(p) >= 0;
-    const mini = ownWhy || (quota ? '今天发过了' : (sent ? '已发过' : (!swOn ? '今天关着' : '')));
+    const tvMark = (p === 'channels' && tvCan) ? (hasTv ? ' · 片已转好' : ' · 要先转视频') : '';
+    const mini = ownWhy || (quota ? '今天发过了' : (sent ? '已发过' : (!swOn ? '今天关着' : ''))) || tvMark;
     return '<button type="button" data-npa="pick" data-p="' + npArAttr(p) + '"' + (dis ? ' disabled' : '') + ' style="border:1px solid ' + (on ? '#cfe8d4' : 'var(--c-line-2,#e2e6ec)') + ';background:' + (on ? '#f2fbf6' : '#fff') + ';color:' + (on ? '#2e7d32' : (dis ? '#a8aeb8' : '#4b5563')) + ';border-radius:999px;padding:5px 13px;font-size:12px;font-weight:700;cursor:' + (dis ? 'not-allowed' : 'pointer') + ';font-family:var(--font-ui);' + (dis ? 'border-style:dashed;background:#f6f6f6;' : '') + '">' + meta.ico + ' ' + meta.nm + (mini ? '<span style="font-size:10px;font-weight:500;opacity:.8;"> · ' + mini + '</span>' : '') + '</button>';
   };
   const names = s.sel.map(p => ((typeof Platforms !== 'undefined' && Platforms.pubChannel(p)) || { nm: p }).nm).join('＋');
+  const tvRow = (tvCan && s.sel.indexOf('channels') >= 0) ? npTvPanelHtml(n, s.tv, hasTv) : '';
   mask.innerHTML = '<div style="width:460px;max-width:92vw;background:var(--c-surface,#fff);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 12px 32px rgba(17,24,39,.22);">' +
     '<div style="font-size:13px;font-weight:700;color:var(--ink);">🚀 这就发「' + esc(npNoteTitleOf(n)) + '」</div>' +
     '<div style="margin-top:4px;font-size:11.5px;color:#8a929e;line-height:1.7;">发给哪几家？勾好点右下角——立刻真发（只这一趟，不改「笔记规划」里的排法）。发前 AI 会按每家口径各改一版。</div>' +
     (npPubMultiPlatOn() ? '' : '<div style="margin-top:4px;font-size:11px;color:#b45309;">抖音 / 视频号要「全平台版（699）」才发——这一档只发小红书。</div>') +
-    '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">' + can.map(pickBtn).join('') + '</div>' +
+    '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">' + canChips.map(pickBtn).join('') + '</div>' +
     (s.sel.length ? '' : '<div style="margin-top:8px;font-size:11.5px;color:#c2410c;">这家都勾不上：发过的不能重发，视频号一天只发一条。</div>') +
+    tvRow +
     '<div style="display:flex;align-items:center;gap:8px;margin-top:14px;">' +
       '<span style="flex:1;font-size:11px;color:#8a929e;">' + esc(names || '还没勾') + '</span>' +
       '<button type="button" data-npa="cancel" class="btn btn-sm">取消</button>' +
@@ -22378,6 +22534,12 @@ async function npPubAskGo() {
   const sel = s.sel.slice();
   if (!sel.length) { toast('至少勾一家——哪家都不发就不用点发布'); return; }
   const id = s.id;
+  /* 知识图文勾了视频号但还没转：别让这趟白跑（服务器按 form 把视频号滤掉）——先转再发 */
+  const tvNote = await npArFindById(id);
+  if (tvNote && sel.indexOf('channels') >= 0 && npTvCan(tvNote)) {
+    let hasFilm = false; try { hasFilm = !!(await npArFilmProbe(tvNote.id)); } catch (_) {}
+    if (!hasFilm) { toast('视频号那格要先转视频——点面板里的「🎥 转视频」，转好再点「就发这几家」'); return; }
+  }
   npPubAskClose();
   await npQPushNow('', id, sel);
 }
@@ -22933,7 +23095,7 @@ async function npPubStageFiles(id, files, isVideo, need, extra) {
    方向（dir）与最终效果（form / kOut / dOut）在这一刻定死，之后跟着「下一步」走这条路的工作流；
    没有方向的老数据（dir='old'）不进这里，还是原 6 步向导。 */
 const NP_DIR_META = {
-  k: { chip: '📚 知识笔记' }, t: { chip: '🎙 讲述笔记' }, l: { chip: '📝 长文' }, d: { chip: '🔥 引流' }, c: { chip: '🎬 案例笔记' }, i: { chip: '🎭 IP玩法' }, f: { chip: '🪟 门面' },
+  k: { chip: '📚 知识笔记' }, t: { chip: '🎙 讲述（旧）' }, l: { chip: '📝 长文' }, d: { chip: '🔥 引流' }, c: { chip: '🎬 案例笔记' }, i: { chip: '🎭 IP玩法' }, f: { chip: '🪟 门面' },
 };
 const NP_DIR_SUB = { k: '立专业：拿知识库讲一条', t: '对着画面讲：演示一条做法，或讲一个现场', d: '抓流量：AI 图文 / 长文，直接开工', c: '加信度：散素材拼成片', i: '立人设：挑一招招牌，AI 编故事你挑', f: '配门面：钉主页顶上的两篇，一次配齐、长期不动' };
 /** 方向 × 最终效果（白话口径：选了卡，这条工作流就定了——跟着「下一步」一步步走到发布）
@@ -22943,17 +23105,8 @@ const NP_DIR_EFFECTS = {
   k: [
     { f: '知识笔记', ic: '🗂', t: '知识笔记', d: '先挑一条知识，再定这条出长文还是图文——AI 会先给个推荐。', lv: '长文／图文' },
   ],
-  /* 🎙 讲述（2026-11-25 从知识里拉出来独立成类）：形式不用再挑，天生就是视频——建篇仍挂 dir='k'
-     （同一条出片链的机器还在那条线上），但写法定死 desc，档案里显示成「🎙 讲述笔记」 */
-  t: [
-    { f: '讲述笔记', ic: '🎙', t: '讲述笔记', d: '挑一条讲得清的题：讲门道＝演示一条做法，讲现场＝一个现场＋一段真感受，画面从素材库搂。', lv: '出一条视频' },
-  ],
-  /* 🔥 引流：AI 图文一张——建好篇进写稿那台，第一站顶上有一栏「这一篇用哪一招」，点一下才钉上（不挑也行）；
-     长文一张——点这张就定「🗣 人设腔」，流程是挑稿 → 改稿 → 出长文 → 预览，腔不再另选。 */
-  d: [
-    { f: '图文', ic: '🖼', t: 'AI 图文笔记', d: '一段文＋一套图，图按分镜出，实拍传回来就成。', lv: '一套图＋正文' },
-    { f: '长文', ic: '📝', t: '长文笔记', tone: 'd', d: '一篇 800~1500 字长文，拿这行身份说、开头先钉人。', lv: '一篇长文 · 人设腔' },
-  ],
+  /* 🎙 讲述 2026-11-26 撤类：老档只读，入口不再摆这张卡 */
+  /* 🔥 引流 2026-11-26 一并撤回：入口不再摆这两张卡，老档照旧能看能改 */
   c: [
     { f: '案例成片', ic: '🎬', t: '案例成片', d: '自己的散素材合并成一条，每段配讲解配音——加信度。', lv: '出一支成片' },
   ],
@@ -23057,7 +23210,7 @@ function npDirSelfHtml(open) {
       '<div style="flex:1 1 240px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:8px;align-items:stretch;">' +
       NP_DIR_EFFECTS[dir].map(e => effCard(dir, e)).join('') + '</div>' +
     '</div>';
-  const rows = dirRow('f', true) + dirRow('k') + dirRow('t') + dirRow('d') + dirRow('c');
+  const rows = dirRow('f', true) + dirRow('k') + dirRow('c');
   if (open) return '<div style="margin-top:10px;"><div style="font-size:12px;font-weight:700;color:#374151;margin-bottom:6px;">不用选题，自己起一篇</div>' + rows + '</div>';
   return '<div style="margin-top:8px;border-top:1px solid var(--line,#eceef0);padding-top:8px;">' +
     '<button type="button" id="npDirSelfTg" style="border:none;background:none;padding:2px 0;font-size:12px;font-weight:700;color:#6b7280;cursor:pointer;font-family:var(--font-ui);">▸ 不用选题，自己起一篇</button>' +
@@ -23071,12 +23224,7 @@ async function npDirPick(dir, f) {
   const card = eff.find(e => String(e.id || e.f) === String(f));
   if (!card) return;
   npDirClose();
-  /* 🎙 讲述那张卡（2026-11-25 独立成类）：建篇挂回 dir='k' 走同一条出片链，但写法钉成 desc、讲法默认「讲门道」 */
-  if (dir === 't') {
-    const ne = await npDirNewNote('k', '视频', '', { filmKind: card.kind || '', talk: 1 });
-    npDirGo(ne);
-    return;
-  }
+
   /* 📝 长文那张卡（2026-10-21 回挂两条线）：知识＝kOut='text'、引流＝dOut='long'；腔由入口定死，不再落 dir='l' */
   const n = await npDirNewNote(dir, card.f, card.fk || '', { filmKind: card.kind || '' });
   npDirGo(n);
@@ -28934,34 +29082,41 @@ function npBenchFolderHeadHtml() {
 }
 function npBenchFolderRowHtml(f) {
   const s = npBenchFolderStats(f.id);
+  const locked = !!(f.locked || f.fixed);
   const iso = npLibFolderIsoOf(f);
-  const dateTx = iso
+  const dateTx = locked ? '' : (iso
     ? (Number(iso.slice(5, 7)) + '月' + Number(iso.slice(8, 10)) + '日')
-    : npLibDateLabel(Number(f.at) || 0);
+    : npLibDateLabel(Number(f.at) || 0));
   const uncut = Math.max(0, s.videos - s.cutVideos);
+  const pendB = (!uncut && s.videos) ? npBenchPendingBatchOf(f.id) : null;
   const th = npBenchFolderThumb(f);
-  return '<div class="npl-brow npl-frow" data-npl="openfolder" data-id="' + npArAttr(f.id) + '" title="点开这个文件夹：原片和切好的段都在这儿">' +
+  return '<div class="npl-brow npl-frow" data-npl="openfolder" data-id="' + npArAttr(f.id) + '" title="点开这个文件夹：原片都在这儿；切好的段在「📚 素材库」">' +
     '<div class="npl-cell"><div class="npl-bthumb" style="' + th + '">' + (th ? '' : '📁') + '</div></div>' +
     '<div class="npl-cell"><div class="npl-bname"><span class="npl-bnm">' + esc(f.name || '未命名文件夹') + '</span>' +
+      (locked ? '<span class="npl-badge warn">🔒 固定料</span>' : '') +
       (f.status === '归档' ? '<span class="npl-badge warn">已归档</span>' : '') +
+      (pendB ? '<span class="npl-badge on">待确认</span>' : '') +
     '</div><div class="npl-fdate">' + esc(dateTx) + '</div></div>' +
     '<div class="npl-cell npl-bmain npl-fstats"><b>' + s.videos + '</b> 条原片 · ' + npLibFmt(s.dur) +
       '<span>' + (!s.videos ? '还没有原片'
         : (uncut ? ('待切 ' + uncut + ' 条 · 切出 ' + s.clips + ' 段（' + s.ready + ' 段备好）')
-          : ('✅ 全切完 · 切出 ' + s.clips + ' 段（' + s.ready + ' 段备好）'))) + '</span></div>' +
+          : (pendB ? ('✅ 全切完 · 等你点「确认这批」（' + s.clips + ' 段已进素材库）')
+            : ('✅ 全切完 · 切出 ' + s.clips + ' 段（' + s.ready + ' 段备好）')))) + '</span></div>' +
     '<div class="npl-cell npl-acts">' +
       '<button type="button" class="npl-next" data-npl="openfolder" data-id="' + npArAttr(f.id) + '">打开</button>' +
-      '<button type="button" class="npl-mini npl-delmini" data-npl="del-folder" data-id="' + npArAttr(f.id) + '" title="整删：这个文件夹和里面的原片、段一起删">🗑 删除</button>' +
+      (locked ? '' : '<button type="button" class="npl-mini npl-delmini" data-npl="del-folder" data-id="' + npArAttr(f.id) + '" title="整删：这个文件夹和里面的原片、段一起删">🗑 删除</button>') +
     '</div>' +
   '</div>';
 }
 function npBenchPage() {
   const folders = npLibFolders().slice();
-  const ordered = folders.sort((a, b) => {
+  const packF = folders.find(f => f && (f.locked || f.fixed)) || null;
+  const dateFolders = folders.filter(f => f !== packF).sort((a, b) => {
     const da = npLibFolderIsoOf(a) || '', db = npLibFolderIsoOf(b) || '';
     if (da && db && da !== db) return db < da ? -1 : 1;
     return (Number(b.at) || 0) - (Number(a.at) || 0);
   });
+  const ordered = dateFolders.concat(packF ? [packF] : []);
   const loose = npLibLooseVideos();
   const allV = (_npLibCache.videos || []).filter(v => v);
   const cutN = allV.filter(v => npLibClipsOf(v.id).length).length;
@@ -28971,10 +29126,10 @@ function npBenchPage() {
   const readyN = cs.filter(c => npLibReady(c, npLibClipVideo(c), true)).length;
   const head = '<div class="npl-head">' +
       '<div class="npl-title">📁 素材目录</div>' +
-      '<span class="qhelp" tabindex="0" data-tip="素材按文件夹管：一次导入多少条都往一个夹里加，切好的段也进这个夹。点开文件夹，上面是原片、下面是这个夹切好的段；切段不用再选放哪儿。">?</span>' +
+      '<span class="qhelp" tabindex="0" data-tip="素材按文件夹管：一次导入多少条都往一个夹里加，导进来就让 AI 切完；切好的段进「📚 素材库」，这一页只摆原片、标切到哪一步。点开文件夹能看原片、改刀、重切。">?</span>' +
       '<span style="flex:1;"></span>' +
       '<button type="button" class="npl-btn sm" data-npl="bench-folders" title="这里只做改名 / 归档 / 删除">📁 文件夹</button>' +
-      '<button type="button" class="npl-btn primary" data-npl="import-batch">⬆ 导入素材</button>' +
+      '<button type="button" class="npl-btn primary" data-npl="import-batch">⬆ 导入原片</button>' +
     '</div>';
   const statline = '<div class="npl-statline" style="margin:0 0 10px;">' +
       '<span>原片 <b>' + allV.length + '</b> 条</span>' +
@@ -28994,13 +29149,35 @@ function npBenchPage() {
     body += '<div class="npl-btbl">' + npBenchFolderHeadHtml() + ordered.map(npBenchFolderRowHtml).join('') + '</div>';
   }
   return head + statline + ((!folders.length && !loose.length)
-    ? '<div class="npl-empty"><b>还没有文件夹</b><br>点右上角「⬆ 导入素材」：一次选多条，放进今天的日期夹（有就沿用、没有就新建）；切段直接进这个夹。</div>'
+    ? '<div class="npl-empty"><b>还没有文件夹</b><br>点右上角「⬆ 导入原片」：一次选多条，导进来 AI 直接切完；切好的段进「📚 素材库」，这一页只摆原片。</div>'
     : body) +
-    '<div class="npl-foot-note">原视频只存在这台电脑的浏览器里，不上传。文件夹里切好的段和「📚 素材库」是同一份；老数据还在「🗄 旧数据」里。</div>';
+    '<div class="npl-foot-note">原视频只存在这台电脑的浏览器里，不上传。这一页只摆原片；切好的段都在「📚 素材库」；老数据还在「🗄 旧数据」里。</div>';
+}
+/* 这个夹里是否有一批「切完了、还没点确认」：全切 + 批次没标 done 就算 */
+function npBenchPendingBatchOf(folderId) {
+  const id = String(folderId || '');
+  return (_npLibCache.batches || []).find(b => {
+    if (!b || String(b.folderId || '') !== id || b.status === 'done') return false;
+    const vs = npLibBatchVideos(b.id);
+    return !!vs.length && vs.every(v => npLibClipsOf(v.id).length);
+  }) || null;
+}
+/* 切完一条都不留的确认条：去素材库看 / 确认这批 / 改刀（改刀去批次页） */
+function npBenchConfirmBarHtml(b, folder, opts) {
+  const o = opts || {};
+  const stats = npLibBatchStats(b.id);
+  const fd = folder || (b.folderId ? npLibFolderOf(b.folderId) : null);
+  return '<div class="npl-hintbar npl-confirmbar">' +
+      '<span style="flex:1;min-width:220px;">✅ AI 已切完这批：<b>' + stats.clips + ' 段</b>已进「📚 素材库」' + (fd ? ('（' + esc(fd.name) + '）') : '') + '——看一眼，没问题点「✓ 确认这批」。</span>' +
+      '<button type="button" class="npl-btn sm" data-npl="lib-goto" data-id="' + npArAttr(b.folderId || (fd && fd.id) || '') + '">📚 去素材库看</button>' +
+      '<button type="button" class="npl-btn sm primary" data-npl="finish-batch" data-id="' + npArAttr(b.id) + '">✓ 确认这批</button>' +
+      (o.noRecut ? '' : '<button type="button" class="npl-btn sm ghost" data-npl="openbatch" data-id="' + npArAttr(b.id) + '">✂ 改刀</button>') +
+    '</div>';
 }
 function npBenchVideoCardHtml(v, o) {
   const opts = o || {};
   const folder = opts.folder || null;
+  const vf = folder || npLibVideoFolder(v);
   const ai = opts.ai || null;
   const aiRunning = !!opts.aiRunning;
   const recut = opts.recut || null;
@@ -29030,7 +29207,7 @@ function npBenchVideoCardHtml(v, o) {
       : (lab
         ? ('✨ 正在认内容（' + lab.total + ' 段）')
         : (cs.length
-          ? ('已切 ' + cs.length + ' 段 · ' + rd + ' 段备好' + (folder ? ' → ' + esc(folder.name) : ''))
+          ? ('✅ 已切 ' + cs.length + ' 段 · 已进素材库' + (folder ? ('「' + esc(folder.name) + '」') : ''))
           : (scan
             ? (scan.kind === 'ai' ? '✨ AI 正在看画面…' : '正在找建议切点…')
             : (marksKnown ? (marksN ? (marksN + ' 个建议切点 · 待切段') : (v.marksError ? '没扫成建议切点 · 待切段' : '没找到建议切点 · 待切段')) : '待切段')))));
@@ -29053,46 +29230,11 @@ function npBenchVideoCardHtml(v, o) {
       '<button type="button" class="npl-btn sm ' + (cs.length ? '' : 'primary') + '" data-npl="openvid" data-id="' + npArAttr(v.id) + '">' + (cs.length ? '✂ 改刀' : '✂ 切段') + '</button>' +
       (cs.length ? '<button type="button" class="npl-btn sm" data-npl="recut" data-id="' + npArAttr(v.id) + '"' + (recutOff ? ' disabled' : '') + ' title="' + npArAttr(recutTitle) + '">✨ 重切这条</button>' : '') +
       (cs.length ? '' : '<button type="button" class="npl-btn sm" data-npl="whole" data-id="' + npArAttr(v.id) + '" title="不改刀，整条当 1 段入库">整条入库</button>') +
+      (cs.length ? ('<button type="button" class="npl-btn sm ghost" data-npl="lib-goto" data-id="' + npArAttr(vf ? vf.id : '') + '" title="去素材库，按这个文件夹看这几段">📚 看这 ' + cs.length + ' 段</button>') : '') +
     '</div>' +
-    npLibClipStripHtml(v, cs) +
     (skip ? '<div class="npl-cardskip' + (skip.kind === 'info' ? ' info' : '') + '">' + esc(skip.text) + '</div>' : '') +
     (recutNote ? '<div class="npl-cardskip' + (recutNote.kind === 'info' ? ' info' : '') + '">' + esc(recutNote.text) + '</div>' : '') +
   '</div>';
-}
-function npBenchFolderPileHtml(folderId, st, bare) {
-  const id = String(folderId || '');
-  const vs = npBenchFolderVideos(id);
-  const pile = [];
-  const seen = new Set();
-  vs.forEach(v => npLibClipsOf(v.id).filter(c => c && String(c.col) === id && !c.imgOnly)
-    .sort((a, c) => (Number(a.a) || 0) - (Number(c.a) || 0))
-    .forEach(c => { pile.push({ clip: c, video: v }); seen.add(String(c.id)); }));
-  (_npLibCache.clips || []).forEach(c => {
-    if (!c || c.imgOnly || !c.videoId || String(c.col) !== id || seen.has(String(c.id))) return;
-    const v = npLibClipVideo(c);
-    if (!v) return;
-    pile.push({ clip: c, video: v });
-    seen.add(String(c.id));
-  });
-  if (!pile.length) return '';
-  const rd = pile.filter(x => npLibReady(x.clip, x.video, true)).length;
-  const cardsHtml = '<div class="npl-cards">' + pile.map(x => {
-    const arr = npLibClipsOf(x.video.id).slice().sort((a, c) => (Number(a.a) || 0) - (Number(c.a) || 0));
-    const i = arr.findIndex(y => String(y.id) === String(x.clip.id));
-    return npLibSegCardHtml(x.clip, x.video, {
-      noCat: true,
-      srcName: x.video.name || '原视频',
-      srcOrdinal: (i >= 0 ? (i + 1) : 1) + ' / ' + arr.length + ' 段'
-    });
-  }).join('') + '</div>';
-  if (bare) return cardsHtml;
-  const open = st.pileOpen !== false;
-  return '<div class="npl-pilehead" data-npl="pile-fold">' +
-      '<span class="t">这个文件夹里切好的段</span>' +
-      '<span class="sub">' + pile.length + ' 段全铺在这儿（' + rd + ' 段名字 / 说明齐了，能直接发案例）· 每张卡上标了出自哪条原片</span>' +
-      '<span class="ar">' + (open ? '▲ 收起' : '▼ 展开') + '</span>' +
-    '</div>' +
-    (open ? cardsHtml : '');
 }
 function npBenchFolderPage(st) {
   const f = npLibFolderOf(st.folderId);
@@ -29100,47 +29242,43 @@ function npBenchFolderPage(st) {
   const vs = npBenchFolderVideos(f.id).slice().sort((a, c) => (Number(c.at) || 0) - (Number(a.at) || 0));
   const stats = npBenchFolderStats(f.id);
   const uncut = Math.max(0, stats.videos - stats.cutVideos);
+  const locked = !!(f.locked || f.fixed);
   const r = _npBenchAI;
-  const ai = (r && r.folderScope && String(r.folderId || '') === String(f.id)) ? r : null;
+  const ai = (r && String(r.folderId || '') === String(f.id)) ? r : null;
   const aiRunning = !!(ai && ai.running);
   const anyAiRunning = !!(r && r.running);
   const recut = (_npBenchRecut && vs.some(v => String(v.id) === String(_npBenchRecut.videoId))) ? _npBenchRecut : null;
   const recutRunning = !!(_npBenchRecut && _npBenchRecut.running);
   const grain = npAIGrainDef(_npAIGrain);
   const cards = vs.map(v => npBenchVideoCardHtml(v, { folder: f, ai: ai, aiRunning: aiRunning, recut: recut })).join('');
-  const wantTab = (String(st.folderTabId || '') === String(f.id) && st.folderTab) ? String(st.folderTab) : '';
-  const tab = (wantTab === 'clips' || wantTab === 'videos') ? wantTab : ((!uncut && stats.clips) ? 'clips' : 'videos');
-  const tabbar = '<div class="npl-tabs npl-folder-tabs">' +
-    '<button type="button" class="npl-tab' + (tab === 'videos' ? ' on' : '') + '" data-npl="folder-tab" data-tab="videos" data-id="' + npArAttr(f.id) + '">📹 原片（' + stats.videos + '）</button>' +
-    '<button type="button" class="npl-tab' + (tab === 'clips' ? ' on' : '') + '" data-npl="folder-tab" data-tab="clips" data-id="' + npArAttr(f.id) + '">✂ 切好的段（' + stats.clips + '）</button>' +
-  '</div>';
+  const pend = npBenchPendingBatchOf(f.id);
   return '<div class="npl-pagehead">' +
       '<div style="min-width:200px;flex:1;">' +
         '<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">' +
           '<button type="button" class="npl-back" data-npl="backbench">← 返回上一页</button>' +
           '<div class="npl-title">' + esc(f.name || '未命名文件夹') + ' ' +
+            (locked ? '<span class="npl-badge warn">🔒 固定料</span>' : '') +
             (f.status === '归档' ? '<span class="npl-badge warn">已归档</span>' : '') +
           '</div>' +
         '</div>' +
         '<div class="npl-meta">' + stats.videos + ' 条原片 · 共 ' + npLibFmt(stats.dur) + ' · 已切 ' + stats.cutVideos + '/' + stats.videos + ' 条 · 切出 ' + stats.clips + ' 段（' + stats.ready + ' 段备好）</div>' +
       '</div>' +
-      '<button type="button" class="npl-btn sm" data-npl="import-here" data-id="' + npArAttr(f.id) + '">导入</button>' +
+      '<button type="button" class="npl-btn sm" data-npl="import-here" data-id="' + npArAttr(f.id) + '">⬆ 导入原片</button>' +
+      (stats.clips ? '<button type="button" class="npl-btn sm" data-npl="lib-goto" data-id="' + npArAttr(f.id) + '" title="切好的段都在素材库，按这个文件夹筛出来">📚 看这 ' + stats.clips + ' 段</button>' : '') +
       npAIGrainHtml(anyAiRunning || recutRunning) +
-      '<button type="button" class="npl-btn sm primary" data-npl="ai-slice-folder" data-id="' + npArAttr(f.id) + '"' + (aiRunning || recutRunning ? ' disabled' : '') + ' title="按现在设的「' + npArAttr(grain.label) + '」粗细（' + npArAttr(grain.tip) + '）把这个夹里还没切的原片一条条交给 AI：先记动作，再把动作合并成段，切完直接铺到下面">' +
+      '<button type="button" class="npl-btn sm primary" data-npl="ai-slice-folder" data-id="' + npArAttr(f.id) + '"' + (aiRunning || recutRunning ? ' disabled' : '') + ' title="按现在设的「' + npArAttr(grain.label) + '」粗细（' + npArAttr(grain.tip) + '）把这个夹里还没切的原片一条条交给 AI：先记动作，再把动作合并成段，切完直接进「📚 素材库」，留一条「确认这批」给你点">' +
         (aiRunning ? ('✂ 正在切 ' + Math.min(ai.i + 1, ai.queue.length) + '/' + ai.queue.length + '…') : ('✂ AI 切片' + (uncut ? '（' + uncut + ' 条没切）' : ''))) +
       '</button>' +
     '</div>' +
     (uncut && !aiRunning ? '<div class="npl-notice">这个文件夹还有 <b>' + uncut + '</b> 条原片没切——点右上「✂ AI 切片」一次全切；现在的粗细是「' + esc(grain.label) + '」：' + esc(grain.tip) + '。</div>' : '') +
-    npBenchAIRunHtml('f:' + f.id) +
+    npBenchAIRunHtml(ai ? npBenchAIScopeId(ai) : ('f:' + f.id)) +
     (f.status === '归档' ? '<div class="npl-scan" style="border-color:#fecaca;background:#fef2f2;color:#b91c1c;margin:0 0 10px;">这个文件夹已归档——现在不能再切进它。回素材目录页点右上「📁 文件夹」把它改回「在用」，或先别切。</div>' : '') +
-    tabbar +
-    (tab === 'videos'
-      ? ((vs.length ? '<div class="npl-vidgrid">' + cards + '</div>'
-          : '<div class="npl-empty"><b>这个文件夹还没有原片</b><br>点「导入」把手机拍的整条传进来（一次可选多条）。</div>') +
-        '<div class="npl-foot-note">这些是这个夹里的原片——切出来的段在「✂ 切好的段」那签。</div>')
-      : ((npBenchFolderPileHtml(f.id, st, true)
-          || '<div class="npl-empty"><b>还没有切好的段</b><br>到「📹 原片」那签点「✂ 切段」或右上「✂ AI 切片」，切完的段会到这儿。</div>') +
-        '<div class="npl-foot-note">这些段和「📚 素材库」是同一份，改这儿那儿跟着变。被笔记用着的段会标出来，照样能再挑；重切／删除才按占用拦。</div>'));
+    (pend ? npBenchConfirmBarHtml(pend, f) : '') +
+    ((vs.length ? '<div class="npl-vidgrid">' + cards + '</div>'
+        : '<div class="npl-empty"><b>这个文件夹还没有原片</b><br>点「⬆ 导入原片」把手机拍的整条传进来（一次可选多条）。</div>') +
+      '<div class="npl-foot-note">这一页只摆原片' + (stats.clips
+        ? ('；切好的 ' + stats.clips + ' 段已经进「📚 素材库」——点上面「📚 看这 ' + stats.clips + ' 段」直接去看。')
+        : '；切好的段会进「📚 素材库」，这里不再摆一遍。') + '</div>');
 }
 async function npBenchDeleteFolderAll(folderId) {
   const id = String(folderId || '');
@@ -29388,30 +29526,6 @@ function npBenchBatchRowHtml(b, stats) {
 }
 /* 这批切好的散片：全平铺在一个列表里（不按原片分摞），卡上标「出自哪条 · 第几段」。
    和「📚 素材库」是同一份数据，这边改完那边跟着变。默认摊开，点那行收起。 */
-function npLibBatchPileHtml(batchId, st, vs) {
-  const segs = {};
-  (vs || []).forEach(v => {
-    segs[String(v.id)] = npLibClipsOf(v.id).slice().sort((a, c) => (Number(a.a) || 0) - (Number(c.a) || 0));
-  });
-  const pile = [];
-  (vs || []).forEach(v => (segs[String(v.id)] || []).forEach(c => pile.push({ clip: c, video: v })));
-  if (!pile.length) return '';
-  const rd = pile.filter(x => npLibReady(x.clip, x.video)).length;
-  const open = st.pileOpen !== false;
-  return '<div class="npl-pilehead" data-npl="pile-fold">' +
-      '<span class="t">已经切好的视频</span>' +
-      '<span class="sub">' + pile.length + ' 段全铺在这儿（' + rd + ' 段名字 / 标签 / 说明齐了，能直接发案例）· 每张卡上标了出自哪条原片</span>' +
-      '<span class="ar">' + (open ? '▲ 收起' : '▼ 展开') + '</span>' +
-    '</div>' +
-    (open ? '<div class="npl-cards">' + pile.map(x => {
-      const arr = segs[String(x.video.id)] || [];
-      const i = arr.findIndex(y => String(y.id) === String(x.clip.id));
-      return npLibSegCardHtml(x.clip, x.video, {
-        srcName: x.video.name || '原视频',
-        srcOrdinal: (i >= 0 ? (i + 1) : 1) + ' / ' + arr.length + ' 段'
-      });
-    }).join('') + '</div>' : '');
-}
 function npBenchBatchPage(st) {
   const b = (_npLibCache.batches || []).find(x => x && String(x.id) === String(st.batchId));
   if (!b) return npBenchPage();
@@ -29453,7 +29567,7 @@ function npBenchBatchPage(st) {
         : (lab
           ? ('✨ 正在认内容（' + lab.total + ' 段）')
           : (cs.length
-            ? ('已切 ' + cs.length + ' 段 · ' + rd + ' 段备好' + (folder ? ' → ' + esc(folder.name) : ''))
+            ? ('✅ 已切 ' + cs.length + ' 段 · 已进素材库' + (folder ? ('「' + esc(folder.name) + '」') : ''))
             : (scan
               ? (scan.kind === 'ai' ? '✨ AI 正在看画面…' : '正在找建议切点…')
               : (marksKnown ? (marksN ? (marksN + ' 个建议切点 · 待切段') : (v.marksError ? '没扫成建议切点 · 待切段' : '没找到建议切点 · 待切段')) : '待切段')))));
@@ -29476,16 +29590,15 @@ function npBenchBatchPage(st) {
         '<span style="flex:1;"></span>' +
         '<button type="button" class="npl-btn sm ghost" data-npl="delvid" data-id="' + npArAttr(v.id) + '" title="把这条原视频和它的段从库里拿掉（原文件也删）">✕</button>' +
       '</div>' +
-      npLibClipStripHtml(v, cs) +
       (skip ? '<div class="npl-cardskip' + (skip.kind === 'info' ? ' info' : '') + '">' + esc(skip.text) + '</div>' : '') +
       (recutNote ? '<div class="npl-cardskip' + (recutNote.kind === 'info' ? ' info' : '') + '">' + esc(recutNote.text) + '</div>' : '') +
     '</div>';
   }).join('');
   const flow = '<div class="npl-flowbar">' +
       '<span class="st' + (stats.videos ? ' on' : '') + '">① 导进来' + (stats.videos ? ' ✓' : '') + '</span><span class="arr">→</span>' +
-      '<span class="st' + (stats.cutVideos ? ' on' : '') + '">② 挑片切段' + (stats.cutVideos ? ' ✓' : '') + '</span><span class="arr">→</span>' +
-      '<span class="st' + (folder ? ' on' : '') + '">③ 放文件夹' + (folder ? '：' + esc(folder.name) : '') + '</span><span class="arr">→</span>' +
-      '<span class="st' + (isDone ? ' on' : '') + '">④ 这批整理完' + (isDone ? ' ✓' : '') + '</span>' +
+      '<span class="st' + (stats.cutVideos ? ' on' : '') + '">② AI 切段' + (stats.cutVideos ? ' ✓' : '') + '</span><span class="arr">→</span>' +
+      '<span class="st' + (stats.clips ? ' on' : '') + '">③ 段进素材库' + (folder ? '：' + esc(folder.name) : '（切段时按日期建）') + '</span><span class="arr">→</span>' +
+      '<span class="st' + (isDone ? ' on' : '') + '">④ 确认这批' + (isDone ? ' ✓' : '') + '</span>' +
     '</div>';
   // 刚入完库：这一批顶上给一条出口，不硬跳；点「先不」就收起来
   const libHint = (_npBenchLibHint && String(_npBenchLibHint.batchId) === String(b.id))
@@ -29495,7 +29608,7 @@ function npBenchBatchPage(st) {
         '<button type="button" class="npl-btn sm ghost" data-npl="hint-hide">先不</button>' +
       '</div>'
     : '';
-  return '<div class="npl-crumb"><button type="button" class="npl-back" data-npl="backbench">← 返回切片台</button></div>' +
+  return '<div class="npl-crumb"><button type="button" class="npl-back" data-npl="backbench">← 返回素材目录</button></div>' +
     libHint +
     '<div class="npl-pagehead">' +
       '<div style="min-width:200px;flex:1;">' +
@@ -29503,14 +29616,15 @@ function npBenchBatchPage(st) {
           (isDone ? '<span class="npl-badge ok">已整理</span>' : '<span class="npl-badge on">进行中</span>') +
           (visionOff ? '<span class="npl-badge warn" title="认内容时不把画面小图发出去">🚫 不传图片</span>' : '') +
         '</div>' +
-        '<div class="npl-meta">' + esc(npLibDateLabel(b.at)) + ' · ' + stats.videos + ' 条原片 · 共 ' + npLibFmt(stats.dur) + ' · 已切 ' + stats.cutVideos + '/' + stats.videos + ' 条 · 切出 ' + stats.clips + ' 段（' + stats.ready + ' 段备好）</div>' +
+        '<div class="npl-meta">' + esc(npBenchBatchDateLabel(b)) + ' · ' + stats.videos + ' 条原片 · 共 ' + npLibFmt(stats.dur) + ' · 已切 ' + stats.cutVideos + '/' + stats.videos + ' 条 · 切出 ' + stats.clips + ' 段（' + stats.ready + ' 段备好）' + (folder ? (' → ' + esc(folder.name)) : '') + '</div>' +
       '</div>' +
       '<button type="button" class="npl-btn sm" data-npl="batch-more" data-id="' + npArAttr(b.id) + '">⬆ 导入更多</button>' +
+      (stats.clips ? '<button type="button" class="npl-btn sm" data-npl="lib-goto" data-id="' + npArAttr(folder ? folder.id : '') + '" title="切好的段都在素材库，按这个文件夹筛出来">📚 看这 ' + stats.clips + ' 段</button>' : '') +
       (folder ? '<button type="button" class="npl-btn sm" data-npl="edit-folder" data-id="' + npArAttr(folder.id) + '">📁 文件夹设置</button>' : '') +
-      (isDone ? '' : '<button type="button" class="npl-btn sm ' + (stats.clips ? 'primary' : 'dim') + '" data-npl="finish-batch" data-id="' + npArAttr(b.id) + '"' + (stats.clips ? '' : ' disabled') + ' title="' + npArAttr(stats.clips ? '这一批切得差不多了：整批移到「已整理」，素材库能看到这个文件夹' : '这批还没切出段——先切一条再整理') + '">✓ 这批整理完了</button>') +
-      '<button type="button" class="npl-btn sm ghost" data-npl="rename-batch" data-id="' + npArAttr(b.id) + '">改名</button>' +
+      (isDone ? '' : '<button type="button" class="npl-btn sm ' + (stats.clips ? 'primary' : 'dim') + '" data-npl="finish-batch" data-id="' + npArAttr(b.id) + '"' + (stats.clips ? '' : ' disabled') + ' title="' + npArAttr(stats.clips ? '这一批切得差不多了：整批移到「已整理」，素材库能看到这个文件夹' : '这批还没切出段——先切一条再整理') + '">✓ 确认这批</button>') +
+      '<button type="button" class="npl-btn sm ghost" data-npl="del-batch-all" data-id="' + npArAttr(b.id) + '">🗑 删除</button>' +
       npAIGrainHtml(anyAiRunning || recutRunning) +
-      '<button type="button" class="npl-btn sm primary" data-npl="ai-slice" data-id="' + npArAttr(b.id) + '"' + (aiRunning || recutRunning ? ' disabled' : '') + ' title="按现在设的「' + npArAttr(grain.label) + '」粗细（' + npArAttr(grain.tip) + '）把还没切的原片一条条交给 AI：先记动作，再把动作合并成段，切完直接铺到下面">' +
+      '<button type="button" class="npl-btn sm primary" data-npl="ai-slice" data-id="' + npArAttr(b.id) + '"' + (aiRunning || recutRunning ? ' disabled' : '') + ' title="按现在设的「' + npArAttr(grain.label) + '」粗细（' + npArAttr(grain.tip) + '）把还没切的原片一条条交给 AI：先记动作，再把动作合并成段，切完直接进「📚 素材库」，留一条「确认这批」给你点">' +
         (aiRunning ? ('✂ 正在切 ' + Math.min(ai.i + 1, ai.queue.length) + '/' + ai.queue.length + '…') : ('✂ AI 切片' + (uncut ? '（' + uncut + ' 条没切）' : ''))) +
       '</button>' +
     '</div>' +
@@ -29518,10 +29632,10 @@ function npBenchBatchPage(st) {
     (uncut && !aiRunning ? '<div class="npl-notice">还有 <b>' + uncut + '</b> 条原片没切——点右上「✂ AI 切片」一次全切；现在的粗细是「' + esc(grain.label) + '」：' + esc(grain.tip) + '。没切完的批次留在「进行中」。</div>' : '') +
     npBenchAIRunHtml('b:' + b.id) +
     (folder && folder.status === '归档' ? '<div class="npl-scan" style="border-color:#fecaca;background:#fef2f2;color:#b91c1c;margin:0 0 10px;">这批的文件夹「' + esc(folder.name) + '」已归档——现在不能再切进它。点右上「📁 文件夹设置」改回「在用」，或先别切。</div>' : '') +
+    ((!isDone && stats.videos && !uncut && stats.clips) ? npBenchConfirmBarHtml(b, folder, { noRecut: true }) : '') +
     (vs.length ? '<div class="npl-vidgrid">' + cards + '</div>'
       : '<div class="npl-empty"><b>这一批还没有原视频</b><br>点「⬆ 导入更多」把手机拍的整条传进来（一次可选多条）。</div>') +
-    npLibBatchPileHtml(b.id, st, vs) +
-    '<div class="npl-foot-note">这批切出的段：' + stats.clips + ' 段 · ' + stats.ready + ' 段备好——上面这块和「📚 素材库」是同一份，改这儿那儿跟着变；素材库是历史所有，这儿只有本次导进来的。被笔记用着的段会锁住，发完自动放开。</div>';
+    '<div class="npl-foot-note">这一页只摆原片；这批切好的 ' + stats.clips + ' 段（' + stats.ready + ' 段备好）已经进「📚 素材库」——点右上「📚 看这 ' + stats.clips + ' 段」去看。素材库是历史所有，这儿只有本次导进来的。</div>';
 }
 function npBenchLegacyRowHtml(v) {
   const col = (_npLibCache.cols || []).find(c => c && !c.folder && String(c.id) === String(v.col));
@@ -29664,7 +29778,7 @@ function npLibLibraryBody(st) {
       (filtering ? '<span style="flex:1;"></span><button type="button" class="npl-linkbtn" data-npl="lib-pick-all">全选筛出来的这 ' + list.length + ' 段</button>' : '') +
     '</div>';
   if (!clips.length) {
-    return stat + '<div class="npl-empty"><b>素材库还是空的</b><br>去「✂ 切片台」导一条原视频、切几段，段就会平铺到这里；手机相册里的图也能当照片用。</div>';
+    return stat + '<div class="npl-empty"><b>素材库还是空的</b><br>去「✂ 切片台」点右上「⬆ 导入原片」——AI 会直接切好放进来，段就排到这里。</div>';
   }
   const grid = list.length
     ? '<div class="npl-libgrid">' + list.map(c => c.imgOnly
@@ -30339,15 +30453,6 @@ async function npLibAction(container, act, info) {
       st.surface = 'bench'; st.view = 'batch'; st.batchId = info.id; st.colId = ''; st.videoId = ''; st.segId = '';
       if (npLibCurrentContainer()) await rerender(); else switchMainTab('noteBench');
       return;
-    case 'folder-tab':
-      st.folderTab = info.tab === 'clips' ? 'clips' : 'videos';
-      st.folderTabId = String(info.id || '');
-      await rerender();
-      return;
-    case 'pile-fold':
-      st.pileOpen = st.pileOpen === false;
-      await rerender();
-      return;
     case 'backbench':
       st.surface = 'bench'; st.view = 'bench'; st.batchId = ''; st.folderId = ''; st.videoId = ''; st.segId = '';
       if (npLibCurrentContainer()) await rerender(); else switchMainTab('noteBench');
@@ -30700,48 +30805,70 @@ async function npLibOpenBatchImport(batchId, opts) {
   const lockFolder = (isNew && opts && opts.folderId) ? npLibFolderOf(opts.folderId) : null;
   const todayIso = npLibToday();
   const histFolders = (isNew && !lockFolder)
-    ? npLibFolders().filter(f => npLibFolderIsoOf(f) !== todayIso)
+    ? npLibFolders().filter(f => f && !f.locked && npLibFolderIsoOf(f) !== todayIso)
       .sort((a, b) => (npLibFolderIsoOf(a) < npLibFolderIsoOf(b) ? 1 : -1))
     : [];
-  const foldOpts = (isNew && !lockFolder)
+  const packFolder = isNew ? npLibPackFolder() : null;
+  const foldOpts = isNew
     ? ('<option value="__today__">＋ 今天（' + esc(npLibDateFolderName(todayIso)) + '）：新建日期夹</option>' +
-      (histFolders.length ? ('<optgroup label="历史文件夹">' + histFolders.map(f => '<option value="' + npArAttr(f.id) + '">' + esc(f.name || npLibDateFolderName(npLibFolderIsoOf(f))) + '</option>').join('') + '</optgroup>') : ''))
+      (histFolders.length ? ('<optgroup label="历史文件夹">' + histFolders.map(f => '<option value="' + npArAttr(f.id) + '">' + esc(f.name || npLibDateFolderName(npLibFolderIsoOf(f))) + '</option>').join('') + '</optgroup>') : '') +
+      (packFolder ? '<option value="__pack__">材料包</option>' : ''))
     : '';
-  const defName = lockFolder ? String(lockFolder.name || npLibDateFolderName(todayIso)) : npLibToday();
-  npLibModalOpen('<h3>' + (lockFolder ? ('⬆ 导入到「' + esc(lockFolder.name || '这个文件夹') + '」') : (isNew ? '⬆ 导入素材' : '⬆ 导入更多原片')) + '</h3>' +
+  const vs0 = await npLibVisionStatus(false).catch(() => null);
+  const visionOn = npLibVisionReady(vs0) && !(batch && batch.noVision);
+  const priceFrame = Number(vs0 && vs0.priceFrame) || 0.001;
+  npLibModalOpen('<h3>' + (lockFolder ? ('⬆ 导入到「' + esc(lockFolder.name || '这个文件夹') + '」') : (isNew ? '⬆ 导入原片' : '⬆ 导入更多原片')) + '</h3>' +
     '<div class="npl-note">' + (isNew
       ? (lockFolder
-        ? ('一次选多条，都放进「' + esc(lockFolder.name || '这个文件夹') + '」，切段也进这个夹；不自动切，切几段由你定。')
-        : '一次选多条，都往一个文件夹里加：下拉里选今天（新建 / 沿用日期夹）或历史文件夹；切段直接进这个夹，不再问放哪个文件夹；也不自动切，切几段由你定。')
+        ? ('一次选多条，都放进「' + esc(lockFolder.name || '这个文件夹') + '」，切好的段也进这个夹；导进来 AI 直接切完，切完留一条「确认这批」给你点。')
+        : '一次选多条，都往一个文件夹里加：下拉里默认今天（新建 / 沿用日期夹），也能选历史文件夹或材料包；导进来 AI 直接切完，切好的段进这个夹，切完留一条「确认这批」给你点。')
       : '继续往「' + esc(batch.name || '这一批') + '」里加原片；日期夹和已经切好的段都不动。') + '原视频只存在这台电脑的浏览器里，不上传。</div>' +
     ((isNew && !lockFolder)
       ? '<div class="npl-label">放进哪个文件夹</div>' +
         '<select class="npl-input" id="nplBatFolder" style="width:100%;">' + foldOpts + '</select>' +
-        '<div class="npl-fieldnote">选今天：日期夹有就放进去、没有就新建；也能选历史文件夹。</div>'
+        '<div class="npl-fieldnote">默认今天：日期夹有就放进去、没有就新建；也能选历史文件夹或材料包。</div>'
       : '') +
-    (isNew
-      ? '<div class="npl-label">这批叫什么（默认今天，可改成顾客 / 工地）</div>' +
-        '<input class="npl-input" id="nplBatName" maxlength="40" value="' + npArAttr(defName) + '" placeholder="例：阳光小区 3-2-601">'
-      : '') +
+    '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 2px;">' +
+      '<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;"><input type="checkbox" id="nplBatAuto" checked> 导进来直接让 AI 切完（切完留一条「确认这批」给你点）</label>' +
+      '<span style="flex:1;"></span>' +
+      '<button type="button" class="npl-linkbtn" id="nplBatOnly">只收原片，先不切</button>' +
+    '</div>' +
+    '<div class="npl-fieldnote" id="nplBatCost"></div>' +
     '<div class="npl-label">原视频文件（可多选）</div>' +
     '<input type="file" id="nplBatFile" accept="video/*,.mp4,.mov,.m4v,.webm" multiple style="font-size:12px;width:100%;">' +
     '<div class="npl-fieldnote" id="nplBatMeta">只收 mp4 / mov / webm。选好后逐个读时长，读得出的才能进来。</div>' +
     '<div id="nplBatList"></div>' +
-    '<div class="npl-label">整条视频的标签（可选；段会继承）</div>' +
-    '<div class="npl-tagpick">' + npLibTagsPickHtml([]) + '</div>' +
-    '<label style="display:flex;gap:7px;align-items:center;font-size:12px;margin-top:12px;color:#555;"><input type="checkbox" id="nplBatNoVision"' + ((batch && batch.noVision) ? ' checked' : '') + '> 这批认内容时不把画面小图发给 AI</label>' +
-    '<div class="npl-fieldnote">勾上后切段照常（本机找建议切点），但不认画面；段名和说明自己填，随时能改。</div>' +
     '<div class="npl-err" id="nplBatErr"></div>' +
     '<div class="npl-actions-end"><button type="button" class="npl-btn" id="nplBatCancel">取消</button>' +
-      '<button type="button" class="npl-btn primary" id="nplBatSave">导进来，去找建议切点</button></div>', (sheet, m) => {
+      '<button type="button" class="npl-btn primary" id="nplBatSave">导进来，AI 直接切</button></div>', (sheet, m) => {
     let picks = [];
     let probeSeq = 0;
     const err = sheet.querySelector('#nplBatErr');
     const meta = sheet.querySelector('#nplBatMeta');
     const listEl = sheet.querySelector('#nplBatList');
-    const nameInp = sheet.querySelector('#nplBatName');
     const folderSel = sheet.querySelector('#nplBatFolder');
-    npLibBindTagPick(sheet);
+    const autoEl = sheet.querySelector('#nplBatAuto');
+    const costEl = sheet.querySelector('#nplBatCost');
+    const saveBtn = sheet.querySelector('#nplBatSave');
+    const autoOn = () => !!(autoEl && autoEl.checked);
+    const paintCost = () => {
+      if (!costEl) return;
+      if (!autoOn()) { costEl.textContent = '只收原片：这一趟不切、不花钱；之后到文件夹里点「✂ AI 切片」也行。'; return; }
+      if (!visionOn) { costEl.textContent = '「认内容」没开（或这批设了不传图片）——按本机建议切，不花钱。'; return; }
+      const ok = picks.filter(p => p && p.dur > 0);
+      if (!ok.length) { costEl.textContent = '按画面张数算钱：选好文件后给你估一下（大概每条 ¥0.0x）。'; return; }
+      const nFrames = ok.reduce((n, p) => n + npLibFrameTimesForAI(p.dur).length, 0);
+      costEl.textContent = '这 ' + ok.length + ' 条大约要发 ' + nFrames + ' 张画面，预估 ¥' + (nFrames * priceFrame).toFixed(2) + '；切完的段直接进素材库。';
+    };
+    const paintAuto = () => {
+      if (saveBtn) saveBtn.textContent = autoOn() ? '导进来，AI 直接切' : '导进来，先不切';
+      paintCost();
+    };
+    if (autoEl) autoEl.addEventListener('change', paintAuto);
+    sheet.querySelector('#nplBatOnly').addEventListener('click', () => {
+      if (autoEl) { autoEl.checked = false; paintAuto(); }
+    });
+    paintAuto();
     sheet.querySelector('#nplBatCancel').addEventListener('click', () => m.close());
     const paintList = () => {
       if (!picks.length) { listEl.innerHTML = ''; return; }
@@ -30780,34 +30907,33 @@ async function npLibOpenBatchImport(batchId, opts) {
       if (seq !== probeSeq) return;
       const ok = picks.filter(p => p.dur > 0);
       meta.textContent = ok.length ? ('选了 ' + picks.length + ' 条，读得出 ' + ok.length + ' 条' + (picks.length > ok.length ? '；读不出的会跳过' : '')) : '这几条都读不出时长——换 mp4 / mov 再试。';
-      const bname = isNew ? String((nameInp || {}).value || '').trim() : String(batch.name || '');
-      npLibInferTags({ name: (ok[0] && ok[0].file.name) || '', tags: [] }, { name: bname }).forEach(t => npLibAddTagChip(sheet, t, true));
+      paintCost();
     });
     sheet.querySelector('#nplBatSave').addEventListener('click', async () => {
       const btn = sheet.querySelector('#nplBatSave');
       const ok = picks.filter(p => p && p.file && p.dur > 0);
       if (!ok.length) { err.textContent = '先选至少一条读得出时长的视频。'; return; }
-      const nm = isNew ? (String((nameInp || {}).value || '').trim().slice(0, 40) || defName) : '';
       const pickId = isNew ? String((folderSel || {}).value || '__today__') : '';
-      const tags = npLibTagsChosen(sheet);
-      const noVision = !!(sheet.querySelector('#nplBatNoVision') || {}).checked;
+      const autoCut = !!(sheet.querySelector('#nplBatAuto') || {}).checked;
+      const tags = [];
       btn.disabled = true;
       try {
         let dayFolder = lockFolder || null;
         if (isNew && !lockFolder) {
-          if (pickId !== '__today__') dayFolder = npLibFolderOf(pickId);
+          if (pickId === '__pack__') dayFolder = npLibPackFolder();
+          else if (pickId !== '__today__') dayFolder = npLibFolderOf(pickId);
           if (!dayFolder) dayFolder = await npDateFolderEnsure(todayIso);
         }
         const day = isNew
-          ? (pickId === '__today__' ? todayIso : (npLibFolderIsoOf(dayFolder) || todayIso))
+          ? ((pickId === '__today__' || pickId === '__pack__') ? todayIso : (npLibFolderIsoOf(dayFolder) || todayIso))
           : String(batch.date || npLibIsoOf(batch.at));
         const allBatches = await npBatchesRead();
         let target = batch ? allBatches.find(b => b && String(b.id) === String(batch.id)) : null;
-        if (target) {
-          target.noVision = noVision;
-          await npBatchesWrite(allBatches);
-        } else {
-          target = { id: npBatchId(), name: nm, at: Date.now(), date: day, status: 'active', folderId: String((dayFolder && dayFolder.id) || ''), noVision: noVision };
+        if (!target) {
+          target = {
+            id: npBatchId(), name: (npLibDateFolderName(day) + ' 这批'), at: Date.now(), date: day, status: 'active',
+            folderId: String((dayFolder && dayFolder.id) || ''), noVision: false,
+          };
           allBatches.unshift(target);
           await npBatchesWrite(allBatches);
         }
@@ -30833,10 +30959,22 @@ async function npLibOpenBatchImport(batchId, opts) {
         m.close();
         if (!added.length) { try { toast('原视频存不进本机仓（可能太大了）——换小一点的再试', 'error'); } catch (_) {} return; }
         st.surface = 'bench';
+        if (autoCut) {
+          const toFolder = dayFolder || (target.folderId ? npLibFolderOf(target.folderId) : null);
+          st.view = toFolder ? 'folder' : 'batch';
+          st.folderId = toFolder ? String(toFolder.id) : '';
+          st.batchId = toFolder ? '' : String(target.id);
+          st.videoId = ''; st.segId = '';
+          const c = npLibCurrentContainer();
+          if (c) await npLibRender(c); else switchMainTab('noteBench');
+          try { toast('进了 ' + added.length + ' 条原片——AI 开始切，切完点一下「✓ 确认这批」就行' + (colFolder ? ('（放进「' + colFolder.name + '」）') : '')); } catch (_) {}
+          await npBenchAISlice(String(target.id));
+          return;
+        }
         if (added.length === 1 && isNew) {
           await npLibOpenEditor(added[0].id);
         } else {
-          st.view = 'folder'; st.folderId = colId; st.batchId = ''; st.videoId = ''; st.segId = '';
+          st.view = 'batch'; st.batchId = String(target.id); st.videoId = ''; st.segId = '';
           const c = npLibCurrentContainer();
           if (c) await npLibRender(c); else switchMainTab('noteBench');
         }
@@ -30848,7 +30986,7 @@ async function npLibOpenBatchImport(batchId, opts) {
         };
         setTimeout(startScan, added.length === 1 ? 300 : 60);
         try {
-          toast('进了 ' + added.length + ' 条原片' + (failed.length ? ('，' + failed.length + ' 条没存进来') : '') + (colFolder ? ('——放进「' + colFolder.name + '」') : '') + '，切段不用再选文件夹');
+          toast('进了 ' + added.length + ' 条原片' + (failed.length ? ('，' + failed.length + ' 条没存进来') : '') + (colFolder ? ('——放进「' + colFolder.name + '」') : '') + '，切好就进素材库');
         } catch (_) {}
       } finally {
         btn.disabled = false;
@@ -31001,7 +31139,7 @@ function npBenchAIRunHtml(scopeKey) {
     '<b>' + (r.stopped ? '⏸ 停下了：' : '✅ AI 切完了：') + '</b>' +
     '做完 ' + r.doneN + ' 条原片，切出 ' + r.segN + ' 段；' + minPart + aiPart +
     (r.noVision ? '没发一张图' : ('看了 ' + r.framesSeen + ' 张画面')) + '。' +
-    (r.stopped && r.leftN ? ('还剩 ' + r.leftN + ' 条没切——下次再点接着来。') : '已经切好的都在下面。') +
+    (r.stopped && r.leftN ? ('还剩 ' + r.leftN + ' 条没切——下次再点接着来。') : '已经切好的都在「📚 素材库」。') +
     '<div class="li">' +
       (r.wholeN ? ('有 ' + r.wholeN + ' 条整条没找到自然分界，按 1 段留着。') : '') +
       (r.fallbackN ? ('有 ' + r.fallbackN + ' 条第二遍没合并成，已按保守方式并段（不会出 1 秒碎段）。') : '') +
@@ -31020,7 +31158,7 @@ async function npBenchAIRerender(batchIdOverride) {
   const r = _npBenchAI;
   const batchId = batchIdOverride || (r ? r.batchId : (_npBenchRecut ? _npBenchRecut.batchId : ''));
   const onBatch = !!batchId && st.view === 'batch' && String(st.batchId) === String(batchId);
-  const onFolder = !!(r && r.folderScope && st.view === 'folder' && String(st.folderId || '') === String(r.folderId || ''));
+  const onFolder = !!(r && st.view === 'folder' && String(st.folderId || '') === String(r.folderId || ''));
   if (!onBatch && !onFolder) return;
   const c = npLibCurrentContainer();
   if (!c) return;
@@ -31343,8 +31481,8 @@ async function npBenchAIFinish(run, stopped) {
   await npBenchAIRerender();
   try {
     toast(stopped
-      ? ('停下了：做完 ' + run.doneN + ' 条，已切好的都留在下面')
-      : ('AI 切完了：新切 ' + run.segN + ' 段'));
+      ? ('停下了：做完 ' + run.doneN + ' 条，切好的都在「📚 素材库」')
+      : ('AI 切完了：新切 ' + run.segN + ' 段，都在「📚 素材库」——看一眼，点「✓ 确认这批」收个尾'));
   } catch (_) {}
 }
 
@@ -32990,15 +33128,25 @@ function npCasePackRefs(clips, vOf) {
 /* 案例正文：只用集合背景 + 每段说明写，不编数字/人名/品牌；写完给可改的弹窗，存进草稿 */
 async function npLibCaseArticle(fresh, refs, brief, colName) {
   if (!fresh || !fresh.id || !(refs || []).length) return;
+  /* 这篇题上挂的 kb（题挂 / 环节挂 / 段落挂）：写正文时交给服务器现查知识库，查不到就不插 */
+  const kb = (() => {
+    const out = [], seen = new Set();
+    const put = (x) => { const t = String(x || '').trim(); if (!t || seen.has(t)) return; seen.add(t); out.push(t); };
+    ((fresh && Array.isArray(fresh.kb)) ? fresh.kb : []).forEach(e => put(e && (e.title || e.id)));
+    const a = (fresh && fresh.asm && typeof fresh.asm === 'object') ? fresh.asm : {};
+    (Array.isArray(a.stages) ? a.stages : []).forEach(s => (Array.isArray(s && s.kb) ? s.kb : []).forEach(put));
+    (Array.isArray(a.mats) ? a.mats : []).forEach(m => (Array.isArray(m && m.segs) ? m.segs : []).forEach(s => put(s && s.kb)));
+    return out.slice(0, 12);
+  })();
   let r = null;
   try {
     r = await chrome.runtime.sendMessage({
       action: 'genCaseArticle',
-      data: {
+      data: Object.assign({
         colName: String(colName || '').slice(0, 40),
         brief: String(brief || '').slice(0, 120),
         segments: refs.map(x => ({ name: x.name, desc: x.desc, tags: x.tags })),
-      },
+      }, kb.length ? { kb: kb } : {}),
     });
   } catch (e) { r = { ok: false, error: npcErrText(e) }; }
   if (!r || !r.ok) {
@@ -33007,8 +33155,11 @@ async function npLibCaseArticle(fresh, refs, brief, colName) {
   }
   const text = String(r.text || '').trim();
   if (!text) return;
+  const knows = (Array.isArray(r.knows) ? r.knows : []).filter(x => x && x.text && x.kb).slice(0, 3);
   npLibModalOpen('<h3>📝 案例正文写好了</h3>' +
     '<div class="npl-note">按集合背景和每段的说明写的，发之前能改。存进草稿后，去「发笔记」这篇就有正文了。</div>' +
+    (knows.length ? '<div class="npl-fieldnote">⭐ 插了 ' + knows.length + ' 处知识：' +
+      knows.map((x, i) => (i + 1) + '. ' + esc(String(x.text)) + '（《' + esc(String(x.kb)) + '》）').join('　') + '</div>' : '') +
     '<textarea class="npl-textarea" id="nplArtText" rows="10" style="min-height:220px;">' + esc(text) + '</textarea>' +
     '<div class="npl-fieldnote" id="nplArtChars">' + text.length + ' 字</div>' +
     '<div class="npl-err" id="nplArtErr"></div>' +
@@ -33034,6 +33185,14 @@ async function npLibCaseArticle(fresh, refs, brief, colName) {
         const t = list.find(x => x && String(x.id) === String(fresh.id));
         if (!t) return;
         t.draft = txt;
+        /* 只留正文里还在的那几处知识（手改删掉的就不算了） */
+        const flat = txt.replace(/\s+/g, '');
+        const keep = knows.filter(x => flat.indexOf(String(x.text).replace(/\s+/g, '')) >= 0);
+        if (keep.length || (t.asm && Array.isArray(t.asm.libKnows) && t.asm.libKnows.length)) {
+          const asm = (t.asm && typeof t.asm === 'object') ? Object.assign({}, t.asm) : {};
+          asm.libKnows = keep.map(x => ({ text: String(x.text), kb: String(x.kb) }));
+          t.asm = asm;
+        }
         t.updatedAt = Date.now();
         try { await chrome.storage.local.set({ [NP_NOTES_KEY]: list }); } catch (_) {}
       });

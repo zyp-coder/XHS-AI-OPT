@@ -419,11 +419,17 @@
       }
       sel = r.sel;
     }
-    const fallback = { title: note.title || '', body: note.draft || '', tags: [] };
-    const platforms = sel.map((p) => ({
-      platform: p,
-      adapted: (note.pub && note.pub.adapted && note.pub.adapted[p]) || fallback,
-    }));
+    /* 稿上定的标题/话题优先：档案里这篇写好的话题就是发出去要用的那几个，
+       适配稿里的 tags 只在稿上一条都没写时才用（否则 AI 现写的会盖掉老板挑的）。 */
+    const keepTags = (Array.isArray(note.tags) ? note.tags : [])
+      .map((t) => String(t || '').replace(/^#+/, '').replace(/[\s#]/g, '').trim())
+      .filter(Boolean).slice(0, 8);
+    const tagOut = keepTags.map((t) => '#' + t);
+    const fallback = { title: note.title || '', body: note.draft || '', tags: tagOut };
+    const platforms = sel.map((p) => {
+      const one = (note.pub && note.pub.adapted && note.pub.adapted[p]) || fallback;
+      return { platform: p, adapted: keepTags.length ? Object.assign({}, one, { tags: tagOut }) : one };
+    });
     let j;
     try {
       const r = await fetch('api/exec/order', {

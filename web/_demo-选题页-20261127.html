@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>选题页改版 · demo</title>
+<style>
+:root{ --rose:#E8413C; --rose-soft:#FDEDEC; --paper:#FAF7F2; --ink:#1F2328; --ink2:#5B6470; --ink3:#8C959F; --line:#EAE4DA; --green:#0A7B5A; --green-soft:#F0FBF6; --amber:#8A6D3B; --amber-soft:#FFF7E6; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1020px;margin:0 auto;padding:22px 20px 70px}
+.hd{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.hd h1{font-size:19px;margin:0}
+.hd .sub{font-size:12px;color:var(--ink3)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.panel h2{font-size:14px;margin:0 0 10px;color:var(--ink)}
+.panel h2 .tip{font-weight:400;font-size:12px;color:var(--ink3);margin-left:8px}
+.changes{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:12.5px;color:var(--ink2)}
+.changes div{display:flex;gap:7px;line-height:1.75}
+.changes b{flex:none;font-weight:700}
+.ok{color:var(--green)} .no{color:#B42318}
+
+/* 工作流条 */
+.steps{display:flex;align-items:flex-start;padding:6px 2px 2px}
+.step{display:flex;flex-direction:column;align-items:center;min-width:66px;flex:none;padding:0 4px}
+.dot{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;line-height:1;background:#EEF0F4;color:#9AA0AC}
+.dot.lit{background:var(--rose);color:#fff;box-shadow:0 0 0 3px var(--rose-soft)}
+.step .lb{text-align:center;font-size:11px;line-height:1.2;color:#333;font-weight:700;margin-top:4px}
+.step .lb i{display:block;font-style:normal;color:#C6CAD2;font-weight:500;font-size:10px}
+.link{flex:1;height:2px;border-radius:2px;background:#E5E6EB;margin:10px 4px 0}
+.link.on{background:var(--rose)}
+.step.now .lb{color:var(--rose)}
+.step.now .lb i{color:var(--rose);opacity:.55}
+
+/* 表头 / 筛选 */
+.tb-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.tb-hd .t{font-size:13.5px;font-weight:800}
+.tb-hd .n{font-size:11.5px;color:var(--ink3)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;font-size:12px;font-weight:700;padding:3px 12px;cursor:pointer;font-family:inherit}
+.chip.on{border-color:var(--rose);background:var(--rose-soft);color:var(--rose)}
+.chip em{font-style:normal;font-weight:500;opacity:.7;margin-left:4px}
+
+/* 选题表 */
+.tbl{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tr{display:grid;grid-template-columns:30px minmax(0,1fr) 62px 52px minmax(0,130px) 150px;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid #F2F3F5;background:#fff;font-size:12.5px}
+.tr:last-child{border-bottom:none}
+.tr.hd-row{background:#F6F6F3;color:var(--ink3);font-size:10.5px;font-weight:700;padding:6px 10px}
+.tr.sel{background:var(--rose-soft)}
+.no-col{color:var(--ink3);font-size:11px;text-align:right}
+.ttl{min-width:0;font-weight:700;line-height:1.45}
+.tag{display:inline-block;font-size:10.5px;line-height:18px;border-radius:6px;padding:0 7px;white-space:nowrap;background:#F7F8FA;color:#4B5563}
+.out-long{background:var(--green-soft);color:var(--green)}
+.out-img{background:#EEF4FF;color:#1F4E8C}
+.cred{font-size:10.5px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.act{display:flex;justify-content:flex-end;align-items:center;gap:7px}
+.badge{font-size:10px;border-radius:8px;padding:0 6px;white-space:nowrap}
+.badge.none{color:#2E7D32;background:var(--green-soft);border:1px solid #C6EFDD}
+.badge.some{color:var(--amber);background:var(--amber-soft);border:1px solid #F0DCB0}
+.use{border:1px solid var(--line);background:#fff;color:#666;border-radius:8px;font-size:11px;font-weight:700;padding:3px 10px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.use.pri{border:none;background:var(--rose);color:#fff}
+.empty{padding:18px;text-align:center;color:var(--ink3);font-size:12px}
+
+/* 已选 + 写法只读行 */
+.selbox{display:none;margin-top:10px;border:1px solid #C6EFDD;background:var(--green-soft);border-radius:9px;padding:9px 11px;font-size:11.5px;color:var(--green);line-height:1.75}
+.selbox.show{display:block}
+.selbox b{color:#0A6B4F}
+.styleline{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;font-size:11.5px;color:var(--ink2);line-height:1.8}
+.styleline b{color:var(--ink)}
+.styleline .warn{color:#B45309}
+.foot{margin-top:10px;font-size:10.5px;color:var(--ink3);line-height:1.8}
+@media (max-width:860px){
+  .changes{grid-template-columns:1fr}
+  .tr{grid-template-columns:26px minmax(0,1fr) 56px 120px}
+  .tr .cred,.tr .out{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>「挑知识」→「选题」改版 · 可点 demo</h1>
+    <span class="sub">2026-11-27 · 只摆知识线第 ① 站这一屏</span>
+  </div>
+
+  <div class="panel">
+    <h2>这次改了什么 <span class="tip">点下面的筛选和「按这条写」试一下</span></h2>
+    <div class="changes">
+      <div><b class="no">✕</b><span>撤掉只剩一个、默认选中的「📚 按规划发」签</span></div>
+      <div><b class="ok">✓</b><span>工作流站名「挑知识」改叫「选题」（小字仍是「讲哪条」）</span></div>
+      <div><b class="no">✕</b><span>表里不再有「⚠ 超 20」；出题时就要求 ≤20 字，并更强调钩子/引流</span></div>
+      <div><b class="ok">✓</b><span>底部三张写法卡不再当选择器，改成表格上方的写法筛选</span></div>
+      <div><b class="no">✕</b><span>不再标「写过 / 没写过」这种状态</span></div>
+      <div><b class="ok">✓</b><span>每行标「写过 N 次」，写过的也随时能再点「按这条写」</span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="steps">
+      <div class="step now"><div class="dot lit">1</div><div class="lb">选题<i>讲哪条</i></div></div>
+      <div class="link on"></div>
+      <div class="step"><div class="dot">2</div><div class="lb">改稿<i>改到满意</i></div></div>
+      <div class="link"></div>
+      <div class="step"><div class="dot">3</div><div class="lb">👀 预览<i>看合成＋正文</i></div></div>
+      <div class="link"></div>
+      <div class="step"><div class="dot">4</div><div class="lb">发布<i>点「🚀 发布」</i></div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="tb-hd">
+      <span class="t">📋 选题表</span>
+      <span class="n" id="tbNote">点一条的「按这条写」，写法按题上定的走</span>
+      <span style="flex:1"></span>
+      <div class="chips" id="chips">
+        <button class="chip on" data-f="all">全部<em data-n="all"></em></button>
+        <button class="chip" data-f="list">清单<em data-n="list"></em></button>
+        <button class="chip" data-f="compare">对比<em data-n="compare"></em></button>
+        <button class="chip" data-f="qa">问答<em data-n="qa"></em></button>
+      </div>
+    </div>
+
+    <div class="tbl">
+      <div class="tr hd-row">
+        <div class="no-col">#</div><div>题面</div><div>写法</div><div>出什么</div><div>凭据</div><div style="text-align:right">状态 / 操作</div>
+      </div>
+      <div id="rows"></div>
+    </div>
+
+    <div class="selbox" id="selbox"></div>
+
+    <div class="styleline" id="styleline">
+      <b>这条怎么写：</b><span id="styleTxt">还没选题——点上面表里一条「按这条写」。</span>
+    </div>
+    <div class="foot">
+      「写过 N 次」是从「我的笔记」档案里数出来的：同一道题写过几篇就记几次；写过的沉到后面，但不变灰、不划线，随时能换角度再写。<br>
+      这一屏只摆知识题（清单 / 对比 / 问答），案例/讲故事不在这张表里。
+    </div>
+  </div>
+</div>
+
+<script>
+const FORMS = {
+  list:    { name: '清单', out: '长文', cls: 'out-long', how: '按「清单」出长文：一条一个点，开头先把结论说破' },
+  compare: { name: '对比', out: '图文', cls: 'out-img',  how: '按「对比」出图文：一个维度一张表，最后说选哪个' },
+  qa:      { name: '问答', out: '图文', cls: 'out-img',  how: '按「问答」出图文：封面把问题摊开，一个问题两张' }
+};
+const ROWS = [
+  { no: 1,  title: '空调外机漏水别急着修',       form: 'compare', cred: '从业 12 年',       wrote: 0 },
+  { no: 2,  title: '装修报价单最容易加钱的三项', form: 'list',    cred: '服务过 600 户',     wrote: 3 },
+  { no: 3,  title: '新房验收先看哪三处',         form: 'list',    cred: '验过 200 套',       wrote: 0 },
+  { no: 4,  title: '瓷砖空鼓怎么自己敲出来',     form: 'qa',      cred: '从业 12 年',       wrote: 1 },
+  { no: 5,  title: '水电改造最容易漏的两个插座', form: 'qa',      cred: '水电出身',         wrote: 0 },
+  { no: 6,  title: '柜子做到顶到底值不值',       form: 'compare', cred: '做过 300 组',       wrote: 2 },
+  { no: 7,  title: '装修合同里这句话要划掉',     form: 'list',    cred: '审过 100 份合同',   wrote: 0 },
+  { no: 8,  title: '卫生间返味八成是这里',       form: 'qa',      cred: '修过 500 户',       wrote: 1 }
+];
+
+let filter = 'all';
+let chosen = null;
+
+function counts() {
+  const c = { all: ROWS.length, list: 0, compare: 0, qa: 0 };
+  ROWS.forEach(r => { c[r.form]++; });
+  return c;
+}
+function painted() {
+  const c = counts();
+  document.querySelectorAll('#chips .chip').forEach(b => {
+    const f = b.dataset.f;
+    b.classList.toggle('on', f === filter);
+    const n = b.querySelector('em');
+    if (n) n.textContent = c[f];
+  });
+}
+function rowsHtml() {
+  const list = ROWS.filter(r => filter === 'all' || r.form === filter);
+  if (!list.length) return '<div class="empty">这一类还没有题——点「全部」看整张表。</div>';
+  return list.map(r => {
+    const f = FORMS[r.form];
+    const on = chosen === r.no;
+    const badge = r.wrote
+      ? '<span class="badge some">🖊 写过 ' + r.wrote + ' 次</span>'
+      : '<span class="badge none">还没写过</span>';
+    return '<div class="tr' + (on ? ' sel' : '') + '" data-no="' + r.no + '">' +
+      '<div class="no-col">' + r.no + '.</div>' +
+      '<div class="ttl">' + r.title + '</div>' +
+      '<div><span class="tag">' + f.name + '</span></div>' +
+      '<div><span class="tag ' + f.cls + '">' + f.out + '</span></div>' +
+      '<div class="cred">' + r.cred + '</div>' +
+      '<div class="act">' + badge + '<button class="use' + (on ? ' pri' : '') + '" data-use="' + r.no + '">按这条写</button></div>' +
+    '</div>';
+  }).join('');
+}
+function paint() {
+  painted();
+  document.getElementById('rows').innerHTML = rowsHtml();
+  const r = ROWS.find(x => x.no === chosen);
+  const sb = document.getElementById('selbox');
+  const st = document.getElementById('styleTxt');
+  if (r) {
+    const f = FORMS[r.form];
+    sb.classList.add('show');
+    sb.innerHTML = '已选：第 ' + r.no + ' 篇「<b>' + r.title + '</b>」——写法按题上定的「' + f.name + '」走，出成' + f.out +
+      '；' + (r.wrote ? '这篇写过 ' + r.wrote + ' 次，不影响再写。' : '这篇还没写过。');
+    st.innerHTML = '按题上定的「<b>' + f.name + '</b>」出（' + f.out + '）——' + f.how + '。不用再选，想换写法去改题。';
+  } else {
+    sb.classList.remove('show');
+    st.textContent = '还没选题——点上面表里一条「按这条写」。';
+  }
+  document.getElementById('tbNote').textContent = filter === 'all'
+    ? '点一条的「按这条写」，写法按题上定的走'
+    : '只看「' + FORMS[filter].name + '」的题 · ' + ROWS.filter(x => x.form === filter).length + ' 条';
+}
+document.getElementById('chips').addEventListener('click', ev => {
+  const b = ev.target.closest('.chip');
+  if (!b) return;
+  filter = b.dataset.f;
+  paint();
+});
+document.getElementById('rows').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-use]');
+  if (!b) return;
+  chosen = Number(b.dataset.use);
+  paint();
+});
+paint();
+</script>
+</body>
+</html>

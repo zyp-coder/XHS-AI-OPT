@@ -2439,7 +2439,7 @@ function npKFormHtml(w) {
       return { k: k, v: '', ic: m.ic, t: m.t, d: m.d, out: m.out };
     });
   return '<div style="margin-top:14px;border-top:1px dashed var(--line);padding-top:11px;">' +
-    '<div style="font-size:12px;font-weight:700;color:#333;margin-bottom:7px;">' + (talk ? '🎙 讲述笔记 · 怎么个讲法' : '这条怎么写？') + '</div>' +
+    '<div style="font-size:12px;font-weight:700;color:#333;margin-bottom:7px;">' + (talk ? '🎙 讲述（旧） · 怎么个讲法' : '这条怎么写？') + '</div>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
     cards.map(c => {
       const on = talk ? (cur === 'desc' && curVar === c.v) : cur === c.k;
@@ -16847,12 +16847,8 @@ const npArAttr = (s) => esc(String(s == null ? '' : s)).replace(/"/g, '&quot;');
 
 
 const NP_WEEK_KINDS = [
+  /* 2026-11-26 撤讲述/引流：周排只排知识图文（老格子里别的排法读时清掉） */
   { k: '知识·图文', line: 'k', form: '图文', icon: '📚' },
-  { k: '知识·长文', line: 'k', form: '长文', icon: '📚' },
-  { k: '知识·视频', line: 'k', form: '视频', icon: '📚' },
-  { k: '引流·图文', line: 'd', form: '图文', icon: '🔥' },
-  { k: '引流·长文', line: 'd', form: '长文', icon: '🔥' },
-  { k: '引流·视频', line: 'd', form: '视频', icon: '🔥' },
 ];
 
 
@@ -17078,7 +17074,7 @@ async function npPlanSetDay(wp, day, kind) {
 
 
 const NP_PLAN_GRID_FORMS = {
-  xhs: ['知识·图文', '知识·长文', '知识·视频', '引流·图文', '引流·长文', '引流·视频'],
+  xhs: ['知识·图文'],
   douyin: ['知识·视频', '引流·视频'],
   channels: ['知识·视频', '引流·视频'],
 };
@@ -20207,6 +20203,277 @@ async function renderNoteWork(container) {
 let _npPubAsk = null;   
 let _npPubAskBound = false;
 function npPubAskClose() { const m = document.getElementById('npPubAsk'); if (m) m.style.display = 'none'; _npPubAsk = null; }
+
+/* ── 🎥 知识转视频（2026-11-26 老板拍，B5–B9）：只给视频号 ──
+   图文那篇就地派生：一张图一段正文（该段大字＋该段配图做底），每张 3~6 秒（默认 4），
+   前 1.5 秒一张 3:4 封面；不配音、不上字幕，只垫片台现成 BGM（13%）；竖屏 1080×1920，总长 15~60 秒。
+   产物落 filmDocs（key＝篇 id），发布照现有视频号通道走；抖音那边没有这颗钮。 */
+const NP_TV_HEAD = 1.5, NP_TV_SEC_DEF = 4, NP_TV_SEC_MIN = 3, NP_TV_SEC_MAX = 6;
+const NP_TV_TOTAL_MAX = 60, NP_TV_MAX_SLIDES = 15;
+const NP_TV_BGM = [{ k: 'piano', n: '轻音乐（默认）' }, { k: 'beat', n: '轻快节奏' }, { k: 'off', n: '不垫音乐' }];
+/** 这篇能不能转：知识（图文 / 长文）才有，视频类与老讲述不转 */
+function npTvCan(n) {
+  if (!n || !n.id) return false;
+  if (String(n.dir || '') !== 'k') return false;
+  const f = String(n.form || '');
+  const wasTv = String(n.filmKind || '') === '知识转视频';   // 转过的还能再转（改秒数 / 换音乐）
+  if (npPubIsVideoForm(f) && !wasTv) return false;
+  if (!wasTv && f !== '图文' && f !== '长文' && f !== '') return false;
+  return wasTv || !!(String(n.draft || '').trim() || String(n.longform || '').trim() || (npImgRowsOf(n) || []).length);
+}
+/** 视频版标题：默认拿原题裁短钩子（≤20 字），允许在发布台改 */
+function npTvDefTitle(n) {
+  let t = String((n && n.title) || '').replace(/[（(]还没定[名题][)）]/g, '').replace(/[【】\[\]]/g, '').trim();
+  if (t.length > 20) {
+    const cut = t.split(/[，,。！？!?；;：:、\s]/).filter(Boolean);
+    let acc = '';
+    for (const c of cut) { if ((acc + c).length > 20) break; acc += c; }
+    t = acc || t.slice(0, 20);
+  }
+  return t.slice(0, 20);
+}
+/** 长文没有配图行：按段落／句子切成 ≤15 段（每段 ≤56 字），一段一张 */
+function npTvLongSegments(text, max) {
+  const out = [];
+  const lim = Number(max) || 56;
+  String(text || '').split(/\n+/).forEach(p => {
+    const sents = String(p || '').split(/(?<=[。！？!?；;])/).map(s => s.trim()).filter(Boolean);
+    let cur = '';
+    (sents.length ? sents : [String(p || '').trim()]).forEach(s => {
+      if (!s) return;
+      if (cur && (cur + s).length > lim) { out.push(cur); cur = ''; }
+      cur += s;
+    });
+    if (cur) out.push(cur);
+  });
+  return out.filter(Boolean);
+}
+/** 这篇的“一张图一段”：封面图 ＋ 正文各段（文字＋底图），图从素材库取（缺图就纯色底） */
+async function npTvSlides(n) {
+  const rows = npImgRowsOf(n) || [];
+  let cover = null, items = [];
+  for (const r of rows) {
+    const sh = r.shots || {};
+    const list = [];
+    if (sh.cv && sh.cv.on !== false) cover = sh.cv;
+    (sh.items || []).forEach(it => { if (it && !it.off) list.push(it); });
+    if (list.length) { items = list; break; }
+  }
+  let assets = [];
+  try { assets = await npAsAssetsRead(); } catch (_) {}
+  const byId = {};
+  assets.forEach(a => { if (a && a.id) byId[String(a.id)] = a; });
+  const pickIdOf = (it) => {
+    const t = String((it && it.txtImg) || '');
+    if (t && byId[t]) return t;
+    const ids = (it && it.imgs) || [];
+    return ids.length ? String(ids[ids.length - 1]) : '';
+  };
+  const load = async (it) => {
+    const id = pickIdOf(it || {});
+    if (!id) return null;
+    try {
+      const f = await npPubAssetFile(id, byId);
+      return f ? await createImageBitmap(f) : null;
+    } catch (_) { return null; }
+  };
+  let list = items.map(it => ({
+    text: String(it.text || it.copyMain || (it.lines || []).join('') || '').trim(),
+    it: it,
+  }));
+  if (!list.length) {
+    const cards = Array.isArray(n.cards) ? n.cards : [];
+    if (cards.length) list = cards.map(c => ({ text: String((c && (c.title || (c.lines || []).join(''))) || '').trim(), it: null }));
+  }
+  if (!list.length) {
+    list = npTvLongSegments(n.longform || n.draft || '').map(t => ({ text: t, it: null }));
+  }
+  list = list.filter(x => x.text).slice(0, NP_TV_MAX_SLIDES);
+  for (const x of list) x.img = x.it ? await load(x.it) : null;
+  const coverImg = cover ? await load(cover) : (list.find(x => x.img) ? list.find(x => x.img).img : null);
+  return { coverImg, slides: list };
+}
+/** 铺满（cover）：宽高比不对就裁，不拉伸 */
+function npTvFillImg(ctx, img, W, H) {
+  if (!img) return false;
+  const iw = img.width || img.naturalWidth || 0, ih = img.height || img.naturalHeight || 0;
+  if (!iw || !ih) return false;
+  const sc = Math.max(W / iw, H / ih);
+  ctx.drawImage(img, (W - iw * sc) / 2, (H - ih * sc) / 2, iw * sc, ih * sc);
+  return true;
+}
+function npTvFont(fs, weight) { return (weight || 900) + ' ' + Math.max(8, Math.round(fs)) + 'px "Microsoft YaHei","PingFang SC",sans-serif'; }
+/** 按宽度折行（标点不落行首太难看，卡在标点后断） */
+function npTvWrap(ctx, s, maxW) {
+  const lines = []; let line = '';
+  for (const ch of String(s || '')) {
+    if (line && ctx.measureText(line + ch).width > maxW) {
+      if ('，。！？、；：…”“’》）'.indexOf(ch) >= 0) { lines.push(line + ch); line = ''; }
+      else { lines.push(line); line = ch; }
+    } else line += ch;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function npTvText(ctx, s, x, y, fs, color, maxW) {
+  if (!s) return;
+  ctx.font = npTvFont(fs, 900);
+  const tw = ctx.measureText(s).width;
+  if (maxW && tw > maxW) { fs = Math.max(10, fs * maxW / tw); ctx.font = npTvFont(fs, 900); }
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+  ctx.lineWidth = Math.max(2, fs * 0.09); ctx.strokeStyle = 'rgba(0,0,0,.85)';
+  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+  ctx.strokeText(s, x, y);
+  ctx.fillStyle = color || '#fff'; ctx.fillText(s, x, y);
+  ctx.restore();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+/** 一张 3:4 封面（1080×1440）：主图做底＋标题大字＋一句钩子 */
+function npTvCoverCanvas(img, title, sub) {
+  const W = 1080, H = 1440;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#14171c'; c.fillRect(0, 0, W, H);
+  if (npTvFillImg(c, img, W, H)) { try { c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, 0, W, H); } catch (_) {} }
+  const g = c.createLinearGradient(0, H * 0.34, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.82)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const t = String(title || '').trim();
+  let fs = 96;
+  c.font = npTvFont(fs, 900);
+  let lines = npTvWrap(c, t, W - 160);
+  while (lines.length > 2 && fs > 64) { fs -= 8; c.font = npTvFont(fs, 900); lines = npTvWrap(c, t, W - 160); }
+  lines = lines.slice(0, 2);
+  const lh = fs * 1.18;
+  let y = H - 250 - (lines.length - 1) * lh;
+  lines.forEach(ln => { npTvText(c, ln, W / 2, y, fs, '#fff', W - 140); y += lh; });
+  const sb = String(sub || '').trim().slice(0, 22);
+  if (sb) {
+    c.font = npTvFont(40, 700);
+    npTvText(c, sb, W / 2, H - 150, 40, 'rgba(255,255,255,.92)', W - 200);
+  }
+  return cv;
+}
+/** 竖屏一张：该段配图铺满＋压暗，字压在中间偏下 */
+function npTvDrawSlide(ctx, W, H, s) {
+  ctx.fillStyle = '#14171c'; ctx.fillRect(0, 0, W, H);
+  if (!npTvFillImg(ctx, s.img, W, H)) {
+    const g0 = ctx.createLinearGradient(0, 0, W, H);
+    g0.addColorStop(0, '#1d2129'); g0.addColorStop(0.6, '#251a1b'); g0.addColorStop(1, '#3a1b18');
+    ctx.fillStyle = g0; ctx.fillRect(0, 0, W, H);
+  }
+  const g = ctx.createLinearGradient(0, H * 0.2, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,.12)'); g.addColorStop(0.55, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,.8)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const text = String(s.text || '').trim();
+  if (!text) return;
+  let fs = 68;
+  ctx.font = npTvFont(fs, 900);
+  let lines = npTvWrap(ctx, text, W - 180);
+  while (lines.length > 6 && fs > 40) { fs -= 6; ctx.font = npTvFont(fs, 900); lines = npTvWrap(ctx, text, W - 180); }
+  if (lines.length > 8) lines = lines.slice(0, 8);
+  const lh = fs * 1.32;
+  let y = H * 0.56 - (lines.length - 1) * lh / 2;
+  lines.forEach(ln => { npTvText(ctx, ln, W / 2, y, fs, '#fff', W - 160); y += lh; });
+}
+/** 真转一条：切段 → 画封面 → 逐帧编码（只垫 BGM）→ 落 film:<篇id> ＋ filmDocs，篇就地变视频版 */
+async function npTvMake(note, opt) {
+  const n = note || {};
+  const o = opt || {};
+  const W = 1080, H = 1920;
+  await filmPaneGo();
+  if (!window.Encoder || !window.Voice) throw new Error('出片引擎没请进来——重开弹窗再试');
+  const { coverImg, slides } = await npTvSlides(n);
+  if (!slides.length) throw new Error('这篇还没正文可拆——先回写稿把那篇写出来');
+  let sec = Math.min(NP_TV_SEC_MAX, Math.max(NP_TV_SEC_MIN, Number(o.sec) || NP_TV_SEC_DEF));
+  let dur = NP_TV_HEAD + slides.length * sec;
+  if (dur > NP_TV_TOTAL_MAX) { sec = Math.max(NP_TV_SEC_MIN, Math.floor((NP_TV_TOTAL_MAX - NP_TV_HEAD) / slides.length * 10) / 10); dur = NP_TV_HEAD + slides.length * sec; }
+  if (dur < 15) { sec = Math.min(NP_TV_SEC_MAX, Math.ceil((15 - NP_TV_HEAD) / slides.length * 10) / 10); dur = NP_TV_HEAD + slides.length * sec; }
+  const title = String(o.title || npTvDefTitle(n)).trim().slice(0, 20) || npTvDefTitle(n);
+  const sub = String(slides[0].text || '').slice(0, 22);
+  const coverCv = npTvCoverCanvas(coverImg, title, sub);
+  const bgCv = document.createElement('canvas'); bgCv.width = W; bgCv.height = H;
+  const bgc = bgCv.getContext('2d');
+  bgc.fillStyle = '#0d1117'; bgc.fillRect(0, 0, W, H);
+  try { bgc.filter = 'blur(28px) brightness(.7)'; } catch (_) {}
+  npTvFillImg(bgc, coverImg, W, H);
+  try { bgc.filter = 'none'; } catch (_) {}
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d', { alpha: false });
+  const draw = (c, t) => {
+    if (t < NP_TV_HEAD) {
+      c.drawImage(bgCv, 0, 0);
+      c.drawImage(coverCv, 0, (H - 1440) / 2);
+      return;
+    }
+    const i = Math.min(slides.length - 1, Math.floor((t - NP_TV_HEAD) / sec));
+    npTvDrawSlide(c, W, H, slides[i]);
+  };
+  draw(ctx, 0);
+  const sr = (window.Voice && Voice.SR) || 24000;
+  let pcm = null;
+  if (String(o.bgm || 'piano') !== 'off') {
+    try {
+      const b = await Voice.bgm(String(o.bgm || 'piano'), dur, sr);
+      if (b && b.length) pcm = Voice.mix([{ pcm: b, gain: 0.13 }]);
+    } catch (_) {}
+  }
+  const blob = await Encoder.encode({
+    canvas: cv, dur, draw,
+    audio: pcm ? { pcm, sampleRate: sr } : undefined,
+    onProgress: (i, total) => { if (typeof o.onProgress === 'function') o.onProgress(i / total, dur); },
+  });
+  if (!blob || !blob.size) throw new Error('没拿到成片');
+  try { await npCasePut('film:' + String(n.id), blob); } catch (_) { throw new Error('片子存本机没成——再点一次'); }
+  /* 这篇开小窗时按图文备过料：把待发区换成这一条片，视频号通道才拿得到（发完自动清） */
+  try {
+    const f = new File([blob], (title || '成片') + '.mp4', { type: blob.type || 'video/mp4' });
+    await npPubStageFiles(String(n.id), [f], true);
+  } catch (_) {}
+  const row = { id: npFilmRowId(), kind: '知识转视频', key: String(n.id), updatedAt: Date.now(), sec: sec, bgm: String(o.bgm || 'piano'), dur: dur, title: title };
+  await npNotesSync(async () => {
+    const list = await npNotesAll();
+    const i = list.findIndex(x => x && String(x.id) === String(n.id));
+    if (i < 0) return;
+    const w = list[i];
+    const old = Array.isArray(w.filmDocs) ? w.filmDocs.filter(x => x && x.kind !== '知识转视频') : [];
+    w.filmDocs = [row].concat(old);
+    w.filmKind = '知识转视频';
+    w.kOut = 'film';
+    w.form = '视频';
+    if (!w.titlePrev) w.titlePrev = String(w.title || '');
+    w.title = title;
+    w.updatedAt = Date.now();
+    try { await chrome.storage.local.set({ [NP_NOTES_KEY]: list }); } catch (_) {}
+  });
+  return { dur: dur, sec: sec, n: slides.length, title: title };
+}
+/** 发布小窗里那张「转视频」面板 */
+function npTvPanelHtml(n, tv, done) {
+  const sec = Number(tv && tv.sec) || NP_TV_SEC_DEF;
+  const bgm = String((tv && tv.bgm) || 'piano');
+  const busy = !!(tv && tv.busy);
+  const secOpt = [3, 3.5, 4, 4.5, 5, 5.5, 6].map(v => '<option value="' + v + '"' + (Math.abs(v - sec) < 0.01 ? ' selected' : '') + '>' + v + ' 秒</option>').join('');
+  const bgmOpt = NP_TV_BGM.map(b => '<option value="' + b.k + '"' + (b.k === bgm ? ' selected' : '') + '>' + b.n + '</option>').join('');
+  return '<div data-tv="box" style="margin-top:12px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:#fbfaf7;">' +
+    '<div style="font-size:11.5px;font-weight:700;color:#333;">🎥 视频号要视频——先转一条</div>' +
+    '<div style="margin-top:3px;font-size:10.5px;color:#8a929e;line-height:1.6;">图文就地转竖屏片：一张图一段正文，前 1.5 秒一张封面；不配音，只垫背景音乐。抖音那边没有这一步（走原生图文）。</div>' +
+    '<div style="margin-top:7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#4b5563;">' +
+      '<span>每张</span><select id="npTvSec" style="font-size:11px;padding:3px 5px;border:1px solid var(--line);border-radius:7px;background:#fff;">' + secOpt + '</select>' +
+      '<span>· 音乐</span><select id="npTvBgm" style="font-size:11px;padding:3px 5px;border:1px solid var(--line);border-radius:7px;background:#fff;">' + bgmOpt + '</select>' +
+    '</div>' +
+    '<div style="margin-top:6px;display:flex;align-items:center;gap:6px;">' +
+      '<span style="font-size:11px;color:#4b5563;flex:none;">标题</span>' +
+      '<input id="npTvTitle" maxlength="20" value="' + npArAttr(npTvDefTitle(n)) + '" style="flex:1;min-width:0;font-size:11.5px;padding:4px 7px;border:1px solid var(--line);border-radius:7px;" placeholder="短钩子，≤20 字">' +
+    '</div>' +
+    '<div style="margin-top:8px;display:flex;align-items:center;gap:8px;">' +
+      '<button type="button" data-npa="tvgo" id="npTvBtn"' + (busy ? ' disabled' : '') + ' style="border:none;background:var(--c-brand,var(--xhs-red));color:#fff;font-size:11.5px;font-weight:700;border-radius:8px;padding:6px 12px;cursor:' + (busy ? 'wait' : 'pointer') + ';font-family:var(--font-ui);">' + (busy ? '正在转…' : (done ? '🔄 重新转一条' : '🎥 转视频')) + '</button>' +
+      '<span id="npTvHint" style="font-size:10.5px;color:' + (done ? '#2e7d32' : '#8a929e') + ';">' + (busy ? '页面别关，转完就能勾视频号发' : (done ? '已出片——直接勾视频号点「就发这几家」' : '转完会落进这一篇的成片，照现有视频号通道发')) + '</span>' +
+    '</div>' +
+  '</div>';
+}
 function npPubAskBind() {
   if (_npPubAskBound) return;
   _npPubAskBound = true;
@@ -20225,6 +20492,13 @@ function npPubAskBind() {
       return;
     }
     if (t.closest('[data-npa="go"]')) { await npPubAskGo(); return; }
+    if (t.closest('[data-npa="tvgo"]')) { await npTvGoAsk(); return; }
+  });
+  mask.addEventListener('change', async function (ev) {
+    if (!_npPubAsk) return;
+    const t = ev.target;
+    if (t && t.id === 'npTvSec') { _npPubAsk.tv = Object.assign({}, _npPubAsk.tv, { sec: Number(t.value) || NP_TV_SEC_DEF }); return; }
+    if (t && t.id === 'npTvBgm') { _npPubAsk.tv = Object.assign({}, _npPubAsk.tv, { bgm: String(t.value || 'piano') }); return; }
   });
 }
 async function npPubAskOpen(noteId) {
@@ -20248,7 +20522,7 @@ async function npPubAskOpen(noteId) {
     const a = new Date(e.at); a.setHours(0, 0, 0, 0);
     return a.getTime() === z.getTime();
   });
-  _npPubAsk = { id: String(n.id), sel: can.filter(p => sw[p] !== false && !(sentM[p] && sentM[p].ok) && !(p === 'channels' && chToday)), busy: false };
+  _npPubAsk = { id: String(n.id), sel: can.filter(p => sw[p] !== false && !(sentM[p] && sentM[p].ok) && !(p === 'channels' && chToday)), busy: false, tv: { sec: NP_TV_SEC_DEF, bgm: 'piano', busy: false } };
   let mask = document.getElementById('npPubAsk');
   if (!mask) {
     mask = document.createElement('div');
@@ -20265,6 +20539,11 @@ async function npPubAskPaint() {
   if (!s || !mask) return;
   const n = await npArFindById(s.id); if (!n) { npPubAskClose(); return; }
   const can = npPubPlatsFor(n.form || '');
+  /* 🎥 知识图文那一篇：发布小窗里多摆一格「视频号」（现有通道表按形式不给它，转视频这一档补上） */
+  const tvCan = npTvCan(n);
+  const canChips = can.concat(tvCan && npPubMultiPlatOn() && can.indexOf('channels') < 0 ? ['channels'] : []);
+  let hasTv = false;
+  if (tvCan) { try { hasTv = !!(await npArFilmProbe(n.id)); } catch (_) {} }
   const sw = await npPubSwitchGet();
   const sentRec = await npPubGet(NP_PUB_SENT_KEY, {});
   const sentM = (sentRec && sentRec[n.id]) || {};
@@ -20280,19 +20559,22 @@ async function npPubAskPaint() {
     const sent = !!(sentM[p] && sentM[p].ok);
     const swOn = npPubSwitchOnSync(sw, p);
     const quota = p === 'channels' && chToday;
-    const ownWhy = npPubPlatWhyOfNote(n, p);   
+    const ownWhy = (p === 'channels' && tvCan) ? '' : npPubPlatWhyOfNote(n, p);   // 这一篇的平台 ≠ 这一家（全平台那天两篇各发各的）
     const dis = sent || !swOn || quota || !!ownWhy;
     const on = !dis && s.sel.indexOf(p) >= 0;
-    const mini = ownWhy || (quota ? '今天发过了' : (sent ? '已发过' : (!swOn ? '今天关着' : '')));
+    const tvMark = (p === 'channels' && tvCan) ? (hasTv ? ' · 片已转好' : ' · 要先转视频') : '';
+    const mini = ownWhy || (quota ? '今天发过了' : (sent ? '已发过' : (!swOn ? '今天关着' : ''))) || tvMark;
     return '<button type="button" data-npa="pick" data-p="' + npArAttr(p) + '"' + (dis ? ' disabled' : '') + ' style="border:1px solid ' + (on ? '#cfe8d4' : 'var(--c-line-2,#e2e6ec)') + ';background:' + (on ? '#f2fbf6' : '#fff') + ';color:' + (on ? '#2e7d32' : (dis ? '#a8aeb8' : '#4b5563')) + ';border-radius:999px;padding:5px 13px;font-size:12px;font-weight:700;cursor:' + (dis ? 'not-allowed' : 'pointer') + ';font-family:var(--font-ui);' + (dis ? 'border-style:dashed;background:#f6f6f6;' : '') + '">' + meta.ico + ' ' + meta.nm + (mini ? '<span style="font-size:10px;font-weight:500;opacity:.8;"> · ' + mini + '</span>' : '') + '</button>';
   };
   const names = s.sel.map(p => ((typeof Platforms !== 'undefined' && Platforms.pubChannel(p)) || { nm: p }).nm).join('＋');
+  const tvRow = (tvCan && s.sel.indexOf('channels') >= 0) ? npTvPanelHtml(n, s.tv, hasTv) : '';
   mask.innerHTML = '<div style="width:460px;max-width:92vw;background:var(--c-surface,#fff);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 12px 32px rgba(17,24,39,.22);">' +
     '<div style="font-size:13px;font-weight:700;color:var(--ink);">🚀 这就发「' + esc(npNoteTitleOf(n)) + '」</div>' +
     '<div style="margin-top:4px;font-size:11.5px;color:#8a929e;line-height:1.7;">发给哪几家？勾好点右下角——立刻真发（只这一趟，不改「笔记规划」里的排法）。发前 AI 会按每家口径各改一版。</div>' +
     (npPubMultiPlatOn() ? '' : '<div style="margin-top:4px;font-size:11px;color:#b45309;">抖音 / 视频号要「全平台版（699）」才发——这一档只发小红书。</div>') +
-    '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">' + can.map(pickBtn).join('') + '</div>' +
+    '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">' + canChips.map(pickBtn).join('') + '</div>' +
     (s.sel.length ? '' : '<div style="margin-top:8px;font-size:11.5px;color:#c2410c;">这家都勾不上：发过的不能重发，视频号一天只发一条。</div>') +
+    tvRow +
     '<div style="display:flex;align-items:center;gap:8px;margin-top:14px;">' +
       '<span style="flex:1;font-size:11px;color:#8a929e;">' + esc(names || '还没勾') + '</span>' +
       '<button type="button" data-npa="cancel" class="btn btn-sm">取消</button>' +
@@ -20305,6 +20587,12 @@ async function npPubAskGo() {
   const sel = s.sel.slice();
   if (!sel.length) { toast('至少勾一家——哪家都不发就不用点发布'); return; }
   const id = s.id;
+  /* 知识图文勾了视频号但还没转：别让这趟白跑（服务器按 form 把视频号滤掉）——先转再发 */
+  const tvNote = await npArFindById(id);
+  if (tvNote && sel.indexOf('channels') >= 0 && npTvCan(tvNote)) {
+    let hasFilm = false; try { hasFilm = !!(await npArFilmProbe(tvNote.id)); } catch (_) {}
+    if (!hasFilm) { toast('视频号那格要先转视频——点面板里的「🎥 转视频」，转好再点「就发这几家」'); return; }
+  }
   npPubAskClose();
   await npQPushNow('', id, sel);
 }
@@ -20860,7 +21148,7 @@ async function npPubStageFiles(id, files, isVideo, need, extra) {
 
 
 const NP_DIR_META = {
-  k: { chip: '📚 知识笔记' }, t: { chip: '🎙 讲述笔记' }, l: { chip: '📝 长文' }, d: { chip: '🔥 引流' }, c: { chip: '🎬 案例笔记' }, i: { chip: '🎭 IP玩法' }, f: { chip: '🪟 门面' },
+  k: { chip: '📚 知识笔记' }, t: { chip: '🎙 讲述（旧）' }, l: { chip: '📝 长文' }, d: { chip: '🔥 引流' }, c: { chip: '🎬 案例笔记' }, i: { chip: '🎭 IP玩法' }, f: { chip: '🪟 门面' },
 };
 const NP_DIR_SUB = { k: '立专业：拿知识库讲一条', t: '对着画面讲：演示一条做法，或讲一个现场', d: '抓流量：AI 图文 / 长文，直接开工', c: '加信度：散素材拼成片', i: '立人设：挑一招招牌，AI 编故事你挑', f: '配门面：钉主页顶上的两篇，一次配齐、长期不动' };
 
@@ -20870,17 +21158,10 @@ const NP_DIR_EFFECTS = {
   k: [
     { f: '知识笔记', ic: '🗂', t: '知识笔记', d: '先挑一条知识，再定这条出长文还是图文——AI 会先给个推荐。', lv: '长文／图文' },
   ],
-  /* 🎙 讲述（2026-11-25 从知识里拉出来独立成类）：形式不用再挑，天生就是视频——建篇仍挂 dir='k'
-     （同一条出片链的机器还在那条线上），但写法定死 desc，档案里显示成「🎙 讲述笔记」 */
-  t: [
-    { f: '讲述笔记', ic: '🎙', t: '讲述笔记', d: '挑一条讲得清的题：讲门道＝演示一条做法，讲现场＝一个现场＋一段真感受，画面从素材库搂。', lv: '出一条视频' },
-  ],
+  /* 🎙 讲述 2026-11-26 撤类：老档只读，入口不再摆这张卡 */
   
 
-  d: [
-    { f: '图文', ic: '🖼', t: 'AI 图文笔记', d: '一段文＋一套图：稿子在写稿那台出（照玩法池那一招写也行），图照分镜生成、你把实拍一张张传回来。', lv: '一套图＋正文' },
-    { f: '长文', ic: '📝', t: '长文笔记', tone: 'd', d: '只出一篇长文（800~1500 字）——点这张就定「🗣 人设腔」，拿这行身份说、开头先把人钉住；流程是挑稿 → 改稿 → 出长文 → 预览。发的时候走小红书长文模式。', lv: '一篇长文 · 人设腔' },
-  ],
+  /* 🔥 引流 2026-11-26 一并撤回：入口不再摆这两张卡，老档照旧能看能改 */
   c: [
     { f: '案例成片', ic: '🎬', t: '案例成片', d: '自己的散素材合并成一条，每段配讲解配音——加信度。', lv: '出一支成片' },
   ],
@@ -20971,13 +21252,11 @@ function npDirPageHtml() {
     ? '上次建的：' + NP_DIR_META[_npDirMemo.dir].chip + (_npDirMemo.eff ? ' · ' + esc(npFormName(_npDirMemo.eff)) : '') + '。'
     : '';
   return '<h3>这一篇按哪个组合做？——点一张卡直接开工</h3>' +
-    dirRow('f', true) + dirRow('k') + dirRow('t') + dirRow('d') + dirRow('c') +
+    dirRow('f', true) + dirRow('k') + dirRow('c') +
     '<div class="modal-footer" style="align-items:center;justify-content:space-between;gap:8px;">' +
       '<span style="flex:1;min-width:0;font-size:11px;color:var(--c-ink-3,#8b95a3);line-height:1.7;">' + memo +
-        '上面那行「🪟 门面」是<strong>主页缺不缺</strong>（两篇配齐长期不动），底下四行是<strong>今天发什么</strong>。' +
-        '📚 知识出长文／图文；<strong>🎙 讲述</strong>是 2026-11-25 从知识里分出来的一档——对着画面讲，出一条竖版视频（讲门道＝演一条做法，讲现场＝一个现场＋一段真感受）。' +
-        '🎭 玩法不再单独一档——它并进了「🔥 引流」：点引流那一格的卡建好篇，写稿那一屏顶上就有「这一篇用哪一招」，挑一行钉上、不挑也行。' +
-        '📝 长文在「📚 知识」「🔥 引流」里各有一张卡——点知识那张就是科普腔、点引流那张就是人设腔，腔由入口定死；进去各走各的挑稿/改稿，再出长文、预览。' +
+        '上面那行「🪟 门面」是<strong>主页缺不缺</strong>（两篇配齐长期不动），底下两行是<strong>今天发什么</strong>。' +
+        '📚 知识出长文／图文；🎬 案例：自己的散素材拼成一条。讲述、引流 2026-11-26 撤类——老档照旧能看能改，不再出新题。' +
         '案例不单独进门面——从正常发出去的那几篇里挑最强的，去小红书主页手动置顶就行。</span>' +
       '<button type="button" class="np-dir-close" style="flex:none;font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:#555;font-weight:700;cursor:pointer;">✕ 先不建，回档案</button>' +
     '</div>';
@@ -20991,12 +21270,6 @@ async function npDirPick(dir, f) {
   if (!card) return;
   _npDirMemo = { dir: dir, eff: f };
   npDirClose();
-  /* 🎙 讲述那张卡（2026-11-25 独立成类）：建篇挂回 dir='k' 走同一条出片链，但写法钉成 desc、讲法默认「讲门道」 */
-  if (dir === 't') {
-    const ne = await npDirNewNote('k', '视频', '', { filmKind: card.kind || '', talk: 1 });
-    npDirGo(ne);
-    return;
-  }
    
   const n = await npDirNewNote(dir, card.f, card.fk || '', { filmKind: card.kind || '' });
   npDirGo(n);
@@ -30051,15 +30324,25 @@ async function npLibPickerSave(P, btn, sheet) {
  
 async function npLibCaseArticle(fresh, refs, brief, colName) {
   if (!fresh || !fresh.id || !(refs || []).length) return;
+  /* 这篇题上挂的 kb（题挂 / 环节挂 / 段落挂）：写正文时交给服务器现查知识库，查不到就不插 */
+  const kb = (() => {
+    const out = [], seen = new Set();
+    const put = (x) => { const t = String(x || '').trim(); if (!t || seen.has(t)) return; seen.add(t); out.push(t); };
+    ((fresh && Array.isArray(fresh.kb)) ? fresh.kb : []).forEach(e => put(e && (e.title || e.id)));
+    const a = (fresh && fresh.asm && typeof fresh.asm === 'object') ? fresh.asm : {};
+    (Array.isArray(a.stages) ? a.stages : []).forEach(s => (Array.isArray(s && s.kb) ? s.kb : []).forEach(put));
+    (Array.isArray(a.mats) ? a.mats : []).forEach(m => (Array.isArray(m && m.segs) ? m.segs : []).forEach(s => put(s && s.kb)));
+    return out.slice(0, 12);
+  })();
   let r = null;
   try {
     r = await chrome.runtime.sendMessage({
       action: 'genCaseArticle',
-      data: {
+      data: Object.assign({
         colName: String(colName || '').slice(0, 40),
         brief: String(brief || '').slice(0, 120),
         segments: refs.map(x => ({ name: x.name, desc: x.desc, tags: x.tags })),
-      },
+      }, kb.length ? { kb: kb } : {}),
     });
   } catch (e) { r = { ok: false, error: npcErrText(e) }; }
   if (!r || !r.ok) {
@@ -30068,8 +30351,11 @@ async function npLibCaseArticle(fresh, refs, brief, colName) {
   }
   const text = String(r.text || '').trim();
   if (!text) return;
+  const knows = (Array.isArray(r.knows) ? r.knows : []).filter(x => x && x.text && x.kb).slice(0, 3);
   npLibModalOpen('<h3>📝 案例正文写好了</h3>' +
     '<div class="npl-note">按集合背景和每段的说明写的，发之前能改。存进草稿后，去「发笔记」这篇就有正文了。</div>' +
+    (knows.length ? '<div class="npl-fieldnote">⭐ 插了 ' + knows.length + ' 处知识：' +
+      knows.map((x, i) => (i + 1) + '. ' + esc(String(x.text)) + '（《' + esc(String(x.kb)) + '》）').join('　') + '</div>' : '') +
     '<textarea class="npl-textarea" id="nplArtText" rows="10" style="min-height:220px;">' + esc(text) + '</textarea>' +
     '<div class="npl-fieldnote" id="nplArtChars">' + text.length + ' 字</div>' +
     '<div class="npl-err" id="nplArtErr"></div>' +
@@ -30095,6 +30381,14 @@ async function npLibCaseArticle(fresh, refs, brief, colName) {
         const t = list.find(x => x && String(x.id) === String(fresh.id));
         if (!t) return;
         t.draft = txt;
+        /* 只留正文里还在的那几处知识（手改删掉的就不算了） */
+        const flat = txt.replace(/\s+/g, '');
+        const keep = knows.filter(x => flat.indexOf(String(x.text).replace(/\s+/g, '')) >= 0);
+        if (keep.length || (t.asm && Array.isArray(t.asm.libKnows) && t.asm.libKnows.length)) {
+          const asm = (t.asm && typeof t.asm === 'object') ? Object.assign({}, t.asm) : {};
+          asm.libKnows = keep.map(x => ({ text: String(x.text), kb: String(x.kb) }));
+          t.asm = asm;
+        }
         t.updatedAt = Date.now();
         try { await chrome.storage.local.set({ [NP_NOTES_KEY]: list }); } catch (_) {}
       });

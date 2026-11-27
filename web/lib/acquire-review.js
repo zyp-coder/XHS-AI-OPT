@@ -125,24 +125,45 @@
     return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
   }
 
-  /* ── 把几本账并成一摞「发出去的评论」 ── */
+  /* ── 把几本账并成一摞「发出去的评论」 ──
+     ★ 同一句会从两本账各来一次（一级评论既进「评论记录」也进本篇快照），去重键：
+       位置 + 哪篇笔记 + 对方原话 + 我们那句。笔记认 id 不认标题——
+       评论记录里存的是页面上的短标题，快照里带「 - 小红书」尾巴，按标题比永远撞不上。 */
   function buildRows(logs, hist, snaps, notes) {
     var rows = [];
     var seen = {};
+    var byCore = {};
+    /* 同一笔的三个出处，可信度：本地评论记录 > 灌过水名单 > 本篇快照
+       （快照只存「回了谁」，对方原话靠昵称回查，昵称撞车时会抄错人） */
+    var RANK = { wl: 1, wh: 2, wh2: 2, sn: 3, sr: 3 };
+    function rankOf(id) { return RANK[String(id || '').split(':')[0]] || 9; }
     function add(r) {
-      var sig = [r.pos, r.noteTitle, r.peer, r.ours].join('|');
+      /* 笔记认 id 不认标题：评论记录存页面上的短标题，快照那份带「 - 小红书」尾巴，按标题永远撞不上 */
+      var which = noteIdOf(r.noteUrl) || String(r.noteTitle || '').replace(/\s*[-–—]\s*小红书\s*$/, '');
+      var ours = String(r.ours || '').trim();
+      var core = [r.pos, which, ours].join('|');
+      var prev = ours ? byCore[core] : null;
+      /* 同一篇、同一句、同一个位置＝同一笔被几本账各记了一次：留可信度高的那份；
+         只要有一边没抄到对方原话，也按同一笔收（快照那份经常抄漏） */
+      if (prev && (rankOf(r.id) >= rankOf(prev.id) || !prev.peer || !r.peer)) return;
+      var sig = core + '|' + r.peer;
       if (seen[sig]) return;
       seen[sig] = 1;
+      if (ours) byCore[core] = r;
       rows.push(r);
     }
     (logs || []).forEach(function (r, i) {
       var ts = num(r && r.ts);
       if (!ts) return;
+      /* source=note＝这是发在笔记下面的那一条（作者那栏挂的是「笔记作者」），
+         别当成正文里某个人的评论来显示，否则和快照那条并排重复出现 */
+      var isNote = String((r && r.source) || '') === 'note' || String((r && r.author) || '') === '笔记作者';
       add({
-        id: 'wl:' + ts + ':' + i, ts: ts, pos: '评论回复',
+        id: 'wl:' + ts + ':' + i, ts: ts, pos: isNote ? '笔记留言' : '评论回复',
         noteTitle: String((r && r.noteTitle) || '').trim() || '（未记标题）',
         noteUrl: String((r && r.noteUrl) || ''), play: '',
-        peer: String((r && r.comment) || ''), ours: String((r && r.replyText) || ''),
+        peer: isNote ? '（这篇笔记本身）' : String((r && r.comment) || ''),
+        ours: String((r && r.replyText) || ''),
       });
     });
     (hist || []).forEach(function (r) {
@@ -168,9 +189,12 @@
       }
       var reps = Array.isArray(s && s.replies) ? s.replies : [];
       reps.forEach(function (x, i) {
-        var peer = '';
-        for (var j = 0; j < cmts.length; j++) {
-          if (cmts[j] && String(cmts[j].a || '') === String((x && x.a) || '')) { peer = String(cmts[j].t || ''); break; }
+        /* 新账直接带对方原话（c）；老快照没带，只能按昵称回查——昵称撞车时会抄错人 */
+        var peer = String((x && x.c) || '');
+        if (!peer) {
+          for (var j = 0; j < cmts.length; j++) {
+            if (cmts[j] && String(cmts[j].a || '') === String((x && x.a) || '')) { peer = String(cmts[j].t || ''); break; }
+          }
         }
         add({ id: 'sr:' + ts + ':' + (s.id || '') + ':' + i, ts: ts, pos: '评论回复', noteTitle: title, noteUrl: url, play: play, peer: peer, ours: String((x && x.t) || '') });
       });

@@ -1,0 +1,39 @@
+<view class="wrap">
+  <view wx:if="{{loading}}" class="empty">正在读账号…</view>
+  <block wx:else>
+    <view wx:if="{{err}}" class="err">{{err}}</view>
+
+    <view wx:if="{{view}}" class="card">
+      <view class="big">{{view.name}}</view>
+      <view class="muted small">{{view.tier}}</view>
+      <view class="list-item" style="margin-top:18rpx;">
+        <view class="small"><text class="dot {{view.handOnline ? 'ok' : ''}}"></text>{{view.handText}}</view>
+        <view wx:if="{{view.handSeen}}" class="muted small">最近心跳 {{view.handSeen}}</view>
+      </view>
+      <view class="list-item">
+        <view class="small">平台号：{{view.bindingText}}</view>
+        <view class="small">稿子：{{view.countsText}}</view>
+      </view>
+      <view class="list-item">
+        <view class="small">文本额度：{{view.textQuota}}</view>
+        <view class="small">出图额度：{{view.imageQuota}}</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">账号</view>
+      <view class="btn-row">
+        <button class="btn" bindtap="load">刷新状态</button>
+        <button class="btn ghost" bindtap="changeBind">换绑微信</button>
+      </view>
+      <view class="btn-row">
+        <button class="btn ghost" bindtap="showHelp">小程序怎么干活</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">说明</view>
+      <view class="muted small">小程序只发指令、看状态；真正发笔记和获客的是你电脑上的执行器。电脑关掉、执行器没挂上，小程序点了也只会排着。</view>
+    </view>
+  </block>
+</view>

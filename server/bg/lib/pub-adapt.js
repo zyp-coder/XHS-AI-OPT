@@ -313,9 +313,21 @@ const NPA_XHS_FILL = function (args) {
   };
   return (async () => {
     const warn = [];
-    /* 标题 */
-    const ti = [...document.querySelectorAll('input')].find(i => /标题/.test(i.placeholder || '') && vis(i));
+    /* 进度信标：填字注入超时后外面读 window.__npaFill，才知道是卡在标题、正文还是话题 */
+    const beacon = (step, extra) => { try { window.__npaFill = Object.assign({ step: step, at: Date.now() }, extra || {}); } catch (e) {} };
+    beacon('title');
+    /* 标题：不按「x/y 都为正」筛（页面滚下去会被漏掉），有多个时优先屏内的 */
+    const tis = [...document.querySelectorAll('input')].filter(i => /标题/.test(i.placeholder || '') && !i.disabled && (() => { const r = i.getBoundingClientRect(); return r.width > 0 && r.height > 0; })());
+    const ti = (() => {
+      if (!tis.length) return null;
+      const inView = (e) => { const r = e.getBoundingClientRect(); return r.y > -4 && r.y < window.innerHeight; };
+      return tis.filter(inView)[0] || tis[0];
+    })();
     if (ti) {
+      try {
+        const r0 = ti.getBoundingClientRect();
+        if (r0.y < 0 || r0.y > window.innerHeight) { ti.scrollIntoView({ block: 'center' }); await sleep(300); }
+      } catch (e) {}
       await humanClick(ti);
       await sleep(400 + Math.random() * 800);   // 点进停一拍（四十三改）
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -324,16 +336,58 @@ const NPA_XHS_FILL = function (args) {
       ti.dispatchEvent(new Event('change', { bubbles: true }));
       await sleep(500 + Math.random() * 1000);  // 落完停一拍再挪去正文（四十三改）
     } else warn.push('标题框没找到');
+    beacon('editor');
 
-    /* 正文编辑器：选可见的最宽的那个 tiptap */
-    const eds = [...document.querySelectorAll('.tiptap.ProseMirror, [contenteditable="true"]')].filter(e => {
-      if (!vis(e)) return false;
-      const r = e.getBoundingClientRect();
-      return r.width > 200 && r.height > 40;
-    });
-    eds.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width);
-    const ed = eds[0];
-    if (!ed) return { ok: false, msg: '正文编辑器没找到', warn };
+    /* 正文编辑器：传完素材页面还会换一版，先等它出来（最多 ~20 秒）；
+       认几种长相（tiptap 各版本 / 一般可编辑框 / 兜底 textarea），套壳（shadow）里的也翻进去。
+       不按「x/y 都为正」筛：页面滚下去后框顶在屏幕外，会被当成不存在漏掉 */
+    const findEd = () => {
+      const roots = [document];
+      const walk = (root) => {
+        let all = [];
+        try { all = [...root.querySelectorAll('*')]; } catch (e) { return; }
+        for (const el of all) {
+          let sr = null;
+          try { sr = el.shadowRoot; } catch (e) {}
+          if (sr && roots.indexOf(sr) < 0) { roots.push(sr); walk(sr); }
+        }
+      };
+      walk(document);
+      try { for (const r of (window.__npaShadowRoots || [])) if (r && roots.indexOf(r) < 0) roots.push(r); } catch (e) {}
+      const hit = [];
+      for (const root of roots) {
+        let list = [];
+        try { list = [...root.querySelectorAll('.tiptap.ProseMirror, .tiptap, .ProseMirror, .ql-editor, [contenteditable]:not([contenteditable="false"]), textarea')]; } catch (e) { continue; }
+        for (const e of list) {
+          if (hit.indexOf(e) >= 0 || e.tagName === 'INPUT' || e.disabled || e.readOnly) continue;
+          if (!(e.isContentEditable || e.tagName === 'TEXTAREA')) continue;
+          const r = e.getBoundingClientRect();
+          if (r.width <= 200 || r.height <= 40) continue;
+          hit.push(e);
+        }
+      }
+      if (!hit.length) return null;
+      const inView = (e) => { const r = e.getBoundingClientRect(); return r.y > -4 && r.y < window.innerHeight; };
+      hit.sort((a, b) => {
+        const ia = inView(a) ? 1 : 0, ib = inView(b) ? 1 : 0;
+        if (ia !== ib) return ib - ia;
+        return b.getBoundingClientRect().width - a.getBoundingClientRect().width;
+      });
+      return hit[0];
+    };
+    let ed = null;
+    for (let i = 0; i < 40 && !ed; i++) { ed = findEd(); if (!ed) await sleep(500); }
+    if (!ed) {
+      let nEd = 0, nSr = 0;
+      try { nEd = document.querySelectorAll('[contenteditable]').length; } catch (e) {}
+      try { nSr = (window.__npaShadowRoots || []).length; } catch (e) {}
+      return { ok: false, msg: '正文编辑器没找到（页面上可编辑框 ' + nEd + ' 个、套壳层 ' + nSr + ' 个；页面 ' + String(location.href).slice(0, 90) + '）', warn };
+    }
+    beacon('body');
+    try {
+      const r0 = ed.getBoundingClientRect();
+      if (r0.y < 0 || r0.y > window.innerHeight) { ed.scrollIntoView({ block: 'center' }); await sleep(400); }
+    } catch (e) {}
     await humanClick(ed);
     ed.focus();
     await sleep(400 + Math.random() * 800);   // 点进来停一拍（四十三改）
@@ -342,35 +396,194 @@ const NPA_XHS_FILL = function (args) {
     await sleep(150);
     /* 正文 */
     const put = (t) => { document.execCommand('insertText', false, t); };
-    const lines = String(body || '').split('\n');
-    for (let i = 0; i < lines.length; i++) {
-      if (i) document.execCommand('insertParagraph');
-      put(lines[i]);
-    }
+    const putBody = () => {
+      try { document.execCommand('selectAll'); document.execCommand('delete'); } catch (e) {}
+      const lines = String(body || '').split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        if (i) document.execCommand('insertParagraph');
+        put(lines[i]);
+      }
+    };
+    const bodyTxt = () => String(ed.tagName === 'TEXTAREA' ? (ed.value || '') : (ed.innerText || ed.textContent || '')).replace(/[\u200b\s]/g, '');
+    putBody();
     await sleep(500 + Math.random() * 1000);   // 落完停一拍再接话题（四十三改）
-    /* 话题：打字 '#词' → 等下拉 → 点第一条 */
-    for (const tg of (tags || [])) {
-      document.execCommand('insertParagraph');
-      put('#' + String(tg).replace(/^#/, ''));
+    /* 落完当场核对：框里没字就再填一遍（编辑器没吃进插入时最常见），两遍都不行才交给人 */
+    for (let i = 0; i < 2 && !bodyTxt(); i++) {
+      try {
+        const sel = window.getSelection();
+        const rng = document.createRange();
+        rng.selectNodeContents(ed);
+        sel.removeAllRanges();
+        sel.addRange(rng);
+      } catch (e) {}
+      ed.focus();
+      await sleep(300);
+      putBody();
+      await sleep(800);
+    }
+    if (!bodyTxt()) {
+      const rb = ed.getBoundingClientRect();
+      return { ok: false, msg: '正文框找到了但字没落进去（框 ' + Math.round(rb.width) + '×' + Math.round(rb.height) + '）', warn };
+    }
+    /* 话题：正文底下空一行，打 '#词' 开下拉 → 点匹配的（没有就点第一条）；
+       下拉没开就点工具栏「话题」再来一遍；两遍都不开才留纯文字并记进回执 */
+    const norm = (s) => String(s || '').replace(/^[#＃]/, '').replace(/[\s\u200b]/g, '');
+    const topicWrap = () => [...document.querySelectorAll('.tippy-box, .tippy-content, [class*="popover"], [class*="dropdown"], [class*="suggest"], [class*="mention"], [role="listbox"]')].filter(vis);
+    const pickItem = (want) => {
+      let firstAny = null;
+      for (const box of topicWrap()) {
+        let its = [];
+        try { its = [...box.querySelectorAll('.item, li, [class*="item"], [class*="option"], [role="option"]')]; } catch (e) { continue; }
+        its = its.filter(it => vis(it) && String(it.innerText || it.textContent || '').trim());
+        if (!its.length) continue;
+        const hit = its.find(it => norm(it.innerText || it.textContent) === norm(want));
+        if (hit) return hit;
+        if (!firstAny) firstAny = its[0];
+      }
+      return firstAny;
+    };
+    /* 把光标前刚打的那串删掉（下拉没开、换「话题」按钮重来时用） */
+    const backspace = (n) => {
+      try {
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount) return;
+        const r = sel.getRangeAt(0);
+        if (r.startContainer.nodeType !== 3) return;
+        r.setStart(r.startContainer, Math.max(0, r.startOffset - n));
+        sel.removeAllRanges();
+        sel.addRange(r);
+        document.execCommand('delete');
+      } catch (e) {}
+    };
+    const callTopicBtn = async () => {
+      const btn = [...document.querySelectorAll('button, [role="button"], [class*="btn"], span, div')].find(e => {
+        const t = String(e.innerText || e.textContent || '').trim();
+        return /^[#＃]?\s*话题\s*$/.test(t) && e.children.length <= 3 && vis(e);
+      });
+      if (!btn) return false;
+      await humanClick(btn);
+      await sleep(600);
+      return true;
+    };
+    beacon('tags', { n: (tags || []).length, tag: 0 });
+    const tagFail = [];
+    const tagList = (tags || []).map(x => String(x).replace(/^#/, '').trim()).filter(Boolean);
+    /* 话题是填字里最磨时间的一段：下拉不出来时每个要删掉重打一遍，7 个就能把注入拖过超时线。
+       给这一段总预算 20 秒，超了剩下的按纯文字补进正文——照样带上，只是没有芯片。 */
+    const tagT0 = Date.now();
+    const TAG_BUDGET_MS = 20000;
+    let firstTag = true;
+    for (let ti = 0; ti < tagList.length; ti++) {
+      const word = tagList[ti];
+      beacon('tags', { n: tagList.length, tag: ti + 1 });
+      if (Date.now() - tagT0 > TAG_BUDGET_MS) {
+        const rest = tagList.slice(ti);
+        put(' ' + rest.map(w => '#' + w).join(' '));
+        warn.push('话题到时限了·剩下 ' + rest.length + ' 个按纯文字带上（' + rest.join('、') + '）');
+        break;
+      }
+      if (firstTag) { document.execCommand('insertParagraph'); document.execCommand('insertParagraph'); firstTag = false; }
+      else put(' ');
+      put('#' + word);
       let item = null;
-      for (let i = 0; i < 14 && !item; i++) {
-        await sleep(150);
-        const boxes = [...document.querySelectorAll('.tippy-box')].filter(b => vis(b) && b.querySelector('.item'));
-        if (boxes.length) {
-          const its = [...boxes[0].querySelectorAll('.item')];
-          const want = String(tg).replace(/^#/, '');
-          item = its.find(it => ((it.querySelector('.name') || {}).innerText || '').replace(/^#/, '') === want) || its[0];
+      for (let i = 0; i < 30 && !item; i++) { await sleep(150); item = pickItem(word); if (Date.now() - tagT0 > TAG_BUDGET_MS) break; }
+      if (!item && Date.now() - tagT0 <= TAG_BUDGET_MS) {
+        /* 兜底：删掉刚打的 '#词'，点工具栏「话题」把下拉叫出来再打一遍；按钮也没有就退回纯文字 */
+        backspace(word.length + 1);
+        await sleep(250);
+        if (await callTopicBtn()) {
+          put(word);   // 按钮已经把 '#' 插进编辑器了
+          for (let i = 0; i < 20 && !item; i++) { await sleep(150); item = pickItem(word); if (Date.now() - tagT0 > TAG_BUDGET_MS) break; }
+        } else {
+          put('#' + word);   // 没有「话题」按钮：按纯文字留着
         }
       }
-      if (item) {
-        await humanClick(item);
-        await sleep(300);
-      } else {
-        put(' ');
-        warn.push('话题「' + tg + '」下拉没出来，按纯文本留着了');
-      }
+      if (item) { await humanClick(item); await sleep(450); }
+      else { put(' '); tagFail.push(word); }
     }
-    return { ok: true, warn: warn };
+    if (tagFail.length) warn.push('话题没落上（留成文字了）：' + tagFail.join('、'));
+    beacon('done');
+    return { ok: true, warn: warn, tagsFail: tagFail };
+  })();
+};
+
+/** 📍 小红书「添加地点」：点开地点选择 → 搜基础配置里的详细地址 → 选第一条（老板 2026-11-18 口径）。
+ *  失败只回报、不拦发布；exec-core 拿 placeWarn 在回执/顶条上标一句。 */
+const NPA_XHS_PLACE = function (args) {
+  const place = String((args && args.place) || '').trim();
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const hasSize = (e) => { try { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; } catch (x) { return false; } };
+  const inView = (e) => { try { const r = e.getBoundingClientRect(); return r.y > -4 && r.y < window.innerHeight; } catch (x) { return false; } };
+  const humanClick = async (el) => {
+    const r = el.getBoundingClientRect();
+    const tx = r.x + r.width / 2 + (r.width > 8 ? Math.random() * 4 - 2 : 0);
+    const ty = r.y + r.height / 2 + (r.height > 8 ? Math.random() * 4 - 2 : 0);
+    const base = { bubbles: true, cancelable: true, composed: true, view: window };
+    const ev = (C, t, x, y, o) => new C(t, Object.assign({ clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, width: 1, height: 1 }, base, o || {}));
+    el.dispatchEvent(ev(PointerEvent, 'pointerover', tx, ty));
+    el.dispatchEvent(ev(PointerEvent, 'pointerenter', tx, ty, { bubbles: false, composed: false, cancelable: false }));
+    el.dispatchEvent(ev(MouseEvent, 'mousemove', tx, ty));
+    el.dispatchEvent(ev(MouseEvent, 'mouseover', tx, ty));
+    await sleep(90 + Math.random() * 120);
+    el.dispatchEvent(ev(PointerEvent, 'pointerdown', tx, ty, { button: 0, buttons: 1, pressure: 0.5 }));
+    el.dispatchEvent(ev(MouseEvent, 'mousedown', tx, ty, { button: 0, buttons: 1 }));
+    await sleep(50 + Math.random() * 70);
+    el.dispatchEvent(ev(PointerEvent, 'pointerup', tx, ty, { button: 0, buttons: 0, pressure: 0 }));
+    el.dispatchEvent(ev(MouseEvent, 'mouseup', tx, ty, { button: 0, buttons: 0 }));
+    el.dispatchEvent(ev(MouseEvent, 'click', tx, ty, { button: 0, buttons: 0, detail: 1 }));
+  };
+  return (async () => {
+    if (!place) return { ok: true, skip: true, msg: '没配定位' };
+    const findTrigger = () => {
+      const wraps = [...document.querySelectorAll('.address-card-select, [class*="address-card"], [class*="address-select"]')].filter(hasSize);
+      for (const w of wraps) {
+        const el = [...w.querySelectorAll('.d-select, [class*="select"]')].filter(hasSize)[0];
+        if (el) return el;
+      }
+      const byText = [...document.querySelectorAll('div,span,button,a')].filter(e => {
+        const t = String(e.innerText || e.textContent || '').trim();
+        return /^添加地[点址]$/.test(t) && e.children.length <= 3 && hasSize(e);
+      });
+      return byText[byText.length - 1] || null;
+    };
+    let trg = null;
+    for (let i = 0; i < 20 && !trg; i++) { trg = findTrigger(); if (!trg) await sleep(300); }
+    if (!trg) return { ok: false, msg: '页面上没找到「添加地点」' };
+    if (!inView(trg)) { try { trg.scrollIntoView({ block: 'center' }); await sleep(350); } catch (e) {} }
+    await humanClick(trg);
+    /* 面板里的搜索框（也可能是个直接列附近地点的列表，没输入框） */
+    const findInput = () => [...document.querySelectorAll('input')].filter(i => hasSize(i) && !i.disabled && !i.readOnly)
+      .find(i => /搜|地点|位置|地址|附近/.test(i.placeholder || '')) || null;
+    const pickFirst = () => {
+      const boxes = [...document.querySelectorAll('[class*="poi"], [class*="address"], [class*="location"], [class*="popover"], [class*="dropdown"], [role="listbox"]')].filter(hasSize);
+      for (const b of boxes) {
+        let its = [];
+        try { its = [...b.querySelectorAll('li, [class*="item"], [class*="cell"], [class*="option"], [role="option"]')]; } catch (e) { continue; }
+        its = its.filter(it => hasSize(it) && !it.querySelector('input') && String(it.innerText || it.textContent || '').trim().length >= 2);
+        if (its.length) return its[0];
+      }
+      return null;
+    };
+    let inp = null, item = null;
+    for (let i = 0; i < 30 && !inp && !item; i++) { inp = findInput(); if (!inp) item = pickFirst(); if (!inp && !item) await sleep(200); }
+    if (inp) {
+      await humanClick(inp);
+      await sleep(250);
+      try {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(inp, place);
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (e) {
+        try { inp.value = place; inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (e2) {}
+      }
+      for (let i = 0; i < 30 && !item; i++) { await sleep(200); item = pickFirst(); }
+    }
+    if (!item) return { ok: false, msg: '搜「' + place + '」没出地点（面板' + (inp ? '开了、没结果' : '没开') + '）' };
+    const picked = String(item.innerText || item.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    await humanClick(item);
+    await sleep(700);
+    return { ok: true, picked: picked, place: place };
   })();
 };
 
@@ -531,6 +744,54 @@ const NPA_DY_LONG = function (args) {
 /** 找（并可点）发布按钮。dry=true 只回报在不在、点的位置，不点。
     发布按钮封在 <xhs-publish-btn> 的 closed shadow 里——先靠 lib/pub-shadow-hook.js 开壳
     （window.__npaShadowRoots），这里把 document + 所有能到的 open shadow 都翻一遍。 */
+/** 小红书填字后自查：标题框 / 正文编辑器里现在有没有字（填字注入超时后，先看是不是其实已经填上了）
+ *  认框写法与 NPA_XHS_FILL 保持一致，别一边认得一边不认得 */
+const NPA_XHS_FILL_STATE = function () {
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.x >= 0 && r.y >= 0; };
+  let ti = null;
+  try { ti = [...document.querySelectorAll('input')].find(i => /标题/.test(i.placeholder || '') && vis(i)) || null; } catch (e) {}
+  let ed = null;
+  try {
+    const roots = [document];
+    const walk = (root) => {
+      let all = [];
+      try { all = [...root.querySelectorAll('*')]; } catch (e) { return; }
+      for (const el of all) {
+        let sr = null;
+        try { sr = el.shadowRoot; } catch (e) {}
+        if (sr && roots.indexOf(sr) < 0) { roots.push(sr); walk(sr); }
+      }
+    };
+    walk(document);
+    try { for (const r of (window.__npaShadowRoots || [])) if (r && roots.indexOf(r) < 0) roots.push(r); } catch (e) {}
+    const hit = [];
+    for (const root of roots) {
+      let list = [];
+      try { list = [...root.querySelectorAll('.tiptap.ProseMirror, .tiptap, .ProseMirror, .ql-editor, [contenteditable]:not([contenteditable="false"]), textarea')]; } catch (e) { continue; }
+      for (const e of list) {
+        if (hit.indexOf(e) >= 0 || e.tagName === 'INPUT' || e.disabled || e.readOnly) continue;
+        if (!(e.isContentEditable || e.tagName === 'TEXTAREA')) continue;
+        const r = e.getBoundingClientRect();
+        if (r.width <= 200 || r.height <= 40) continue;
+        hit.push(e);
+      }
+    }
+    hit.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width);
+    ed = hit[0] || null;
+  } catch (e) {}
+  return {
+    title: ti ? String(ti.value || '') : '',
+    body: ed ? String(ed.tagName === 'TEXTAREA' ? (ed.value || '') : (ed.innerText || '')) : '',
+    found: !!(ti || ed),
+  };
+};
+
+/** 填字进度信标：NPA_XHS_FILL 每进一段写一次 window.__npaFill；注入超时后外面读它，
+ *  回执就能写清「卡在标题 / 找正文框 / 话题第几个」，不用再猜。 */
+const NPA_XHS_FILL_PROG = function () {
+  try { return window.__npaFill || null; } catch (e) { return null; }
+};
+
 const NPA_XHS_SEND = function (args) {
   const dry = !!(args && args.dry);
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -570,6 +831,7 @@ const NPA_XHS_SEND = function (args) {
   };
   const usable = (b) => {
     if (!b) return false;
+    if (b.isConnected === false) return false;              // 旧节点被 React 换掉了：别对着空气点
     if (b.disabled) return false;
     if (b.getAttribute('aria-disabled') === 'true') return false;
     if (/disabled/i.test(String(b.className || ''))) return false;
@@ -608,15 +870,73 @@ const NPA_XHS_SEND = function (args) {
     b.dispatchEvent(ev(MouseEvent, 'click', tx, ty, { button: 0, buttons: 0, detail: 1 }));
     window.__npaMouse = { x: tx, y: ty };
   };
+  /* 页面上此刻能读到的提示原话（弹框 / toast / 红字）——失败时原样带回回执，别再只报「没成」 */
+  const pageHints = () => {
+    const out = [];
+    const seen = new Set();
+    const take = (t) => {
+      const s = String(t || '').replace(/\s+/g, ' ').trim();
+      if (!s || s.length < 2) return;
+      if (seen.has(s)) return;
+      seen.add(s); out.push(s.slice(0, 120));
+    };
+    let boxes = [];
+    try { boxes = document.querySelectorAll('[role="dialog"], [class*="modal"], [class*="dialog"], [class*="toast"], [class*="message"], [class*="notice"]'); } catch (e) {}
+    let n = 0;
+    for (const el of boxes) {
+      if (n >= 5) break;
+      if (!vis(el)) continue;
+      const t = (el.innerText || '').trim();
+      if (t) { take(t); n++; }
+    }
+    return out;
+  };
+  /* 点完「发布」若弹出一道要再确认的框：只认框里带「发布」、按钮是「确认/继续/发布」这类；
+     带「违规/风险/失败/修改」字样的框一律不点，只把原话留着报回去 */
+  const findConfirm = () => {
+    const roots = [document];
+    (window.__npaShadowRoots || []).forEach(r => { if (r && roots.indexOf(r) < 0) roots.push(r); });
+    const picked = [];
+    for (const root of roots) {
+      let boxes = [];
+      try { boxes = root.querySelectorAll('[role="dialog"], [class*="modal"], [class*="dialog"]'); } catch (e) { continue; }
+      for (const box of boxes) {
+        if (!vis(box)) continue;
+        const r = box.getBoundingClientRect();
+        if (r.width > window.innerWidth * 0.95 || r.height > window.innerHeight * 0.95) continue;   // 整页外壳不算弹框
+        let pos = '';
+        try { pos = getComputedStyle(box).position; } catch (e) {}
+        if (pos !== 'fixed' && pos !== 'absolute') continue;                                          // 弹框都是浮层
+        const t = String(box.innerText || '');
+        if (!t || t.length > 300 || !/发布/.test(t)) continue;
+        if (/违规|风险|失败|错误|修改|请重新/.test(t)) continue;
+        let els = [];
+        try { els = box.querySelectorAll('button,div,span,a'); } catch (e) { continue; }
+        for (const e of els) {
+          const s = (e.innerText || '').replace(/\s+/g, '');
+          if (['确认发布', '继续发布', '发布', '确定发布', '立即发布', '确认', '继续'].indexOf(s) < 0) continue;
+          if (e.children.length > 2) continue;
+          if (!vis(e)) continue;
+          picked.push(e);
+        }
+      }
+    }
+    if (!picked.length) return null;
+    picked.sort((a, b) => (b.tagName === 'BUTTON' ? 1 : 0) - (a.tagName === 'BUTTON' ? 1 : 0));
+    return picked[0];
+  };
   const checkDone = () => {
     if (!/publish\/publish/.test(location.href)) return { ok: true, sent: true, url: location.href };
     const t = (document.body ? document.body.innerText : '');
     if (/发布成功/.test(t.slice(0, 3000))) return { ok: true, sent: true, url: location.href };
-    if (/发布失败|请勿提交|错误/.test(t.slice(0, 3000))) return { ok: false, msg: '页面报发布失败' };
+    if (/发布失败|请勿提交|错误/.test(t.slice(0, 3000))) return { ok: false, msg: '页面报发布失败', state: { hint: pageHints().join('；'), url: location.href } };
     return null;
   };
 
   return (async () => {
+    const t0 = Date.now();
+    const HARD_MS = 330000;   // 整趟上限：页面再磨也 5 分半内给结果，别让外层 420 秒空等
+    let tried = 0;
     let btn = findBtn();
     if (!btn) return { ok: false, msg: '发布按钮没找到' + (window.__npaShadowHookOn ? '' : '（shadow 钩子没装上）') };
     const inShadow = !!(btn.getRootNode && btn.getRootNode() !== document);
@@ -629,11 +949,32 @@ const NPA_XHS_SEND = function (args) {
     const floorMs = 60000 + Math.random() * 30000;
     const past = performance.now();
     if (past < floorMs) await sleep(Math.min(floorMs - past, 95000));
-    /* 图还在传/校验时「发布」是禁用态，点了白点——等它亮（≤60s），等不到也照点（下面还有重点击兜底） */
-    for (let w = 0; w < 60 && !usable(btn); w++) { await sleep(1000); if (w % 5 === 4) btn = findBtn() || btn; }
-    /* 点击 + 观察 ×4 轮：一轮 15 秒没动静就重扫按钮再点（React 可能已替换元素） */
+    /* 图还在传/校验时「发布」是禁用态，点了白点——等到它真亮再点（最多 3 分钟）；
+       一直不亮就停手，把页面上当时的提示原话带回去，别灰着也点。 */
+    let waited = 0;
+    while (!usable(btn) && waited < 180 && Date.now() - t0 < HARD_MS) {
+      await sleep(1000); waited++;
+      if (waited % 5 === 0) btn = findBtn() || btn;
+    }
+    if (!usable(btn)) {
+      return { ok: false, msg: '发布按钮一直是灰的（等了 3 分钟）', state: { hint: pageHints().join('；'), url: location.href } };
+    }
+    /* 点击 + 观察 ×4 轮：一轮 15 秒没动静就重扫按钮再点（React 可能已替换元素）
+       中途弹「确认发布/继续」这类框就顺手点掉；带违规/风险字样的框不碰，只记原话 */
+    let lastHint = '';
     for (let attempt = 0; attempt < 4; attempt++) {
+      tried++;
+      if (Date.now() - t0 > HARD_MS) break;
       btn = findBtn() || btn;
+      /* 上一轮点完按钮可能又变灰（平台回到校验）——这一轮也别盲点 */
+      if (!usable(btn)) {
+        let w2 = 0;
+        while (!usable(btn) && w2 < 60 && Date.now() - t0 < HARD_MS) {
+          await sleep(1000); w2++;
+          if (w2 % 5 === 0) btn = findBtn() || btn;
+        }
+        if (!usable(btn)) break;
+      }
       if (!window.__npaMouse) window.__npaMouse = { x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight };
       /* 发布前凑近按钮旁挪几步再定住一拍（四十三改）：别「填完即发、直奔按钮」 */
       const preN = 3 + Math.floor(Math.random() * 3);
@@ -652,6 +993,7 @@ const NPA_XHS_SEND = function (args) {
       }
       await sleep(1000 + Math.random() * 2000);   // 定住一拍再按（四十三改）
       await humanClick(btn);
+      let confirms = 0;
       for (let i = 0; i < 15; i++) {
         await sleep(1000);
         const d = checkDone();
@@ -659,9 +1001,18 @@ const NPA_XHS_SEND = function (args) {
           if (d.sent) await sleep(2000 + Math.random() * 3000);   // 发完定住看两眼再走（四十三改）
           return d;
         }
+        const cb = findConfirm();
+        if (cb && cb !== btn && confirms < 3) {
+          confirms++;
+          await humanClick(cb);
+          await sleep(1200);
+          continue;
+        }
+        const hs = pageHints();
+        if (hs.length) lastHint = hs[0];
       }
     }
-    return { ok: false, msg: '点了发布但一直在原地（重点了 4 轮）' };
+    return { ok: false, msg: (Date.now() - t0 > HARD_MS ? '等了 5 分半还是没发出去' : '点了发布但页面一直在原地（重点了 ' + tried + ' 轮）'), state: { hint: lastHint || pageHints().join('；'), url: location.href } };
   })();
 };
 
@@ -885,9 +1236,18 @@ const NPA_DY_FILL = function (args) {
   };
   return (async () => {
     const warn = [];
-    /* 标题 */
-    const ti = [...document.querySelectorAll('input')].find(i => /标题/.test(i.placeholder || '') && vis(i));
+    /* 标题：不按「x/y 都为正」筛（页面滚下去会被漏掉），有多个时优先屏内的 */
+    const tis = [...document.querySelectorAll('input')].filter(i => /标题/.test(i.placeholder || '') && !i.disabled && (() => { const r = i.getBoundingClientRect(); return r.width > 0 && r.height > 0; })());
+    const ti = (() => {
+      if (!tis.length) return null;
+      const inView = (e) => { const r = e.getBoundingClientRect(); return r.y > -4 && r.y < window.innerHeight; };
+      return tis.filter(inView)[0] || tis[0];
+    })();
     if (ti) {
+      try {
+        const r0 = ti.getBoundingClientRect();
+        if (r0.y < 0 || r0.y > window.innerHeight) { ti.scrollIntoView({ block: 'center' }); await sleep(300); }
+      } catch (e) {}
       await humanClick(ti);
       await sleep(400 + Math.random() * 800);   // 点进停一拍（四十三改）
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -897,14 +1257,54 @@ const NPA_DY_FILL = function (args) {
       await sleep(500 + Math.random() * 1000);  // 落完停一拍再挪去描述（四十三改）
     } else warn.push('标题框没找到');
 
-    /* 描述（zone-container）：先点击聚焦 → 全选 → 一次 insertText 整段（含 \n） */
-    const eds = [...document.querySelectorAll('.zone-container[contenteditable], [contenteditable="true"]')].filter(e => {
-      const r = e.getBoundingClientRect();
-      return vis(e) && r.width > 150 && r.height > 15;
-    });
-    eds.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width);
-    const ed = eds[0];
-    if (!ed) return { ok: false, msg: '描述框没找到', warn };
+    /* 描述框：传完素材页面还会换一版，先等它出来（最多 ~20 秒）；
+       多认几种（zone-container / 一般可编辑框 / 兜底 textarea），套壳（shadow）里的也翻进去 */
+    const findEd = () => {
+      const roots = [document];
+      const walk = (root) => {
+        let all = [];
+        try { all = [...root.querySelectorAll('*')]; } catch (e) { return; }
+        for (const el of all) {
+          let sr = null;
+          try { sr = el.shadowRoot; } catch (e) {}
+          if (sr && roots.indexOf(sr) < 0) { roots.push(sr); walk(sr); }
+        }
+      };
+      walk(document);
+      try { for (const r of (window.__npaShadowRoots || [])) if (r && roots.indexOf(r) < 0) roots.push(r); } catch (e) {}
+      const hit = [];
+      for (const root of roots) {
+        let list = [];
+        try { list = [...root.querySelectorAll('.zone-container[contenteditable], .semi-input-textarea, [contenteditable]:not([contenteditable="false"]), textarea')]; } catch (e) { continue; }
+        for (const e of list) {
+          if (hit.indexOf(e) >= 0 || e.tagName === 'INPUT' || e.disabled || e.readOnly) continue;
+          if (!(e.isContentEditable || e.tagName === 'TEXTAREA')) continue;
+          const r = e.getBoundingClientRect();
+          if (r.width <= 150 || r.height <= 15) continue;
+          hit.push(e);
+        }
+      }
+      if (!hit.length) return null;
+      const inView = (e) => { const r = e.getBoundingClientRect(); return r.y > -4 && r.y < window.innerHeight; };
+      hit.sort((a, b) => {
+        const ia = inView(a) ? 1 : 0, ib = inView(b) ? 1 : 0;
+        if (ia !== ib) return ib - ia;
+        return b.getBoundingClientRect().width - a.getBoundingClientRect().width;
+      });
+      return hit[0];
+    };
+    let ed = null;
+    for (let i = 0; i < 40 && !ed; i++) { ed = findEd(); if (!ed) await sleep(500); }
+    if (!ed) {
+      let nEd = 0, nSr = 0;
+      try { nEd = document.querySelectorAll('[contenteditable]').length; } catch (e) {}
+      try { nSr = (window.__npaShadowRoots || []).length; } catch (e) {}
+      return { ok: false, msg: '描述框没找到（页面上可编辑框 ' + nEd + ' 个、套壳层 ' + nSr + ' 个；页面 ' + String(location.href).slice(0, 90) + '）', warn };
+    }
+    try {
+      const r0 = ed.getBoundingClientRect();
+      if (r0.y < 0 || r0.y > window.innerHeight) { ed.scrollIntoView({ block: 'center' }); await sleep(400); }
+    } catch (e) {}
     await humanClick(ed);
     ed.focus();
     await sleep(400 + Math.random() * 800);   // 点进来停一拍（四十三改，原来 300 定值）
@@ -1030,6 +1430,82 @@ const NPA_DY_FILL = function (args) {
     }
     if (!v.tags) warn.push('话题没在描述里对上，回头过目时看一眼');
     return { ok: true, warn: warn };
+  })();
+};
+
+/** 📍 抖音「添加位置」：点开 → 搜基础配置里的详细地址 → 选第一条（老板 2026-11-18 口径；失败只回报不拦发布） */
+const NPA_DY_PLACE = function (args) {
+  const place = String((args && args.place) || '').trim();
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const hasSize = (e) => { try { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; } catch (x) { return false; } };
+  const inView = (e) => { try { const r = e.getBoundingClientRect(); return r.y > -4 && r.y < window.innerHeight; } catch (x) { return false; } };
+  const humanClick = async (el) => {
+    const r = el.getBoundingClientRect();
+    const tx = r.x + r.width / 2, ty = r.y + r.height / 2;
+    const base = { bubbles: true, cancelable: true, composed: true, view: window };
+    const ev = (C, t, x, y, o) => new C(t, Object.assign({ clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, width: 1, height: 1 }, base, o || {}));
+    el.dispatchEvent(ev(PointerEvent, 'pointerover', tx, ty));
+    el.dispatchEvent(ev(MouseEvent, 'mousemove', tx, ty));
+    el.dispatchEvent(ev(MouseEvent, 'mouseover', tx, ty));
+    await sleep(80 + Math.random() * 120);
+    el.dispatchEvent(ev(PointerEvent, 'pointerdown', tx, ty, { button: 0, buttons: 1, pressure: 0.5 }));
+    el.dispatchEvent(ev(MouseEvent, 'mousedown', tx, ty, { button: 0, buttons: 1 }));
+    await sleep(50 + Math.random() * 70);
+    el.dispatchEvent(ev(PointerEvent, 'pointerup', tx, ty, { button: 0, buttons: 0, pressure: 0 }));
+    el.dispatchEvent(ev(MouseEvent, 'mouseup', tx, ty, { button: 0, buttons: 0 }));
+    el.dispatchEvent(ev(MouseEvent, 'click', tx, ty, { button: 0, buttons: 0, detail: 1 }));
+  };
+  return (async () => {
+    if (!place) return { ok: true, skip: true, msg: '没配定位' };
+    const findTrigger = () => {
+      const exact = [...document.querySelectorAll('div,span,button,a')].filter(e => {
+        const t = String(e.innerText || e.textContent || '').trim();
+        return /^[#＃]?\s*添加(地[点址]|位置)$/.test(t) && e.children.length <= 3 && hasSize(e);
+      });
+      if (exact.length) return exact[exact.length - 1];
+      const loose = [...document.querySelectorAll('div,span,button,a')].filter(e => {
+        const t = String(e.innerText || e.textContent || '').trim();
+        return /^位置$/.test(t) && e.children.length <= 2 && hasSize(e);
+      });
+      return loose[loose.length - 1] || null;
+    };
+    let trg = null;
+    for (let i = 0; i < 20 && !trg; i++) { trg = findTrigger(); if (!trg) await sleep(300); }
+    if (!trg) return { ok: false, msg: '页面上没找到「添加位置」' };
+    if (!inView(trg)) { try { trg.scrollIntoView({ block: 'center' }); await sleep(350); } catch (e) {} }
+    await humanClick(trg);
+    const findInput = () => [...document.querySelectorAll('input')].filter(i => hasSize(i) && !i.disabled && !i.readOnly)
+      .find(i => /搜|地点|位置|地址|附近/.test(i.placeholder || '')) || null;
+    const pickFirst = () => {
+      const boxes = [...document.querySelectorAll('[class*="poi"], [class*="address"], [class*="location"], [class*="popover"], [class*="dropdown"], [class*="modal"], [role="listbox"]')].filter(hasSize);
+      for (const b of boxes) {
+        let its = [];
+        try { its = [...b.querySelectorAll('li, [class*="item"], [class*="cell"], [class*="option"], [role="option"]')]; } catch (e) { continue; }
+        its = its.filter(it => hasSize(it) && !it.querySelector('input') && String(it.innerText || it.textContent || '').trim().length >= 2);
+        if (its.length) return its[0];
+      }
+      return null;
+    };
+    let inp = null, item = null;
+    for (let i = 0; i < 30 && !inp && !item; i++) { inp = findInput(); if (!inp) item = pickFirst(); if (!inp && !item) await sleep(200); }
+    if (inp) {
+      await humanClick(inp);
+      await sleep(250);
+      try {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(inp, place);
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (e) {
+        try { inp.value = place; inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (e2) {}
+      }
+      for (let i = 0; i < 30 && !item; i++) { await sleep(200); item = pickFirst(); }
+    }
+    if (!item) return { ok: false, msg: '搜「' + place + '」没出位置（面板' + (inp ? '开了、没结果' : '没开') + '）' };
+    const picked = String(item.innerText || item.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    await humanClick(item);
+    await sleep(700);
+    return { ok: true, picked: picked, place: place };
   })();
 };
 

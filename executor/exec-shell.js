@@ -459,28 +459,34 @@ function scheduleWaterPush(ms) {
 async function pushWaterResults() {
   const cred = await getCred();
   if (!cred || !cred.server) return;
-  let logs = [], hist = {};
+  let logs = [], hist = {}, csDaily = null;
   try {
-    const raw = await chrome.storage.local.get(['watering_logs', 'auto_water_history']);
+    const raw = await chrome.storage.local.get(['watering_logs', 'auto_water_history', 'ai_cs_daily']);
     const dp = (typeof DataPrivacy !== 'undefined') ? DataPrivacy : null;
     logs = dp ? await dp.unlock('watering_logs', raw.watering_logs) : raw.watering_logs;
     hist = dp ? await dp.unlock('auto_water_history', raw.auto_water_history) : raw.auto_water_history;
+    csDaily = raw.ai_cs_daily;
   } catch (_) { return; }
   if (!Array.isArray(logs)) logs = [];
   if (!hist || typeof hist !== 'object' || Array.isArray(hist)) hist = {};
+  if (!csDaily || typeof csDaily !== 'object' || Array.isArray(csDaily)) csDaily = null;
   /* 只带最近 300 篇灌水历史（按最后灌水时间） */
   const hs = Object.entries(hist)
     .sort((a, b) => (Number((b[1] || {}).wateredAt) || 0) - (Number((a[1] || {}).wateredAt) || 0))
     .slice(0, 300);
   hist = Object.fromEntries(hs);
-  if (!logs.length && !hs.length) return;
+  if (!logs.length && !hs.length && !csDaily) return;
+  const body = { handId: cred.handId, token: cred.token, water: { logs: logs.slice(0, 200), hist: hist } };
+  /* 🤖 AI 回评那本日账（通知回访发成功＋1）：数据看板要它，本机这本是累计按天存的，整本带上去
+     （只带最近 45 天，够管月看板，也不把包撑大） */
+  if (csDaily) {
+    const keys = Object.keys(csDaily).sort().slice(-45);
+    if (keys.length) body.water.aiCs = Object.fromEntries(keys.map((k) => [k, csDaily[k]]));
+  }
   try {
     await fetchT(cred.server + '/api/exec/progress', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        handId: cred.handId, token: cred.token,
-        water: { logs: logs.slice(0, 200), hist: hist },
-      }),
+      body: JSON.stringify(body),
     }, 20000);
   } catch { /* 下次有变动再传 */ }
 }
@@ -488,7 +494,7 @@ async function pushWaterResults() {
 try {
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== 'local') return;
-    if (ch.watering_logs || ch.auto_water_history) scheduleWaterPush(1200);
+    if (ch.watering_logs || ch.auto_water_history || ch.ai_cs_daily) scheduleWaterPush(1200);
   });
 } catch (_) {}
 
@@ -1534,6 +1540,7 @@ async function runNotePublish(p) {
               const t2 = step === 'feed' ? `发${npPlatName(plat)}：传素材 ${pct || 0}%`
                 : step === 'fill' ? `发${npPlatName(plat)}：填字`
                 : step === 'send' ? `发${npPlatName(plat)}：点发布`
+                : step === 'retry' ? `发${npPlatName(plat)}：刷新重来`
                 : step === 'upload' ? `发${npPlatName(plat)}：等平台收素材${elTxt}`
                 : `发${npPlatName(plat)}：开页面`;
               setActivity(t2);
@@ -1554,6 +1561,7 @@ async function runNotePublish(p) {
         needPerm: !!res.needPerm,
         skip: !!res.skip,   // 视频号发前没认上号：这一头跳过，别家照发（2026-10-26）
         msg: res.msg || '',
+        placeWarn: res.placeWarn || '',   // 📍 定位没选上（照样发了，回执要写明）
         tabId: res.tabId,
         windowId: res.windowId,
         at: new Date().toISOString(),
@@ -1586,11 +1594,13 @@ async function runNotePublish(p) {
     const badList = results.filter((r) => !r.ok && !r.stopped);
     const keepFiles = badList.some((r) => r.pending || r.needVerify || r.needLogin || r.needPerm);
 
+    /* 📍 定位没选上的那家（照样发了）：不管全成还是半成，回执都要带一句 */
+    const placeTxt = results.filter((r) => r.placeWarn).map((r) => npPlatName(r.platform) + r.placeWarn).join('；');
     if (allOk) {
       /* 料留在本机仓里不删：同一篇要重发 / 补发别家时直接拿来用（仓满自己会清最久没用的） */
       const links = results.filter((r) => r.ok && r.url).map((r) => npPlatName(r.platform) + '：' + r.url);
       const skipTxt = results.filter((r) => r.skip).map((r) => npPlatName(r.platform) + '这头这次跳过').join('；');
-      await report(`✅ 「${KIND_LABEL.note_publish}」${names.join('＋')}都发出去了${links.length ? '（' + links.join('；') + '）' : ''}${skipTxt ? '；' + skipTxt : ''}`);
+      await report(`✅ 「${KIND_LABEL.note_publish}」${names.join('＋')}都发出去了${links.length ? '（' + links.join('；') + '）' : ''}${skipTxt ? '；' + skipTxt : ''}${placeTxt ? '；⚠ ' + placeTxt : ''}`);
       return JSON.stringify({ kind: 'note_publish', ok: true, platforms: results, at: new Date().toISOString() });
     }
     /* 全叫停也把料留在本机仓，不清 */
@@ -1610,7 +1620,7 @@ async function runNotePublish(p) {
     const allPending = results.length > 0 && !stoppedN && results.every((r) => r.pending);
     let msg = allPending
       ? '备好停在发布按钮前了'
-      : ((okNames.length ? '✅ ' + okNames.join('、') + '发成了；' : '') + pieces.join('；') + (stoppedN ? '；被"⏹ 停这一趟"叫停' : ''));
+      : ((okNames.length ? '✅ ' + okNames.join('、') + '发成了；' : '') + pieces.join('；') + (placeTxt ? '；⚠ ' + placeTxt : '') + (stoppedN ? '；被"⏹ 停这一趟"叫停' : ''));
     try { await report('⚠️ ' + msg); } catch (_) {}
     const err = new Error(stoppedAll && !sentAny && !badList.length ? 'STOPPED' : msg);
     err.exDetail = JSON.stringify({ kind: 'note_publish', ok: false, partial: sentAny, platforms: results, at: new Date().toISOString() });
@@ -2373,6 +2383,40 @@ async function bindNow(platform) {
   return { ok: false, error: why, result: r };
 }
 
+/* 面板点「换成这个号」（2026-11-18）：新号只认最近一次认号读到的那个，跟网页那条同一套；
+   24 小时 3 次、在飞单作废、换号记录都由服务器管，这里只递话 + 把本机缓存换过来。 */
+async function switchBindingNow(platform) {
+  const p = String(platform || 'xhs');
+  if (!AC) return { ok: false, error: '认号模块没装上（这个包太旧）' };
+  if (!['xhs', 'douyin', 'channels'].includes(p)) return { ok: false, error: '不认识的平台：' + (p || '(空)') };
+  const cred = await getCred();
+  if (!cred || !cred.server) return { ok: false, error: '还没挂线' };
+  const label = { xhs: '小红书', douyin: '抖音', channels: '视频号' }[p];
+  await setActivity('换号：把' + label + '换成现在登录的这个…');
+  let j = null;
+  try {
+    const r = await fetch(cred.server + '/api/exec/switch-binding', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handId: cred.handId, token: cred.token, platform: p }),
+    });
+    j = await r.json();
+  } catch (e) { j = { ok: false, error: (e && e.message) || '连不上服务器' }; }
+  if (!j || !j.ok) {
+    await setActivity(label + '没换成');
+    return { ok: false, error: (j && j.error) || '没换成' };
+  }
+  if (j.bindings && AC.setBindings) await AC.setBindings(j.bindings);
+  try {
+    const st = (await AC.getState()) || {};
+    if (st[p]) { delete st[p]; if (AC.setState) await AC.setState(st); }
+  } catch (_) {}
+  const to = j.to || {};
+  const who = (to.displayId || to.uid || '') + (to.name ? '（' + to.name + '）' : '');
+  await setActivity('已换成' + label + '号 ' + who);
+  await report('🔁 本人换号：' + label + '换成 ' + who + (j.failed ? `；在飞 ${j.failed} 单作废` : ''));
+  return { ok: true, to: j.to, failed: j.failed || 0 };
+}
+
 /* 网页点「去登录」（2026-11-04）：把平台页面开在这台电脑上等人扫码，号认上顺带报回服务器
    —— 小红书留扫码页等最多 10 分钟，扫完自己认号，网页那颗红标跟着收；
    —— 视频号留后台页等人扫；抖音只报当前状态（它本来不等扫码，扫完在面板点「认一下抖音」）。 */
@@ -2400,6 +2444,7 @@ chrome.runtime.onConnect.addListener((port) => {
       if (m.type === 'ex.pair') data = await pair(m.server, m.code, m.label);
       else if (m.type === 'ex.logout') data = await logout();
       else if (m.type === 'ex.bind') data = await bindNow(m.platform);
+      else if (m.type === 'ex.switch') data = await switchBindingNow(m.platform);
       else if (m.type === 'ex.stop') { await setStopping(true); workStop(); data = { ok: true }; }
       else if (m.type === 'ex.snapshot') data = await snapshotData();
       else if (m.type === 'ex.cfg') data = await ensureConfig();
@@ -2436,6 +2481,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === 'ex.pair') { pair(msg.server, msg.code, msg.label).then(sendResponse); return true; }
   if (msg && msg.type === 'ex.logout') { logout().then(sendResponse); return true; }
   if (msg && msg.type === 'ex.bind') { bindNow(msg.platform).then(sendResponse); return true; }
+  if (msg && msg.type === 'ex.switch') { switchBindingNow(msg.platform).then(sendResponse); return true; }
   if (msg && msg.type === 'ex.stop') { setStopping(true).then(() => { workStop(); sendResponse({ ok: true }); }); return true; }
   if (msg && msg.type === 'ex.snapshot') { snapshotData().then(sendResponse); return true; }
   if (msg && msg.type === 'ex.cfg') { ensureConfig().then(sendResponse); return true; }

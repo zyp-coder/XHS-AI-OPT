@@ -142,27 +142,29 @@
   }
   const toneOk = v => (v === 'low' || v === 'high' || v === 'flat' ? v : '');
 
+  function sceneOf(t, i, n, label) {
+    const cs = clauses(t);
+    const layout = pickLayout(cs, i, n, t);
+    const lines = layout === 'list' ? packList(cs)
+      : layout === 'number' ? packNumber(cs, t)
+      : linesOf(t);
+    const emTxt = pickEm(cs, layout, t);
+    const li = emTxt ? lines.findIndex(l => l.indexOf(emTxt) >= 0) : -1;
+    return {
+      label: label || String(i + 1).padStart(2, '0'),
+      name: '',
+      text: t,
+      lines,
+      em: li >= 0 ? [{ l: li, t: emTxt }] : [],
+      layout,
+      tone: toneOf(t, emTxt),
+      estSec: Math.max(1.2, +(cn(t) / 4.5).toFixed(2)),   // 按 +20% 语速约 4.5 字/秒估的，出片时按真配音重算
+    };
+  }
+
   function fromScript(text) {
     const scenes = splitScenes(text);
-    return scenes.map((t, i) => {
-      const cs = clauses(t);
-      const layout = pickLayout(cs, i, scenes.length, t);
-      const lines = layout === 'list' ? packList(cs)
-        : layout === 'number' ? packNumber(cs, t)
-        : linesOf(t);
-      const emTxt = pickEm(cs, layout, t);
-      const li = emTxt ? lines.findIndex(l => l.indexOf(emTxt) >= 0) : -1;
-      return {
-        label: String(i + 1).padStart(2, '0'),
-        name: '',
-        text: t,
-        lines,
-        em: li >= 0 ? [{ l: li, t: emTxt }] : [],
-        layout,
-        tone: toneOf(t, emTxt),
-        estSec: Math.max(1.2, +(cn(t) / 4.5).toFixed(2)),   // 按 +20% 语速约 4.5 字/秒估的，出片时按真配音重算
-      };
-    });
+    return scenes.map((t, i) => sceneOf(t, i, scenes.length));
   }
 
   /* 给 AI 的提示词：扩里接模型时用，让它吐同样结构的 JSON（多轮改分幕也走这个）

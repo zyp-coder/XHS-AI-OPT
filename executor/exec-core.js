@@ -6034,8 +6034,7 @@ function _npPlanKindMeta(k) {
     '知识·图文': { line: 'k', form: '图文' },
     '知识·长文': { line: 'k', form: '长文' },
     '知识·视频': { line: 'k', form: '视频' },
-    /* 🎙 讲述（2026-11-26 联动）：走口播稿＋分镜那条链，但规矩换成讲门道／讲现场；只在小红书那行排 */
-    '讲述·视频': { line: 'k', form: 'desc', carrier: '视频' },
+    /* 2026-11-26 撤讲述：周排不再出 desc 题（老格子里带 desc 的也不再派活） */
     '引流·图文': { line: 'd', form: '图文' },
     '引流·长文': { line: 'd', form: '长文' },
     '引流·视频': { line: 'd', form: '视频' },
@@ -10994,7 +10993,7 @@ async function aiGenerateWriteVariantsBg(data) {
     '2) 素材里的具体数据/要点要真实自然地引进正文，别照抄原文；没给的料就不许编（编年代、人名、榜单、数字、"行业黑幕"都不许）。',
     (type.key === 'howto' ? '★ 这条线是干货线，几篇都按「被收藏」写：前 100 字先一句处境＋一句这篇给什么＋列出三样能拿走的东西；正文用小标题分块（一、二、三），块内条目用「· 」；每篇给一份读者自己能照着对照的清单；收尾一句结论＋一句问话，问话之后才接钩子那句。' : ''),
     (type.key === 'howto' ? '★ 干货要分档讲：按这个行当真实的分法（年龄 / 户型面积 / 使用年限 / 预算档——用素材里出现过的那一种）分 3 档，每档写清「该做什么、因为什么、看什么信号、最常见的错」；素材里没有的数字、标准、达标线一律不许编。' : ''),
-    (type.key === 'howto' ? '★ 上面这套只管干货够不够，不许把几篇写成同一个骨架：对比问答那篇先问后答，清单那篇分点，讲述那篇一段一个意思按段落讲。' : ''),
+    (type.key === 'howto' ? '★ 上面这套只管干货够不够，不许把几篇写成同一个骨架：对比那篇先问后答，问答那篇一问一答，清单那篇分点。' : ''),
     ..._npHotTitlesBg('2b', true),
     ...Platforms.complianceOf(pid),
     '★ 每篇字数控制在 ' + _words.range + '（这批全部同一个档，别一篇长一篇短没法比）；**按这档的中值收口**，宁可短而完整，不许每篇都顶着上限写——一批好几篇全顶上限会写不动、还会被截掉。',
@@ -11391,8 +11390,6 @@ async function aiKFormPickBg(data) {
   if (!config.ai.apiKey && !config.ai.fallbackApiKey) throw new Error('未配置 AI，请先到设置页填写 API Key');
   const title = String((data && data.title) || '').trim();
   const text = String((data && data.text) || '').trim().slice(0, 4000);
-  const matTags = (Array.isArray(data && data.matTags) ? data.matTags : [])
-    .map(t => String(t || '').trim()).filter(Boolean).slice(0, 40);
   if (!text) throw new Error('这条知识是空的——先挑一条再定形式');
   const system = [
     '你是一名小红书内容编导：客户挑了一条知识，你要判断这条更适合用哪种写法来写。',
@@ -11400,21 +11397,18 @@ async function aiKFormPickBg(data) {
     '1) 清单：几个能数出来的点、步骤多、要让人照着做——出口是长文；',
     '2) 对比：几个东西之间选、要一维一维比——出口是图文（一个维度一张表）；',
     '3) 问答：读者最常问的那几句、问题不止一个——出口是图文（一个问题两张）；',
-    '4) 讲述（🎙 讲述笔记，也算知识篇数）：这条得靠画面讲——演示一条做法（讲门道），或带人看一个现场、说一句真感受（讲现场）——出口是视频，拿素材画面配着讲；',
-    '5) 素材对不上（下面标签跟这条讲的对不上）时别推「讲述」。',
-    '只输出一个 JSON 对象，不要解释、不要 markdown 代码块：{"写法":"清单|对比|问答|讲述","为什么":"一句白话，说清为什么，别超过40字"}',
+    '只输出一个 JSON 对象，不要解释、不要 markdown 代码块：{"写法":"清单|对比|问答","为什么":"一句白话，说清为什么，别超过40字"}',
   ].join('\n');
   const user = [
     title ? '【这条知识】' + title + '\n' + text : '【这条知识】\n' + text,
-    matTags.length ? '【账号素材库里现成的画面标签】' + matTags.join('、') : '【账号素材库】现在没有画面',
   ].join('\n\n---\n\n');
   const raw = await _chatAiRetry(config, system, user, 300, _npStreamProgress('kformpick'));
   const obj = parseJsonObject(String(raw || '').replace(/```[a-zA-Z]*\n?/g, ''));
   if (!obj) throw new Error('AI 这次没判出写法，再点一次试试');
-  /* 写法键 → 出口：清单＝长文、对比/问答＝图文、讲述＝视频（与 topic-table 的 out 一致） */
-  const _OUT = { list: 'text', compare: 'img', qa: 'img', desc: 'film' };
+  /* 写法键 → 出口：清单＝长文、对比/问答＝图文（与 topic-table 的 out 一致） */
+  const _OUT = { list: 'text', compare: 'img', qa: 'img' };
   const w = String(obj['写法'] || obj['形式'] || obj.form || '').trim();
-  const kind = w === '清单' ? 'list' : (w === '对比' ? 'compare' : (w === '问答' ? 'qa' : ((w === '讲述' || w === '描述' || w === '体验') ? 'desc' : '')));
+  const kind = w === '清单' ? 'list' : (w === '对比' ? 'compare' : (w === '问答' ? 'qa' : ''));
   if (!kind) throw new Error('AI 这次没判出写法，再点一次试试');
   return { ok: true, kind: kind, form: _OUT[kind], why: String(obj['为什么'] || obj.why || '').trim() };
 }

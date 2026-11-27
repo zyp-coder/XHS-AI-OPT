@@ -5,10 +5,10 @@
 (function () {
   var FILES = {
     huoke: ['lib/acquire-review.js', 'lib/scenario-drain.js', 'exec-douyin.js', 'auto-water-app.js', 'auto-bot.js'],
-    diag: ['lib/pg-diag.js'],
-    state: ['lib/pg-state.js']
+
+
   };
-  var LABEL = { diag: '账号规划', state: '线索列表' };
+  var LABEL = {};
   var packs = {};
   function makePack(name) {
     var p = { files: FILES[name], done: [], failed: false, started: false, chain: null };

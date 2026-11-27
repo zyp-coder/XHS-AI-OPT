@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案例成片 · 重点弹出动效（可点 demo）</title>
+<style>
+  :root{
+    --brand:#E8413C; --brand-ink:#C22F2B; --brand-soft:#FDEDEC; --brand-line:#F6C9C7;
+    --paper:#F7F3EC; --card:#fff; --line:#ECE6DC; --line2:#DED6C8;
+    --ink:#1E1A16; --ink2:#6B6258; --ink3:#9A9086;
+    --gold:#B8860B; --gold-soft:#FBF3DF;
+    --ok:#2F7D5B; --ok-soft:#EAF5EF;
+    --sh:0 6px 20px rgba(60,44,28,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;}
+  header{padding:22px 26px 4px;max-width:1280px;margin:0 auto;}
+  header h1{margin:0 0 5px;font-size:20px;letter-spacing:.2px;}
+  header p{margin:0;color:var(--ink2);font-size:13px;}
+  header .kbd{font-size:12px;color:var(--ink3);margin-top:6px;}
+  main{display:grid;grid-template-columns:minmax(300px,340px) minmax(360px,1fr);gap:18px;padding:16px 26px 44px;max-width:1280px;margin:0 auto;align-items:start;}
+  @media(max-width:920px){main{grid-template-columns:1fr;}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px 17px;box-shadow:var(--sh);}
+  .card + .card{margin-top:14px;}
+  .card h2{margin:0 0 10px;font-size:14px;display:flex;align-items:center;gap:8px;}
+  .card h2 .n{width:20px;height:20px;border-radius:6px;background:var(--brand);color:#fff;font-size:11.5px;display:flex;align-items:center;justify-content:center;font-weight:700;}
+  .note{font-size:12px;color:var(--ink3);line-height:1.75;}
+  .phone{border-radius:24px;background:#111;padding:9px;box-shadow:0 14px 36px rgba(50,32,18,.22);width:318px;margin:0 auto;}
+  .phone canvas{width:100%;display:block;border-radius:18px;background:#000;}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:13px;}
+  .btn{border:1px solid var(--line2);background:#fff;color:var(--ink);border-radius:10px;padding:7px 12px;font:inherit;font-weight:600;font-size:13px;cursor:pointer;transition:.15s;}
+  .btn:hover{border-color:var(--brand-line);background:#FFFAF9;}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;}
+  .btn.primary:hover{background:var(--brand-ink);}
+  .btn.on{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand-ink);}
+  .btn.sm{padding:4px 9px;font-size:12px;border-radius:8px;}
+  .seek{width:100%;margin-top:12px;accent-color:var(--brand);}
+  .now{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);margin-top:8px;}
+  .now b{color:var(--brand-ink);}
+  .now .pill{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--brand-soft);color:var(--brand-ink);border:1px solid var(--brand-line);}
+  .cue-row{display:flex;gap:9px;align-items:flex-start;padding:7px 8px;border-radius:9px;cursor:pointer;transition:.12s;}
+  .cue-row:hover{background:#FBF7F1;}
+  .cue-row.on{background:var(--brand-soft);box-shadow:inset 0 0 0 1px var(--brand-line);}
+  .cue-row .tm{font-variant-numeric:tabular-nums;color:var(--ink3);font-size:11.5px;width:38px;flex:none;padding-top:2px;}
+  .cue-row .tx{font-size:12.5px;line-height:1.5;}
+  .cue-row .tx small{display:block;color:var(--ink3);font-size:11px;margin-top:1px;}
+  .tag{display:inline-block;font-size:10.5px;padding:0 6px;border-radius:5px;margin-right:5px;font-weight:700;vertical-align:1px;}
+  .tag.num{background:#FBF1D6;color:#8A6A08;}
+  .tag.card{background:#FDE9E8;color:#B53430;}
+  .tag.big{background:#EDEAFB;color:#5B4BB8;}
+  .tag.step{background:#E7F2EE;color:#2F7D5B;}
+  .logic{font-size:12.5px;color:var(--ink2);line-height:1.85;}
+  .logic li{margin-bottom:6px;}
+  .logic b{color:var(--ink);}
+  .logic .sub{color:var(--ink3);font-size:11.5px;}
+  .sw{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2);}
+  .sw label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+  .sw input{accent-color:var(--brand);width:15px;height:15px;}
+  .warn{font-size:11.5px;color:var(--gold);background:var(--gold-soft);border:1px solid #EFE0B8;border-radius:9px;padding:7px 10px;line-height:1.65;margin-top:10px;}
+  .ok{font-size:11.5px;color:var(--ok);background:var(--ok-soft);border:1px solid #CFE6DA;border-radius:9px;padding:7px 10px;line-height:1.65;}
+  code{background:#F3EEE6;border-radius:4px;padding:1px 5px;font-size:11.5px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>案例成片 · 字幕之上的「重点弹出」</h1>
+  <p>真素材 + 真字幕逻辑的一版动效样片：字幕照旧在底部念到哪出哪，重点另起一层在画面中上部弹出来。</p>
+  <div class="kbd">左：成片画面（1:1 复刻出片时的画布）　·　右：这套动效的判断规则与实际节奏</div>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <div class="phone"><canvas id="film" width="1080" height="1920"></canvas></div>
+      <div class="ctl">
+        <button class="btn primary" id="play">播放</button>
+        <button class="btn" id="again">重播</button>
+        <button class="btn sm" id="half">0.5x 慢放</button>
+        <span id="clock" class="note" style="margin-left:auto;font-variant-numeric:tabular-nums;">0.0s / 0.0s</span>
+      </div>
+      <input class="seek" id="seek" type="range" min="0" max="1000" value="0">
+      <div class="now">
+        <span class="pill" id="beatTag">① 引言</span>
+        <span id="nowTxt">点播放——看 9 个重点怎么弹</span>
+      </div>
+      <div class="ctl" style="margin-top:10px;">
+        <div class="sw">
+          <label><input type="checkbox" id="swFx" checked>重点动效</label>
+          <label><input type="checkbox" id="swSub" checked>字幕</label>
+          <label><input type="checkbox" id="swChap" checked>段标</label>
+          <label><input type="checkbox" id="swSafe">安全区</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">?</span>怎么对比</h2>
+      <div class="note">先把「重点动效」关掉看一遍，再打开看一遍——同一句、同一时间点，差别只在画面中上部多了一层重点。字幕位置、字号、念到哪出哪都不变。</div>
+      <div class="ok" style="margin-top:10px;">这是模拟成片画面：底是项目里 1080×1920 的真素材，字幕是按出片代码 1:1 画的（断句、淡入上抬、数字变黄都一样）。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2><span class="n">1</span>设计逻辑：谁弹、什么时候弹、弹成什么样</h2>
+      <ul class="logic">
+        <li><b>谁弹——只弹两种：</b>① 这段非它不可的词（数字/价格/店名/钩子）；② 有符号感的标题句（序数「第一步」、引号里的话、≤6 字的短句）。<span class="sub">普通叙述不弹，一条 30 秒的片大约 6～9 个，宁少勿多。</span></li>
+        <li><b>什么时候弹——跟字幕共用一条时间轴：</b>字幕按字数比例分屏，重点也按同一个比例算。念到那个词前 0.1 秒弹出，前一条没退干净时后一条自动等 0.25 秒。<span class="sub">不另做语音对齐，所以预览和成片永远一致。</span></li>
+        <li><b>弹成什么样——三种形态，按内容自动挑：</b>
+          <div style="margin-top:5px;">
+            <span class="tag num">数字</span>大数字滚动到位＋单位小字，下面一条短线扫开；
+            <span class="tag card">重点词</span>深色圆角小卡＋左侧红条，0.3 秒回弹进场；
+            <span class="tag step">步骤</span>左侧编号圆章从画面外推进来，配一句短标签；
+            <span class="tag big">标题句</span>逐字上浮（每个字差 0.035 秒），白字带描边。
+          </div>
+        </li>
+        <li><b>位置纪律：</b>重点固定在画面 38% 高处，字幕在底部 96% 处，两块永不重叠；重点最长停 2.2 秒，不超过一次呼吸。</li>
+        <li><b>成本：</b>全部画在 canvas 上，逐帧按 <code>t</code> 算出来——不开第二条渲染管线、不加一次 AI 调用，录片时不多花一秒。</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">2</span>这一版样片的 8 个重点（点一行跳到那里）</h2>
+      <div id="cueList"></div>
+      <div class="note" style="margin-top:8px;">识别规则：数字＋量词、序数词（第X步/首先/最后）、引号与书名号里的话、字数很短且带感叹的句子、配置里填的卖点/钩子词。没有命中的句子就只出字幕，不硬凑。</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">3</span>两处需要你定的口径</h2>
+      <div class="note">
+        <b>① 「重点词」从哪儿来。</b>这一版用的是规则抽取（零成本、当场就能出）。如果嫌漏，可以在出片设置里加一张可编辑的「强调词」小表（店名、卖点、钩子），命中就弹——不用调 AI。<br><br>
+        <b>② 形态要不要分档。</b>现在三种形态按内容自动挑、只给一颗总开关（跟「字幕」「解读」并排）。如果你想更强或更敛，再加「轻/标准/多」一档就够——不拆成三颗开关。
+      </div>
+      <div class="warn">眼下没做「避开人脸」：重点固定在中上部。样片里人站在中间偏下，压不到脸；如果素材里人物经常顶到画面中间，下一步再加一条「检测到人脸就上移」。</div>
+    </div>
+  </section>
+</main>
+
+<video id="v0" muted playsinline preload="auto" style="display:none"></video>
+<video id="v1" muted playsinline preload="auto" style="display:none"></video>
+<video id="v2" muted playsinline preload="auto" style="display:none"></video>
+<video id="v3" muted playsinline preload="auto" style="display:none"></video>
+
+<script>
+(function(){
+  'use strict';
+  const cv = document.getElementById('film');
+  const ctx = cv.getContext('2d');
+  const W = 1080, H = 1920, k = W / 640;
+  const EY = Math.round(H * 0.38);          // 重点层锚点
+  const ACC = '#E8413C';
+  const GOLD = '#FFD04A';
+
+  const CLIPS = [
+    '../输出/体适能素材-1109/场馆现场/01_场馆现场_全景空镜.mp4',
+    '../输出/体适能素材-1109/干活的事/02_干活的事_蹲下讲动作.mp4',
+    '../输出/体适能素材-1109/干活的事/03_干活的事_孩子跳软箱.mp4',
+    '../输出/体适能素材-1109/到店指引/01_到店指引_门头进门.mp4'
+  ];
+  const vids = [0,1,2,3].map(function(i){
+    const v = document.getElementById('v'+i);
+    v.src = CLIPS[i];
+    return v;
+  });
+
+  /* ── 样片脚本：duration 按字数走，cue.pos＝在句中的第几个字，跟字幕同一条比例轴 ── */
+  const BEATS = [
+    { start:0, dur:5.4, clip:0, chapter:'① 引言', block:'① 引言',
+      text:'我是齐美体适能的老王，在这个馆里带孩子练了三年。',
+      cues:[{ k:'num', target:3, unit:'年', cap:'带孩子练了', pos:21, hold:2.0 }] },
+
+    { start:5.4, dur:5.2, clip:1, chapter:'② 内容', block:'② 内容',
+      text:'今天这个孩子单脚站不稳，一站上去就要扶墙。',
+      cues:[{ k:'card', text:'单脚站不稳', pos:6, hold:1.9 }] },
+
+    { start:10.6, dur:5.0, clip:1, block:'② 内容',
+      text:'第一步，先让他蹲下去，把重心压到脚后跟。',
+      cues:[{ k:'step', no:1, text:'蹲下去 · 压到脚跟', pos:0, hold:2.2 }] },
+
+    { start:15.6, dur:5.2, clip:2, block:'② 内容',
+      text:'第二步，扶着平衡木走两趟，眼睛盯住前面一个点。',
+      cues:[{ k:'step', no:2, text:'看住一个点 · 走两趟', pos:0, hold:2.2 }] },
+
+    { start:20.8, dur:4.8, clip:2, block:'② 内容',
+      text:'这么练了二十分钟，他自己能站满十秒。',
+      cues:[{ k:'card', text:'二十分钟', pos:4, hold:1.5 },
+            { k:'num', target:10, unit:'秒', cap:'自己站满', pos:14, hold:1.9 }] },
+
+    { start:25.6, dur:4.4, clip:3, chapter:'③ 到店', block:'③ 到店',
+      text:'馆就在三楼，电梯出来右手边就是。',
+      cues:[{ k:'card', text:'三楼 · 出门右手边', hl:'三楼', pos:3, hold:2.1 }] },
+
+    { start:30.0, dur:4.8, clip:3, block:'③ 到店',
+      text:'想带孩子来试，评论区留个年龄，我按年龄给你排课。',
+      cues:[{ k:'big', text:'评论区留个年龄', pos:6, hold:2.2 }] }
+  ];
+  const TOTAL = BEATS[BEATS.length-1].start + BEATS[BEATS.length-1].dur;
+
+  /* ── 与出片代码同源的断句 / 重点字识别 ── */
+  function subChunks(txt){
+    const raw = String(txt||'').replace(/\s+/g,'');
+    const head = raw.match(/[^，,、；;：:。！？!?…]+/g) || [];
+    const out = [];
+    head.forEach(function(p){
+      const s = p.replace(/[，,、；;：:。！？!?…]+$/,'');
+      if(!s) return;
+      if(s.length <= 14){ out.push(s); return; }
+      const n = Math.ceil(s.length/12), step = Math.ceil(s.length/n);
+      for(let i=0;i<s.length;i+=step) out.push(s.slice(i,i+step));
+    });
+    return out.length ? out : [raw];
+  }
+  function subRuns(t){
+    const re = /[0-9]+(?:\.[0-9]+)?|[一二三四五六七八九十百千万两]+[分钟岁天周次倍个年月日号点左右]*/g;
+    const runs = []; let last = 0, m;
+    while((m = re.exec(t))){
+      if(m.index > last) runs.push({ t:t.slice(last,m.index), hl:false });
+      runs.push({ t:m[0], hl:true });
+      last = m.index + m[0].length;
+    }
+    if(last < t.length) runs.push({ t:t.slice(last), hl:false });
+    return runs.length ? runs : [{ t:t, hl:false }];
+  }
+
+  /* ── 时间工具 ── */
+  const clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
+  const eoc = function(p){ p = clamp(p,0,1); return 1 - Math.pow(1-p,3); };
+  const eob = function(p){ p = clamp(p,0,1); const s=1.72; return 1 + (s+1)*Math.pow(p-1,3) + s*Math.pow(p-1,2); };
+  function rr(c,x,y,w,h,r){
+    r = Math.min(r, w/2, h/2);
+    c.beginPath();
+    c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+    c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+  }
+  function beatAt(t){
+    for(let i=BEATS.length-1;i>=0;i--) if(t >= BEATS[i].start) return BEATS[i];
+    return BEATS[0];
+  }
+
+  /* ── 把 cue 排进绝对时间：与字幕同一比例轴 ── */
+  const CUES = [];
+  BEATS.forEach(function(b){
+    b.cues = (b.cues||[]).map(function(c){
+      const at = b.start + (c.pos/Math.max(1,b.text.length))*b.dur - 0.1;
+      const o = Object.assign({}, c, { beat:b, t0:Math.max(b.start, at) });
+      o.t1 = Math.min(b.start + b.dur + 0.35, o.t0 + (c.hold||2.0));
+      CUES.push(o);
+      return o;
+    });
+  });
+  CUES.sort(function(a,b){ return a.t0-b.t0; });
+  CUES.forEach(function(c,i){
+    if(CUES[i+1] && c.t1 > CUES[i+1].t0 - 0.25) c.t1 = CUES[i+1].t0 - 0.25;   // 同屏只留一个
+  });
+
+  /* ═══════════ 画面 ═══════════ */
+  const state = { playing:false, t:0, speed:1, fx:true, sub:true, chap:true, safe:false, clip:-1 };
+  let mediaReady = false;
+  vids.forEach(function(v){ v.addEventListener('loadeddata', function(){ mediaReady = true; }); });
+
+  function syncVideo(t, playing){
+    const b = beatAt(t);
+      const v = vids[b.clip];
+    if(!v) return;
+    const local = Math.max(0, Math.min((v.duration||12)-0.1, t - b.start + 0.2));
+    if(b.clip !== state.clip){
+      state.clip = b.clip;
+      try { v.currentTime = local; } catch(e){}
+    }
+    if(playing){
+      if(Math.abs(v.currentTime - local) > 0.35){ try{ v.currentTime = local; }catch(e){} }
+      if(v.paused) v.play().catch(function(){});
+    } else {
+      if(!v.paused) v.pause();
+      if(Math.abs(v.currentTime - local) > 0.06){ try{ v.currentTime = local; }catch(e){} }
+    }
+  }
+  function drawBackdrop(t, b){
+    const v = vids[b.clip];
+    let drew = false;
+    if(v && v.readyState >= 2 && v.videoWidth){
+      try{
+        ctx.drawImage(v, 0, 0, v.videoWidth, v.videoHeight, 0, 0, W, H);
+        drew = true;
+      }catch(e){}
+    }
+    if(!drew){
+      const g = ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'#2b3440'); g.addColorStop(1,'#0c1014');
+      ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+      ctx.globalAlpha = .18; ctx.fillStyle = '#fff';
+      const n = 7;
+      for(let i=0;i<n;i++){
+        const x = W*(0.16+0.68*((i*37)%100)/100);
+        const y = H*(0.18+0.5*((i*53)%100)/100) + Math.sin(t*.6+i)*10;
+        ctx.beginPath(); ctx.arc(x,y,90+((i*29)%60),0,Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // 上下压一点，让白字和底部字幕在亮画面上也稳
+    const gt = ctx.createLinearGradient(0,0,0,H*0.42);
+    gt.addColorStop(0,'rgba(0,0,0,.34)'); gt.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = gt; ctx.fillRect(0,0,W,H*0.42);
+    const gb = ctx.createLinearGradient(0,H*0.62,0,H);
+    gb.addColorStop(0,'rgba(0,0,0,0)'); gb.addColorStop(1,'rgba(0,0,0,.46)');
+    ctx.fillStyle = gb; ctx.fillRect(0,H*0.62,W,H*0.38);
+  }
+
+  /* 段标：每段开头 1.6 秒，左上一条小红杠＋段名 */
+  function drawChapter(t, b){
+    if(!state.chap || !b.chapter) return;
+    const age = t - b.start;
+    const a = Math.min(clamp(age/0.22,0,1), 1-clamp((age-1.15)/0.45,0,1));
+    if(a <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = ACC;
+    rr(ctx, 101, 236, 6, 40, 3); ctx.fill();
+    ctx.font = '700 ' + (40*k) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,255,255,.94)';
+    ctx.fillText(b.chapter, 101+24, 258);
+    ctx.restore();
+  }
+
+  /* 重点层：三种形态共用的进出场 */
+  function cuePhase(c, t){
+    if(t < c.t0 || t > c.t1) return null;
+    const inP = clamp((t-c.t0)/0.30, 0, 1);
+    const outP = clamp((t-(c.t1-0.24))/0.24, 0, 1);
+    return { inP:inP, outP:outP, a:Math.min(clamp((t-c.t0)/0.12,0,1), 1-outP) };
+  }
+
+  function drawCue(t){
+    if(!state.fx) return;
+    for(let i=0;i<CUES.length;i++){
+      const c = CUES[i];
+      const ph = cuePhase(c, t);
+      if(!ph) continue;
+      ctx.save();
+      if(c.k === 'num') drawNum(c, t, ph);
+      else if(c.k === 'step') drawStep(c, t, ph);
+      else if(c.k === 'big') drawBig(c, t, ph);
+      else drawCard(c, t, ph);
+      ctx.restore();
+      break;   // 同屏只画一个
+    }
+  }
+
+  function shadowOn(blur, dy, a){
+    ctx.shadowColor = 'rgba(0,0,0,' + (a==null?0.5:a) + ')';
+    ctx.shadowBlur = blur; ctx.shadowOffsetY = dy || 0;
+  }
+  function shadowOff(){ ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+
+  /* ① 重点词卡 */
+  function drawCard(c, t, ph){
+    let fs = 60*k;
+    const padX = 52*k, barW = 8*k, gap = 26*k;
+    const chrome = barW + gap + padX*2;
+    const maxText = (W - 160) - chrome;
+    ctx.font = '800 ' + fs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    const text = c.text, hl = c.hl || '';
+    const idx = hl ? text.indexOf(hl) : -1;
+    let tw = ctx.measureText(text).width;
+    if(tw > maxText){
+      fs = fs * maxText / tw;
+      ctx.font = '800 ' + fs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+      tw = ctx.measureText(text).width;
+    }
+    const cw = chrome + tw;
+    const ch = 118*k;
+    const sc = .80 + .20*eob(ph.inP);
+    const cx = W/2, cy = EY + (1-ph.inP)*28*k;
+    ctx.globalAlpha = ph.a;
+    ctx.translate(cx, cy);
+    ctx.scale(sc, sc);
+    // 卡
+    shadowOn(28*k, 8*k, .45);
+    ctx.fillStyle = 'rgba(12,14,18,.68)';
+    rr(ctx, -cw/2, -ch/2, cw, ch, 16*k);
+    ctx.fill();
+    shadowOff();
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1.5*k;
+    rr(ctx, -cw/2, -ch/2, cw, ch, 16*k); ctx.stroke();
+    // 左侧红条
+    ctx.fillStyle = ACC;
+    rr(ctx, -cw/2+20*k, -ch/2+18*k, barW, ch-36*k, barW/2);
+    ctx.fill();
+    // 字
+    const tx = -cw/2 + 20*k + barW + gap;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    let x = tx;
+    if(idx >= 0){
+      const a = text.slice(0, idx), b = text.slice(idx, idx+hl.length), d = text.slice(idx+hl.length);
+      ctx.fillStyle = '#fff'; ctx.fillText(a, x, 2*k); x += ctx.measureText(a).width;
+      ctx.fillStyle = GOLD; ctx.fillText(b, x, 2*k); x += ctx.measureText(b).width;
+      ctx.fillStyle = '#fff'; ctx.fillText(d, x, 2*k);
+    } else {
+      ctx.fillStyle = '#fff'; ctx.fillText(text, x, 2*k);
+    }
+  }
+
+  /* ② 大数字 */
+  function drawNum(c, t, ph){
+    const age = t - c.t0;
+    const countP = eoc(clamp(age/0.5,0,1));
+    const val = Math.round(c.target * countP);
+    const nfs = 188*k, ufs = 62*k, cfs = 40*k;
+    ctx.font = '900 ' + nfs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    const nwMax = ctx.measureText(String(c.target)).width;
+    ctx.font = '700 ' + ufs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    const uw = ctx.measureText(c.unit).width;
+    const blockW = nwMax + 16*k + uw;
+    const sc = .88 + .12*eob(ph.inP);
+    // 落定后轻轻一跳
+    const beatP = clamp((age-0.62)/0.42,0,1);
+    const pulse = 1 + 0.035*Math.sin(beatP*Math.PI);
+    ctx.globalAlpha = ph.a;
+    ctx.translate(W/2, EY + (1-ph.inP)*30*k);
+    ctx.scale(sc*pulse, sc*pulse);
+
+    // 上面一行小字
+    if(c.cap){
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.font = '600 ' + cfs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+      shadowOn(16*k, 3*k, .5);
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.fillText(c.cap, 0, -nfs*0.92);
+      shadowOff();
+    }
+    // 数字右对齐到单位左边，滚动时不抖
+    ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '900 ' + nfs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    shadowOn(20*k, 5*k, .55);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(String(val), blockW/2 - uw - 16*k, 0);
+    ctx.textAlign = 'left';
+    ctx.font = '700 ' + ufs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = GOLD;
+    ctx.fillText(c.unit, blockW/2 - uw, -6*k);
+    shadowOff();
+    // 下面那条线：0.2 秒扫开
+    const lp = eoc(clamp((age-0.16)/0.26,0,1));
+    if(lp > 0){
+      const lw = (blockW + 60*k) * lp;
+      ctx.fillStyle = ACC;
+      rr(ctx, -lw/2, 26*k, lw, 7*k, 3.5*k);
+      ctx.fill();
+    }
+  }
+
+  /* ③ 步骤章 */
+  function drawStep(c, t, ph){
+    let lfs = 58*k;
+    const r = 54*k;
+    const maxText = (W - 160) - (r*2 + 26*k);
+    ctx.font = '800 ' + lfs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    let tw = ctx.measureText(c.text).width;
+    if(tw > maxText){
+      lfs = lfs * maxText / tw;
+      ctx.font = '800 ' + lfs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+      tw = ctx.measureText(c.text).width;
+    }
+    const gw = r*2 + 26*k + tw;
+    const dx = -(1-ph.inP) * 64*k;
+    ctx.globalAlpha = ph.a;
+    ctx.translate(W/2, EY);
+    ctx.translate(dx, 0);
+    // 圆章
+    shadowOn(24*k, 7*k, .45);
+    ctx.fillStyle = ACC;
+    ctx.beginPath(); ctx.arc(-gw/2 + r, 0, r, 0, Math.PI*2); ctx.fill();
+    shadowOff();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2*k;
+    ctx.beginPath(); ctx.arc(-gw/2 + r, 0, r-7*k, 0, Math.PI*2); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 ' + (62*k) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(String(c.no), -gw/2 + r, 3*k);
+    // 标签
+    ctx.textAlign = 'left';
+    ctx.font = '800 ' + lfs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    shadowOn(16*k, 4*k, .5);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(c.text, -gw/2 + r*2 + 26*k, 2*k);
+    shadowOff();
+    // 标签下细线
+    const lp = eoc(clamp((t-c.t0-0.22)/0.3,0,1));
+    if(lp > 0){
+      const x0 = -gw/2 + r*2 + 26*k, lw = tw*lp;
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      rr(ctx, x0, lfs*0.62, lw, 3*k, 1.5*k); ctx.fill();
+    }
+  }
+
+  /* ④ 标题句：逐字上浮 */
+  function drawBig(c, t, ph){
+    const fs = 104*k;
+    ctx.font = '900 ' + fs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    let total = ctx.measureText(c.text).width;
+    const maxW = W - 220*k;
+    const fit = total > maxW ? maxW/total : 1;
+    const f = fs*fit;
+    ctx.font = '900 ' + f + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    total = ctx.measureText(c.text).width;
+    ctx.globalAlpha = ph.a;
+    ctx.translate(W/2, EY);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    let x = -total/2;
+    const chars = Array.from(c.text);
+    for(let i=0;i<chars.length;i++){
+      const d = i*0.035;
+      const p = clamp((t - c.t0 - d)/0.34, 0, 1);
+      if(p <= 0) { x += ctx.measureText(chars[i]).width; continue; }
+      const a = clamp(p*1.5, 0, 1);
+      const dy = (1-eoc(p))*46*k;
+      const sc = .93 + .07*eob(p);
+      const w = ctx.measureText(chars[i]).width;
+      ctx.save();
+      ctx.globalAlpha = ph.a * a;
+      ctx.translate(x + w/2, dy);
+      ctx.scale(sc, sc);
+      shadowOn(18*k, 5*k, .55);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(chars[i], -w/2, 0);
+      shadowOff();
+      ctx.restore();
+      x += w;
+    }
+    // 底下扫开一条红线
+    const lp = eoc(clamp((t - c.t0 - 0.34)/0.38, 0, 1));
+    if(lp > 0){
+      const lw = (total + 40*k) * lp;
+      ctx.fillStyle = ACC;
+      rr(ctx, -lw/2, 26*k, lw, 9*k, 4.5*k);
+      ctx.fill();
+    }
+  }
+
+  /* 字幕：与出片代码同一份算法 */
+  function drawSub(t, b){
+    if(!state.sub) return;
+    const vo = b.text;
+    if(!vo) return;
+    const chunks = subChunks(vo);
+    const tot = chunks.reduce(function(a,c){ return a + c.length; }, 0) || 1;
+    const p = clamp((t - b.start)/Math.max(0.1,b.dur), 0, 0.99999);
+    let cum = 0, ci = chunks.length-1, c0 = 0;
+    for(let i=0;i<chunks.length;i++){
+      const d = chunks[i].length/tot;
+      if(p < cum + d || i === chunks.length-1){ ci = i; c0 = cum; break; }
+      cum += d;
+    }
+    const seg = chunks[ci] || '';
+    if(!seg) return;
+    /* 标题句和这屏字幕是同一句时，字幕让位——别上下重复同一行字 */
+    for(let i=0;i<CUES.length;i++){
+      const c = CUES[i];
+      if(c.k === 'big' && t >= c.t0 && t <= c.t1 && (c.text.indexOf(seg) >= 0 || seg.indexOf(c.text) >= 0)) return;
+    }
+    const age = Math.max(0, (t - b.start) - c0*b.dur);
+    const fpx = 26*k;
+    ctx.font = '800 ' + fpx + 'px sans-serif';
+    const runs = subRuns(seg);
+    let wsum = 0;
+    runs.forEach(function(r){ wsum += ctx.measureText(r.t).width; });
+    const maxW = W - 60*k;
+    const sc = wsum > maxW ? Math.max(.6, maxW/wsum) : 1;
+    if(sc < 1){ ctx.font = '800 ' + (fpx*sc) + 'px sans-serif'; wsum = 0; runs.forEach(function(r){ wsum += ctx.measureText(r.t).width; }); }
+    const fsz2 = fpx*sc;
+    const alpha = Math.min(1, .35 + age/0.1);
+    const by = H - 42*k + (1-alpha)*fsz2*0.45;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = alpha;
+    ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+    ctx.lineWidth = fsz2*0.16;
+    ctx.strokeStyle = 'rgba(0,0,0,.9)';
+    let x = (W - wsum)/2;
+    runs.forEach(function(r){
+      const w = ctx.measureText(r.t).width;
+      ctx.strokeText(r.t, x, by);
+      ctx.fillStyle = r.hl ? '#ffcf33' : '#fff';
+      ctx.fillText(r.t, x, by);
+      x += w;
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function drawProgress(t){
+    const py = H - 18*k;
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(0, py, W, 5*k);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(0, py, clamp(t/TOTAL,0,1)*W, 5*k);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(clamp(clamp(t/TOTAL,0,1)*W - 1.5, 0, W-3), py - 6*k, 3, 17*k);
+  }
+
+  function drawSafe(){
+    if(!state.safe) return;
+    ctx.save();
+    ctx.setLineDash([12*k, 10*k]);
+    ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2*k;
+    ctx.strokeRect(101, 190, W-202, H-380);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(232,65,60,.85)';
+    ctx.beginPath(); ctx.moveTo(0, EY); ctx.lineTo(W, EY); ctx.stroke();
+    ctx.fillStyle = 'rgba(232,65,60,.9)';
+    ctx.font = '600 ' + (26*k) + 'px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText('重点层锚点 38%', 40*k, EY - 8*k);
+    ctx.restore();
+  }
+
+  function render(t){
+    const b = beatAt(t);
+    ctx.clearRect(0,0,W,H);
+    drawBackdrop(t, b);
+    drawChapter(t, b);
+    drawCue(t);
+    drawSub(t, b);
+    drawSafe();
+    drawProgress(t);
+  }
+
+  /* ═══════════ 播放器 ═══════════ */
+  let last = 0;
+  function loop(now){
+    const dt = last ? Math.min(0.06, (now-last)/1000) : 0;
+    last = now;
+    if(state.playing){
+      state.t += dt * state.speed;
+      if(state.t >= TOTAL){ state.t = TOTAL; state.playing = false; refreshBtns(); }
+    }
+    syncVideo(state.t, state.playing);
+    render(state.t);
+    updateHud(state.t);
+    requestAnimationFrame(loop);
+  }
+
+  const clock = document.getElementById('clock');
+  const seek = document.getElementById('seek');
+  const nowTxt = document.getElementById('nowTxt');
+  const beatTag = document.getElementById('beatTag');
+  let hudAt = 0;
+  function updateHud(t){
+    clock.textContent = t.toFixed(1) + 's / ' + TOTAL.toFixed(1) + 's';
+    seek.value = Math.round(t/TOTAL*1000);
+    if(performance.now() - hudAt < 90) return;
+    hudAt = performance.now();
+    const b = beatAt(t);
+    beatTag.textContent = b.block || b.chapter || '·';
+    let live = null;
+    for(let i=0;i<CUES.length;i++){ if(t >= CUES[i].t0 && t <= CUES[i].t1){ live = CUES[i]; break; } }
+    nowTxt.textContent = live ? ('在弹：' + liveKind(live.k) + '「' + (live.text || (live.cap + live.target + live.unit)) + '」') : (state.playing ? '字幕照常，无重点' : '点播放——看 9 个重点怎么弹');
+    document.querySelectorAll('.cue-row').forEach(function(el){
+      el.classList.toggle('on', !!live && el.dataset.i === String(CUES.indexOf(live)));
+    });
+  }
+  function liveKind(k){
+    return k === 'num' ? '数字' : k === 'card' ? '重点词' : k === 'step' ? '步骤' : '标题句';
+  }
+  function refreshBtns(){
+    document.getElementById('play').textContent = state.playing ? '暂停' : (state.t >= TOTAL - 0.01 ? '重播' : '播放');
+  }
+
+  document.getElementById('play').onclick = function(){
+    if(state.t >= TOTAL - 0.01) state.t = 0;
+    state.playing = !state.playing;
+    refreshBtns();
+  };
+  document.getElementById('again').onclick = function(){
+    state.t = 0; state.clip = -1; state.playing = true; refreshBtns();
+  };
+  document.getElementById('half').onclick = function(){
+    state.speed = state.speed === 1 ? 0.5 : 1;
+    this.classList.toggle('on', state.speed === 0.5);
+  };
+  seek.oninput = function(){
+    state.t = (+seek.value)/1000*TOTAL;
+    state.clip = -1;
+  };
+  document.getElementById('swFx').onchange = function(){ state.fx = this.checked; };
+  document.getElementById('swSub').onchange = function(){ state.sub = this.checked; };
+  document.getElementById('swChap').onchange = function(){ state.chap = this.checked; };
+  document.getElementById('swSafe').onchange = function(){ state.safe = this.checked; };
+
+  /* 重点清单 */
+  const list = document.getElementById('cueList');
+  list.innerHTML = CUES.map(function(c, i){
+    const label = c.text || (c.cap + c.target + c.unit);
+    return '<div class="cue-row" data-i="' + i + '" data-t="' + c.t0 + '">' +
+      '<span class="tm">' + c.t0.toFixed(1) + 's</span>' +
+      '<span class="tx"><span class="tag ' + c.k + '">' + liveKind(c.k) + '</span>' + label +
+      '<small>' + (c.k === 'num' ? '念到「' + c.cap + c.target + c.unit + '」时弹出，数字滚到位' : c.k === 'step' ? '序数词起头，编号章从左边推进来' : c.k === 'big' ? '短句当标题，逐字上浮' : '句中最重要的那个词，卡面弹一下') + '</small></span></div>';
+  }).join('');
+  list.addEventListener('click', function(e){
+    const row = e.target.closest('.cue-row');
+    if(!row) return;
+    state.t = Math.max(0, (+row.dataset.t) - 0.05);
+    state.clip = -1;
+    state.playing = true;
+    refreshBtns();
+  });
+
+  /* 地址栏带 ?t=4.4 直接停到那一刻（看某一拍／截图用） */
+  const q = new URLSearchParams(location.search);
+  if(q.has('fx')){
+    state.fx = q.get('fx') !== '0';
+    document.getElementById('swFx').checked = state.fx;
+  }
+  if(q.has('t')) state.t = clamp(parseFloat(q.get('t')) || 0, 0, TOTAL);
+  render(state.t);
+  syncVideo(state.t, false);
+  updateHud(state.t);
+  refreshBtns();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

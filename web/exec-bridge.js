@@ -535,7 +535,7 @@
       body: '那台电脑一直没连上，后面几类先不跑。回来重新点「搜索」会重新起一轮。' },
     version: { red: false, href: 'setup.html', linkText: '去更新',
       title: '🔄 这台电脑上的执行器要更新一下',
-      body: '版本对不上，网页派的活会先发不过去。点右边下载新包，解压后双击「更新.bat」，装好按一下浏览器的「重新加载」，活就能接着派。' },
+      body: '版本对不上，网页派的活会先发不过去。点右边下载新包 → 解压 → 把里面的文件全选复制 → 粘进 %LOCALAPPDATA%XhsHand你的代号 覆盖 → 到扩展页点「重新加载」，活就能接着派（配对号不会掉）。' },
   };
 
   function ensureExecBanner() {
@@ -2318,7 +2318,7 @@
     } else if (verStale) {
       showExecBanner('version', 'ver|' + handVer + '|' + wantVer,
         '版本对不上：这台电脑上装的是 ' + (handVer || '旧版') + '，现在要 ' + wantVer
-        + '。网页派的活会先发不过去。点右边下载新包，解压后双击「更新.bat」，装好按一下浏览器的「重新加载」，活就能接着派。');
+        + '。网页派的活会先发不过去。点右边下载新包 → 解压 → 把里面的文件全选复制 → 粘进 %LOCALAPPDATA%XhsHand你的代号 覆盖 → 到扩展页点「重新加载」，活就能接着派（配对号不会掉）。');
     } else if (execBanner) execBanner.style.display = 'none';
     /* 搜索那一单跑完没有：跑完就把结果挂到 window.__xhsOrderedSearch 上，工作台那边下一轮轮询会取走显示 */
     const os = window.__xhsOrderedSearch;

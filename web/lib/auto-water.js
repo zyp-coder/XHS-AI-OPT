@@ -65,7 +65,7 @@ const AutoWater = {
     //   本词一个动作都没到点 → 顺延到下一个词；全都没到点 → 直接提示，不白刷小红书页
     let scanCfg = null;
     try { scanCfg = await drainGetScanCfg(); } catch (e) {
-      console.warn('[一键灌水] 读取扫描来源失败，回退只搜最新:', (e && e.message) || e);
+      console.warn('[一键灌水] 读取扫描来源失败，回退只搜评论最多:', (e && e.message) || e);
     }
     let idx = -1, plan = [];
     const skipped = [];
@@ -110,7 +110,7 @@ const AutoWater = {
         };
       }
       idx = start;
-      plan = [{ scenario: 'latest', term: all[idx], sort: 'latest' }];
+      plan = [{ scenario: 'latest', term: all[idx], sort: 'comments' }];
     }
     const keyword = all[idx];
     if (skipped.length) console.log('[一键灌水] 跳过未到点的词: ' + skipped.join('、') + ' → 改搜 "' + keyword + '"');
@@ -448,6 +448,9 @@ const AutoWater = {
           console.error('[一键灌水] 未找到小红书标签页');
           continue;
         }
+        /* 页面在后台时定时器会被浏览器压到秒级/分钟级，筛选/排序会从几十秒拖成几分钟：
+           搜索前先把这一页顶到前台。 */
+        await this._frontXhsTab(tab);
 
         // ★ 盯的账号（kind=profile）：开他的个人主页；词（kind 缺省）才拼搜索 URL
         const isProfile = pass.kind === 'profile';
@@ -677,6 +680,34 @@ const AutoWater = {
         else resolve(resp);
       });
     });
+  },
+
+  /* 把灌水页顶到前台：页面看不见时，内容脚本里的 350ms/6s 等待会被浏览器压成
+     几十秒甚至一分钟一次，筛选面板点开就像卡死。窗口最小化时顺手还原。 */
+  async _frontXhsTab(tab) {
+    if (!tab || !tab.id) return false;
+    let already = false;
+    try {
+      const [act] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
+      already = !!(act && act.id === tab.id);
+    } catch (_) {}
+    try {
+      if (!already) await chrome.tabs.update(tab.id, { active: true });
+      if (tab.windowId !== undefined) {
+        const w = await chrome.windows.get(tab.windowId);
+        const patch = { focused: true };
+        if (w && w.state === 'minimized') patch.state = 'normal';
+        await chrome.windows.update(tab.windowId, patch);
+      }
+    } catch (e) {
+      console.warn('[一键灌水] 顶前台失败（继续跑）:', (e && e.message) || e);
+      return false;
+    }
+    if (!already) {
+      try { this._pubLog('🪟 已把小红书页顶到前台（后台标签页会卡住筛选）'); } catch (_) {}
+      await this._sleep(300);
+    }
+    return true;
   },
 
   async _getXhsTab() {

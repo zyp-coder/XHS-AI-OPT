@@ -56,6 +56,7 @@ const OWN = [
   'manifest.json', 'exec-boot.js', 'exec-shell.js', 'exec-workwin.js', 'work-boot.js',
   'work-idle.html', 'work-min.js', 'panel.html', 'panel.js', 'hand-mode.js', 'hand-cover.js', 'pack.js',
   'hand-popup-gate.snippet.js', 'hand-video-auto.snippet.js', 'hand-content-whoami.snippet.js',
+  'hand-stamp.js',
   'Edge-防禁用.bat', '装机-看这里.txt',
 ];
 /* 需要挡页的页面（注入 hand-mode.js） */
@@ -67,7 +68,9 @@ const md5 = (p) => crypto.createHash('md5').update(fs.readFileSync(p)).digest('h
 const say = (s) => console.log(s);
 function die(msg) { console.error('\n❌ ' + msg + '\n'); process.exit(1); }
 
-/* ── lib 镜像：把 SRC 树复制到 DST，并删掉 DST 里 SRC 没有的（多出来的＝改名遗留/过期件） ── */
+/* ── lib 镜像：把 SRC 树复制到 DST，并删掉 DST 里 SRC 没有的（多出来的＝改名遗留/过期件） ──
+   备份件（.bak/.backup/.orig/改前留底）一律不进执行器：主本里随手留的备份不该跟着上客户机器。 */
+const BACKUP_RE = /(\.bak\d*([_-][^/]*)?|\.backup|\.orig|\.old|\.w\d+b\S*|~)$/i;
 function mirrorDir(srcDir, dstDir) {
   fs.mkdirSync(dstDir, { recursive: true });
   const walk = (rel) => {
@@ -75,6 +78,7 @@ function mirrorDir(srcDir, dstDir) {
     for (const name of fs.readdirSync(s, { withFileTypes: true })) {
       const r = path.join(rel, name.name);
       if (name.isDirectory()) { fs.mkdirSync(path.join(dstDir, r), { recursive: true }); walk(r); }
+      else if (BACKUP_RE.test(name.name)) continue;
       else fs.copyFileSync(path.join(srcDir, r), path.join(dstDir, r));
     }
   };
@@ -87,7 +91,7 @@ function mirrorDir(srcDir, dstDir) {
       if (name.isDirectory()) {
         if (!fs.existsSync(path.join(srcDir, r))) { fs.rmSync(path.join(d, name.name), { recursive: true, force: true }); drop.push(r); }
         else walkDel(r);
-      } else if (!fs.existsSync(path.join(srcDir, r))) { fs.rmSync(path.join(d, name.name), { force: true }); drop.push(r); }
+      } else if (BACKUP_RE.test(name.name) || !fs.existsSync(path.join(srcDir, r))) { fs.rmSync(path.join(d, name.name), { force: true }); drop.push(r); }
     }
   };
   walkDel('');

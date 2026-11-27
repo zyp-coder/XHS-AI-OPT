@@ -3,8 +3,9 @@
  *
  * 作用：把 executor/ 目录铺成一份「专属包母版」放到 web/download/_proto/——
  *       公网服务器拿它按账号现打专属包（server/seat-pack.mjs），一账号一包。
- *       母版里的三件双击脚本留 __SLUG__ 占位、装机说明留 {{NAME}}/{{CODE}} 占位，
+ *       母版里的装机说明留 {{NAME}}/{{SLUG}}/{{CODE}}/{{VERSION}} 占位，
  *       服务器替成账号 id / 名字 / 配对号即可，不必在服务器上重做编码。
+ *       （2026-11-27：装机三件 .bat 不再随包发——纯手工五步，见 guideText。）
  *
  * 用法（在项目任意目录执行）：
  *   node executor/pack.js                                  只铺母版（发版必跑）
@@ -29,7 +30,6 @@ const OUT_DIR = path.join(ROOT, 'web', 'download');
 const PROTO_DIR = path.join(OUT_DIR, '_proto');
 const PROTO_META = path.join(OUT_DIR, '_proto.json');
 const CUSTOM_DIR = path.join(OUT_DIR, 'customers');
-const INSTALLER_SRC = path.join(ROOT, 'scripts', 'installer');
 const PKG_NAME = '客满来-执行器';
 const gate = require(path.join(ROOT, 'scripts', 'hand-package-gate.js'));
 
@@ -48,59 +48,61 @@ function safeName(s) {
   return String(s || '').replace(/[\\/:*?"<>|]/g, '').trim();
 }
 
-/* 传 o.name/o.slug/o.code 就是正文；传 {{NAME}} 这类占位就是模板（母版用） */
+/* 传 o.name/o.slug/o.code 就是正文；传 {{NAME}} 这类占位就是模板（母版用）。
+   2026-11-27：装机不再走「双击 .bat」——纯手工五步，Windows 的智能应用控制管不着它。 */
 function guideText(o, version) {
   return [
     '客满来 · 执行器  ' + (o.name ? '（' + o.name + '）' : ''),
     '================================',
     '',
-    '五步装完。配对号已经填好了，不用抄。',
+    '五步装完，全程不用双击任何脚本。配对号已经填好了，不用抄。',
     '（第 1 步下载你已经做完了，从这里接着来。）',
     '',
-    '第 2 步：先解锁，再解压，然后双击「装我.bat」',
-    '   右键这个 zip →「属性」→ 最下面勾上「解除锁定」→「确定」，然后再解压。',
-    '   不勾这一步，里面的「装我.bat」会被 Windows 拦一下。',
-    '   解压出来的文件夹里双击「装我.bat」：它会把文件放到固定位置、把文件夹路径复制好、打开扩展页。',
-    '   弹「Windows 已保护你的电脑」就点「更多信息」→「仍要运行」。',
-    '   那个小黑窗先别关，下一步要粘路径。',
+    '第 2 步：解锁，再解压',
+    '   右键这个 zip →「属性」→ 最下面勾上「解除锁定」→「确定」，然后「全部解压」。',
+    '   把解压出来的那个文件夹改名成：' + o.slug,
     '',
-    '第 3 步：在扩展页里做两下',
-    '   1. 打开右上角「开发者模式」',
-    '   2. 点「加载解压缩的扩展程序」→ 在选文件夹的窗口按 Ctrl+V → 点「选择文件夹」',
+    '第 3 步：拖进固定位置',
+    '   1. 打开「此电脑」，在上面的地址栏粘这个，按回车：',
+    '      %LOCALAPPDATA%\\XhsHand',
+    '      （提示找不到文件夹就在这个位置新建一个，名字就是 XhsHand）',
+    '   2. 把刚才改好名的那个文件夹（' + o.slug + '）整个拖进去。',
+    '   装好的位置就是：%LOCALAPPDATA%\\XhsHand\\' + o.slug,
+    '',
+    '第 4 步：在扩展页里加载它',
+    '   1. 新开一个浏览器窗口，地址栏粘 edge://extensions（Edge）或 chrome://extensions（Chrome），回车',
+    '   2. 打开右上角的「开发者模式」开关',
+    '   3. 点「加载解压缩的扩展程序」→ 在弹出的选文件夹窗口里，地址栏粘：',
+    '      %LOCALAPPDATA%\\XhsHand\\' + o.slug + '   → 点「选择文件夹」',
     '   列表里出现「客满来 · 执行器」那张卡片，就是装好了。',
     '',
-    '第 4 步：点浏览器工具栏上的执行器图标',
-    '   配对号已经填好，点「挂上」→ 变成 🟢 在线待命 就是连上了。',
-    '   连上以后，点面板里的「🌐 打开工作台（网页）」。',
+    '第 5 步：挂上线',
+    '   点浏览器工具栏上的执行器图标 → 点「挂上」→ 变成 🟢 在线待命 就是连上了。',
+    '   然后点面板里的「🌐 打开工作台（网页）」。',
     '',
-    '第 5 步：平时都在网页上干活',
+    '平时都在网页上干活',
     '   网页地址：http://8.138.233.252/   用你开号时的手机号 + 密码登录。',
-    '   写稿、出图、发笔记、获客、接客服都在网页里做。这个浏览器别关——真正去平台发、去回话的是它。',
+    '   写稿、出图、发笔记、获客、接客服、账号资料都在网页里做。这个浏览器别关——真正去平台发、去回话的是它。',
     '   嫌每次找地址麻烦：把这个网址拖到桌面当快捷方式，下次一点就进。',
     '',
     '装完这个浏览器别关：关了就不干活；登录过期会停下来等你扫码。',
-    '重启电脑也不用管：装的时候已经把「开机自启」设好了，重启后它会自己把浏览器打开、自己挂上线。',
     '',
-    '万一双击「装我.bat」被拦了（弹「智能应用控制已阻止」这类，点掉也装不上）：',
-    '   别硬试。这条路不用双击，照样能装：',
-    '   1. 把 zip 解压到桌面；把解压出来的那个文件夹改名成：' + o.slug,
-    '   2. 地址栏粘 ' + ' %LOCALAPPDATA%\\XhsHand\\ ' + '回车（没有 XhsHand 就新建一个），把刚才改好名的文件夹拖进去',
-    '   3. 打开扩展页（Edge 是 edge://extensions，Chrome 是 chrome://extensions）→ 右上角「开发者模式」打开',
-    '      →「加载解压缩的扩展程序」→ 粘这个路径：%LOCALAPPDATA%\\XhsHand\\' + o.slug + ' →「选择文件夹」',
-    '   4. 点执行器图标 →「挂上」，变绿就是连上了',
-    '   这么装的没设「开机自启」：双击同一个文件夹里的「设置开机自启.bat」，一下就补上。',
-    '   以后更新：新包解压后把里面的文件全选、复制，粘进这个文件夹覆盖，再到扩展页点「重新加载」。',
-    '   不用了：删掉 %LOCALAPPDATA%\\XhsHand\\' + o.slug + ' 这个文件夹，扩展页里点「移除」。',
+    '最后一件（只做一次）：让它开机自己上线',
+    '   进 %LOCALAPPDATA%\\XhsHand\\' + o.slug + '，双击里面的「设置开机自启.bat」。',
+    '   这一步不是必须：不做也行，只是每次开机要自己把浏览器打开。整包里只有这一下需要双击。',
     '',
-    '万一浏览器把扩展偷偷禁掉（扩展页里显示「已停用」或变灰）：',
-    '   双击同一个文件夹里的「一键修复.bat」，关掉浏览器再双击，一下就修好——不用重装、不用重新登录、配对号也不会掉。',
+    '以后更新：新包解压 → 打开新文件夹把里面的东西全选、复制 →',
+    '   粘进 %LOCALAPPDATA%\\XhsHand\\' + o.slug + ' 覆盖 → 到扩展页点卡片上的「重新加载」。完事。',
+    '不用了：扩展页里点「移除」→ 删掉 %LOCALAPPDATA%\\XhsHand\\' + o.slug + ' 这个文件夹 →',
+    '   再删掉启动项里的这个文件（有就删，没有就不用管）：',
+    '   %APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\客满来-执行器.vbs',
+    '浏览器把扩展偷偷禁掉了（扩展页显示「已停用」或变灰）：双击同一个文件夹里的「一键修复.bat」，',
+    '   关掉浏览器再双击一次，一下就修好——不用重装、不用重新登录、配对号也不会掉。',
     '',
     '这个号：' + (o.name || o.slug) + '   配对号：' + o.code,
     '版本：' + version,
     '',
-    '卡住了：双击同一个文件夹里的「装机教程.html」，七种常见卡点一条条写着（带示意图）。',
-    '以后怎么更新：我们发来新包，双击里面的「更新.bat」，再到扩展页点一下「重新加载」。',
-    '要不用了：双击「卸载.bat」，按它说的两步做。',
+    '卡住了：双击同一个文件夹里的「装机教程.html」，图文一步步对着看（离线也能打开）。',
     '',
     '注意：只能用 Chrome 或 Edge；360、QQ、搜狗这些浏览器装不了。',
     '别挪装好的那个文件夹——挪了扩展会失效。',
@@ -123,13 +125,6 @@ function fixBatsToGbk(dir) {
     + '$c=$c.Replace([string][char]13+[string][char]10,[string][char]10).Replace([string][char]10,[string][char]13+[string][char]10); '
     + '[IO.File]::WriteAllText($_.FullName,$c,[Text.Encoding]::GetEncoding(936)) }';
   execSync(`powershell -NoProfile -Command "${ps}"`, { env: Object.assign({}, process.env, { EXEC_BAT_DIR: dir }), stdio: 'inherit' });
-}
-
-/* 字节级替占位：GBK 文件按 utf8 读会坏；latin1 一字节一字符，来回转不丢字节。
-   占位 __SLUG__ 是纯 ASCII，替完仍是合法 GBK。 */
-function replaceBytesInFile(file, from, to) {
-  const buf = fs.readFileSync(file);
-  fs.writeFileSync(file, Buffer.from(buf.toString('latin1').split(from).join(to), 'latin1'));
 }
 
 /* 发版前留一份能装回去的旧母版 + 一份源码，保留最近 3 份（确认单「风险与回滚」） */
@@ -165,9 +160,29 @@ function buildProto(ver) {
   if (copied.skipped.length) console.log('  闸门外没进包：' + copied.skipped.join('、'));
   const patched = gate.patchHandPages(PROTO_DIR);
   if (patched.length) console.log('  点开就是「找不到文件」的入口已摘掉：' + patched.join('、'));
+  const pdfPatched = gate.patchHandPdf(PROTO_DIR);
+  if (pdfPatched.length) console.log('  不随包发的能力已改成提示：' + pdfPatched.join('、'));
+  const stripped = gate.patchHandStrips(PROTO_DIR);
+  if (stripped.length) console.log('  整页摘除（客户一律在网页上做）：' + stripped.join('、'));
 
+  /* popup.js 页级剥离：客户机上永远跑不到的页（笔记台/切片台/发笔记/档案…）整段不写进包。
+     以「铺好的这个暂存包」当可达根，剥完复核；断链或产物解析不过 → 直接不出包。 */
+  const trimmer = require(path.join(ROOT, 'scripts', 'hand-client-trim.js'));
+  const popup = path.join(PROTO_DIR, 'popup.js');
+  const psrc = fs.readFileSync(popup, 'utf8');
+  const tr = trimmer.trim(psrc, { rootsFrom: PROTO_DIR });
+  if (tr.parseErr) { console.error('❌ popup.js 剥完解析不过：' + tr.parseErr); process.exit(1); }
+  if (tr.bad.length) { console.error('❌ popup.js 断链（剥掉的名字仍被引用）：' + tr.bad.slice(0, 30).join(', ')); process.exit(1); }
+  fs.writeFileSync(popup, tr.out);
+  console.log('  popup.js 页级剥离：剥掉 ' + tr.drop.length + '/' + tr.total + ' 个内部函数（'
+    + (Buffer.byteLength(psrc) / 1048576).toFixed(2) + 'MB → ' + (Buffer.byteLength(tr.out) / 1048576).toFixed(2) + 'MB）');
+
+  /* 2026-11-27 老板定：不再走「双击 .bat 安装」——装我/更新/卸载三件不随包发，
+     装机说明改成手工五步（解压→改名→拖进 XhsHand→扩展页加载→设开机自启）。
+     修复类（repair / 一键修复 / 设置开机自启 / Edge-防禁用）留着：那不是安装方式，是运行期自救。 */
   for (const f of ['装我.bat', '更新.bat', '卸载.bat']) {
-    fs.copyFileSync(path.join(INSTALLER_SRC, f), path.join(PROTO_DIR, f));
+    const legacy = path.join(PROTO_DIR, f);
+    if (fs.existsSync(legacy)) fs.rmSync(legacy);
   }
   /* 说明带 BOM 的 UTF-8：Windows 记事本靠 BOM 才认中文；名字/配对号/版本留占位 */
   fs.writeFileSync(
@@ -198,8 +213,6 @@ function buildCustomerZip(slug, code, name, server, ver) {
   const pkgName = PKG_NAME + '-' + slug;
   const pkg = path.join(stage, pkgName);
   fs.cpSync(PROTO_DIR, pkg, { recursive: true });
-
-  for (const f of ['装我.bat', '更新.bat', '卸载.bat']) replaceBytesInFile(path.join(pkg, f), '__SLUG__', slug);
 
   const guide = path.join(pkg, '装机-看这里.txt');
   const g = fs.readFileSync(guide, 'utf8');
@@ -248,7 +261,7 @@ function main() {
   console.log('专属包母版已铺好：', PROTO_DIR);
   console.log('  版本号文件：web/download/executor.version ＝ ' + ver);
   console.log('  母版条目：' + n + ' 个（含 lib/ icons/ 两个目录）');
-  console.log('  母版占位：三件脚本 __SLUG__、装机说明 {{NAME}}/{{SLUG}}/{{CODE}}/{{VERSION}}');
+  console.log('  母版占位：装机说明 {{NAME}}/{{SLUG}}/{{CODE}}/{{VERSION}}（装机已不带 .bat，三件脚本不再随包发）');
   console.log('  回滚母版：web/download/_rollback/（留最近 3 份）');
   console.log('  源码快照：' + old.srcSnap);
 

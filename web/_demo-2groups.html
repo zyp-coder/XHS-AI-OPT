@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>两分组四写法 · 新老对照 demo</title>
+<style>
+:root{ --rose:#E8413C; --rose-soft:#FDEDEC; --paper:#FAF7F2; --ink:#1F2328; --ink2:#5B6470; --ink3:#8C959F; --line:#EAE4DA; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:22px 20px 70px}
+.hd{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.hd h1{font-size:19px;margin:0}
+.hd .sub{font-size:12px;color:var(--ink3)}
+.seg{display:inline-flex;margin:14px 0 18px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.seg button{border:0;background:#fff;padding:7px 16px;font-size:13px;color:var(--ink2);cursor:pointer}
+.seg button.on{background:var(--rose);color:#fff}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.panel h2{font-size:14px;margin:0 0 12px}
+.panel h2 .tip{font-weight:400;font-size:12px;color:var(--ink3);margin-left:8px}
+.groups{display:grid;grid-template-columns:1.35fr 1fr;gap:12px}
+.g{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.g .gt{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.g .gt .tag{font-size:11px;font-weight:400;color:var(--ink3);border:1px solid var(--line);border-radius:20px;padding:0 7px;background:#fff}
+.g .gd{font-size:12px;color:var(--ink2);margin-top:5px}
+.g .only{font-size:12px;color:var(--rose);margin-top:8px}
+.forms{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.f{border:1px solid var(--line);border-radius:9px;padding:9px 11px;cursor:pointer;background:#fff;transition:.15s;position:relative}
+.f:hover{border-color:#D9CFC2}
+.f.on{border-color:var(--rose);background:var(--rose-soft);box-shadow:0 0 0 1px var(--rose) inset}
+.f .n{font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:7px;padding-right:20px}
+.f .n .tag{font-size:11px;font-weight:400;color:var(--ink3);border:1px solid var(--line);border-radius:20px;padding:0 7px;background:#fff}
+.f.on .n .tag{color:var(--rose);border-color:#F3C7C5}
+.f .l{font-size:11.5px;color:var(--ink2);margin-top:4px;line-height:1.55}
+.f .out{font-size:11px;color:var(--ink3);margin-top:5px}
+.f.on .out{color:var(--rose)}
+.f .chk{position:absolute;top:9px;right:10px;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--line);background:#fff}
+.f.on .chk{border-color:var(--rose);background:var(--rose)}
+.f.on .chk::after{content:"";position:absolute;left:4px;top:1.5px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(42deg)}
+.steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.st{font-size:12px;padding:4px 10px;border-radius:7px;background:#F4F1EC;color:var(--ink2)}
+.st.live{background:var(--rose);color:#fff}
+.st.gone{background:#fff;color:#C9C2B8;border:1px dashed #DED7CC;text-decoration:line-through}
+.arw{color:#C9C2B8;font-size:12px}
+.note{font-size:12px;color:var(--ink2);margin-top:10px;background:#FBF8F3;border-left:3px solid #F0CFA0;padding:8px 11px;border-radius:0 7px 7px 0}
+.warn{font-size:12px;color:#8A4B0F;margin-top:10px;background:#FFF8EC;border-left:3px solid #E9B872;padding:8px 11px;border-radius:0 7px 7px 0}
+.tbl{margin-top:10px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.tbl .tr{display:grid;grid-template-columns:34px 1.5fr 1.15fr 1fr;gap:0;border-bottom:1px solid #EFEAE2;font-size:12.3px}
+.tbl .tr:last-child{border-bottom:0}
+.tbl .tr>div{padding:8px 10px;border-right:1px solid #F3EEE7;line-height:1.5}
+.tbl .tr>div:last-child{border-right:0}
+.tbl .th{background:#F8F5F0;font-size:11.5px;color:var(--ink3)}
+.tbl .no{color:var(--rose);font-weight:700;text-align:center}
+.tbl .hits{color:#2C7A4B}
+.tbl .miss{color:#B4482F}
+.vid{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#FCFCFD}
+.vid .row{display:flex;gap:9px;font-size:12.5px;padding:6px 0;border-bottom:1px dashed #EDEAF3;align-items:baseline}
+.vid .row:last-child{border-bottom:0}
+.vid .no{color:var(--rose);font-weight:700;min-width:16px}
+.vid .sh{margin-left:auto;color:var(--ink3);font-size:11.5px;flex:none}
+.off{display:flex;gap:7px;flex-wrap:wrap;margin-top:6px}
+.off span{font-size:12px;color:var(--ink3);text-decoration:line-through;background:#F4F1EC;border-radius:6px;padding:3px 9px}
+.kinds{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.kinds span{font-size:11.5px;color:var(--ink3);border:1px dashed #DED7CC;border-radius:6px;padding:2px 8px}
+.hide{display:none}
+.foot{font-size:12px;color:var(--ink3);margin-top:22px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hd"><h1>发笔记 › 新老对照</h1><span class="sub">两分组 · 知识四种写法 · 案例只走素材成片</span></div>
+
+  <div class="seg">
+    <button id="segNew" class="on" onclick="sw(0)">改后</button>
+    <button id="segOld" onclick="sw(1)">改前（线上现在）</button>
+  </div>
+
+  <!-- 改后 -->
+  <div id="vNew">
+    <div class="panel">
+      <h2>分组只剩两个<span class="tip">点一张卡，往下走的路就定了</span></h2>
+      <div class="groups">
+        <div class="g">
+          <div class="gt">知识笔记 <span class="tag">讲专业</span></div>
+          <div class="gd">先挑一条知识，再从四种写法里选一种。写法定出口。</div>
+          <div class="forms">
+            <div class="f" data-k="compare" onclick="pick(this)"><div class="chk"></div>
+              <div class="n">对比 <span class="tag">图文</span></div>
+              <div class="l">一个维度比一条，最后一页告诉你选哪个</div>
+              <div class="out">出口：封面＋对比页＋怎么选</div>
+            </div>
+            <div class="f" data-k="qa" onclick="pick(this)"><div class="chk"></div>
+              <div class="n">问答 <span class="tag">图文</span></div>
+              <div class="l">封面把问题摊开，一问答一页</div>
+              <div class="out">出口：封面＋问题页＋解法页</div>
+            </div>
+            <div class="f on" data-k="list" onclick="pick(this)"><div class="chk"></div>
+              <div class="n">清单 <span class="tag">长文</span></div>
+              <div class="l">一条一条给，看完能直接照着做</div>
+              <div class="out">出口：一篇长文，可配一张封面</div>
+            </div>
+            <div class="f" data-k="desc" onclick="pick(this)"><div class="chk"></div>
+              <div class="n">描述 <span class="tag">视频</span></div>
+              <div class="l">这是什么、怎么用、支持到哪、谁适合</div>
+              <div class="out">出口：一条竖屏片，画面从素材库搂</div>
+            </div>
+          </div>
+        </div>
+        <div class="g">
+          <div class="gt">案例笔记 <span class="tag">加信度</span></div>
+          <div class="gd">不挑写法。自己的散素材合并成一条，每段配讲解。</div>
+          <div class="only">只有一条路：出选题 → 出正文 → 搂素材 → 成片</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>这条怎么出<span class="tip" id="flowTip">清单：正文长文，封面可选</span></h2>
+      <div class="steps" id="stepsBox"></div>
+
+      <div id="textBox">
+        <div class="note">清单与图文照旧：出正文 → 出封面/配图 → 看一眼 → 发。卡片那套五步不动。</div>
+      </div>
+
+      <div id="vidBox" class="hide">
+        <div class="vid">
+          <div class="row"><span class="no">1</span><span>出正文：按段落写，一段一个意思</span><span class="sh">不是一句一幕</span></div>
+          <div class="row"><span class="no">2</span><span>拿每一段正文，去素材库把画面标签搂一遍</span><span class="sh">看这段能配什么</span></div>
+          <div class="row"><span class="no">3</span><span>AI 在这段命中了的素材里挑，不看没命中的</span><span class="sh">一块素材最多配两段</span></div>
+          <div class="row"><span class="no">4</span><span>核时长：素材够 → 往下走；不够 → 拦下，稿留着</span><span class="sh">差几秒直接说</span></div>
+          <div class="row"><span class="no">5</span><span>进案例片台出片：素材铺屏＋逐段讲解＋字幕＋BGM</span><span class="sh">跟案例同一台</span></div>
+        </div>
+
+        <div class="tbl">
+          <div class="tr th"><div>段</div><div>正文这一段讲什么</div><div>搂到的画面标签</div><div>挑上的素材</div></div>
+          <div class="tr"><div class="no">1</div><div>孩子坐不住，先看是不是平衡没练过</div><div>平衡木 · 教练带练</div><div class="hits">2 块（8 秒 / 6 秒）</div></div>
+          <div class="tr"><div class="no">2</div><div>每天三次，一次三分钟，在家也能做</div><div>单杠 · 垫上 · 教室全景</div><div class="hits">3 块（共 19 秒）</div></div>
+          <div class="tr"><div class="no">3</div><div>练两周，坐得住的时长会变</div><div>对不上</div><div class="miss">没挑上</div></div>
+          <div class="tr"><div class="no">4</div><div>想知道自家孩子差在哪，来测一次</div><div>门店门头 · 前台</div><div class="hits">1 块（7 秒）</div></div>
+        </div>
+
+        <div class="warn">第 3 段没画面的样子：<b>「这一段讲『坐得住的时长会变』，素材库里没有对得上的画面——这条先不出，稿留着；补拍一段或换一段写法再来。」</b><br>
+        时长不够也一样拦：<b>「这条要讲 42 秒，对得上标签的画面只有 33 秒，还差 9 秒。」</b></div>
+
+        <div class="note" style="margin-top:10px">跟案例成片的差别只有两处：<b>幕跟着正文段落走</b>（案例是跟拍摄段落走）；<b>没有工作地点、谁家那类现场段</b>。</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>这次清掉的词<span class="tip">全都从分组、写法、出片方式里撤掉</span></h2>
+      <div style="font-size:12px;color:var(--ink3);margin-top:4px">分组里多出来的</div>
+      <div class="off"><span>留言（引流）</span><span>IP 玩法</span><span>门面</span></div>
+      <div style="font-size:12px;color:var(--ink3);margin-top:10px">以前那五条线</div>
+      <div class="off"><span>感悟</span><span>情绪</span><span>热梗</span><span>热点</span><span>知识·干货</span></div>
+      <div style="font-size:12px;color:var(--ink3);margin-top:10px">那 23 种写法（举几个）</div>
+      <div class="kinds"><span>古代叙事</span><span>职场叙事</span><span>我的来路</span><span>不敢承认的情绪</span><span>处境对号入座</span><span>替你说话</span><span>网络热梗</span><span>文体切换</span><span>抽象荒诞</span><span>热点借势</span><span>唱反调</span><span>教程步骤</span><span>避坑鉴别</span><span>算账对比</span><span>+ 其余 9 种</span></div>
+      <div style="font-size:12px;color:var(--ink3);margin-top:10px">出片方式里的旧叫法</div>
+      <div class="off"><span>卡片画面叙事</span><span>混剪视频</span><span>实拍</span><span>数字人</span></div>
+      <div class="note" style="margin-top:10px">已经发出去的笔记一条不删：正文、配图、成片原样留着，只是显示成新叫法。</div>
+    </div>
+  </div>
+
+  <!-- 改前 -->
+  <div id="vOld" class="hide">
+    <div class="panel">
+      <h2>分组：六个方向<span class="tip">线上现在新建笔记的弹层</span></h2>
+      <div class="off" style="text-decoration:none"><span style="text-decoration:none;color:var(--ink2);background:#fff;border:1px solid var(--line)">知识</span><span style="text-decoration:none;color:var(--ink3)">长文</span><span style="text-decoration:none;color:var(--ink3)">引流</span><span style="text-decoration:none;color:var(--ink2);background:#fff;border:1px solid var(--line)">案例</span><span style="text-decoration:none;color:var(--ink3)">IP 玩法</span><span style="text-decoration:none;color:var(--ink2);background:#fff;border:1px solid var(--line)">门面</span></div>
+      <div class="note">「知识」和「长文」两处都能进长文；「引流」「IP 玩法」已下架但入口和字段还在。</div>
+    </div>
+
+    <div class="panel">
+      <h2>写法：23 种，分五条线<span class="tip">自拟题那一屏还在用这套</span></h2>
+      <div class="tbl">
+        <div class="tr th"><div style="text-align:left">线</div><div style="grid-column:span 3">写法</div></div>
+        <div class="tr"><div>感悟</div><div style="grid-column:span 3">古代叙事 / 职场叙事 / 历史文化 / 我的来路 / 现场故事</div></div>
+        <div class="tr"><div>情绪</div><div style="grid-column:span 3">不敢承认的情绪 / 处境对号入座 / 替你说出口 / 生活切片 / 一句能被转发的话</div></div>
+        <div class="tr"><div>热梗</div><div style="grid-column:span 3">网络热梗 / 文体切换 / 场景切换 / 抽象荒诞</div></div>
+        <div class="tr"><div>热点</div><div style="grid-column:span 3">热点理解→产品感悟 / 热点借势破圈 / 行业热点解读 / 热点唱反调</div></div>
+        <div class="tr"><div>知识·干货</div><div style="grid-column:span 3">教程步骤 / 清单要点 / 答疑 / 避坑鉴别 / 算账对比</div></div>
+      </div>
+      <div class="warn">同一屏两套词：排产表那边是四种写法，自拟题这边是 23 种——名字对不上，写出来的稿子也没法按写法统一要求。</div>
+    </div>
+
+    <div class="panel">
+      <h2>描述出视频：一句一幕<span class="tip">昨天那版</span></h2>
+      <div class="vid">
+        <div class="row"><span class="no">1</span><span>正文按口播写，一句话一个意思</span><span class="sh">30~60 秒</span></div>
+        <div class="row"><span class="no">2</span><span>按句子分幕，一句一幕</span><span class="sh">不按段落</span></div>
+        <div class="row"><span class="no">3</span><span>每一幕单独去素材库找画面</span><span class="sh">一句话一个画面</span></div>
+        <div class="row"><span class="no">4</span><span>核时长</span><span class="sh">不够就拦</span></div>
+        <div class="row"><span class="no">5</span><span>知识片台出片：字效／直出／动态</span><span class="sh">不是案例那台</span></div>
+      </div>
+      <div class="note">一句话一个画面，素材库对不上一句话，配出来是碎的；也没走案例那台片台的配音与字幕。</div>
+    </div>
+
+    <div class="panel">
+      <h2>出片方式：三档＋四个旧叫法</h2>
+      <div class="off" style="margin-top:0"><span>PPT 字体动效</span><span>文案直出视频</span><span>动态视频</span></div>
+      <div class="off"><span>卡片画面叙事</span><span>混剪视频</span><span>实拍</span><span>数字人</span></div>
+      <div class="note">前三个还能选；后四个选不到了，但老篇还存着这些值，界面上还会露出来。</div>
+    </div>
+  </div>
+
+  <div class="foot">demo · 只为看形状，没接真数据；标签那几行是按体适能素材举的例子</div>
+</div>
+
+<script>
+var KIND = 'list';
+function live(s){ return '<span class="st live">'+s+'</span>'; }
+function gone(s){ return '<span class="st gone">'+s+'</span>'; }
+var arw = '<span class="arw">›</span>';
+function stepsFor(k){
+  if (k === 'list')  return live('① 正文长文')+arw+live('② 封面（可跳过）')+arw+gone('③ 断句')+arw+gone('④ 分镜')+arw+gone('⑤ 预览');
+  if (k === 'desc')  return live('① 正文（按段落）')+arw+live('② 搂标签')+arw+live('③ 挑素材')+arw+live('④ 核时长')+arw+live('⑤ 案例片台出片');
+  return live('① 正文')+arw+live('② 封面＋配图')+arw+live('③ 预览')+arw+live('④ 发布');
+}
+function render(){
+  document.getElementById('stepsBox').innerHTML = stepsFor(KIND);
+  document.getElementById('textBox').className = (KIND === 'desc') ? 'hide' : '';
+  document.getElementById('vidBox').className  = (KIND === 'desc') ? '' : 'hide';
+  document.getElementById('flowTip').textContent =
+    KIND === 'list'  ? '清单：正文长文，封面可选' :
+    KIND === 'desc'  ? '描述：正文按段落分幕，素材够了才出片' :
+    '图文：正文＋一套配图';
+}
+function pick(el){
+  Array.prototype.forEach.call(document.querySelectorAll('#vNew .f'), function(x){ x.classList.remove('on'); });
+  el.classList.add('on'); KIND = el.getAttribute('data-k'); render();
+}
+function sw(n){
+  document.getElementById('segNew').className = n ? '' : 'on';
+  document.getElementById('segOld').className = n ? 'on' : '';
+  document.getElementById('vNew').className = n ? 'hide' : '';
+  document.getElementById('vOld').className = n ? '' : 'hide';
+}
+render();
+</script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "客满来 · 执行器",
-  "version": "1.9.2",
-  "description": "装上它、登录后，网页上派的活（发笔记 / 获客 / AI客服 / 日常浏览）在你自己的浏览器里真跑——服务器只下单，不碰平台。",
+  "version": "1.9.3",
+  "description": "装上它、登录后，网页上派的活（获客 / AI客服 / 日常浏览 / 后台配图·录片·到点发）在你自己的浏览器里真跑——服务器只下单，不碰平台。",
   "permissions": [
     "activeTab",
     "storage",

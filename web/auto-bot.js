@@ -1407,25 +1407,36 @@
 
     /* ─── 给内容脚本发消息（带超时兜底）：超时/无响应都 reject，调用方各自收拾 ─── */
     _tabSend: function (tabId, msg, timeoutMs) {
-      return new Promise(function (resolve, reject) {
-        var done = false;
-        var t = setTimeout(function () {
-          if (done) return;
-          done = true;
-          reject(new Error('页面无响应(' + Math.round((timeoutMs || 30000) / 1000) + 's)'));
-        }, timeoutMs || 30000);
-        try {
-          chrome.tabs.sendMessage(tabId, msg, function (resp) {
+      var once = function () {
+        return new Promise(function (resolve, reject) {
+          var done = false;
+          var t = setTimeout(function () {
             if (done) return;
             done = true;
-            clearTimeout(t);
-            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-            else if (!resp) reject(new Error('页面无响应'));
-            else resolve(resp);
-          });
-        } catch (e) {
-          if (!done) { done = true; clearTimeout(t); reject(e); }
-        }
+            reject(new Error('页面无响应(' + Math.round((timeoutMs || 30000) / 1000) + 's)'));
+          }, timeoutMs || 30000);
+          try {
+            chrome.tabs.sendMessage(tabId, msg, function (resp) {
+              if (done) return;
+              done = true;
+              clearTimeout(t);
+              if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+              else if (!resp) reject(new Error('页面无响应'));
+              else resolve(resp);
+            });
+          } catch (e) {
+            if (!done) { done = true; clearTimeout(t); reject(e); }
+          }
+        });
+      };
+      /* 页面整页刷新/换屏会把 content.js 冲掉，之后读正文、读评论区、发回复全报
+         Receiving end does not exist。这类错＝消息没送到页面（不会重复发评论）→ 补装一份重发一次。 */
+      return once().catch(async function (e) {
+        var m = String((e && e.message) || e);
+        if (!/Receiving end does not exist|Could not establish connection/i.test(m)) throw e;
+        try { await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['content.js'] }); } catch (_) {}
+        await sleep(900);
+        return once();
       });
     },
 
@@ -1549,11 +1560,39 @@
       if (res && res.success) {
         try { if (typeof AccountGuard !== 'undefined') await AccountGuard.spend('comment', 1); } catch (_) {}
         botLog('  ✅ 已发一级评论（' + label + '）：' + text.slice(0, 60) + (text.length > 60 ? '…' : ''), 'success');
+        /* 评论记录／数据看板要这条：一级评论也是一句真发出去的评论，以前只记回评论区的，这条一直漏账 */
+        try { await self._logNoteComment(tId, noteTitle, text, sc); } catch (_) {}
         return { count: 1, reason: 'sent', comment: text };
       }
       var re = (res && res.error) || '发送没成功';
       botLog('  ⚠️ 一级评论发送失败：' + re, 'warn');
       return { count: 0, reason: 'failed', error: re };
+    },
+
+    /* ─── 把笔记下那条一级评论记进「评论记录」（source=note）。
+     *   popup.js 的 addWaterLog 不在（机器人跑在没带它的页面）时，按同一把加密钥匙自己写一本。 ─── */
+    _logNoteComment: async function (tId, noteTitle, text, sc) {
+      var entry = {
+        noteUrl: '', noteTitle: String(noteTitle || ''), author: '笔记作者',
+        comment: '', replyText: String(text || ''), source: 'note', scenario: String(sc || ''),
+      };
+      try {
+        var tab = await new Promise(function (res) {
+          try { chrome.tabs.get(tId, function (t) { res(t || null); }); } catch (_) { res(null); }
+        });
+        if (tab && tab.url) entry.noteUrl = tab.url;
+      } catch (_) {}
+      if (typeof addWaterLog === 'function') { await addWaterLog(entry); return; }
+      var key = 'watering_logs';
+      var got = await new Promise(function (res) { chrome.storage.local.get(key, res); });
+      var dp = (typeof DataPrivacy !== 'undefined') ? DataPrivacy : null;
+      var logs = dp ? await dp.unlock(key, got && got[key]) : (got && got[key]);
+      if (!Array.isArray(logs)) logs = [];
+      entry.ts = Date.now();
+      logs.unshift(entry);
+      if (logs.length > 500) logs.length = 500;
+      var val = dp ? await dp.lock(key, logs) : logs;
+      await new Promise(function (res) { chrome.storage.local.set({ [key]: val }, res); });
     },
 
     /* ─── 只收人不回复 —— 把评论区里 AI 判有商机的人收进获客清单（待触达），一条都不发。

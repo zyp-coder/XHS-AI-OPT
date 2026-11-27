@@ -1,0 +1,9 @@
+{
+  "name": "srv",
+  "version": "1.0.0",
+  "description": "客满来小程序 → 公网服务器中转",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

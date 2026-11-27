@@ -22,14 +22,13 @@ const NP_PHOTO_GROUPS = [
 /** 写法 → 这一题要用哪几组的料（清单不出图；对比改用信息卡，不占真实照片） */
 const NP_PHOTO_FORM_NEEDS = {
   story:   ['work', 'place'],
-  rant:    ['work', 'place'],
   qa:      ['place'],
   compare: [],
   list:    [],
 };
 
 /** 图文会改用本人照片的写法（料不够要拦）；问答/对比仍是信息卡，清单不出图 */
-const NP_PHOTO_GATED_FORMS = ['story', 'rant'];
+const NP_PHOTO_GATED_FORMS = ['story'];
 function npPhotoGatedForm(form) { return NP_PHOTO_GATED_FORMS.indexOf(String(form || '')) >= 0; }
 
 const NP_PHOTO_GROUP_MAP = {};

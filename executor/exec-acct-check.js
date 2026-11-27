@@ -605,7 +605,7 @@
 
   self.AcctCheck = {
     getBindings, setBindings, bindPlatforms, checkPlatforms,
-    getState, platformOf, platformsOf, blockReason, clearCache,
+    getState, setState, platformOf, platformsOf, blockReason, clearCache,
     readChannelsOn,
     requestDouyinPermission: () => chrome.permissions.request({ origins: DOUYIN_ORIGINS }),
     hasDouyinPermission: () => chrome.permissions.contains({ origins: DOUYIN_ORIGINS }).catch(() => false),

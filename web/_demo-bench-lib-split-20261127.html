@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>切片台 / 素材库 · 分工 demo（v3：导入即自动切＋确认）</title>
+<style>
+:root{ --rose:#E8413C; --rose-soft:#FDEDEC; --paper:#FAF7F2; --ink:#1F2328; --ink2:#5B6470; --ink3:#8C959F; --line:#EAE4DA; --ok:#15803d; --warn:#b45309; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+button{font-family:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:22px 20px 80px}
+.hd{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;flex-wrap:wrap}
+.hd h1{font-size:19px;margin:0}
+.hd .sub{font-size:12px;color:var(--ink3)}
+.seg{display:inline-flex;margin:14px 0 16px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.seg button{border:0;background:#fff;padding:7px 16px;font-size:13px;color:var(--ink2);cursor:pointer}
+.seg button.on{background:var(--rose);color:#fff}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.panel h2{font-size:14px;margin:0 0 12px}
+.note{font-size:12px;color:var(--ink2);margin-top:10px;background:#FBF8F3;border-left:3px solid #F0CFA0;padding:8px 11px;border-radius:0 7px 7px 0;line-height:1.75}
+.warn{font-size:12px;color:#8A4B0F;margin-top:10px;background:#FFF8EC;border-left:3px solid #E9B872;padding:8px 11px;border-radius:0 7px 7px 0;line-height:1.75}
+.legend{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--ink2);margin-top:10px}
+.legend b{color:var(--rose);margin-right:4px}
+.hint{font-size:11.5px;color:var(--ink3)}
+.work{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;align-items:start}
+@media (max-width:900px){ .work{grid-template-columns:1fr} .wrap{padding:16px 12px 60px} }
+
+.app{background:#f7f8fa;border:1px solid #e3e6ea;border-radius:12px;padding:13px 15px 16px;font-size:12.5px;position:relative}
+.app.lib{background:#fbfcfd}
+.headd{display:flex;align-items:flex-start;gap:9px;flex-wrap:wrap;margin-bottom:6px}
+.back{border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:#555;font-size:11px;font-weight:700;padding:4px 9px;cursor:pointer;flex:none}
+.back:hover{border-color:#f0d9d9;color:#b23b3b}
+.ptitle{font-size:14.5px;font-weight:800}
+.pmeta{font-size:11px;color:#8a929e;margin-top:1px}
+.hbtns{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.abtn{border:1px solid #e3e7ec;background:#fff;border-radius:8px;font-size:11.5px;padding:5px 9px;cursor:pointer;color:#4b535f;white-space:nowrap}
+.abtn:hover{border-color:#f0d9d9;color:#b23b3b}
+.abtn.primary{background:linear-gradient(135deg,#ef4a45,#d92f2b);border-color:transparent;color:#fff;font-weight:700}
+.abtn.primary:hover{filter:brightness(1.07)}
+.abtn.sm{padding:3px 7px;font-size:11px}
+.abtn[disabled]{opacity:.55;cursor:not-allowed}
+.notice{font-size:11.5px;color:#8a5b12;background:#fff8ec;border:1px dashed #f3d9b8;border-radius:7px;padding:5px 9px;margin:8px 0 0}
+
+/* 待确认条 */
+.confirmbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0;border:1px solid #bfe3c8;background:#f2fbf4;border-radius:9px;padding:7px 10px;font-size:11.5px;color:#166534}
+.confirmbar .tx{flex:1;min-width:180px}
+.confirmbar .tx b{color:#15803d}
+.confirmbar.done{border-color:#dcefdf;background:#f8fdf9;color:#3f7d52}
+.badge{display:inline-block;font-size:10px;border-radius:20px;padding:0 7px;border:1px solid #bfe3c8;background:#f2fbf4;color:#15803d;font-weight:700;margin-left:5px}
+
+.tabbar{display:inline-flex;border:1px solid #e6e9ee;border-radius:8px;overflow:hidden;background:#fff;margin:10px 0 10px}
+.tabbar button{border:0;background:#fff;padding:4px 12px;font-size:11.5px;color:#6b7280;cursor:pointer;border-right:1px solid #eef0f4}
+.tabbar button:last-child{border-right:0}
+.tabbar button.on{background:#3b424c;color:#fff;font-weight:700}
+.ghosttab{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#b0a89c;border:1px dashed #ddd3c4;border-radius:8px;padding:4px 10px;margin:10px 0;background:#fdfbf7}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:9px}
+.vcard{border:1px solid #eceef0;border-radius:9px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.vthumb{height:78px;background:linear-gradient(135deg,hsl(var(--h,210) 40% 74%),hsl(calc(var(--h,210) + 26) 44% 58%));position:relative;cursor:pointer}
+.vthumb .du{position:absolute;right:5px;bottom:4px;font-size:10px;color:#fff;background:rgba(0,0,0,.45);border-radius:4px;padding:0 4px}
+.vbd{padding:7px 9px 8px;display:flex;flex-direction:column;gap:5px;flex:1}
+.vname{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vstate{font-size:11px;line-height:1.45}
+.vstate.ok{color:var(--ok);font-weight:700}
+.vstate.todo{color:var(--warn);font-weight:700}
+.vstate.run{color:#6b7280}
+.vacts{display:flex;gap:5px;flex-wrap:wrap;margin-top:auto}
+.vlink{border:0;background:transparent;color:#b23b3b;font-size:10.5px;cursor:pointer;padding:0;text-align:left}
+.vlink:hover{text-decoration:underline}
+.clipmini{border:1px solid #eceef0;border-radius:8px;background:#fff;padding:6px 8px;display:flex;align-items:center;gap:7px}
+.clipmini .i{width:30px;height:20px;border-radius:4px;background:linear-gradient(135deg,#dbe4ee,#b8c8da);flex:none}
+.clipmini .n{font-size:11px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tag{font-size:9.5px;border-radius:20px;padding:0 6px;border:1px solid #e6e9ee;color:#6b7280;background:#fff;white-space:nowrap}
+.tag.cat{border-color:#f3c7c5;color:#b23b3b;background:var(--rose-soft)}
+.tag.new{border-color:#bfe3c8;color:#15803d;background:#f0fbf3;font-weight:700}
+.libhd{display:flex;align-items:center;gap:7px;margin-bottom:2px}
+.libhd .t{font-size:13px;font-weight:800}
+.libhd .c{font-size:11px;color:#8a929e}
+.libnote{font-size:10.5px;color:#8a929e;margin:2px 0 8px}
+.libsec{font-size:10.5px;font-weight:700;color:#8b95a3;margin:8px 0 5px}
+.liblist{display:flex;flex-direction:column;gap:5px;max-height:420px;overflow:auto}
+.libfoot{font-size:10.5px;color:#9aa1ab;margin-top:8px;border-top:1px dashed #eef0f4;padding-top:6px}
+.flash{outline:2px solid var(--rose);outline-offset:2px;border-radius:12px;transition:.2s}
+.pill{display:inline-flex;border:1px solid #e6e9ee;border-radius:8px;overflow:hidden;background:#fff;margin-bottom:6px}
+.pill span{padding:2px 8px;font-size:10.5px;color:#6b7280;border-right:1px solid #eef0f4;cursor:default}
+.pill span:last-child{border-right:0}
+.pill span.on{background:var(--rose);color:#fff;font-weight:700}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:rgba(31,35,40,.92);color:#fff;font-size:12px;padding:8px 14px;border-radius:9px;z-index:80;opacity:0;pointer-events:none;transition:.2s;max-width:88vw;text-align:center}
+.toast.on{opacity:1}
+
+/* 浮层 */
+.ovl{position:fixed;inset:0;background:rgba(20,24,30,.28);display:flex;align-items:flex-start;justify-content:center;padding:70px 16px;z-index:50}
+.sheet{background:#fff;border-radius:12px;width:min(520px,100%);box-shadow:0 18px 50px rgba(0,0,0,.18);padding:16px 18px;font-size:12.5px}
+.sheet h3{margin:0 0 10px;font-size:14px}
+.sheet .lbl{font-size:11px;font-weight:700;color:#8a929e;margin:10px 0 4px}
+.frow{display:flex;align-items:center;gap:7px;padding:4px 0;font-size:11.5px;color:#5b6470;border-bottom:1px dashed #f0f2f4}
+.frow:last-child{border-bottom:0}
+.frow .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.frow .s{color:#9aa1ab;font-size:11px}
+.sw{display:flex;align-items:center;gap:7px;font-size:12px;margin:10px 0 2px;cursor:pointer}
+.sw input{accent-color:var(--rose);width:15px;height:15px}
+.cost{font-size:11px;color:#b08a4a;margin-left:4px}
+.sheet .end{display:flex;justify-content:flex-end;gap:7px;margin-top:14px;align-items:center}
+.sheet .end .lft{margin-right:auto}
+.steps{margin:8px 0 0;padding:0;list-style:none}
+.steps li{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:11.5px;color:#8a929e}
+.steps li.run{color:#1f2328;font-weight:600}
+.steps li.done{color:var(--ok)}
+.steps .ic{width:16px;flex:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>✂ 切片台 / 📚 素材库 · 分工 demo（v3）</h1><span class="sub">2026-11-27 · 确认单：资料/切片台与素材库-分工-确认单-20261127.md</span></div>
+
+  <div class="seg">
+    <button type="button" id="segNow">现在：切片台里还摆着段</button>
+    <button type="button" id="segAfter" class="on">改后：只放原片 · 导入即自动切＋确认</button>
+  </div>
+
+  <div class="panel" id="paneNow" hidden>
+    <h2>现在：切片台的文件夹页里有「原片 / 切好的段」两签</h2>
+    <div id="nowApp"></div>
+    <div class="warn">问题：①「✂ 切好的段」这一签和 📚 素材库 是同一份料，摆了两遍；② 夹里没待切时，页面默认落到的还是「段」那一签；③ 所以切片台看起来也像一个素材库，边界就糊了。点上面两个签能对照。</div>
+  </div>
+
+  <div class="panel" id="paneAfter">
+    <h2>改后：切片台只放原片；导入就自动切完，切完亮一条确认</h2>
+    <div class="work">
+      <div class="app" id="benchApp"></div>
+      <div class="app lib" id="libApp"></div>
+    </div>
+    <div class="legend">
+      <span><b>①</b> 「✂ 切好的段」那一签拿掉了——切片台不再和素材库摆同一份东西</span>
+      <span><b>②</b> 已切的原片卡只报状态，想看段点「去素材库看这 4 段 →」，不在这里展开；重切/改刀入口一直在卡上</span>
+      <span><b>③</b> 素材库只收段和照片；视频导入只在切片台（照片不用切，仍留在素材库）</span>
+      <span><b>④</b> 导入就自动切完 → 顶部亮确认条：「✅ AI 已切完这批：9 段已进素材库 · 去素材库看 / ✓ 确认这批 / ✂ 改刀」</span>
+    </div>
+    <div class="note">点「⬆ 导入原片」走完整条：3 条 → 读时长 → AI 看画面、定刀口、打标签 → 9 段进素材库（标「新」）→ 顶部亮确认条。点「✓ 确认这批」收尾；取消勾选「导进来直接让 AI 切完」就只收原片、进待切。</div>
+  </div>
+
+  <div class="panel">
+    <h2>下一步</h2>
+    <div style="font-size:12.5px;color:var(--ink2);line-height:1.8;">
+      方案已按你的口径定稿（Q1–Q3 默认，Q4＝导入自动切完＋确认）。回「<b>开工</b>」我就动真界面：砍段签、原片卡状态、导入后自动切片、待确认条接现有「这批整理完了」，再铺副本、拿真数据自测。
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="ovlRoot"></div>
+
+<script>
+(function(){
+  var $ = function(s){ return document.querySelector(s); };
+  var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+
+  var S = {
+    view:'after', nowTab:'videos',
+    cutting:{ id:'', stage:0 },
+    seq:0,
+    importOpen:false, importing:false, pipeStage:0,
+    confirmN:0, confirmed:false,
+    originals:[
+      { id:'o1', name:'IMG_2101.MOV', dur:'04:12', status:'cut',  cuts:4 },
+      { id:'o2', name:'IMG_2103.MOV', dur:'03:20', status:'cut',  cuts:3 },
+      { id:'o3', name:'IMG_2105.MOV', dur:'02:05', status:'todo', cuts:0 },
+      { id:'o4', name:'IMG_2107.MOV', dur:'05:44', status:'todo', cuts:0 },
+      { id:'o5', name:'IMG_2109.MOV', dur:'01:18', status:'todo', cuts:0 }
+    ],
+    clips:[
+      { id:'c1', name:'单杠讲解·正面', dur:'00:12', tag:'单杠',   cat:'我本人',   fresh:false },
+      { id:'c2', name:'前台全景',       dur:'00:08', tag:'前台',   cat:'场馆',     fresh:false },
+      { id:'c3', name:'上课带练',       dur:'00:15', tag:'平衡木', cat:'现场',     fresh:false },
+      { id:'c4', name:'门头',           dur:'00:06', tag:'门头',   cat:'到店指引', fresh:false },
+      { id:'c5', name:'我讲课程安排',   dur:'00:14', tag:'讲解',   cat:'我本人',   fresh:false },
+      { id:'c6', name:'场馆走一圈',     dur:'00:09', tag:'场馆',   cat:'场馆',     fresh:false },
+      { id:'c7', name:'平衡木教学',     dur:'00:11', tag:'平衡木', cat:'现场',     fresh:false }
+    ]
+  };
+
+  function todoN(){ return S.originals.filter(function(o){ return o.status === 'todo'; }).length; }
+  function cutN(){ return S.originals.length - todoN(); }
+  function durSum(){
+    var t = 0;
+    S.originals.forEach(function(o){ var p = o.dur.split(':'); t += Number(p[0]) * 60 + Number(p[1]); });
+    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  }
+
+  function toast(t){
+    var el = $('#toast'); el.textContent = t; el.classList.add('on');
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ el.classList.remove('on'); }, 2800);
+  }
+
+  var HUE = {};
+  function hue(id){ return HUE[id] || (HUE[id] = (id.charCodeAt(1) * 37) % 360); }
+
+  function vcard(o){
+    var running = S.cutting.id === o.id;
+    var stage = ['✨ AI 看画面…','✨ 认动作、定刀口…','✂ 切段、打标签、入库…'][Math.max(0, S.cutting.stage - 1)];
+    var state = running
+      ? '<div class="vstate run">' + stage + '</div>'
+      : (o.status === 'cut'
+        ? '<div class="vstate ok">✅ 已切 ' + o.cuts + ' 段 · 已进素材库（11-27）</div>'
+        : '<div class="vstate todo">待切 · 还没切出段</div>');
+    var acts = running
+      ? '<div class="vacts"><button type="button" class="abtn sm" disabled>正在切…</button></div>'
+      : (o.status === 'cut'
+        ? '<div class="vacts">' +
+            '<button type="button" class="abtn sm" data-act="recut" data-id="' + o.id + '" title="重切：只换 AI 切的段，你自己切的段不动">↻ 重切</button>' +
+            '<button type="button" class="vlink" data-act="goto-lib" data-id="' + o.id + '">去素材库看这 ' + o.cuts + ' 段 →</button>' +
+          '</div>'
+        : '<div class="vacts">' +
+            '<button type="button" class="abtn sm primary" data-act="cut" data-id="' + o.id + '">✂ 切段</button>' +
+            '<button type="button" class="abtn sm" data-act="whole" data-id="' + o.id + '" title="不改刀，整条当 1 段入库">整条入库</button>' +
+          '</div>');
+    return '<div class="vcard">' +
+      '<div class="vthumb" style="--h:' + hue(o.id) + '" data-act="' + (o.status === 'cut' ? 'recut' : 'cut') + '" data-id="' + o.id + '"><span class="du">' + o.dur + '</span></div>' +
+      '<div class="vbd"><div class="vname" title="' + esc(o.name) + '">' + esc(o.name) + '</div>' + state + acts + '</div>' +
+    '</div>';
+  }
+
+  function benchHead(mode){
+    var badge = '';
+    if (mode === 'after' && S.confirmed) badge = '<span class="badge">✅ 已确认</span>';
+    return '<div class="headd">' +
+      '<button type="button" class="back">← 返回上一页</button>' +
+      '<div><div class="ptitle">📁 今天 11-27' + badge + '</div>' +
+        '<div class="pmeta">' + S.originals.length + ' 条原片 · 共 ' + durSum() + ' · 已切 ' + cutN() + '/' + S.originals.length + ' 条 · 切出 ' + S.clips.length + ' 段（' + S.clips.length + ' 段备好）</div></div>' +
+      '<div class="hbtns">' +
+        '<button type="button" class="abtn sm" data-act="' + (mode === 'after' ? 'import' : 'import-old') + '">⬆ 导入原片</button>' +
+        '<button type="button" class="abtn sm">粗细：中</button>' +
+        '<button type="button" class="abtn sm primary" data-act="ai-folder"' + (todoN() ? '' : ' disabled') + '>' +
+          (todoN() ? ('✂ AI 切片（' + todoN() + ' 条没切）') : '✅ 都切完了') + '</button>' +
+      '</div></div>' +
+      (todoN() ? '<div class="notice">这个夹还有 <b>' + todoN() + '</b> 条原片没切——点单条「✂ 切段」，或右上「✂ AI 切片」一次全切；切完的段单向进 📚 素材库。</div>' : '');
+  }
+
+  function confirmBar(){
+    if (!S.confirmN) return '';
+    return '<div class="confirmbar">' +
+      '<span class="tx">✅ <b>AI 已切完这批</b>：' + S.confirmN + ' 段已进「📚 素材库」（11-27）——过一眼？</span>' +
+      '<button type="button" class="abtn sm" data-act="goto-lib">📚 去素材库看</button>' +
+      '<button type="button" class="abtn sm" data-act="recut-first">✂ 改刀</button>' +
+      '<button type="button" class="abtn sm primary" data-act="confirm-batch">✓ 确认这批</button>' +
+    '</div>';
+  }
+  function confirmedBar(){
+    if (!S.confirmed) return '';
+    return '<div class="confirmbar done">✅ 这批已确认：' + S.clips.filter(function(c){ return c.fresh; }).length + ' 段在 📚 素材库 · 想改刀点原片卡上的「↻ 重切」</div>';
+  }
+
+  function renderNow(){
+    var a = $('#nowApp');
+    var tab = S.nowTab;
+    var body;
+    if (tab === 'videos') {
+      body = '<div class="vgrid">' + S.originals.map(vcard).join('') + '</div>' +
+        '<div class="hint" style="margin-top:7px;">这些是原片；切出来的段在「✂ 切好的段」那签。</div>';
+    } else {
+      body = '<div class="liblist">' + S.clips.map(function(c){
+          return '<div class="clipmini"><span class="i"></span><span class="n">' + esc(c.name) + '</span><span class="tag cat">' + esc(c.cat) + '</span><span class="tag">' + esc(c.tag) + '</span><span class="hint">' + esc(c.dur) + '</span></div>';
+        }).join('') + '</div>' +
+        '<div class="hint" style="margin-top:7px;">这些段和 📚 素材库 是同一份数据——在切片台又摆了一遍，这就是重复感的来源。</div>';
+    }
+    a.innerHTML = benchHead('now') +
+      '<div class="tabbar"><button type="button" data-nowtab="videos" class="' + (tab === 'videos' ? 'on' : '') + '">📹 原片（' + S.originals.length + '）</button>' +
+      '<button type="button" data-nowtab="clips" class="' + (tab === 'clips' ? 'on' : '') + '">✂ 切好的段（' + S.clips.length + '）</button></div>' +
+      body;
+  }
+
+  function renderAfter(){
+    var b = $('#benchApp');
+    b.innerHTML = benchHead('after') + confirmBar() + confirmedBar() +
+      '<div class="ghosttab">✂ 切好的段 —— 这一签已拿掉，段只在 📚 素材库看</div>' +
+      '<div class="vgrid">' + S.originals.map(vcard).join('') + '</div>' +
+      '<div class="hint" style="margin-top:7px;">切片台只答「这条原片切了没有」；要重切点卡上的「↻ 重切」，要看段去右边素材库。</div>';
+
+    var l = $('#libApp');
+    l.innerHTML = '<div class="libhd"><span class="t">📚 素材库</span><span class="c">共 ' + S.clips.length + ' 段</span></div>' +
+      '<div class="libnote">只放切好的段和照片；原片不进这里，视频导入只在 ✂ 切片台。</div>' +
+      '<div class="pill"><span>按标签</span><span>按分类</span><span class="on">按日期</span></div>' +
+      '<div class="libsec">▾ 今天 11-27</div>' +
+      '<div class="liblist">' + S.clips.map(function(c){
+        return '<div class="clipmini"><span class="i"></span><span class="n">' + esc(c.name) + '</span>' +
+          (c.fresh ? '<span class="tag new">新</span>' : '') +
+          '<span class="tag cat">' + esc(c.cat) + '</span><span class="tag">' + esc(c.tag) + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="libfoot">照片 3 张（照片不用切，也不进切片台）。点段可以挑给笔记；素材账 / 跨设备都在这一页右上。</div>';
+  }
+
+  function render(){
+    $('#paneNow').hidden = S.view !== 'now';
+    $('#paneAfter').hidden = S.view !== 'after';
+    $('#segNow').classList.toggle('on', S.view === 'now');
+    $('#segAfter').classList.toggle('on', S.view === 'after');
+    if (S.view === 'now') renderNow(); else renderAfter();
+    renderOvl();
+  }
+
+  /* ── 浮层：导入 / 切批进度 ── */
+  function renderOvl(){
+    var root = $('#ovlRoot'), html = '';
+    if (S.importing) {
+      var steps = [
+        ['读时长', 1], ['AI 看画面（3 条）', 2], ['定刀口、切段', 3], ['打标签、归大类', 4], ['入库（素材库）', 5]
+      ];
+      html = '<div class="ovl"><div class="sheet">' +
+        '<h3>⬆ 导入原片 · 自动切</h3>' +
+        '<div class="frow"><span class="n">IMG_2301.MOV</span><span class="s">02:41</span></div>' +
+        '<div class="frow"><span class="n">IMG_2302.MOV</span><span class="s">01:12</span></div>' +
+        '<div class="frow"><span class="n">IMG_2303.MOV</span><span class="s">04:05</span></div>' +
+        '<div class="lbl">切完直接进</div>' +
+        '<div style="font-size:12px;color:#4b535f;">今天 11-27 文件夹 · 预估 3 条 ≈ ¥0.30</div>' +
+        '<ul class="steps">' + steps.map(function(s){
+          var cls = S.pipeStage > s[1] ? 'done' : (S.pipeStage === s[1] ? 'run' : '');
+          var ic = S.pipeStage > s[1] ? '✓' : (S.pipeStage === s[1] ? '◐' : '○');
+          return '<li class="' + cls + '"><span class="ic">' + ic + '</span>' + s[0] + '</li>';
+        }).join('') + '</ul>' +
+      '</div></div>';
+    } else if (S.importOpen) {
+      html = '<div class="ovl" data-act="ovl-close"><div class="sheet" data-stop>' +
+        '<h3>⬆ 导入原片（demo 模拟：已选 3 条）</h3>' +
+        '<div class="frow"><span class="n">IMG_2301.MOV</span><span class="s">02:41</span></div>' +
+        '<div class="frow"><span class="n">IMG_2302.MOV</span><span class="s">01:12</span></div>' +
+        '<div class="frow"><span class="n">IMG_2303.MOV</span><span class="s">04:05</span></div>' +
+        '<div class="lbl">落在哪里</div>' +
+        '<div style="font-size:12px;color:#4b535f;">拍摄日期：今天（11-27）→ 自动放进「今天 11-27」文件夹</div>' +
+        '<label class="sw"><input type="checkbox" id="autoCut" checked> 导进来直接让 AI 切完 <span class="cost">预估 3 条 ≈ ¥0.30</span></label>' +
+        '<div class="hint">切完会留一条确认给你点（去素材库看 / ✓ 确认这批 / ✂ 改刀）；切得不准随时在原片卡上重切。</div>' +
+        '<div class="end"><button type="button" class="abtn sm ghost lft" data-act="do-import" data-auto="0">只收原片，先不切</button>' +
+        '<button type="button" class="abtn" data-act="ovl-close">取消</button>' +
+        '<button type="button" class="abtn primary" data-act="do-import" data-auto="1">导进来，自动切</button></div>' +
+      '</div></div>';
+    }
+    root.innerHTML = html;
+  }
+
+  /* ── 导入链路 ── */
+  var NEWS = [
+    ['IMG_2301.MOV','02:41',[['单杠·侧面','单杠','我本人'],['带练近景','带练','现场'],['前台签到','前台','场馆']]],
+    ['IMG_2302.MOV','01:12',[['我讲要点','讲解','我本人'],['场馆横移','场馆','场馆']]],
+    ['IMG_2303.MOV','04:05',[['门头横移','门头','到店指引'],['学员上杠','单杠','现场'],['活动价牌','活动','优惠政策'],['到店路口','到店','到店指引']]]
+  ];
+
+  function addImported(auto){
+    var total = 0;
+    NEWS.forEach(function(x, i){
+      var o = { id:'i' + (++S.seq), name:x[0], dur:x[1], status:'todo', cuts:0 };
+      S.originals.push(o);
+      if (auto) {
+        o.status = 'cut'; o.cuts = x[2].length; total += x[2].length;
+        x[2].forEach(function(c){
+          S.clips.push({ id:'n' + (++S.seq), name:c[0], dur:'00:1' + (2 + S.seq), tag:c[1], cat:c[2], fresh:true });
+        });
+      }
+    });
+    return total;
+  }
+
+  function runImport(auto){
+    S.importOpen = false;
+    if (!auto) {
+      addImported(false);
+      toast('只收了原片：3 条都在「待切」里，想切再点「✂ 切段」');
+      render();
+      return;
+    }
+    S.importing = true; S.pipeStage = 1;
+    renderOvl();
+    var next = 2;
+    var tick = setInterval(function(){
+      S.pipeStage = next++;
+      renderOvl();
+      if (S.pipeStage >= 5) {
+        clearInterval(tick);
+        setTimeout(function(){
+          var n = addImported(true);
+          S.importing = false; S.pipeStage = 0;
+          S.confirmN = n; S.confirmed = false;
+          toast('AI 切完了 ' + n + ' 段 → 📚 素材库 · 顶部留了一条确认，点一下收尾');
+          render();
+        }, 650);
+      }
+    }, 850);
+  }
+
+  function startCut(id){
+    if (S.cutting.id) { toast('正在切另一条，等它切完'); return; }
+    var o = S.originals.find(function(x){ return x.id === id; });
+    if (!o) return;
+    if (o.status === 'cut') { toast('这条已经切过了——要改刀点「↻ 重切」'); return; }
+    S.cutting = { id:id, stage:1 };
+    render();
+    var tick = setInterval(function(){
+      if (!S.cutting.id) { clearInterval(tick); return; }
+      S.cutting.stage++;
+      if (S.cutting.stage > 3) {
+        clearInterval(tick);
+        o.status = 'cut'; o.cuts = 3;
+        S.cutting = { id:'', stage:0 };
+        [['单杠·侧面','单杠','我本人'],['带练近景','带练','现场'],['前台签到','前台','场馆']].forEach(function(c){
+          S.clips.push({ id:'x' + (++S.seq), name:c[0], dur:'00:1' + (2 + S.seq), tag:c[1], cat:c[2], fresh:false });
+        });
+        toast('切好了 3 段 → 📚 素材库（11-27）');
+        render();
+        return;
+      }
+      render();
+    }, 850);
+  }
+
+  document.addEventListener('click', function(e){
+    var t = e.target.closest('[data-nowtab],#segNow,#segAfter,[data-act]');
+    if (!t) return;
+    if (t.id === 'segNow') { S.view = 'now'; render(); return; }
+    if (t.id === 'segAfter') { S.view = 'after'; render(); return; }
+    var nt = t.getAttribute('data-nowtab');
+    if (nt) { S.nowTab = nt; renderNow(); return; }
+    var act = t.getAttribute('data-act');
+    switch (act) {
+      case 'ovl-close':
+        if (e.target.closest('[data-stop]') && e.target.getAttribute('data-act') !== 'ovl-close') return;
+        if (S.importing) return;
+        S.importOpen = false; renderOvl(); break;
+      case 'import': S.importOpen = true; renderOvl(); break;
+      case 'import-old': toast('现在的导入：收原片、找建议切点，切几段由你定（改后会改成自动切＋确认）'); break;
+      case 'do-import': runImport(t.getAttribute('data-auto') === '1'); break;
+      case 'confirm-batch':
+        if (!S.confirmN) return;
+        S.confirmN = 0; S.confirmed = true;
+        toast('这批确认了——收尾；段都在 📚 素材库，想改刀随时点原片卡上的「↻ 重切」');
+        render(); break;
+      case 'cut': startCut(t.getAttribute('data-id')); break;
+      case 'whole': toast('整条当 1 段入库（不改刀）——demo 里略过'); break;
+      case 'recut': toast('重切：进剪辑视图；只换 AI 切的段，你自己切的段不动'); break;
+      case 'recut-first': toast('改刀：进剪辑视图，挑一条原片调刀口（demo 略）'); break;
+      case 'ai-folder': {
+        var first = S.originals.find(function(o){ return o.status === 'todo'; });
+        if (first) startCut(first.id);
+        break;
+      }
+      case 'goto-lib': {
+        var lib = $('#libApp');
+        lib.classList.add('flash');
+        lib.scrollIntoView({ block:'nearest', behavior:'smooth' });
+        setTimeout(function(){ lib.classList.remove('flash'); }, 900);
+        toast('跳到 📚 素材库，已按「11-27」筛好');
+        break;
+      }
+    }
+  });
+
+  render();
+  renderOvl();
+})();
+</script>
+</body>
+</html>

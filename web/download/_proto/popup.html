@@ -2225,8 +2225,9 @@
     <span class="ph-sub" id="phSub"></span>
   </div>
 
-  <!-- 左侧导航栏：一级 4 个（诊断&配置 / 获客 / 线索 / 发笔记，设置独立在最下），各自下挂二级
-       （诊断&配置 6 节点 / 发笔记：笔记规划·笔记档案·工作台·切片台·复盘（页内两签：切片台 / 素材库） / 获客：任务配置·队列·工作台·笔记池·设置 / 线索：任务配置·通知·消息·设置 / 设置：系统级几页）
+  <!-- 左侧导航栏：一级 3 个（诊断&配置 / 获客 / 线索，设置独立在最下），各自下挂二级
+       （诊断&配置 6 节点 / 获客：任务配置·队列·工作台·笔记池·设置 / 线索：任务配置·通知·消息·设置 / 设置：系统级几页）
+       发笔记那一块 2026-11-27 从客户包撤掉：客户在网页上写稿 / 出图 / 发笔记，包里只留获客 / 客服 / 后台干活（配图 / 录片 / 到点发）。
        窄窗（默认 640 弹窗）只 58px 宽——竖着排省下原来两行 Tab 的高度；窗宽 ≥900 自动展成带文字的整栏 -->
   <div class="app-row">
     <aside class="rail" id="rail">
@@ -2235,15 +2236,6 @@
         <button id="railFoldBtn" class="rail-fold" title="收起左栏，把地方让给正文">
           <span class="rail-emo rail-fold-ic">«</span><span class="rail-tx rail-fold-tx">收起</span>
         </button>
-        <button id="tabNotePublish" class="main-tab" title="发笔记：这里的「笔记档案」是这一块的主页 —— 每篇写过的都留档，新建 / 继续写 / 出片都从档案里进；素材库备料也挂在它下面"><span class="rail-emo">📝</span><span class="rail-tx">发笔记</span></button>
-        <!-- 二级导航（2026-11-17 重排）：切片台 → 笔记规划 → 笔记档案（主入口）→ 工作台（只看发布动态）→ 复盘，挂在「发笔记」正下方（切到别的 Tab 这组就没了） -->
-        <nav id="noteTabs" class="rail-group" style="display:none;">
-          <button id="tabNoteBench" class="sub-tab" title="切片台：拍完的原片都从这儿进——「⬆ 导入这一批」一次放几条，挑片切段；切好的段照旧进「📚 素材库」，按文件夹 / 标签 / 名字找。"><span class="rail-emo">✂</span><span class="rail-tx">切片台</span></button>
-          <button id="tabNotePlan" class="sub-tab" title="笔记规划：哪天发、发什么——三行平台 × 七天，一家一格；小红书图文/长文/视频，抖音、视频号只有视频。同一天视频共用一支片。凌晨 02:00 自动把稿子写好、进笔记档案标「代发」，配图在档案里出，料齐了到点自动发"><span class="rail-emo">🗓</span><span class="rail-tx">笔记规划</span></button>
-          <button id="tabNoteArchive" class="sub-tab active" title="笔记档案：这一块的主页 —— 写过的每一篇都留档（没写完的草稿也在），页顶「✍️ 新建笔记」起新篇；每行一颗「下一步」——按这篇做到哪了（写稿 / 出图 / 出片 / 预览）直接送过去；行尾「🚀 发布」立刻发这一篇"><span class="rail-emo">📒</span><span class="rail-tx">笔记档案</span></button>
-          <button id="tabNoteWork" class="sub-tab" title="工作台：现在发到哪一步（第几篇 / 第几家 / 改稿中 / 开页面 / 传素材 / 点发布）、最近发过什么、卡住要你接手的"><span class="rail-emo">🛠</span><span class="rail-tx">工作台</span></button>
-          <button id="tabNoteReview" class="sub-tab" title="复盘：选题盘点（按知识库类看讲过 / 没讲过）+ 已发复盘（抓主页数字趋势）"><span class="rail-emo">📈</span><span class="rail-tx">复盘</span></button>
-        </nav>
         <button id="tabHuoke" class="main-tab active" title="获客：队列（看进度 / 配怎么跑：搜什么词·盯谁·日常浏览·推广目标）+ 工作台（评论分析/商机）+ 复盘 + 设置（跑活节奏）"><span class="rail-emo">🔥</span><span class="rail-tx">获客</span></button>
         <!-- 二级导航：挂在「获客」正下方，跟着它展开收起（切到别的 Tab 这组就没了） -->
         <nav id="subTabs" class="rail-group" style="display:none;">
@@ -2261,10 +2253,10 @@
           <button id="tabLeadMsg" class="sub-tab" title="消息：私信往来 —— 对方进线等我回、我方触达等对方回"><span class="rail-emo">📩</span><span class="rail-tx">消息</span></button>
 
         </nav>
-        <button id="tabDiagnose" class="main-tab" title="账号规划：账号资料（基本盘 / 问卷 / 人设含说话风格 / 卖点 / 知识库）——排产表在「发笔记 → 笔记规划」页"><span class="rail-emo">🧭</span><span class="rail-tx">账号规划</span></button>
+
         <!-- 二级导航：6 个节点（节点号只是内部 id，界面上不再显示 ①~⑨）。
              顺序＝配置链：先填基本盘，问卷出资料，人设（含说话风格）/卖点/知识库是资料本身。
-             原第 6 项「规划」2026-10-30 撤掉：排产表搬到「发笔记 → 笔记规划」页，本页右上留一颗跳转按钮。
+             原第 6 项「规划」2026-10-30 撤掉：排产表在网页「发笔记 → 笔记规划」页（客户包 2026-11-27 起不带发笔记界面）。
              说话风格已并进「人设」页 tab；客服话术搬到「线索 → 任务配置」；内容基调在写稿 ③、出图风格在写稿 ⑤ 就地展开 -->
         <nav id="diagSubTabs" class="rail-group" style="display:none;">
           <button class="sub-tab" data-go="1" title="基础配置：产品名称（可多个）+ 账号类型 + 抓主页 + 昵称 / 同城挡位（推广目标与评论区承接在 获客 → 任务配置）"><span class="rail-emo">👥</span><span class="rail-tx">基础配置</span></button>
@@ -2397,34 +2389,9 @@
       <!-- 线索：通知 + 消息合成一份清单（渠道在页内用胶囊切换） -->
       <div id="prospectContent" class="content" style="display:none;"></div>
       <!-- 灌水记录：不单独占页，收在「笔记池」页尾的折叠块里（点开才算） -->
-      <!-- 发笔记：写稿（向导：卖点 → 人群 → 话题 → 挑稿 → 改稿 → 发稿）-->
-      <div id="notePublishContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：出图（按篇出图：定风格流派 → 断句出图提示词 / 口播稿）。入口在「笔记档案」那一行的「下一步」 -->
-      <div id="noteOutputContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：案例工作台（案例篇走这条：① 进料·剪切·定义 → ② 大组装）。入口在「笔记档案」那篇的「🎬 开始做片」 -->
-      <div id="noteCaseContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：切片台（生产：导入这一批 → 挑片切段 → 打名字/标签/说明 → 整批放进一个素材文件夹；只管原片和批次） -->
-      <div id="noteBenchContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：素材库（成品：文件夹卡片 + 跨文件夹搜段；点文件夹看原片入口和段） -->
-      <div id="noteAssetsContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：笔记档案（写过的每一篇都留档，标状态跟进）-->
-      <div id="noteArchiveContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：笔记规划（哪天发 / 发什么 / 备稿 02:00 / 几点发；一天一篇） -->
-      <div id="notePlanContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：工作台（发布跑到哪一步 + 最近发过 + 等您接手；只读动态，不放排期操作） -->
-      <div id="noteWorkContent" class="content" style="display:none;"></div>
-      <!-- 发笔记：复盘分析（按知识库类看讲过 / 没讲过 + 已发复盘的抓主页数字趋势） -->
-      <div id="noteReviewContent" class="content" style="display:none;">
-        <nav class="audit-tabs">
-          <button class="audit-tab active" data-atab="topics" title="选题盘点：按知识库类看没写过、撞过的、已发的">📋 选题盘点与规划</button>
-          <button class="audit-tab" data-atab="sent" title="已发复盘：基于抓主页的 stats 数据，没抓的可以现场抓">📈 已发复盘</button>
-          <button class="audit-tab" data-atab="play" title="玩法效果：IP 玩法篇按招牌归堆，拿评论对账号平均——哪招带得动、哪招该换">🎭 玩法效果</button>
-        </nav>
-        <div id="auditTopicsPane" class="audit-pane"></div>
-        <div id="auditSentPane" class="audit-pane" style="display:none;"></div>
-        <div id="auditPlayPane" class="audit-pane" style="display:none;"></div>
-      </div>
-      <!-- 发笔记：字效编辑器（口播稿 → 分幕 → 配音 → 本机出片）。
+      <!-- 发笔记的页面（写稿 / 出图 / 案例 / 切片台 / 素材库 / 档案 / 规划 / 工作台 / 复盘）2026-11-27 从客户包撤掉：
+           客户在网页上做；包里那套函数还留着给后台干活（配图 / 录片 / 到点发），只是不再有页面和入口。 -->
+      <!-- 后台出片：字效编辑器（口播稿 → 分幕 → 配音 → 本机出片）——不挂导航，凌晨录片/派单时程序性切进来。
            这一页有自己的一套外壳，跟「挑知识／改稿」那几页同画法：
            #filmHead 顶栏一行 ＋ #filmSteps 工作流圆点条 ＋ #filmFoot 那颗钉窗口右下的底栏；
            拆墙：里面那页不再隔一层网页——#filmPane 就在这页里，零件由 video.js 现搭

@@ -7,7 +7,7 @@
 <!-- ============================================================
   装执行器图文教程页（/tutorial）——2026-10-26 新增
   ------------------------------------------------------------
-  干什么：把「四步装机」讲到不用问人。每一步写三样：
+  干什么：把「六步装机（全程手动，不跑安装脚本）」讲到不用问人。每一步写三样：
           要做什么 / 看到什么算对 / 卡住了看哪条。
   怎么跑：纯静态，不读接口、不依赖登录（没登录也能看，方便先发给客户）。
           从 setup.html、guide.html、后台装机消息链过来。
@@ -83,6 +83,7 @@
   .mext .name { color: var(--ink); font-weight: 600; font-size: 12.5px; }
   .mext .id { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--ink3); word-break: break-all; }
   .mpath { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: #fff8e6; border: 1px solid #f0dfb8; border-radius: 6px; padding: 4px 7px; color: #7a5a00; word-break: break-all; }
+  .dim { color: var(--ink3); font-weight: 400; font-size: 11.5px; }
   .mpanel { border: 1px solid #d7dbe2; border-radius: 11px; padding: 12px; background: #fff; width: 100%; max-width: 330px; }
   .mpanel .prow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; padding: 5px 0; }
   .mpanel .prow span.k { flex: none; width: 62px; color: var(--ink3); }
@@ -110,7 +111,7 @@
 <div class="wrap">
 
   <div class="top">
-    <h1>装执行器 · 图文教程</h1><span class="ver">照着做，四步</span>
+    <h1>装执行器 · 图文教程</h1><span class="ver">照着做，六步</span>
     <div class="top-right">
       <a class="gobig online-only" href="setup.html">去下载我的安装包</a>
       <a class="gobig" href="start.html">回起始页</a>
@@ -124,12 +125,12 @@
     <div class="need">
       <div><b>浏览器</b>只能用 Chrome 或 Edge。360、QQ、搜狗、夸克这些装不了。</div>
       <div><b>安装包</b>登录装机页就能下到你专属那份，配对号已经填在里面，不用抄。</div>
-      <div><b>时间</b>顺利的话 2 分钟；卡在找按钮，多半是下面「卡住了」里的第一条。</div>
+      <div><b>时间</b>顺利的话 3 分钟；卡在找按钮，多半是下面「卡住了」里的第一条。</div>
     </div>
   </section>
 
   <section class="card">
-    <h2>四步装完</h2>
+    <h2>六步装完<span class="sec">全程手动，不用双击安装脚本</span></h2>
 
     <!-- 1 -->
     <div class="tstep">
@@ -142,32 +143,43 @@
 
     <!-- 2 -->
     <div class="tstep">
-      <div class="tstep-h"><span class="no">2</span><b>先解锁，再解压，双击「装我.bat」</b><span class="sec">窗口先别关</span></div>
+      <div class="tstep-h"><span class="no">2</span><b>先解锁，再解压，改个名</b><span class="sec">全程不用双击脚本</span></div>
       <p class="tstep-d">右键这个 zip →「<b>属性</b>」→ 窗口最下面勾上「<b>解除锁定</b>」→「<b>确定</b>」，<b>再</b>解压。
-        不勾这一步，解压出来的「装我.bat」会带着“来自网络”的记号，被 Windows 拦一下。</p>
-      <p class="tstep-d">右键包 →「<b>全部解压</b>」，进到解压出来的文件夹，双击 <b>装我.bat</b>。
-        它会自己把程序放好、把文件夹路径复制到剪贴板，再把扩展页打开。</p>
-      <p class="tstep-d">弹「<b>Windows 已保护你的电脑</b>」就点「更多信息」→「<b>仍要运行</b>」。
-        弹的是「<b>智能应用控制已阻止</b>」这种、只有“不运行”没有“仍要运行”的，见下面第 <b>⑦</b> 条（换一条不用双击的装法）。</p>
-      <div class="check">看到这个就对：小黑窗里写着「<b>已放好：…\XhsHand\你的代号</b>」，浏览器自动跳到扩展页。</div>
-      <div class="tip">这个小黑窗别急着关——第 4 步选文件夹时，路径就是从它这里粘过去的。</div>
-      <div class="mock">
-        <div class="mock-bar"><i></i><i></i><i></i><span>装我.bat</span></div>
-        <div class="mock-body">
-          <div class="mrow"><span class="num">1</span><span>[1/4] 放到固定位置……</span></div>
-          <div class="mrow"><span class="num">2</span><span>已放好：…\AppData\Local\XhsHand\你的代号</span></div>
-          <div class="mrow"><span class="num">3</span><span>文件夹路径已经复制到剪贴板。</span></div>
-          <div class="mrow"><span class="num">4</span><span>接下来只有两下（在马上打开的扩展页里做）……</span></div>
-        </div>
-      </div>
-      <div class="mock-note">示意图：窗口里出现「已放好」就说明文件这半边成了。</div>
+        不勾这一步，里面的文件会带着“来自网络”的记号，被 Windows 拦一下。</p>
+      <p class="tstep-d">右键包 →「<b>全部解压</b>」，把解压出来的那个文件夹<b>改名成你的代号</b>
+        （就是安装包文件名去掉 <code>.zip</code> 那一串，比如 <code>客满来-执行器-acc_ab12.zip</code> → <code>acc_ab12</code>）。
+        放桌面上就行，第 3 步要把它拖走。</p>
+      <div class="check">看到这个就对：桌面上有一个改好名的文件夹，点进去直接能看见 <code>manifest.json</code>。</div>
+      <div class="tip">这一套装法是故意不用「双击 .bat」的——Windows 的<b>智能应用控制</b>管不着它，
+        拦不拦得住都能装上。整包里只有最后「设置开机自启」那一下需要双击，而且不做也能用。</div>
     </div>
 
     <!-- 3 -->
     <div class="tstep">
-      <div class="tstep-h"><span class="no">3</span><b>在扩展页里做两下</b><span class="sec">开发者模式 → 加载解压缩 → 选文件夹</span></div>
+      <div class="tstep-h"><span class="no">3</span><b>把文件夹拖进固定位置</b><span class="sec">位置放错 = 后面全白做</span></div>
+      <p class="tstep-d">① 打开「<b>此电脑</b>」，在最上面的<b>地址栏</b>里粘贴这一串，按回车：</p>
+      <p class="tstep-d"><code>%LOCALAPPDATA%\XhsHand</code>　<span class="dim">提示找不到这个文件夹，就在这个位置新建一个，名字就是 <code>XhsHand</code>。</span></p>
+      <p class="tstep-d">② 把第 2 步改好名的那个文件夹，<b>整个拖进去</b>。装好的位置就是 <code>%LOCALAPPDATA%\XhsHand\你的代号</code>。</p>
+      <div class="check">看到这个就对：进去能看见 <code>XhsHand\你的代号\manifest.json</code>。</div>
+      <div class="tip">别嫌麻烦直接留在桌面装——扩展页选完文件夹后，这个文件夹<b>一挪就失效</b>；放在固定位置是为以后更新方便。</div>
+      <div class="mock">
+        <div class="mock-bar"><i></i><i></i><i></i><span>%LOCALAPPDATA%\XhsHand</span></div>
+        <div class="mock-body">
+          <div class="mrow"><span>此电脑 › 本地磁盘 (C:) › 用户 › 你 › AppData › Local › XhsHand</span></div>
+          <div class="mrow"><span class="mbtn hot">你的代号</span><span class="tag">刚拖进来的</span><span class="grow"></span></div>
+          <div class="mrow"><span class="dim">点进去：manifest.json、popup.html、装机-看这里.txt …</span></div>
+        </div>
+      </div>
+      <div class="mock-note">示意图：地址栏显示的就是 <code>…\Local\XhsHand</code>，里面躺着改好名的那个文件夹。</div>
+    </div>
+
+    <!-- 4 -->
+    <div class="tstep">
+      <div class="tstep-h"><span class="no">4</span><b>在扩展页里做两下</b><span class="sec">开发者模式 → 加载解压缩 → 选文件夹</span></div>
+      <p class="tstep-d">新开一个浏览器窗口，地址栏敲 <kbd>edge://extensions</kbd>（Edge）或 <kbd>chrome://extensions</kbd>（Chrome）回车。</p>
       <p class="tstep-d">① 打开页面<b>右上角</b>的「<b>开发者模式</b>」开关（变成蓝色就是开了）。</p>
-      <p class="tstep-d">② 点页面上出现的「<b>加载解压缩的扩展程序</b>」→ 在弹出的窗口里按 <kbd>Ctrl</kbd>+<kbd>V</kbd>（第 2 步已经帮你复制好路径）→ 点「<b>选择文件夹</b>」。</p>
+      <p class="tstep-d">② 点页面上出现的「<b>加载解压缩的扩展程序</b>」→ 在弹出的选文件夹窗口里，把这一串粘进地址栏后回车，再点「<b>选择文件夹</b>」：</p>
+      <p class="tstep-d"><code>%LOCALAPPDATA%\XhsHand\你的代号</code></p>
       <div class="check">看到这个就对：扩展列表里出现一张「<b>客满来 · 执行器</b>」的卡片，带一长串 ID。</div>
       <div class="tip">找不到「开发者模式」：它在扩展页<b>右上角</b>，不在菜单里；窗口太窄按钮会被挤下去，把浏览器拉宽一点。</div>
       <div class="mock">
@@ -187,7 +199,7 @@
       <div class="mock">
         <div class="mock-bar"><i></i><i></i><i></i><span>选择扩展程序的目录</span></div>
         <div class="mock-body">
-          <div class="mrow"><span>文件夹:</span><span class="mpath">…\AppData\Local\XhsHand\你的代号</span><span class="tag">Ctrl+V</span></div>
+          <div class="mrow"><span>文件夹:</span><span class="mpath">…\AppData\Local\XhsHand\你的代号</span><span class="tag">粘进地址栏</span></div>
           <div class="mrow"><span>此电脑 › … › XhsHand › 你的代号</span><span class="grow"></span><span class="mbtn hot">选择文件夹</span><span class="tag">点这里</span></div>
         </div>
       </div>
@@ -195,11 +207,13 @@
       <div class="tip">列表里没出现卡片：多半是<b>选错层级</b>了——选到的文件夹里必须直接能看见 <code>manifest.json</code>，不是它的上一层，也不是里面某个子文件夹。选错了就点卡片上的「移除」，再重来一次。</div>
     </div>
 
-    <!-- 4 -->
+    <!-- 5 -->
     <div class="tstep">
-      <div class="tstep-h"><span class="no">4</span><b>点执行器图标，点「挂上」</b><span class="sec">配对号已经填好</span></div>
+      <div class="tstep-h"><span class="no">5</span><b>点执行器图标，点「挂上」</b><span class="sec">配对号已经填好</span></div>
       <p class="tstep-d">点浏览器<b>工具栏</b>上的执行器图标（找不到就点右上角的拼图🧩，把它钉到工具栏），
         面板里服务器和配对号都已经填好，直接点「<b>🔗 挂上</b>」。</p>
+      <p class="tstep-d">变绿之后点面板里的「<b>🌐 打开工作台（网页）</b>」——写稿、出图、发笔记、获客、接客服全在网页上做，
+        这个浏览器窗口留着别关（真正去平台发、去回话的是它）。</p>
       <div class="check">看到这个就对：面板上出现 <b>🟢 在线待命</b>；回装机页刷新，也显示「在线待命」。</div>
       <div class="tip">点完变红或提示连不上：先确认装执行器这个浏览器没关、网络正常；还是不行，把红字原话发给我。</div>
       <div class="mock">
@@ -211,6 +225,16 @@
         </div>
       </div>
       <div class="mock-note">示意图：两个框都是灰底已填好，你只需要点「挂上」。</div>
+    </div>
+
+    <!-- 6 -->
+    <div class="tstep">
+      <div class="tstep-h"><span class="no">6</span><b>最后一下（可选）：让它开机自己上线</b><span class="sec">只做一次</span></div>
+      <p class="tstep-d">进 <code>%LOCALAPPDATA%\XhsHand\你的代号</code>，双击里面的「<b>设置开机自启.bat</b>」。
+        以后每次开机它自己把浏览器打开挂上线，不用你管。</p>
+      <div class="check">看到这个就对：窗口说「已设置：开机自动检查并打开浏览器」。</div>
+      <div class="tip">这一步不做也行，只是每次开机要自己把浏览器打开。<b>整个装机流程里只有这一下需要双击</b>；
+        弹「Windows 已保护你的电脑」就点「更多信息」→「仍要运行」。</div>
     </div>
   </section>
 
@@ -240,20 +264,20 @@
     <details>
       <summary>② 列表里没出现执行器 / 提示清单文件缺失</summary>
       <div class="a">这是<b>选错文件夹</b>了。你选的那个文件夹里必须直接能看见 <code>manifest.json</code>——
-        不是它的上一层，也不是里面的 <code>lib</code> 之类子文件夹。最稳的办法：回到第 2 步的小黑窗，
-        它写着「<b>已放好：</b>」后面那一整条路径，原样粘进去就是对的。</div>
+        不是它的上一层（<code>XhsHand</code>），也不是里面的 <code>lib</code> 之类子文件夹。
+        正确路径：<code>%LOCALAPPDATA%\XhsHand\你的代号</code>。选错了就点卡片上的「移除」，按第 4 步重来一次。</div>
     </details>
     <details>
-      <summary>③ 双击装我.bat 被 Windows 拦下来</summary>
-      <div class="a">分两种，看弹窗上有没有「<b>更多信息</b>」：
-        <br>① 有「更多信息」→ 点它 →「<b>仍要运行</b>」，这就是普通下载拦截，一次就过。
-        <br>② 写的是「<b>智能应用控制已阻止</b>」、按钮只有“不运行”、根本找不到“仍要运行”——这种关不掉，别硬试，照第 <b>⑦</b> 条走。
-        <br>另外，<b>解压前先右键 zip → 属性 → 勾「解除锁定」</b>，能省掉一大半这种拦截。</div>
+      <summary>③ 地址栏粘 <code>%LOCALAPPDATA%\XhsHand</code> 说找不到文件夹</summary>
+      <div class="a">正常，第一次装这台电脑还没这个文件夹。就在那个位置（地址栏停在 <code>…\AppData\Local</code>）
+        右键 →「新建 → 文件夹」，名字打成 <code>XhsHand</code>，回车，再把改好名的代号文件夹拖进去。</div>
     </details>
     <details>
-      <summary>④ 双击后闪一下就没了 / 提示没找到浏览器</summary>
-      <div class="a">说明这台电脑上没装 Chrome 或 Edge，或者被杀毒软件拦了。先装 Chrome（推荐），再双击一次；
-        如果杀软弹窗问，选「允许」。还不行，把窗口里的原话拍给我。</div>
+      <summary>④ 弹「智能应用控制已阻止」/ 双击类文件被拦</summary>
+      <div class="a">本教程这条路<b>全程不运行任何脚本</b>，智能应用控制管不着，正常碰不到这个弹窗。
+        只有第 6 步「设置开机自启.bat」会双击：弹「Windows 已保护你的电脑」点「更多信息」→「仍要运行」；
+        真被智能应用控制拦死了也不影响使用——在地址栏粘 <code>shell:startup</code> 回车，
+        把 <code>%LOCALAPPDATA%\XhsHand\你的代号\boot-start.vbs</code> 拖进去，效果一样。不做也行，只是每次开机要自己打开浏览器。</div>
     </details>
     <details>
       <summary>⑤ 点「挂上」变红、提示连不上</summary>
@@ -263,20 +287,16 @@
     <details>
       <summary>⑥ 用几天后扩展变灰 / 被浏览器停用了</summary>
       <div class="a">这是 <b>Edge 的老毛病</b>——它会把手动装的扩展偷偷禁掉。两个办法：
-        <b>换 Chrome</b>（最省事，一样的装法、没这毛病）；或者把 Edge 完全关掉 → 双击装好的那个文件夹里的
-        「<b>Edge-防禁用.bat</b>」→ 再打开浏览器。装到哪了：第 2 步小黑窗里写着那个路径。</div>
+        <b>换 Chrome</b>（最省事，一样的装法、没这毛病）；或者把浏览器完全关掉 →
+        双击 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> 里的「<b>一键修复.bat</b>」→ 再打开浏览器，
+        一下就修好，不用重装、不用重新登录、配对号也不会掉。</div>
     </details>
     <details>
-      <summary>⑦ 智能应用控制拦死了，双击根本不弹「仍要运行」</summary>
-      <div class="a">这是 Windows 11 的<b>智能应用控制</b>在拦：它一旦是“开”的状态，设置里是关不掉的，只能重装系统才恢复可关。
-        所以这类机器<b>不要走双击</b>，改成手动搬一下，四步，一样能用：
-        <br><b>① 解压、改名</b>：把 zip 解压到桌面，把解压出来的文件夹改名成你的<b>代号</b>（就是安装包文件名去掉 <code>.zip</code> 那一串）。
-        <br><b>② 搬进固定位置</b>：地址栏粘 <code>%LOCALAPPDATA%\XhsHand\</code> 回车（提示找不到就先在这个位置新建一个 XhsHand 文件夹），把改好名的文件夹拖进去。
-        <br><b>③ 加载扩展</b>：打开扩展页（Edge 是 <code>edge://extensions</code>，Chrome 是 <code>chrome://extensions</code>）→ 右上角「开发者模式」打开 →「加载解压缩的扩展程序」→ 粘 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> →「选择文件夹」。
-        <br><b>④ 挂上</b>：点工具栏上的执行器图标 →「挂上」，变绿就好。
-        <br>这么装的<b>没设开机自启</b>：要设就在地址栏粘 <code>shell:startup</code> 回车，把文件夹里的 <code>boot-start.vbs</code> 拖进去。
-        <br><b>更新</b>：新包解压后把里面的文件全选、复制，粘进 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> 覆盖，再到扩展页点「重新加载」。
-        <br><b>不用了</b>：删掉那个文件夹，扩展页里点「移除」。</div>
+      <summary>⑦ 以后怎么更新 / 不用了怎么退干净</summary>
+      <div class="a"><b>更新</b>：装机页下新包 → 解压 → 把里面的文件全选、复制 → 粘进 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> 覆盖 →
+        到扩展页点卡片上的「<b>重新加载</b>」。完事，配对号不掉。
+        <br><b>退干净</b>：扩展页点「移除」→ 删掉 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> 这个文件夹 →
+        再删掉启动项里的 <code>%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\客满来-执行器.vbs</code>（有就删，没有就不用管）。</div>
     </details>
   </section>
 
@@ -288,16 +308,18 @@
     </details>
     <details>
       <summary>换一台电脑</summary>
-      <div class="a">新电脑照这四步装一遍、挂上就行——<b>一个号挂一台</b>，旧的那台自动作废（正在跑的活会停下）。
+      <div class="a">新电脑照上面六步装一遍、挂上就行——<b>一个号挂一台</b>，旧的那台自动作废（正在跑的活会停下）。
         装机页登录同一个号，下载的仍然是你的专属包。</div>
     </details>
     <details>
       <summary>不用了，怎么退干净</summary>
-      <div class="a">在扩展页找到「客满来 · 执行器」，点「<b>移除</b>」；再双击装好的文件夹里的「<b>卸载.bat</b>」把文件删掉。两步都做完就干净了。</div>
+      <div class="a">① 扩展页找到「客满来 · 执行器」，点「<b>移除</b>」；② 删掉 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> 这个文件夹；
+        ③ 删掉启动项里的 <code>%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\客满来-执行器.vbs</code>（有就删，没有就不用管）。三步做完就干净了。</div>
     </details>
     <details>
       <summary>我们这边发了新版本</summary>
-      <div class="a">装机页下载新的包 → 双击包里的「<b>更新.bat</b>」（覆盖文件，配对号不掉）→ 回扩展页点一下卡片上的「重新加载」。</div>
+      <div class="a">装机页下载新的包 → 解压 → 把里面的文件全选、复制 → 粘进 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> 覆盖 →
+        回扩展页点一下卡片上的「<b>重新加载</b>」。配对号不会掉，也不用重新登录。</div>
     </details>
   </section>
 

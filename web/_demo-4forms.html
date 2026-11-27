@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四种写法 · 界面 demo</title>
+<style>
+:root{ --rose:#E8413C; --rose-soft:#FDEDEC; --paper:#FAF7F2; --ink:#1F2328; --ink2:#5B6470; --ink3:#8C959F; --line:#EAE4DA; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:22px 20px 60px}
+.hd{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.hd h1{font-size:19px;margin:0}
+.hd .sub{font-size:12px;color:var(--ink3)}
+.seg{display:inline-flex;gap:0;margin:14px 0 18px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.seg button{border:0;background:#fff;padding:7px 16px;font-size:13px;color:var(--ink2);cursor:pointer}
+.seg button.on{background:var(--rose);color:#fff}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.panel h2{font-size:14px;margin:0 0 12px;color:var(--ink)}
+.panel h2 .tip{font-weight:400;font-size:12px;color:var(--ink3);margin-left:8px}
+.forms{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f{border:1px solid var(--line);border-radius:10px;padding:11px 13px;cursor:pointer;background:#fff;transition:.15s;position:relative}
+.f:hover{border-color:#D9CFC2}
+.f.on{border-color:var(--rose);background:var(--rose-soft);box-shadow:0 0 0 1px var(--rose) inset}
+.f .n{font-size:14px;font-weight:600;display:flex;align-items:center;gap:7px;padding-right:22px}
+.f .n .tag{font-size:11px;font-weight:400;color:var(--ink3);border:1px solid var(--line);border-radius:20px;padding:0 7px;background:#fff}
+.f.on .n .tag{color:var(--rose);border-color:#F3C7C5;background:#fff}
+.f .l{font-size:12px;color:var(--ink2);margin-top:5px;line-height:1.6}
+.f .out{font-size:11px;color:var(--ink3);margin-top:7px}
+.f.on .out{color:var(--rose)}
+.f .chk{position:absolute;top:10px;right:11px;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);background:#fff}
+.f.on .chk{border-color:var(--rose);background:var(--rose)}
+.f.on .chk::after{content:"";position:absolute;left:4.5px;top:2px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(42deg)}
+.steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.st{font-size:12px;padding:4px 10px;border-radius:7px;background:#F4F1EC;color:var(--ink3)}
+.st.live{background:var(--rose);color:#fff}
+.st.gone{background:#fff;color:#C9C2B8;border:1px dashed #DED7CC;text-decoration:line-through}
+.arw{color:#C9C2B8;font-size:12px}
+.note{font-size:12px;color:var(--ink2);margin-top:10px;background:#FBF8F3;border-left:3px solid #F0CFA0;padding:8px 11px;border-radius:0 7px 7px 0}
+.warn{font-size:12px;color:#8A4B0F;margin-top:10px;background:#FFF8EC;border-left:3px solid #E9B872;padding:8px 11px;border-radius:0 7px 7px 0}
+.cov{display:flex;gap:14px;margin-top:6px;align-items:flex-start}
+.covcard{width:186px;aspect-ratio:3/4;border-radius:10px;background:linear-gradient(160deg,#2b3442,#141a24);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:16px 14px;flex:none}
+.covcard .big{font-size:17px;font-weight:700;line-height:1.45}
+.covcard .sm{font-size:11px;opacity:.75;margin-top:9px}
+.covmeta{font-size:12px;color:var(--ink2)}
+.covmeta b{color:var(--ink);font-weight:600}
+.kv{margin:5px 0}
+.kv i{font-style:normal;color:var(--ink3);display:inline-block;min-width:58px}
+.vid{margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#FCFCFD}
+.vid .row{display:flex;gap:9px;font-size:12.5px;padding:6px 0;border-bottom:1px dashed #EDEAF3}
+.vid .row:last-child{border-bottom:0}
+.vid .no{color:var(--rose);font-weight:700;min-width:16px}
+.vid .sh{margin-left:auto;color:var(--ink3);font-size:11.5px;flex:none}
+.off{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.off span{font-size:12px;color:var(--ink3);text-decoration:line-through;background:#F4F1EC;border-radius:6px;padding:3px 9px}
+.hide{display:none}
+.foot{font-size:12px;color:var(--ink3);margin-top:22px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hd"><h1>发笔记 › 这一篇怎么写</h1><span class="sub">界面 demo · 可点</span></div>
+
+  <div class="seg">
+    <button id="segNew" class="on" onclick="sw(0)">改后（四种）</button>
+    <button id="segOld" onclick="sw(1)">改前（五种）</button>
+  </div>
+
+  <!-- 改后 -->
+  <div id="vNew">
+    <div class="panel">
+      <h2>怎么写<span class="tip">点一张，出口跟着变</span></h2>
+      <div class="forms">
+        <div class="f on" data-k="list" onclick="pick(this)">
+          <div class="chk"></div>
+          <div class="n">清单 <span class="tag">长文</span></div>
+          <div class="l">一条一条给，看完能直接拿去用</div>
+          <div class="out">出口：正文长文 · 可配 1 张封面</div>
+        </div>
+        <div class="f" data-k="compare" onclick="pick(this)">
+          <div class="chk"></div>
+          <div class="n">对比 <span class="tag">图文</span></div>
+          <div class="l">一个维度一张表横着比，最后一张告诉你选哪个</div>
+          <div class="out">出口：封面＋维度页＋怎么选页</div>
+        </div>
+        <div class="f" data-k="qa" onclick="pick(this)">
+          <div class="chk"></div>
+          <div class="n">问答 <span class="tag">图文</span></div>
+          <div class="l">封面把问题全摊开，一个问题两张，最后一张怎么判断</div>
+          <div class="out">出口：封面＋问题页＋解法页＋总结页</div>
+        </div>
+        <div class="f" data-k="desc" onclick="pick(this)">
+          <div class="chk"></div>
+          <div class="n">描述 <span class="tag">视频</span></div>
+          <div class="l">这是什么、能干什么、支持到哪、谁适合用</div>
+          <div class="out">出口：口播视频，搂素材库画面配着讲</div>
+        </div>
+      </div>
+      <div class="note" id="descNote" style="display:none">描述这条是按口播写的：30~60 秒，约 130~270 字，一句话一个意思。</div>
+    </div>
+
+    <div class="panel">
+      <h2>这条怎么出<span class="tip" id="stepTip">清单：正文长文，封面可选</span></h2>
+      <div class="steps" id="stepsNew"></div>
+
+      <div id="covBox" class="cov">
+        <div class="covcard">
+          <div class="big">这几步<br>照着做就行</div>
+          <div class="sm">五条 · 一条一件事</div>
+        </div>
+        <div class="covmeta">
+          <div class="kv"><i>版式</i><b>大字说一句</b>（15 套里挑，跟现在一样）</div>
+          <div class="kv"><i>画面</i><b>方案页 / 手写笔记 / 工作场景</b>（三派，跟现在一样）</div>
+          <div class="kv"><i>改字</i>标题两行直接改，改完重出这一张</div>
+          <div class="kv"><i>跳过</i>不想配图就点「不用封面」，发纯文字笔记</div>
+        </div>
+      </div>
+
+      <div id="cardBox" class="hide">
+        <div class="covmeta" style="margin-top:10px">卡片体照旧：封面 → 断句 → 分镜 → 预览，一页一张，跟现在完全一样。</div>
+      </div>
+
+      <div id="vidBox" class="hide">
+        <div class="vid">
+          <div class="row"><span class="no">1</span>正文按口播写，一句话一个意思<span class="sh">30~60 秒</span></div>
+          <div class="row"><span class="no">2</span>按句子分幕，一句一幕<span class="sh">不按步骤切</span></div>
+          <div class="row"><span class="no">3</span>给每一幕去素材库搂画面，撞业务标签<span class="sh">挑不上就留空</span></div>
+          <div class="row"><span class="no">4</span>核时长：素材够 → 出片<span class="sh">不够就拦</span></div>
+          <div class="row"><span class="no">5</span>片台配音、字幕、出竖屏 MP4<span class="sh">跟案例成片同一台</span></div>
+        </div>
+        <div class="warn">素材不够的样子：<b>「这条要讲 45 秒，对得上标签的画面只有 28 秒，还差 17 秒」</b>——稿子留着，片台不开，不出。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 改前 -->
+  <div id="vOld" class="hide">
+    <div class="panel">
+      <h2>写法<span class="tip">现在线上的五个</span></h2>
+      <div class="forms">
+        <div class="f on"><div class="n">清单</div><div class="l">一条一条给</div><div class="out">出口：长文，不出图</div></div>
+        <div class="f"><div class="n">对比</div><div class="l">一维一张表</div><div class="out">出口：多页卡</div></div>
+        <div class="f"><div class="n">问答</div><div class="l">一问两张</div><div class="out">出口：多页卡</div></div>
+        <div class="f"><div class="n">讲故事</div><div class="l">一个人的一件真事</div><div class="out">出口：一张图＝一句</div></div>
+        <div class="f"><div class="n">吐槽</div><div class="l">一句不讨喜的实话</div><div class="out">出口：一张图＝一句</div></div>
+      </div>
+      <div class="note">讲故事和吐槽要一段真事、一种态度，知识普及用不上。</div>
+    </div>
+  </div>
+
+  <div class="panel" style="padding:14px 18px">
+    <h2 style="margin-bottom:6px">这次拿掉的</h2>
+    <div class="off"><span>讲故事</span><span>吐槽</span></div>
+    <div class="note" style="margin-top:8px">案例成片那条线不动：它拍店里真事，本来就不在这一屏挑。</div>
+  </div>
+
+  <div class="foot">demo · 只为看形状，没接真数据</div>
+</div>
+
+<script>
+var KIND = 'list';
+function stepsFor(k){
+  var live = function(s){ return '<span class="st live">'+s+'</span>'; };
+  var gone = function(s){ return '<span class="st gone">'+s+'</span>'; };
+  var arw = '<span class="arw">›</span>';
+  if (k === 'list') return live('① 风格')+arw+live('② 封面（可跳过）')+arw+gone('③ 断句')+arw+gone('④ 分镜')+arw+gone('⑤ 预览');
+  if (k === 'desc') return live('① 正文')+arw+live('② 分幕')+arw+live('③ 配画面')+arw+live('④ 核时长')+arw+live('⑤ 出片');
+  return ['① 风格','② 封面','③ 断句','④ 分镜','⑤ 预览'].map(live).join(arw);
+}
+function render(){
+  var k = KIND;
+  document.getElementById('stepsNew').innerHTML = stepsFor(k);
+  document.getElementById('covBox').className = (k === 'list') ? 'cov' : 'cov hide';
+  document.getElementById('cardBox').className = (k === 'compare' || k === 'qa') ? '' : 'hide';
+  document.getElementById('vidBox').className = (k === 'desc') ? '' : 'hide';
+  document.getElementById('descNote').style.display = (k === 'desc') ? '' : 'none';
+  document.getElementById('stepTip').textContent =
+    k === 'list' ? '清单：正文长文，封面可选' :
+    k === 'desc' ? '描述：走知识视频那套，素材够了才出' :
+    '卡片：五步跟现在一样';
+}
+function pick(el){
+  Array.prototype.forEach.call(document.querySelectorAll('#vNew .f'), function(x){ x.classList.remove('on'); });
+  el.classList.add('on'); KIND = el.getAttribute('data-k'); render();
+}
+function sw(n){
+  document.getElementById('segNew').className = n? '' : 'on';
+  document.getElementById('segOld').className = n? 'on' : '';
+  document.getElementById('vNew').className = n? 'hide' : '';
+  document.getElementById('vOld').className = n? '' : 'hide';
+}
+render();
+</script>
+</body>
+</html>

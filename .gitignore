@@ -62,6 +62,10 @@ tmp/remote-cmd-proof/.profile-proof/
 # ── 本机存档清理（2026-11-15）：改前备份、编辑器碎屑、可再生大件不进仓库 ──
 *.bak
 *.bak-*
+*.bak_*
+*.bak[0-9]*
+*.backup
+*.w[0-9][0-9]bak*
 *.orig
 *.lf
 *.strip

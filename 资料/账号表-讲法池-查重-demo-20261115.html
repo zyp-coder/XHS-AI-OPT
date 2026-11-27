@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>账号表 · 讲法池 · 查重 · 试看</title>
+<style>
+  :root{
+    --bg:#FBF7F4; --bg2:#F5EFEA; --surface:#fff; --line:#EFE6E0; --line2:#E6DAD2;
+    --ink:#241F1C; --ink2:#6E635C; --ink3:#9C8F87; --ink4:#C9BEB6;
+    --brand:#E8413C; --brand-ink:#AE312D; --brand-soft:#FDF0EF; --brand-line:#FAD5D4;
+    --ok:#2E7D32; --ok-soft:#EEF7EE; --warn:#B45309; --warn-soft:#FFF7E8; --bad:#C0362C; --bad-soft:#FDEEEC;
+    --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-ui);-webkit-font-smoothing:antialiased}
+  button{font-family:var(--font-ui)}
+  .page-head{max-width:1360px;margin:0 auto;padding:26px 22px 4px}
+  .page-head h1{font-size:21px;margin:0 0 6px;letter-spacing:.2px}
+  .page-head p{margin:0;color:var(--ink2);font-size:13px;line-height:1.8;max-width:1020px}
+  .page-head .hint{display:inline-block;margin-top:9px;padding:3px 9px;border-radius:999px;background:var(--brand-soft);color:var(--brand-ink);font-size:12px;font-weight:700}
+  .tabs{max-width:1360px;margin:14px auto 0;padding:0 22px;display:flex;gap:6px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:999px;padding:7px 15px;font-size:13px;font-weight:700;cursor:pointer}
+  .tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  main{max-width:1360px;margin:0 auto;padding:14px 22px 44px}
+  .tab{display:none}
+  .tab.on{display:block}
+  .acct-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .acct{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer;display:flex;align-items:center;gap:8px}
+  .acct .dot{width:8px;height:8px;border-radius:50%;background:var(--ink4)}
+  .acct.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-ink)}
+  .acct.on .dot{background:var(--brand)}
+  .acct small{font-weight:500;color:var(--ink3);font-size:11.5px}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:start}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  @media (max-width:980px){.grid,.grid2{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:15px 16px;box-shadow:0 6px 18px rgba(36,31,28,.035)}
+  .card h2{margin:0 0 3px;font-size:14px}
+  .card .sub{margin:0 0 12px;font-size:12px;color:var(--ink3);line-height:1.7}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 12px}
+  .stat{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+  .stat b{display:block;font-size:19px;line-height:1.2}
+  .stat span{font-size:11.5px;color:var(--ink3)}
+  .stat.hot b{color:var(--brand-ink)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11.5px;color:var(--ink3);font-weight:700;background:var(--bg);white-space:nowrap}
+  td b{font-size:12.5px}
+  .tag{display:inline-block;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;white-space:nowrap}
+  .tag.gray{background:var(--bg2);color:var(--ink2);border:1px solid var(--line)}
+  .tag.brand{background:var(--brand-soft);color:var(--brand-ink);border:1px solid var(--brand-line)}
+  .tag.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #CDE5CE}
+  .tag.warn{background:var(--warn-soft);color:var(--warn);border:1px solid #F3DEB4}
+  .tag.bad{background:var(--bad-soft);color:var(--bad);border:1px solid #F4C9C4}
+  .tag.try{background:#F2F4F8;color:#5B6472;border:1px solid #E2E6EC}
+  .pack-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .pack-row:last-child{border-bottom:0}
+  .pack-row .nm{flex:1;min-width:0}
+  .pack-row .nm b{display:block;font-size:13px}
+  .pack-row .nm span{font-size:11.5px;color:var(--ink3)}
+  .btn{border:1px solid var(--line2);background:#fff;color:var(--ink2);border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
+  .btn:hover{border-color:var(--ink4);color:var(--ink)}
+  .btn.brand{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.brand:hover{background:var(--brand-ink);border-color:var(--brand-ink);color:#fff}
+  .btn.soft{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand-ink)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .tmpl{margin-top:12px;background:var(--bg);border:1px dashed var(--line2);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.85;color:var(--ink2)}
+  .tmpl b{color:var(--ink)}
+  .bar-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-size:12.5px;color:var(--ink2);margin-bottom:12px}
+  .bar-note b{color:var(--ink)}
+  .bar-note .sp{flex:1}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:6px 11px;font-size:12px;font-weight:700;color:var(--ink3);cursor:pointer}
+  .seg button.on{background:var(--brand-soft);color:var(--brand-ink)}
+  .clip{display:flex;gap:10px;padding:10px 8px;border-bottom:1px solid var(--line);cursor:pointer}
+  .clip:last-child{border-bottom:0}
+  .clip input{margin-top:3px}
+  .clip .cat{flex:none;width:44px;font-size:11px;font-weight:800;color:var(--brand-ink);background:var(--brand-soft);border-radius:6px;text-align:center;padding:2px 0;height:19px;line-height:15px}
+  .clip .bd{flex:1;min-width:0}
+  .clip .bd b{display:block;font-size:12.5px}
+  .clip .bd span{display:block;font-size:11.5px;color:var(--ink3);line-height:1.6;margin-top:1px}
+  .clip .uses{flex:none;font-size:11px;color:var(--ink3);white-space:nowrap}
+  .styles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  @media (max-width:560px){.styles{grid-template-columns:1fr}}
+  .style{border:1px solid var(--line);border-radius:9px;padding:9px 10px;background:#fff;cursor:pointer;position:relative;min-height:72px}
+  .style:hover{border-color:var(--ink4)}
+  .style.on{border-color:var(--brand);background:var(--brand-soft);box-shadow:0 0 0 1px var(--brand) inset}
+  .style.off{background:#FAF8F6;cursor:not-allowed;opacity:.72}
+  .style .nm{font-size:12.5px;font-weight:800;margin:2px 0 3px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .style .need{font-size:11px;color:var(--ink3);line-height:1.55}
+  .style.off .need{color:var(--bad)}
+  .style .row{display:flex;gap:4px;flex-wrap:wrap}
+  .style .pick{position:absolute;right:8px;top:8px;font-size:10.5px;font-weight:800;color:var(--brand-ink)}
+  .draft{border:1px solid var(--line);border-radius:10px;background:#fff;padding:14px 15px;font-size:13.5px;line-height:2;color:var(--ink);min-height:150px}
+  .draft .meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+  .prev{margin-top:12px;background:var(--bg);border:1px dashed var(--line2);border-radius:9px;padding:10px 12px;font-size:11.5px;color:var(--ink2);line-height:1.8}
+  .metric{margin:0 0 13px}
+  .metric .top{display:flex;align-items:baseline;gap:8px;font-size:12.5px;margin-bottom:5px}
+  .metric .top b{font-size:15px;margin-left:auto}
+  .track{height:8px;border-radius:999px;background:var(--bg2);overflow:hidden}
+  .fill{height:100%;border-radius:999px;transition:width .5s ease}
+  .verdict{border-radius:10px;padding:11px 13px;font-size:13px;font-weight:700;line-height:1.7;margin:4px 0 12px}
+  .verdict.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #CDE5CE}
+  .verdict.warn{background:var(--warn-soft);color:var(--warn);border:1px solid #F3DEB4}
+  .verdict.bad{background:var(--bad-soft);color:var(--bad);border:1px solid #F4C9C4}
+  .verdict small{display:block;font-weight:500;font-size:11.5px;color:var(--ink2);margin-top:3px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .filters button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:var(--ink2);cursor:pointer}
+  .filters button.on{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand-ink)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);background:#241F1C;color:#fff;border-radius:10px;padding:10px 16px;font-size:12.5px;opacity:0;pointer-events:none;transition:.22s;z-index:99;max-width:80%;line-height:1.6}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .foot{max-width:1360px;margin:0 auto;padding:0 22px 34px;color:var(--ink3);font-size:12px;line-height:1.8}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--ink3);margin-top:8px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>账号表 · 讲法池 · 查重 · 试看</h1>
+  <p>四块都能点：换账号看表跟不跟着走；勾素材看哪些讲法会灰掉；出稿看查重的绿黄红和自动换角度。数字和稿子都是示意，口径照确认单。</p>
+  <span class="hint">先点第 2 块，只留一段「干活」试试——会看到一半讲法灰掉</span>
+</div>
+
+<div class="tabs" id="tabs">
+  <button data-tab="1" class="on">1 账号表</button>
+  <button data-tab="2">2 挑段 → 讲法</button>
+  <button data-tab="3">3 出稿查重</button>
+  <button data-tab="4">4 讲法池</button>
+</div>
+
+<main>
+  <!-- 1 账号表 -->
+  <section class="tab on" id="tab1">
+    <div class="acct-row" id="acctRow"></div>
+    <div class="grid">
+      <div class="card">
+        <h2 id="tName">儿童体适能馆</h2>
+        <p class="sub" id="tSub">这个号一张表，存在账号账本里——换号跟着换，不串。</p>
+        <div class="stats" id="tStats"></div>
+        <table>
+          <thead><tr><th>栏目</th><th>题</th><th>写法 / 讲法</th><th>状态</th></tr></thead>
+          <tbody id="tRows"></tbody>
+        </table>
+        <div class="tmpl" id="tTmpl"></div>
+      </div>
+      <div class="card">
+        <h2>行业包</h2>
+        <p class="sub">骨架手写，行业题 AI 补。复制一份再改，原来那张留着。</p>
+        <div id="packList"></div>
+        <div class="actions">
+          <button class="btn brand" id="copyPack">复制一份到这个号</button>
+          <button class="btn soft" id="aiMore">AI 再补 6 条知识题</button>
+        </div>
+        <div class="tmpl">
+          <b>案例题怎么来：</b>不凭空出。从素材库的段/文件夹反推这条能讲什么；或你给一句背景，AI 出 3~5 个角度。<br>
+          <b>知识题怎么来：</b>按这个号的人设＋知识库标题出，清单 / 对比 / 问答三种写法。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 挑段 → 讲法 -->
+  <section class="tab" id="tab2">
+    <div class="bar-note">
+      <b id="s2Name">儿童体适能馆</b>
+      <span>勾素材 → 讲法按“料够不够”亮灭</span>
+      <span class="sp"></span>
+      <span class="seg" id="poolSeg">
+        <button data-pool="1" class="on">默认轮换池</button>
+        <button data-pool="0">全部讲法</button>
+      </span>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>挑素材</h2>
+        <p class="sub">用过的段也在这里；同一段用过 3 次会标提醒。0 次的排在前面。</p>
+        <div id="clipList"></div>
+      </div>
+      <div class="card">
+        <h2>能用的讲法 <span id="styleCount" style="font-weight:500;font-size:12px;color:var(--ink3)"></span></h2>
+        <p class="sub">灰掉的不是不能用，是这批料撑不住——写出来会开始编。</p>
+        <p class="sub" style="margin-top:-2px">默认池：通用 7 种＋本行业 3 种，共 10 种自动轮；其余 8 种在“全部讲法”里手动点，用满 5 次再提进默认池。</p>
+        <div class="styles" id="styleList"></div>
+        <div class="actions">
+          <button class="btn brand" id="goWrite">按选中的讲法去写正文</button>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--brand)"></i>已选</span>
+          <span><i style="background:var(--ok)"></i>料够、默认轮换</span>
+          <span><i style="background:#5B6472"></i>料够、试用档</span>
+          <span><i style="background:var(--bad)"></i>料不够、灰掉</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 出稿查重 -->
+  <section class="tab" id="tab3">
+    <div class="bar-note">
+      <b id="s3Name">儿童体适能馆</b>
+      <span>拿这一篇跟最近 10 篇比：素材 / 句子 / 角度</span>
+      <span class="sp"></span>
+      <span id="s3Style" class="tag brand">过程汇报</span>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h2>这一篇正文</h2>
+        <p class="sub">三块结构不变：引言 / 内容 / 到店。这里只显示内容那块。</p>
+        <div class="draft" id="draftBox"></div>
+        <div class="prev" id="prevBox"></div>
+      </div>
+      <div class="card">
+        <h2>查重</h2>
+        <p class="sub">黄灯自动换个角度重写一次；红灯重写还像，就拦下问你。</p>
+        <div id="verdict"></div>
+        <div id="metrics"></div>
+        <div class="actions">
+          <button class="btn" id="btnYellow">演示黄灯</button>
+          <button class="btn brand" id="btnRewrite">自动换角度重写</button>
+          <button class="btn" id="btnRed">演示红灯</button>
+          <button class="btn soft" id="btnNewClip">模拟换一段素材后</button>
+        </div>
+        <div class="tmpl" id="redChoice" style="display:none">
+          <b>红灯给三个选择：</b><br>
+          <button class="btn" id="redClip" style="margin:7px 6px 0 0">换一段素材</button>
+          <button class="btn" id="redLater" style="margin:7px 6px 0 0">换一天再发</button>
+          <button class="btn" id="redWrite" style="margin:7px 0 0 0">就这样写</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 讲法池 -->
+  <section class="tab" id="tab4">
+    <div class="card">
+      <h2 id="s4Name">儿童体适能馆 · 讲法池</h2>
+      <p class="sub">通用 12 种三个行业共用；行业 6 种各自一套。默认轮换只轮“已验证”，其余在“换一版”里手动点。</p>
+      <div class="filters" id="styleFilters">
+        <button data-f="all" class="on">全部 18</button>
+        <button data-f="generic">通用 12</button>
+        <button data-f="industry">行业 6</button>
+        <button data-f="verified">已验证</button>
+        <button data-f="try">试用</button>
+      </div>
+      <table>
+        <thead><tr><th>讲法</th><th>范围</th><th>需要的料</th><th>默认轮换</th><th>出口</th></tr></thead>
+        <tbody id="poolRows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div class="foot">
+  这是口径试看，不是最终界面。确认单在：资料/账号表-讲法池-查重-确认单-20261115.md
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ───────────────────────── 数据 ───────────────────────── */
+const GENERIC = [
+  { k:'process', n:'过程汇报', scope:'通用', verified:true,  need:['work2'],   needTxt:'至少 2 段干活', out:'视频' },
+  { k:'single',  n:'单点拆解', scope:'通用', verified:true,  need:['action'],  needTxt:'1 段动作/操作特写', out:'视频' },
+  { k:'contrast',n:'前后对比', scope:'通用', verified:true,  need:['ba'],      needTxt:'同一对象前后两个状态', out:'视频' },
+  { k:'qa',      n:'问答',     scope:'通用', verified:true,  need:[],          needTxt:'无（有干活段更好）', out:'视频' },
+  { k:'diary',   n:'现场日记', scope:'通用', verified:true,  need:['work3'],   needTxt:'3 段以上、能按时间排', out:'视频' },
+  { k:'quote',   n:'口吻转述', scope:'通用', verified:true,  need:['quote'],   needTxt:'一段顾客/家长原话', out:'视频' },
+  { k:'list',    n:'清单',     scope:'通用', verified:true,  need:[],          needTxt:'无（可不靠当天画面）', out:'图文' },
+  { k:'reverse', n:'结果倒叙', scope:'通用', verified:false, need:['result'],  needTxt:'一段“做到/完成”的结果画面', out:'视频' },
+  { k:'myth',    n:'误区纠错', scope:'通用', verified:false, need:['proof'],   needTxt:'一段能证明误区的画面', out:'视频' },
+  { k:'detail',  n:'细节特写', scope:'通用', verified:false, need:['detail2'], needTxt:'2 段以上带细节的画面', out:'视频' },
+  { k:'roll',    n:'挨个说一句', scope:'通用', verified:false, need:['people3'], needTxt:'3 个以上不同对象', out:'视频' },
+  { k:'calc',    n:'算账',     scope:'通用', verified:false, need:['price'],   needTxt:'价格/数量/工期至少一项', out:'长文' }
+];
+
+const INDUSTRY = {
+  fitness: [
+    { k:'fitmove',   n:'动作拆解',   scope:'体适能', verified:true,  need:['action'],   needTxt:'1 段动作特写', out:'视频' },
+    { k:'fitchange', n:'课上变化',   scope:'体适能', verified:true,  need:['change'],   needTxt:'一个对象前后有变化', out:'视频' },
+    { k:'fitparent', n:'家长最常问', scope:'体适能', verified:true,  need:['quote'],    needTxt:'一段家长原话/常问', out:'视频' },
+    { k:'fitemo',    n:'情绪处理',   scope:'体适能', verified:false, need:['emotion'],  needTxt:'一段哭闹/不敢/卡住的画面', out:'视频' },
+    { k:'fitcoach',  n:'教练视角',   scope:'体适能', verified:false, need:['coachview'],needTxt:'一段你在带/在讲的画面', out:'视频' },
+    { k:'fitprep',   n:'报班前提醒', scope:'体适能', verified:false, need:[],           needTxt:'无（可不靠当天画面）', out:'图文' }
+  ],
+  home: [
+    { k:'homem',     n:'量尺搭配',   scope:'家居软装', verified:true,  need:['measure'], needTxt:'一段量尺/搭样', out:'视频' },
+    { k:'homeinstall',n:'送货安装',  scope:'家居软装', verified:true,  need:['install'], needTxt:'一段送货/安装', out:'视频' },
+    { k:'homeaccept',n:'验收细节',   scope:'家居软装', verified:true,  need:['accept'],  needTxt:'一段验收/交付', out:'视频' },
+    { k:'homequote', n:'业主原话',   scope:'家居软装', verified:false, need:['quote'],   needTxt:'一段业主原话', out:'视频' },
+    { k:'homebudget',n:'预算怎么分', scope:'家居软装', verified:false, need:['price'],   needTxt:'一段价格/预算信息', out:'长文' },
+    { k:'homeredo',  n:'翻新前后',   scope:'家居软装', verified:false, need:['ba'],      needTxt:'同一空间前后两个状态', out:'视频' }
+  ],
+  custom: [
+    { k:'cusboard', n:'板材五金',   scope:'全屋定制', verified:true,  need:['board'],    needTxt:'一段板材/五金画面', out:'视频' },
+    { k:'cusprice', n:'计价方式',   scope:'全屋定制', verified:true,  need:['price'],    needTxt:'一段报价/计价信息', out:'长文' },
+    { k:'cusquote', n:'报价单怎么看',scope:'全屋定制', verified:true,  need:['price'],    needTxt:'一段报价单画面', out:'图文' },
+    { k:'cussched', n:'工期安装',   scope:'全屋定制', verified:false, need:['install'],  needTxt:'一段安装/排期', out:'视频' },
+    { k:'cusmyth',  n:'柜体设计误区',scope:'全屋定制', verified:false, need:['proof'],   needTxt:'一段能证明误区的画面', out:'视频' },
+    { k:'cusfactory',n:'工厂/工地实拍',scope:'全屋定制',verified:false,need:['factory'], needTxt:'一段工厂/工地画面', out:'视频' }
+  ]
+};
+
+const ACCOUNTS = {
+  fitness: {
+    id:'acc_9a52', name:'儿童体适能馆', packKey:'fitness', packName:'体适能包',
+    sub:'第 6 年 · 带过 800+ 个孩子 · 成都高新区',
+    stats:{ topics:26, written:9, left:17, styles:18, verified:10 },
+    tmpl:'<b>开场：</b>大家好，我是…，在高新区做了六年，这就是我们的场馆。<br><b>到店：</b>附近的朋友来看看，儿童体适能馆在高新区…',
+    rows:[
+      ['自查与判断','孩子体质差不差，看这 4 个表现','清单','已写'],
+      ['家庭训练','在家就能做的 5 个动作，每天 10 分钟','清单','没写'],
+      ['选课避坑','报体适能班前必须问的 6 个问题','清单','已写'],
+      ['案例','一个孩子这学期的变化，不是长高了几厘米','讲法 · 过程汇报','没写'],
+      ['案例','从坐不住到能上完整节课','讲法 · 前后对比','撞过']
+    ],
+    clips:[
+      { cat:'场馆', name:'馆里空镜', desc:'垫子、跳箱、平衡木摆好', flags:[], uses:0, on:true },
+      { cat:'本人', name:'我站在馆里说两句', desc:'穿工服，背后是场地', flags:['coachview'], uses:0, on:true },
+      { cat:'干活', name:'小宇走平衡木', desc:'走到一半停了一下，自己又走完', subj:'小宇', flags:['action','detail','change','result'], uses:3, on:true },
+      { cat:'干活', name:'果果上跳箱', desc:'试了两次没敢上，第三次有人护着上去了', subj:'果果', flags:['action','detail','fail','ba'], uses:0, on:true },
+      { cat:'干活', name:'家长在门口说', desc:'“他在家连沙发都不敢跳，你们是怎么教的？”', flags:['quote','parentq'], uses:1, on:false },
+      { cat:'干活', name:'多多爬绳', desc:'第一次自己爬到顶，下来手心全是汗', subj:'多多', flags:['action','detail','change'], uses:0, on:false },
+      { cat:'到店', name:'门口和门牌', desc:'从路口走到店门口', flags:[], uses:0, on:true }
+    ],
+    draft:{
+      prev:'10 月 28 日《小宇第一次自己走完平衡木》',
+      yellow:'今天这节课带他们走了平衡木、跨了栏，还上了单杠。小宇走到一半停了一下，我没催，在旁边等着，他自己又走完了。这孩子刚来的时候不敢上，现在敢自己走，我心里是高兴的。我们馆不急着教动作，先让孩子敢。',
+      green:'今天想说的是果果。她站在跳箱前面，试了两次都没上，第三次我护着她的腰，她自己蹬上去了。下来的时候她看了我一眼，那个眼神我记到现在。我们馆带这种孩子，不数她上了几次，先让她知道有人在后面接着。',
+      red:'今天这节课带他们走了平衡木。小宇走到一半停了一下，后来自己走完了。他刚来的时候不敢上，现在敢自己走了。'
+    },
+    metrics:{
+      yellow:{ material:80, similar:68, angle:3, angleTxt:'对象（小宇）+ 动作（平衡木）+ 卖点（先敢再稳）' },
+      green:{ material:33, similar:41, angle:1, angleTxt:'只重了「讲法 · 过程汇报」' },
+      red:{ material:100, similar:82, angle:4, angleTxt:'对象 + 动作 + 变化 + 卖点' }
+    }
+  },
+  home: {
+    id:'acc_7e59', name:'家居·沙发软装（广州）', packKey:'home', packName:'家居软装包',
+    sub:'第 16 年 · 沙发 / 窗帘 / 灯具 / 软装',
+    stats:{ topics:24, written:4, left:20, styles:18, verified:10 },
+    tmpl:'<b>开场：</b>大家好，我是…，做家居软装十六年，这就是我们的展厅。<br><b>到店：</b>附近的朋友来看看，店在广州…',
+    rows:[
+      ['选购','沙发面料怎么选，先看这 3 点','对比','已写'],
+      ['搭配','窗帘和沙发怎么配不出错','清单','没写'],
+      ['避坑','买沙发前先量哪三个尺寸','清单','没写'],
+      ['案例','送装那天业主最在意的细节','讲法 · 现场日记','没写'],
+      ['案例','一套老客厅翻新前后','讲法 · 前后对比','没写']
+    ],
+    clips:[
+      { cat:'场馆', name:'展厅全景', desc:'沙发、窗帘、灯都亮着', flags:[], uses:0, on:true },
+      { cat:'本人', name:'我介绍面料', desc:'手里拿着一块布样', flags:['coachview'], uses:0, on:true },
+      { cat:'干活', name:'给业主量尺', desc:'蹲在地上量墙面，业主在旁边看', flags:['measure','detail'], uses:0, on:true },
+      { cat:'干活', name:'送沙发到业主家', desc:'搬进门、拆包装、摆到位', flags:['process','install','detail'], uses:2, on:true },
+      { cat:'干活', name:'业主说颜色', desc:'“这个颜色比我想的深一点”', flags:['quote','ownerquote'], uses:0, on:false },
+      { cat:'干活', name:'安装完验收', desc:'业主自己坐上去试，拉窗帘看光', flags:['process','accept','result'], uses:0, on:false },
+      { cat:'到店', name:'门口和门牌', desc:'从路口走到店门口', flags:[], uses:0, on:true }
+    ],
+    draft:{
+      prev:'11 月 2 日《送沙发那天，业主说颜色深了》',
+      yellow:'今天给一位业主送沙发。量尺的时候她说客厅不大，怕摆不下，我按她家墙面重新算了尺寸，最后留出了走路的空。送到家她第一句是“这个颜色比我想的深一点”，我把灯打开让她再看，她笑了。做软装，尺寸和光都得当面看。',
+      green:'今天装完一套窗帘，业主最在意的是遮光。我下午三点到她家，把纱帘和布帘都拉上，让她站在客厅看了一遍，又带她去卧室看。她说晚上睡得好不好，就看这一下。我们送货安装，最后一步一定让人自己验。',
+      red:'今天给一位业主送沙发。量尺的时候她说客厅不大，怕摆不下。送到家她说这个颜色比我想的深一点。做软装，尺寸和光都得当面看。'
+    },
+    metrics:{
+      yellow:{ material:75, similar:64, angle:3, angleTxt:'对象（那位业主）+ 动作（送装）+ 卖点（尺寸和光当面看）' },
+      green:{ material:25, similar:38, angle:1, angleTxt:'只重了「讲法 · 现场日记」' },
+      red:{ material:100, similar:79, angle:4, angleTxt:'对象 + 动作 + 变化 + 卖点' }
+    }
+  },
+  custom: {
+    id:'acc_2047', name:'德维尔·简奢全屋定制（广州）', packKey:'custom', packName:'全屋定制包',
+    sub:'2005 年建厂 · 从化 · 全屋定制二十年',
+    stats:{ topics:22, written:2, left:20, styles:18, verified:10 },
+    tmpl:'<b>开场：</b>大家好，我们是德维尔，2005 年在从化建厂，这就是我们的展厅和工厂。<br><b>到店：</b>附近的朋友来看看，展厅在从化…',
+    rows:[
+      ['板材','多层实木和颗粒板差在哪','对比','已写'],
+      ['计价','全屋定制报价单怎么看','清单','没写'],
+      ['工期','从量尺到安装要多久','问答','没写'],
+      ['案例','一户人家的柜体安装全过程','讲法 · 一单全过程','没写'],
+      ['案例','业主拿网上报价来问','讲法 · 口吻转述','撞过']
+    ],
+    clips:[
+      { cat:'场馆', name:'展厅和工厂', desc:'展厅柜体、工厂车间各一段', flags:['factory'], uses:1, on:true },
+      { cat:'本人', name:'我讲板材', desc:'手里拿着两块板的截面', flags:['coachview','board'], uses:0, on:true },
+      { cat:'干活', name:'上门量尺', desc:'业主在旁边问尺寸', flags:['measure'], uses:0, on:true },
+      { cat:'干活', name:'安装柜体', desc:'师傅调门缝、装五金', flags:['process','install','detail'], uses:0, on:true },
+      { cat:'干活', name:'业主问报价', desc:'“同样写多层实木，怎么差这么多？”', flags:['quote','price'], uses:2, on:false },
+      { cat:'干活', name:'完工验收', desc:'业主拉开每一扇门试', flags:['process','accept','result'], uses:0, on:false },
+      { cat:'到店', name:'展厅门口', desc:'从路口走到展厅门口', flags:[], uses:0, on:true }
+    ],
+    draft:{
+      prev:'11 月 6 日《报价单拆开写，业主才敢定》',
+      yellow:'今天在从化给一位业主装柜。量尺的时候他问报价怎么算，我把板材、五金、安装分开写给他看。装完他拉开每一扇门试了一遍，说比想象中顺。我们做全屋定制，报价单上每一项都写清楚，后面才不扯皮。',
+      green:'今天想讲板材。业主带着一张网上的报价来问我，同样写“多层实木”，价格差了一半。我把他带到展厅，切开的两块板摆在桌上，让他自己看截面。全屋定制这行，板材、五金、安装三样分开算，才看得懂钱花在哪。',
+      red:'今天在从化给一位业主装柜。量尺的时候他问报价怎么算，我把板材、五金、安装分开写给他看。装完他说比想象中顺。做全屋定制，报价单上每一项都写清楚。'
+    },
+    metrics:{
+      yellow:{ material:72, similar:61, angle:3, angleTxt:'对象（那位业主）+ 动作（装柜）+ 卖点（报价写清楚）' },
+      green:{ material:28, similar:44, angle:1, angleTxt:'只重了「讲法 · 过程汇报」' },
+      red:{ material:100, similar:77, angle:4, angleTxt:'对象 + 动作 + 变化 + 卖点' }
+    }
+  }
+};
+ACCOUNTS.demo = {
+  id:'demo_deco', name:'家居·沙发软装（演示号）', packKey:'home', packName:'家居软装包',
+  sub:'演示入口 · 只有 10 条题',
+  stats:{ topics:10, written:0, left:10, styles:18, verified:10 },
+  tmpl:'<b>开场：</b>大家好，我是…，做家居软装，这就是我们的展厅。<br><b>到店：</b>附近的朋友来看看，店在广州…',
+  rows:[
+    ['选购','沙发坐感怎么试','清单','没写'],
+    ['搭配','小客厅怎么摆','对比','没写'],
+    ['案例','送装那天','讲法 · 现场日记','没写']
+  ],
+  clips: JSON.parse(JSON.stringify(ACCOUNTS.home.clips)),
+  draft: JSON.parse(JSON.stringify(ACCOUNTS.home.draft)),
+  metrics: JSON.parse(JSON.stringify(ACCOUNTS.home.metrics))
+};
+ACCOUNTS.demo.clips.forEach(c => { c.uses = 0; });
+
+/* ───────────────────────── 状态 ───────────────────────── */
+let current = 'fitness';
+let poolOnly = true;
+let selectedStyle = '';
+let scenario = 'yellow';
+let tab4Filter = 'all';
+let busy = false;
+const $ = (id) => document.getElementById(id);
+
+function acc(){ return ACCOUNTS[current]; }
+function stylesAll(){ return GENERIC.concat(INDUSTRY[acc().packKey] || []); }
+function styleByKey(k){ return stylesAll().find(s => s.k === k) || null; }
+function styleName(k){ const s = styleByKey(k); return s ? s.n : '过程汇报'; }
+
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+/* ───────────────────────── 1 账号表 ───────────────────────── */
+function renderAccounts(){
+  $('acctRow').innerHTML = Object.keys(ACCOUNTS).map(k => {
+    const a = ACCOUNTS[k];
+    return '<button class="acct' + (k === current ? ' on' : '') + '" data-acct="' + k + '">' +
+      '<span class="dot"></span>' + a.name + ' <small>' + a.packName + '</small></button>';
+  }).join('');
+  const a = acc();
+  $('tName').textContent = a.name;
+  $('tSub').textContent = a.sub + ' · 这个号一张表，换号跟着换，不串。';
+  $('tStats').innerHTML =
+    '<div class="stat"><b>' + a.stats.topics + '</b><span>条题</span></div>' +
+    '<div class="stat"><b>' + a.stats.written + '</b><span>已写</span></div>' +
+    '<div class="stat hot"><b>' + a.stats.left + '</b><span>待写</span></div>' +
+    '<div class="stat"><b>' + a.stats.styles + '</b><span>讲法（已验证 ' + a.stats.verified + '）</span></div>';
+  $('tRows').innerHTML = a.rows.map(r => {
+    const cls = r[3] === '已写' ? 'ok' : (r[3] === '撞过' ? 'warn' : 'gray');
+    return '<tr><td>' + r[0] + '</td><td><b>' + r[1] + '</b></td><td>' + r[2] + '</td>' +
+      '<td><span class="tag ' + cls + '">' + r[3] + '</span></td></tr>';
+  }).join('');
+  $('tTmpl').innerHTML = a.tmpl;
+
+  const packs = [
+    ['fitness','体适能包','场馆 / 孩子 / 家长；自查、家庭训练、选课避坑、案例'],
+    ['home','家居软装包','展厅 / 业主；选购、搭配、量尺、送货安装、案例'],
+    ['custom','全屋定制包','展厅 / 工厂；板材、计价、工期、报价单、案例']
+  ];
+  $('packList').innerHTML = packs.map(p => {
+    const on = p[0] === a.packKey;
+    return '<div class="pack-row"><div class="nm"><b>' + p[1] + (on ? ' <span class="tag brand">这个号在用</span>' : '') + '</b>' +
+      '<span>' + p[2] + '</span></div>' +
+      '<button class="btn' + (on ? '' : ' soft') + '" data-pack="' + p[0] + '">' + (on ? '当前' : '换到这个包') + '</button></div>';
+  }).join('');
+}
+
+function switchAccount(k){
+  if (!ACCOUNTS[k]) return;
+  current = k;
+  scenario = 'yellow';
+  selectedStyle = '';
+  renderAccounts();
+  renderTab2();
+  renderTab3();
+  renderTab4();
+  toast('已切到：' + acc().name + '——表、讲法包、素材样例都跟着换了');
+}
+
+/* ───────────────────────── 2 挑段 → 讲法 ───────────────────────── */
+function okFlags(){
+  const clips = acc().clips.filter(c => c.on);
+  const work = clips.filter(c => c.cat === '干活').length;
+  const has = (f) => clips.some(c => (c.flags || []).includes(f));
+  const detailN = clips.filter(c => (c.flags || []).includes('detail')).length;
+  const processN = clips.filter(c => (c.flags || []).includes('process')).length;
+  const subj = new Set(clips.map(c => c.subj).filter(Boolean));
+  return {
+    work2: work >= 2,
+    work3: work >= 3,
+    action: has('action'),
+    ba: has('ba'),
+    quote: has('quote') || has('parentq') || has('ownerquote'),
+    result: has('result'),
+    proof: has('proof'),
+    detail2: detailN >= 2,
+    people3: subj.size >= 3,
+    price: has('price'),
+    fail: has('fail'),
+    change: has('change'),
+    emotion: has('emotion'),
+    coachview: has('coachview'),
+    measure: has('measure'),
+    install: has('install') || has('process'),
+    accept: has('accept'),
+    board: has('board'),
+    factory: has('factory')
+  };
+}
+function meets(s, F){ return (s.need || []).every(k => !!F[k]); }
+
+function renderClips(){
+  const clips = acc().clips;
+  $('clipList').innerHTML = clips.map((c, i) =>
+    '<label class="clip"><input type="checkbox" data-clip="' + i + '"' + (c.on ? ' checked' : '') + '>' +
+    '<span class="cat">' + c.cat + '</span>' +
+    '<span class="bd"><b>' + c.name + '</b><span>' + c.desc + (c.subj ? ' · ' + c.subj : '') + '</span></span>' +
+    '<span class="uses">' + (c.uses >= 3 ? '<span class="tag warn">用过 ' + c.uses + ' 次</span>' : '用过 ' + c.uses + ' 次') + '</span></label>'
+  ).join('');
+}
+
+function renderStyles(){
+  const F = okFlags();
+  const all = stylesAll();
+  const shown = all.filter(s => !poolOnly || s.verified);
+  const okN = shown.filter(s => meets(s, F)).length;
+  $('styleCount').textContent = '（这批料能写 ' + okN + ' / ' + shown.length + '，灰掉 ' + (shown.length - okN) + '）';
+
+  if (!selectedStyle || !meets(styleByKey(selectedStyle) || { need: ['__x'] }, F)) {
+    const first = shown.find(s => meets(s, F) && s.verified) || shown.find(s => meets(s, F));
+    selectedStyle = first ? first.k : '';
+  }
+
+  $('styleList').innerHTML = shown.map(s => {
+    const ok = meets(s, F);
+    const on = ok && selectedStyle === s.k;
+    const vTag = s.verified ? '<span class="tag ok">默认轮换</span>' : '<span class="tag try">试用 · 手动</span>';
+    return '<div class="style' + (on ? ' on' : '') + (ok ? '' : ' off') + '" data-style="' + s.k + '"' + (ok ? '' : ' title="缺：' + s.needTxt + '"') + '>' +
+      (on ? '<span class="pick">已选</span>' : '') +
+      '<div class="row"><span class="tag ' + (s.scope === '通用' ? 'gray' : 'brand') + '">' + s.scope + '</span>' + vTag + '</div>' +
+      '<div class="nm">' + s.n + '</div>' +
+      '<div class="need">' + (ok ? '料够：' + s.needTxt : '灰掉：缺 ' + s.needTxt) + '</div></div>';
+  }).join('');
+}
+
+function renderTab2(){
+  $('s2Name').textContent = acc().name;
+  renderClips();
+  renderStyles();
+  $('poolSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.pool === '1') === poolOnly));
+}
+
+/* ───────────────────────── 3 查重 ───────────────────────── */
+function metricState(kind, v){
+  if (kind === 'angle'){
+    if (v >= 4) return 'bad';
+    if (v >= 3) return 'warn';
+    return 'ok';
+  }
+  if (v >= 75) return 'bad';
+  if (v >= 60) return 'warn';
+  return 'ok';
+}
+function renderTab3(){
+  const a = acc();
+  const d = a.draft;
+  const txt = scenario === 'red' ? d.red : (scenario === 'green' ? d.green : d.yellow);
+  const m = a.metrics[scenario];
+  $('s3Name').textContent = a.name;
+  $('s3Style').textContent = styleName(selectedStyle);
+  $('draftBox').innerHTML = '<div class="meta"><span class="tag brand">' + styleName(selectedStyle) + '</span><span class="tag gray">内容块</span></div>' + txt;
+  $('prevBox').innerHTML = '<b>最近 10 篇里最像的一篇：</b>' + d.prev + '<br>出稿前和出稿后各比一次；红的时候点「换一段素材」或「换一天再发」。';
+
+  const v = scenario === 'red' ? 'bad' : (scenario === 'green' ? 'ok' : 'warn');
+  const head = scenario === 'red'
+    ? '红灯：素材和角度都撞了——先别写'
+    : (scenario === 'green' ? '绿灯：跟最近 10 篇不像，可以写' : '黄灯：有点像——先自动换个角度重写一次');
+  const sub = scenario === 'red'
+    ? '重写一次还红，就拦下：跟旧稿重了 4 样，换一段素材或换一天再发。'
+    : (scenario === 'green' ? '三样都在线下：素材 33% 以下、句子 60% 以下、角度重 1 样。' : '素材 80%、句子 68%、角度重 3 样，先换角度再比。');
+  $('verdict').innerHTML = '<div class="verdict ' + v + '">' + head + '<small>' + sub + '</small></div>';
+
+  $('metrics').innerHTML =
+    metric('素材重叠', m.material + '%', m.material, metricState('material', m.material)) +
+    metric('句子相似', m.similar + '%', m.similar, metricState('similar', m.similar)) +
+    '<div class="metric"><div class="top">角度重叠 <b>' + m.angle + ' / 5 样</b></div>' +
+      '<div class="track"><div class="fill" style="width:' + (m.angle * 20) + '%;background:' + colorOf(metricState('angle', m.angle)) + '"></div></div>' +
+      '<div style="font-size:11.5px;color:var(--ink3);margin-top:5px">重在哪：' + m.angleTxt + '</div></div>';
+
+  $('redChoice').style.display = scenario === 'red' ? '' : 'none';
+  $('btnRewrite').disabled = busy;
+  $('btnRewrite').textContent = busy ? '正在换角度…' : '自动换角度重写';
+}
+function metric(label, val, pct, st){
+  return '<div class="metric"><div class="top">' + label + '<b>' + val + '</b></div>' +
+    '<div class="track"><div class="fill" style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + colorOf(st) + '"></div></div></div>';
+}
+function colorOf(st){ return st === 'bad' ? 'var(--bad)' : (st === 'warn' ? 'var(--warn)' : 'var(--ok)'); }
+
+function rewrite(){
+  if (busy) return;
+  busy = true;
+  scenario = 'yellow';
+  renderTab3();
+  setTimeout(() => {
+    busy = false;
+    scenario = 'green';
+    renderTab3();
+    toast('换了个角度：对象、动作、开头都换了——现在三样都在线下');
+  }, 950);
+}
+
+/* ───────────────────────── 4 讲法池 ───────────────────────── */
+function renderTab4(){
+  $('s4Name').textContent = acc().name + ' · 讲法池';
+  let rows = stylesAll();
+  if (tab4Filter === 'generic') rows = rows.filter(s => s.scope === '通用');
+  if (tab4Filter === 'industry') rows = rows.filter(s => s.scope !== '通用');
+  if (tab4Filter === 'verified') rows = rows.filter(s => s.verified);
+  if (tab4Filter === 'try') rows = rows.filter(s => !s.verified);
+  $('poolRows').innerHTML = rows.map(s =>
+    '<tr><td><b>' + s.n + '</b></td>' +
+    '<td><span class="tag ' + (s.scope === '通用' ? 'gray' : 'brand') + '">' + s.scope + '</span></td>' +
+    '<td>' + s.needTxt + '</td>' +
+    '<td>' + (s.verified ? '<span class="tag ok">是</span>' : '<span class="tag try">试用</span>') + '</td>' +
+    '<td>' + s.out + '</td></tr>'
+  ).join('');
+  $('styleFilters').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === tab4Filter));
+}
+
+/* ───────────────────────── 事件 ───────────────────────── */
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.id === 'tab' + b.dataset.tab));
+  if (b.dataset.tab === '3') renderTab3();
+  if (b.dataset.tab === '4') renderTab4();
+});
+
+$('acctRow').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-acct]');
+  if (b) switchAccount(b.dataset.acct);
+});
+
+$('packList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pack]');
+  if (!b) return;
+  const a = acc();
+  if (b.dataset.pack === a.packKey) { toast('这个号现在用的就是这个包'); return; }
+  a.packKey = b.dataset.pack;
+  a.packName = b.dataset.pack === 'fitness' ? '体适能包' : (b.dataset.pack === 'home' ? '家居软装包' : '全屋定制包');
+  renderAccounts();
+  renderTab2();
+  renderTab3();
+  renderTab4();
+  toast('已换到「' + a.packName + '」——原表没删，切回就回来');
+});
+
+$('copyPack').addEventListener('click', () => {
+  toast('已复制一份「' + acc().packName + '」到这个号：题、栏目、模板词都带过来，改完不影响别的号');
+});
+$('aiMore').addEventListener('click', () => {
+  toast('按人设和知识库补 6 条知识题（案例题从素材反推，不凭空出）');
+});
+
+$('clipList').addEventListener('change', (e) => {
+  const cb = e.target.closest('input[data-clip]');
+  if (!cb) return;
+  acc().clips[Number(cb.dataset.clip)].on = cb.checked;
+  renderStyles();
+});
+$('clipList').addEventListener('click', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  const lab = e.target.closest('.clip');
+  if (!lab) return;
+  const cb = lab.querySelector('input');
+  cb.checked = !cb.checked;
+  acc().clips[Number(cb.dataset.clip)].on = cb.checked;
+  renderStyles();
+});
+
+$('styleList').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-style]');
+  if (!el || el.classList.contains('off')) return;
+  selectedStyle = el.dataset.style;
+  renderStyles();
+});
+
+$('poolSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-pool]');
+  if (!b) return;
+  poolOnly = b.dataset.pool === '1';
+  renderStyles();
+  $('poolSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+});
+
+$('goWrite').addEventListener('click', () => {
+  if (!selectedStyle) { toast('先勾几段素材，让至少一种讲法亮起来'); return; }
+  scenario = 'yellow';
+  renderTab3();
+  document.querySelector('#tabs [data-tab="3"]').click();
+});
+
+$('btnYellow').addEventListener('click', () => { scenario = 'yellow'; renderTab3(); });
+$('btnRed').addEventListener('click', () => { scenario = 'red'; renderTab3(); });
+$('btnRewrite').addEventListener('click', rewrite);
+$('btnNewClip').addEventListener('click', () => {
+  scenario = 'green';
+  renderTab3();
+  toast('换了一段没用过的素材：素材重叠降到 33%，角度也换了');
+});
+
+$('redClip').addEventListener('click', () => {
+  document.querySelector('#tabs [data-tab="2"]').click();
+  toast('回去重新勾素材：去掉撞的那段，重新出稿会再查一次');
+});
+$('redLater').addEventListener('click', () => {
+  toast('这篇先挂着，换一天再出；今天不占号');
+});
+$('redWrite').addEventListener('click', () => {
+  toast('照写：这篇标成「撞过」，下次排期跳过这个角度');
+});
+
+$('styleFilters').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-f]');
+  if (!b) return;
+  tab4Filter = b.dataset.f;
+  renderTab4();
+});
+
+/* ───────────────────────── 启动 ───────────────────────── */
+renderAccounts();
+renderTab2();
+renderTab3();
+renderTab4();
+</script>
+</body>
+</html>

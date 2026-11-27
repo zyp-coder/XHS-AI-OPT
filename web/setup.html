@@ -10,9 +10,9 @@
   干什么：客户先登录，再按自己的状态看：
           未登录 → 本页直接登录/领号（不往外弹）；
           免费档 → 只看到开通说明；
-          已开档 → 顶上下载 / 双击「装我.bat」/ 扩展页两下 / 挂线；
+          已开档 → 顶上下载 / 手动搬进浏览器（不跑安装脚本）/ 挂线；
           已经挂过 → 显示在线/离线、上次报到时间。
-          下载按钮只在「已开档」那块里；四步说明对所有人都可见，
+          下载按钮只在「已开档」那块里；装机说明对所有人都可见，
           分「在文件夹里」「在浏览器里」两段写。
   怎么跑：读 /api/auth/me（账号自带 hasExec / exec / id）；每 15 秒自己刷新一次。
           登录/领号走 /api/auth/login、/api/auth/signup，成了在本页原地刷新。
@@ -112,7 +112,7 @@
   .pair-label { font-size: 12.5px; color: var(--ink2); }
   .pcode { font-family: ui-monospace, Consolas, monospace; font-weight: 700; letter-spacing: 1px; font-size: 15px; color: var(--ink); }
 
-  /* 四步 */
+  /* 装机步骤 */
   .stage + .stage { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 14px; }
   .stage-h { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 11px; }
   .stage-h .tag { font-size: 11.5px; font-weight: 700; color: var(--tint1-ink); background: var(--brand-soft); border: 1px solid var(--tint1-line); border-radius: 6px; padding: 2px 8px; }
@@ -161,7 +161,7 @@
 <div class="wrap">
 
   <div class="top">
-    <h1>装执行器</h1><span class="ver">四步 · 一次就好</span>
+    <h1>装执行器</h1><span class="ver">一次就好 · 全程不用双击脚本</span>
     <div class="top-right">
       <a class="gobig" href="start.html">← 回起始页</a>
       <a class="gobig" href="popup.html?mode=big">进工作台</a>
@@ -253,48 +253,54 @@
   </section>
 
   <section class="card" id="installCard">
-    <h2>四步装上<span class="sec">只能用 Chrome 或 Edge；360、QQ 浏览器装不了</span></h2>
+    <h2>装上一遍<span class="sec">第 1 步（下载）在上面；只能用 Chrome 或 Edge，360、QQ 浏览器装不了</span></h2>
     <div class="tut-row">
       <a class="btn ghost small" href="tutorial.html">看图文教程（每一步点哪里）→</a>
-      <span class="dim-note">第一次装，建议开着教程一步步对</span>
+      <span class="dim-note">全程手动搬文件，不运行任何安装脚本——Windows 的智能应用控制管不着</span>
     </div>
 
     <div class="stage">
       <div class="stage-h"><span class="tag">在文件夹里</span><span class="stage-t">这两步动的是下载下来的文件，跟浏览器没关系</span></div>
       <div class="steps">
-        <div class="step"><div class="no">1</div>
-          <div><div class="t">先解锁，再解压到一个自己记得住的文件夹</div>
-            <div class="d">右键下载好的 zip →「<b>属性</b>」→ 最下面勾「<b>解除锁定</b>」→「确定」，<b>再</b>右键 →「全部解压」，
-              解到一个固定的地方，比如 <b>D:\客满来-执行器\</b>。
-              <span class="dim">不勾「解除锁定」，里面的装我.bat 会带着“来自网络”的记号被 Windows 拦。这个解压出来的文件夹<b>别删、别挪</b>——以后更新、卸载都要回到它里面双击。</span></div>
-            <div class="ok">✓ 解压出来的文件夹里，直接看得见 <code>manifest.json</code> 和 <b>装我.bat</b>。</div></div>
-        </div>
         <div class="step"><div class="no">2</div>
-          <div><div class="t">双击「装我.bat」，记住窗口里那句路径</div>
-            <div class="d">进文件夹双击 <b>装我.bat</b>。它会自己把程序放到固定位置、把路径复制到剪贴板、再打开扩展页。
-              <span class="dim">弹「Windows 已保护你的电脑」就点「更多信息」→「仍要运行」；弹的是「智能应用控制已阻止」、只有“不运行”没有“仍要运行”，这条就走不通了，改按装机教程第 ⑦ 条手动装（不用双击）。</span></div>
-            <div class="ok">✓ 窗口里出现「<b>已放好：C:\Users\…\XhsHand\…</b>」就对——<b>这句就是下一步要加载的路径</b>（已经帮你复制好了），这个窗口先别关。</div>
-            <div class="warn">✗ 窗口说「没找到 Chrome 或 Edge」：先装 Chrome，再双击一次这个文件。</div></div>
+          <div><div class="t">先解锁，再解压，把文件夹改名成你的代号</div>
+            <div class="d">右键下载好的 zip →「<b>属性</b>」→ 最下面勾「<b>解除锁定</b>」→「确定」，<b>再</b>右键 →「全部解压」。
+              把解压出来的那个文件夹<b>改名成你的代号</b>（就是 zip 文件名去掉 <code>.zip</code> 那一串），放在桌面就好。
+              <span class="dim">不勾「解除锁定」，里面的文件会带着“来自网络”的记号被 Windows 拦一下。</span></div>
+            <div class="ok">✓ 改好名的文件夹点进去，直接看得见 <code>manifest.json</code>。</div></div>
+        </div>
+        <div class="step"><div class="no">3</div>
+          <div><div class="t">拖进固定位置：<code>%LOCALAPPDATA%\XhsHand</code></div>
+            <div class="d">打开「此电脑」，在上面的<b>地址栏</b>粘贴 <code>%LOCALAPPDATA%\XhsHand</code> 回车；
+              提示找不到这个文件夹，就在那个位置新建一个，名字就是 <code>XhsHand</code>。然后把改好名的文件夹<b>整个拖进去</b>。
+              <span class="dim">第 4 步选文件夹要用到这个位置；装好的文件夹<b>一挪就失效</b>，所以别留在桌面。</span></div>
+            <div class="ok">✓ 路径成为 <code>…\AppData\Local\XhsHand\你的代号</code> 就对了。</div>
+            <div class="warn">✗ 这两步都不运行脚本，所以不会出现「智能应用控制已阻止」那种拦死的情况。</div></div>
         </div>
       </div>
     </div>
 
     <div class="stage">
-      <div class="stage-h"><span class="tag">在浏览器里</span><span class="stage-t">这两步都在浏览器的扩展页里点，跟文件窗口无关</span></div>
+      <div class="stage-h"><span class="tag">在浏览器里</span><span class="stage-t">这三步都在浏览器和它的扩展页里做</span></div>
       <div class="steps">
-        <div class="step"><div class="no">3</div>
-          <div><div class="t">扩展页：打开开发者模式，加载刚才那个文件夹</div>
-            <div class="d">扩展页一般已经自动打开了；没打开就在地址栏输 <kbd>edge://extensions</kbd>（Chrome 输 <kbd>chrome://extensions</kbd>）回车。
+        <div class="step"><div class="no">4</div>
+          <div><div class="t">扩展页：打开开发者模式，加载刚拖进去的文件夹</div>
+            <div class="d">新开一个浏览器窗口，地址栏输 <kbd>edge://extensions</kbd>（Chrome 输 <kbd>chrome://extensions</kbd>）回车。
               <br>① 打开页面<b>右上角</b>的「开发者模式」开关——变成蓝色才算开，开了下面才会多出按钮；
-              <br>② 点「加载解压缩的扩展程序」→ 选文件夹的窗口里按 <kbd>Ctrl</kbd>+<kbd>V</kbd>（路径已复制）→ 点「选择文件夹」。</div>
+              <br>② 点「加载解压缩的扩展程序」→ 在选文件夹的窗口里把 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> 粘进地址栏回车 → 点「选择文件夹」。</div>
             <div class="ok">✓ 列表里出现「客满来 · 执行器」那张卡片，带一长串 ID，＝装好了。</div>
             <div class="warn">✗ 没出现卡片：多半选错层级了——要选的那个文件夹里得<b>直接</b>看得见 <code>manifest.json</code>，不是它的上一层，也不是里面的子文件夹。</div></div>
         </div>
-        <div class="step"><div class="no">4</div>
+        <div class="step"><div class="no">5</div>
           <div><div class="t">点执行器图标「挂上」，这个浏览器别关</div>
-            <div class="d">点浏览器<b>工具栏</b>上的执行器图标（没看到就点右上角的拼图🧩，把它钉到工具栏）；服务器和配对号都已经填好 → 点「🔗 挂上」。
+            <div class="d">点浏览器<b>工具栏</b>上的执行器图标（没看到就点右上角的拼图🧩，把它钉到工具栏）；服务器和配对号都已经填好 → 点「🔗 挂上」，再点「🌐 打开工作台（网页）」。
               <br>这个浏览器别关：关了就不干活，网页上派的单会排着，回来接着跑。</div>
             <div class="ok">✓ 面板上出现 <b>🟢 在线待命</b>；回这一页刷新也会显示在线。</div></div>
+        </div>
+        <div class="step"><div class="no">6</div>
+          <div><div class="t">可选：让它开机自己上线</div>
+            <div class="d">进 <code>%LOCALAPPDATA%\XhsHand\你的代号</code>，双击里面的「<b>设置开机自启.bat</b>」，以后一开机它自己把浏览器打开挂上线。
+              <span class="dim">不做也行，只是每次开机要自己打开浏览器——整套流程里只有这一下需要双击。</span></div></div>
         </div>
       </div>
     </div>
@@ -304,8 +310,8 @@
     <h2>常见问题</h2>
     <details>
       <summary>重启几次后，扩展变灰 / 被停用了（Edge 有这毛病）</summary>
-      <div class="a">新版 Edge 有时会把手动装的扩展「偷偷禁掉」。装好的文件夹里带了个小工具：<b>把 Edge 完全关闭 → 双击「已放好：…」那个文件夹里的「Edge-防禁用.bat」→ 再打开浏览器</b>，就好了。
-        （那个文件夹在哪：双击「装我.bat」的窗口里写着。）嫌麻烦就直接用 <b>Chrome</b>，一样的装法、没这毛病。</div>
+      <div class="a">新版 Edge 有时会把手动装的扩展「偷偷禁掉」。装好的文件夹里带了个小工具：<b>把浏览器完全关闭 → 双击 <code>%LOCALAPPDATA%\XhsHand\你的代号</code> 里的「一键修复.bat」→ 再打开浏览器</b>，一下就修好——不用重装、不用重新登录、配对号也不会掉。
+        嫌麻烦就直接用 <b>Chrome</b>，一样的装法、没这毛病。</div>
     </details>
     <details>
       <summary>挂线时提示「还没到能装执行器的档位」</summary>
@@ -313,7 +319,7 @@
     </details>
     <details>
       <summary>配对号填不对 / 换电脑了怎么办？</summary>
-      <div class="a">你那份安装包配对号已经填好，不用抄。换电脑：新电脑照四步装好、挂上就行——<b>一个号挂一台</b>，旧的那台自动作废（正在跑的活也会停下）。</div>
+      <div class="a">你那份安装包配对号已经填好，不用抄。换电脑：新电脑照上面装好、挂上就行——<b>一个号挂一台</b>，旧的那台自动作废（正在跑的活也会停下）。</div>
     </details>
     <details>
       <summary>它会乱动我的账号吗？</summary>
@@ -414,7 +420,7 @@
       ? '网页上点「发 / 开始」，活就在你这台电脑上真干；别关装执行器的浏览器。'
       : has
         ? '上次报到：' + fmtAgo(ex && ex.lastSeen) + '。打开装执行器的浏览器，或在执行器面板里重新点「挂上」；登录过期就扫码。'
-        : '先按下面四步装好，再点执行器图标点「挂上」；变绿就是挂上了。';
+        : '先按下面几步装好（全程不用双击脚本），再点执行器图标点「挂上」；变绿就是挂上了。';
 
     const code = me.pairCode || '';
     $('pairRow').classList.toggle('hidden', !code);

@@ -223,6 +223,7 @@
     sctab: 'lines',    // 分幕那栏里看哪一签：'lines'＝改字，'pic'＝配画面
     picKind: 'mix',    // 上次挑的垫法：'mix' 垫满屏（实拍／照片）／'card' 垫进卡；关掉「加画面」也记着
     shots: [],         // 「🖼 出图」那张画面表（进站递来）：切「垫进卡」时按它铺底图，不用重进这一篇
+    direct: false,     // 知识视频：正文直接当口播稿、按句分幕；画面与「够不够长」在进站前就核对好了
     ip: null,          // 这一篇的 IP 角色小抄（画风/外形/定妆照 id）：缺料补画面一律照它画
     state: null,       // 递给外层那份小抄的备份（外层随时来问，不用等下一次动）
     onState: null,     // 外层那页挂上来的两只钮：小抄怎么收、出完片怎么回档案（单开一页不挂）
@@ -322,7 +323,7 @@
      左边口播稿、右边分幕就搞掂了」）——两站并成一站，条上写「🎬 分幕」，底栏没步进，只留「🎬 出片」。
      单开一页才在这里画；落在「发笔记」那一页里时这条由外层画（paintFlowBar 直接回）。 */
   const FILM_STATIONS = [{ t: '🎬 分幕', s: '左稿右幕' }, { t: '发布', s: '去档案发布', pub: true }];
-  const FLOW_SUB = { '挑知识': '讲哪条', '改稿': '改到满意', '挑组合': '挑一组', '挑稿': '挑一篇' };
+  const FLOW_SUB = { '选题': '讲哪条', '挑知识': '讲哪条', '改稿': '改到满意', '挑组合': '挑一组', '挑稿': '挑一篇' };
   const FILM_TIPS = {
     '🎬 分幕': '进来一路跑完：按正文调口播稿 → AI 提重点 → 按重点改出「出片稿」→ 切幕，中途不用点。左边那框＝现在用来出片的稿，想换个切法点「↻ 重新出一版」；右边一幕一句：念的就是框里的字，要分屏上行就在断开的地方打个 /（念的时候不念它），重点词是给屏幕上标红的。分幕文字不必跟正文逐字一样。',
   };
@@ -332,7 +333,10 @@
     const el = $('flowBar');
     if (!el || INLINE) return;
     const sts = (Array.isArray(S.flow) ? S.flow : [])
-      .map(s => ({ t: String(s && s.t || ''), s: FLOW_SUB[String((s && s.t) || '')] || '' }))
+      .map(s => {
+        const t0 = String(s && s.t || '');
+        return { t: t0 === '挑知识' ? '选题' : t0, s: FLOW_SUB[t0] || '' };
+      })
       .filter(s => s.t).concat(FILM_STATIONS);
     const cur = sts.length - FILM_STATIONS.length;    // 本台这一站（🎬 分幕）就是当前站
     el.hidden = false;
@@ -1488,9 +1492,15 @@
       used[id] = true; lastUse[id] = ri;
     }));
     const score = (c, txt) => {
-      const hay = String(c.name || '') + (c.tags || []).join('') + String(c.desc || '');
+      /* 业务标签（单杠／平衡木这类）先算：这一段讲的就是它，命中一个就顶好几个泛字 */
+      const btag = (Array.isArray(c.btags) ? c.btags : []).join('');
+      const hay = String(c.name || '') + (c.tags || []).join('') + btag + String(c.desc || '');
       let s = 0;
       for (const ch of new Set(String(txt || '').replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, ''))) if (hay.indexOf(ch) >= 0) s++;
+      for (const tag of (Array.isArray(c.btags) ? c.btags : [])) {
+        const t = String(tag || '').trim();
+        if (t && String(txt || '').indexOf(t) >= 0) s += 3;
+      }
       if (_matFolder && String(c.col || '') === _matFolder) s += 1;
       return s;
     };
@@ -2736,6 +2746,7 @@
     if (!s) return 'empty';
     const o = opts || {};
     S.shots = Array.isArray(o.shots) ? o.shots : [];
+    S.direct = false;
     applyFrame(o);
     S.script = s;
     S.fvFrom = ''; S.fvPN = 0; S.fvPrev = ''; S.fvPicks = null; S.fvFail = false; S.scRule = false;
@@ -2772,6 +2783,7 @@
     const id = String(o.id || '');
     const prevId = String(S.noteId || '');
     const s = String(o.script || '').trim();        // 这一篇已有的口播稿（没有＝空，等自动调）
+    S.direct = !!o.direct;                          // 知识视频：正文当稿、按句分幕（见下面 direct 那一支）
     S.shots = Array.isArray(o.shots) ? o.shots : [];   // 画面表跟着这一篇走：垫进卡时按它铺底图
     S.ip = (o.ip && typeof o.ip === 'object') ? o.ip : null;   // 🎭 缺料补画面照这个 IP 画；没递就开跑时现读
     applyFrame(o);                                  // 卡片／混剪这一路：画面旋钮跟着这一档的成片形式走
@@ -2812,6 +2824,34 @@
       if (S.cfg.frame === 'mix') renderScenes();      // 混剪：那一栏「几屏有料／还差几屏」跟着露出来
       // 这篇草稿早分好幕：画面表来了、且草稿里一段底图都没有时，按画面表补铺一次（已经铺过的不动）
       if (o.frame === 'card' && Array.isArray(o.shots) && o.shots.length && !S.scenes.some(sc => sc.card && sc.card.src)) paveRows(o.shots);
+      return 'ok';
+    }
+    /* 知识视频（2026-11-19 老板定）：正文直接当口播稿，按句子分幕，不让 AI 再改写；
+       画面在进站前就按业务标签配好了、够不够长也核对过了，这里原样摆上，不再自动重配。
+       没有可用草稿（第一次进 / 稿或正文换过）就走这一支；草稿对得上时上面已经原样捡回来了。 */
+    if (o.direct) {
+      S.body = String(S.body || s || '').trim();
+      S.script = String(s || S.body || '').trim();
+      const pre = Array.isArray(o.kScenes) && o.kScenes.length ? Scenes.normalize({ scenes: o.kScenes }) : null;
+      S.scenes = (pre && pre.length) ? pre : Scenes.fromScript(S.script);
+      S.tl = null; cache.key = ''; curScene = 0; S.outAt = 0;
+      S.fvFrom = ''; S.fvPN = 0; S.fvPrev = ''; S.fvPicks = null; S.fvFail = false; S.scRule = false;
+      S.peeking = false; S.prevPeek = false;
+      if (Array.isArray(o.kMats) && o.kMats.length) {
+        const lib = await matLib(true);
+        const byId = {};
+        lib.segs.forEach(c => { if (c && c.id) byId[String(c.id)] = c; });
+        o.kMats.forEach((ids, i) => {
+          const sc = S.scenes[i];
+          if (!sc) return;
+          const list = (Array.isArray(ids) ? ids : []).map(id => byId[String(id)]).filter(Boolean).map(matOf);
+          if (list.length) { sc.mats = list; sc.matFail = false; }
+        });
+      }
+      renderScriptSec(); renderScenes(); drawScene(0); paintFoot();
+      if (S.cfg.frame === 'mix') paintMixBar();
+      persist();
+      say('正文按句分成 ' + S.scenes.length + ' 幕，画面按标签配好了');
       return 'ok';
     }
     if (doc) {

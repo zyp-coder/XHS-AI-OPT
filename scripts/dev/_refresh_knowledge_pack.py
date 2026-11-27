@@ -435,8 +435,6 @@ REPO_MAP = {
     '小红书AI引流工具知识库.json': '资料/小红书AI引流工具知识库.json',
     '小红书AI引流工具-总览.html': '资料/小红书AI引流工具-总览.html',
     '小红书AI引流系统-知识体系总览.md': '资料/小红书AI引流系统-知识体系总览.md',
-    'notes_topic_library.md': '资料/notes_topic_library.md',
-    'notes_workflow.md': '资料/notes_workflow.md',
     '房贷计算器知识库.json': '资料/房贷计算器知识库.json',
     '房贷计算器2026-产品简述.md': '资料/房贷计算器2026-产品简述.md',
     '绿茶渣男鉴别器知识库.json': '资料/绿茶渣男鉴别器知识库.json',

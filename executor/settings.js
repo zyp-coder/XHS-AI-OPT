@@ -422,10 +422,10 @@ const DELAY_DEFAULT = { browseDwell: {min:0,max:0}, typingCharDelay: {min:0,max:
 const DELAY_KEYS = Object.keys(DELAY_DEFAULT);
 
 // ═══ 拟人化挡位（0~5）：表在 lib/delay-presets.js（与弹窗顶部选择器同一张） ═══
-// 挡位刻度（0 极速·裸跑 … 5 极致从容）由表渲染，别再手写一份
+// 2026-11-18 起用六颗档位按钮，点哪档就是哪档；#delayPreset 滑块留着当状态真源（别的代码还读它），只是不显示
 function renderDelayTicks() {
-  const row = document.getElementById('delayTickRow'); if (!row) return;
-  row.innerHTML = DELAY_PRESETS.map(p => `<span>${p.level} ${p.short}</span>`).join('');
+  const row = document.getElementById('delayGearRow'); if (!row) return;
+  row.innerHTML = DELAY_PRESETS.map(p => `<button type="button" class="gear" data-lvl="${p.level}" role="radio" aria-checked="false"><span class="g-num">${p.level}</span><span class="g-name">${p.short}</span></button>`).join('');
 }
 
 function _delayVal(k) {
@@ -588,9 +588,16 @@ function renderPreset(level, cfg) {
   const descEl = document.getElementById('delayPresetDesc');
   const estEl = document.getElementById('delayPresetEst');
   if (slider) slider.value = level;
+  document.querySelectorAll('#delayGearRow .gear').forEach(b => {
+    const on = Number(b.dataset.lvl) === p.level;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
   if (nameEl) nameEl.textContent = '挡位 ' + p.level + ' · ' + p.name;
   if (descEl) descEl.textContent = '每日建议 ' + p.daily + ' 篇 ｜ ' + p.desc;
   const roundVal = _roundPerValue();
+  const roundEl = document.getElementById('delayPresetRound');
+  if (roundEl) roundEl.textContent = (roundVal <= 0 ? '不限（以每日上限为准）' : '≤ ' + roundVal + ' 篇');
   if (estEl) estEl.textContent = (roundVal > 0 ? _fmtMin(_estimateRoundSec(cfg || _presetCfgFromInputs(), roundVal)) : '每轮不限，无法预估');
 }
 async function presetOnLoad() {
@@ -601,16 +608,22 @@ async function presetOnLoad() {
   if (!_presetLevelFromTable(level)) level = 2;
   renderPreset(level, saved);
 }
-document.getElementById('delayPreset')?.addEventListener('input', async (e) => {
-  const lvl = Number(e.target.value);
+async function applyPresetLevel(lvl) {
   const p = DELAY_PRESETS.find(x => x.level === lvl);
   if (!p) return;
   fillDelayInputs(p.cfg);
   renderPreset(lvl, p.cfg);
-  // 拖完即生效：与弹窗顶部那个挡位选择器写同一份真源（delay_preset + delay_config），不必再点保存
+  // 点完即生效：与弹窗顶部那个挡位选择器写同一份真源（delay_preset + delay_config），不必再点保存
   await setStorage('delay_preset', lvl);
   await setStorage('delay_config', p.cfg);
   showMsg('delaySaveMsg', '✅ 已套用 挡位' + lvl + '（' + p.name + '），已生效', 'ok');
+}
+document.getElementById('delayGearRow')?.addEventListener('click', (e) => {
+  const b = e.target.closest('.gear'); if (!b) return;
+  applyPresetLevel(Number(b.dataset.lvl));
+});
+document.getElementById('delayPreset')?.addEventListener('input', (e) => {
+  applyPresetLevel(Number(e.target.value));
 });
 // 每轮篇数在「⚙️ 高级配置 → 灌水频率与去重」里改：换值后挡位卡上的预计时间跟着重算
 document.getElementById(DELAY_PRESET_ROUND_ID)?.addEventListener('input', () => {

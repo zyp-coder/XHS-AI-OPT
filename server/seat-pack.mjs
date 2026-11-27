@@ -2,7 +2,7 @@
  * seat-pack.mjs — 按账号现打「专属包」
  *
  * 公网上只发专属包（一账号一包、配对号已预填）。母版由 executor/pack.js 铺在
- * web/download/_proto/（三件双击脚本留 __SLUG__、装机说明留 {{NAME}}/{{CODE}} 占位）；
+ * web/download/_proto/（装机说明留 {{NAME}}/{{SLUG}}/{{CODE}} 占位，装机不再带 .bat）；
  * 这里按账号把占位替成真值、补一份 prefill.json、压成 zip 落到 web/download/customers/<id>.zip。
  *
  * 为什么在服务器上打：以前要人跑一条命令再把 zip 传上来，忘了就没有包。
@@ -128,19 +128,14 @@ function readProto() {
   return { dir: PROTO_DIR, meta, files: walk(PROTO_DIR, '', []).sort() };
 }
 
-/* 字节级替占位：.bat 是 GBK，按 utf8 读会坏；latin1 一字节一字符，来回转不丢字节 */
-function swapBytes(buf, from, to) {
-  return Buffer.from(buf.toString('latin1').split(from).join(to), 'latin1');
-}
-
+/* 2026-11-27：包里不再有「装我/更新/卸载.bat」（装机改成纯手工），
+   所以 __SLUG__ 只剩装机说明里的 {{SLUG}} 一路走 utf8 替换，字节级替换那套已经没人用了。 */
 function build(acc, proto, stamp, zipPath) {
   const folder = String(proto.meta.folder || '客满来-执行器') + '-' + acc.id;
   const entries = [];
   for (const rel of proto.files) {
     let data = fs.readFileSync(path.join(proto.dir, rel));
-    if (rel === '装我.bat' || rel === '更新.bat' || rel === '卸载.bat') {
-      data = swapBytes(data, '__SLUG__', acc.id);
-    } else if (rel === '装机-看这里.txt') {
+    if (rel === '装机-看这里.txt') {
       const txt = data.toString('utf8')
         .split('{{NAME}}').join(String(acc.name || acc.id))
         .split('{{SLUG}}').join(acc.id)

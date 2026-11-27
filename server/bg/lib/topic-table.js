@@ -1,10 +1,11 @@
 /**
- * topic-table.js — 行业选题表（账号资料里选一个行业 → 「笔记规划」直接出这张表）
+ * topic-table.js — 选题表数据与写法口径（2026-11-19 起：行业预置表已撤，只有 AI 按人设出的那张表装进来用；
+ *   下面那三套预置题只留着让老档案里带 tid 的那几篇照样能开、能改写法）
  *
  * 和 tmp/nc-demo/gen.mjs 同一份数据、同一套口径：
  *   一组 → 这一组为的是什么（喂提示词）；一条 → 标题 + 形态 + 写法。
  *   形态只有三种：视频（素材剪辑）/ 图文（多图解析）/ 长文。
- *   出口跟着写法走（2026-11-09 晚老板拍）：清单→长文、对比/问答→图文、案例·讲故事→视频。
+ *   出口跟着写法走（清单→长文、对比/问答→图文、讲述→视频、案例→成片）；三类笔记：知识 / 讲述 / 案例。
  *   写法先按组定主写法，再按题形改第二写法；换一个写法＝另一篇（出口跟着一起换）。
  *
  * 纯数据 + 纯函数：popup（script）与 background（importScripts）共用。
@@ -18,22 +19,26 @@ var TopicTable = (function () {
   };
   const CARRIER_ORDER = ['video', 'image', 'long'];
   /* 排产表结构版本：老表读的时候当旧的，最近一次生成时重排（写过的照旧保留） */
-  const PLAN_VERSION = 6;   /* v6：出口跟着写法走（清单→长文、对比/问答→图文、案例讲故事→视频）（2026-11-09 晚）；v5：知识题一律图文；v4：只出知识＋案例 */
-  /* 抖音 / 视频号只出视频；小红书出口跟着写法走（清单→长文、对比/问答→图文、案例讲故事→视频） */
+  const PLAN_VERSION = 8;   /* v8：撤类不撤题（2026-11-26 老板拍）——老讲述（desc）题归到知识·清单出长文，不再按视频算、也不再单列一类；v7：知识只剩清单/对比/问答，desc 题不进新排产（当日撤回，v8 改成归位）；v6：出口跟着写法走（清单→长文、对比/问答→图文、案例→成片）（2026-11-20 定案）
+                               升版会重算排期、冲掉手改过的标题（老板已认代价，改前先备份＋导出旧排产）。 */
+  /* 抖音 / 视频号只出视频；小红书出口跟着写法走（清单→长文、对比/问答→图文、案例→成片） */
   const VIDEO_PLATFORMS = { douyin: 1, dy: 1, channels: 1, sph: 1 };
 
-  /* 写法收到五种（2026-11-06 老板拍）：清单 / 对比 / 讲故事 / 问答 / 吐槽。
-     旧的对照表、纠错并进「对比」，测评并进「问答」，现场记录并进「讲故事」——
-     41 条题的 form 键不改，读的时候用 FORM_ALIAS 折过来。
-     每种写法三样东西：
+  /* 知识写法收到三种（2026-11-25 定）：清单 / 对比 / 问答；desc（讲述）2026-11-26 撤类，只留读。
+     出口由写法钉死（out），不再由载体或平台另判：
+       清单→长文、对比/问答→图文多页卡、讲述→视频（按正文段落分幕、搂素材库画面）。
+     案例笔记不挂写法，固定走素材成片；story 只作老档案的键，不再出题（不进 FORM_ORDER）。
+     每种写法几样东西：
        look＝一眼看懂「这么写长什么样」（选题时要给他看的那一行）
        why ＝什么题适合这么写（换一个写法时给的理由）
-       img ＝这套图怎么出（card＝信息卡，不是照片；none＝这篇不出卡片图，清单走长文；不带＝按正文切分幕） */
+       out ＝这条写法唯一定下来的出口（long / image / video）
+       img ＝图文那两套怎么出（card＝信息卡，不是照片） */
   const FORMS = {
     list: { name: '清单',
       look: '给你一份能照着做的单子，看完能直接拿去用',
       why: '这题本身就是几个能数出来的点，列成单子最省事',
-      /* 清单不出卡片图（2026-11-06 老板拍）：清单是长文，一条一条讲透；只有题本身是动作演示时才走视频 */
+      /* 清单＝长文（2026-11-19 老板定）：一条一条讲透；封面可要可不要，不要就发纯文字笔记 */
+      out: 'long',
       img: { mode: 'none', roles: [] },
       rule: [
         '- 第一句说清「看完你能拿到什么」：几条、每条管什么用。',
@@ -44,8 +49,9 @@ var TopicTable = (function () {
     compare: { name: '对比',
       look: '一个维度一张表，几个选项横着比；最后一张告诉你「你这种情况就选这个」',
       why: '这题是在几个东西之间比，把维度拆开一维一张，读者一眼能选',
-      /* 对比（2026-11-07 老板照 demo 拍）：一个维度一张表（2~4 张）＋最后一张怎么选；
+      /* 对比＝图文（2026-11-19 老板定）：一个维度一张表（2~4 张）＋最后一张怎么选；
          一张表里横着是几个选项、竖着是这个维度下的几个角度，左上角那一格空着 */
+      out: 'image',
       img: { mode: 'card', roles: ['封面', '维度页', '怎么选页'], dyn: 'cmp' },
       rule: [
         '- 第一句把要比的东西和要比的几个维度摆出来：比谁、比哪几项，直接说「差在哪」。',
@@ -54,9 +60,10 @@ var TopicTable = (function () {
         '- 必须给出判断条件：什么情况选哪个，用「你要是……就选……」说清，不许「看情况」「因人而异」和稀泥。',
         '- 结尾就收在这句判断上，不再总结、不再劝。',
       ].join('\n') },
-    story: { name: '讲故事',
+    story: { name: '案例',
       look: '一个人的一件真事，按发生顺序讲下来',
       why: '这题底下有一件完整的真事，直接讲出来最有说服力',
+      out: 'video',   /* 案例固定走素材成片＝视频（素材搂真实画面，不够就拦） */
       img: { mode: 'scene', roles: [] },
       rule: [
         '- 第一句就把人放进去：谁、什么时候、当时在干什么。不许先讲道理。',
@@ -79,9 +86,10 @@ var TopicTable = (function () {
     qa: { name: '问答',
       look: '封面先把问题全摊开，一个问题两张（问题和解法），最后一张告诉你怎么判断',
       why: '这题就是读者最常问的那几句，按问答写最对味',
-      /* 问答按问题数出页（2026-11-06 老板拍）：封面把这一篇要答的问题全部列上；
+      /* 问答＝图文（2026-11-19 老板定）：封面把这一篇要答的问题全部列上；
          一个问题两张——问题页（问题＋原因）＋解法页（结论＋步骤），2~3 个问题；最后一张总结（碰到什么｜怎么判断｜怎么解决）。
          老的「测评」并进问答，不再单列 */
+      out: 'image',
       img: { mode: 'card', roles: ['封面', '问题页', '解法页', '总结页'], dyn: 'q' },
       rule: [
         '- 第一句就是读者最常问的那一句原话，加引号。',
@@ -90,30 +98,66 @@ var TopicTable = (function () {
         '- 每个问题后面紧跟解法：先一句结论（能 / 不能 / 先做哪一步），再给 2~3 步当天能照做的动作。',
         '- 收在一个今天回家就能做的动作上。',
       ].join('\n') },
-    rant: { name: '吐槽',
-      look: '一句不讨喜的实话，落到具体发生过的事上',
-      why: '这题适合用平语气说句实话，不绕弯、不劝人',
-      img: { mode: 'scene', roles: [] },
+    /* 讲述（2026-11-19 以「描述」拍出，11-25 独立成类，11-26 撤类）：只留读——
+       老档案里 kind=描述 的稿照旧认得、能改能进片台，但不再出题、不进写法菜单。
+       出口固定视频；栏内两种老讲法从旧数据上认（variant）：
+         door  讲门道＝一条做法边演示边讲
+         scene 讲现场＝一个现场＋一段真感受 */
+    desc: { name: '讲述',
+      look: '对着画面讲：演示一条做法，或讲一个现场',
+      why: '这题靠画面说话——演一遍、指着讲，比列条目更容易被看完',
+      out: 'video',
+      img: { mode: 'cover', roles: ['封面'] },
       rule: [
-        '- 第一句就说一句不讨喜的实话，语气越平越好，不许提高音量。',
-        '- 主体一条一条说，每条都要落到一件具体发生过的事上（谁、什么情况），不许纯发议论。',
-        '- 不许地图炮（「现在的家长都……」），不许点名具体的人。',
-        '- 收在自己的做法上：我遇到这种怎么办——是态度，不是教别人做人。',
-      ].join('\n') },
+        '- 标题先立住：一句话带钩子（反差 / 悬念 / 具体到能看见），不许写成一个名词短语。',
+        '- 开口第一句人就站在现场：你在哪儿、正在做什么；不许先讲道理、不许「今天跟大家聊聊」。',
+        '- 一段一个意思，一段配一类画面；搂不到画面的段落要么改写、要么补拍。',
+        '- 不许编真事里没有的人物、时间、原话；拿不准的人名 / 次数 / 时长留空，等老板填。',
+        '- 自己的看法只许一句，落在一句真话上；不升华、不总结、不喊「所以大家一定要」。',
+        '- 200~330 字，念下来 45~70 秒。',
+      ].join('\n'),
+      variants: {
+        door: { name: '讲门道', look: '一条做法边演示边讲：这步做什么、容易错在哪、错了会怎样',
+          img: { mode: 'cover', roles: ['封面'] },
+          rule: [
+            '- 标题把这条门道的反常处或好处摆出来（「孩子不敢跳，你先做这一步」）。',
+            '- 第一句人已经在现场：手上有器械、孩子站在箱前——不许先讲道理。',
+            '- 按动作顺序讲，一步一段：这一步做什么、看什么知道做对了。',
+            '- 必须点出最容易错的那一步：怎么错的、错了会怎样，用画面演示给你看。',
+            '- 不许编真事里没有的人物、时间、原话；拿不准的人名 / 次数留空等老板填。',
+            '- 门道讲完就收，停在最后一个动作上；不总结、不劝报名。',
+            '- 一段配一类画面，200~330 字，念下来 45~70 秒。',
+          ].join('\n') },
+        scene: { name: '讲现场', look: '一个现场 ＋ 一段真感受，顺手带一点门道',
+          img: { mode: 'cover', roles: ['封面'] },
+          rule: [
+            '- 标题要更爆：反差 / 悬念 / 具体到能看见（「她在门口站了二十分钟，没进来」）。',
+            '- 第一句把人放进现场：什么时候、谁在旁边、正在发生什么。',
+            '- 中间必须有一个具体动作或一句原话（家长当场说的那句、孩子做出来的那个反应）。',
+            '- 知识只许掺进来解释「为什么会看到这一幕」，一两句就收，不许铺开成方法论。',
+            '- 不许编真事里没有的人物、时间、原话；拿不准的人名 / 次数 / 时长留空等老板填。',
+            '- 收尾停在最后一个动作或那句真话上，不升华、不总结、不劝。',
+            '- 200~330 字，念下来 45~70 秒；一段配一类画面。',
+          ].join('\n') },
+      } },
   };
-  const FORM_ORDER = ['list', 'compare', 'story', 'qa', 'rant'];
+  /* 知识笔记日常只挑这三种（2026-11-25 定）：对比 / 问答 → 图文，清单 → 长文；
+     desc（讲述）2026-11-26 撤类，只作老档读认（见 TALK_FORMS）；
+     story（案例成片）只作老键，也不进知识选题的写法菜单 */
+  const FORM_ORDER = ['list', 'compare', 'qa'];
   /* 老键 → 新写法 + 版本：老数据不重写，读的时候折过来 */
   const FORM_ALIAS = { table: 'compare', fix: 'compare', log: 'story', check: 'qa' };
   const FORM_VARIANT = { table: 'dim', fix: 'wrong', log: 'record', check: 'check' };
 
-  /** 出口只认写法（2026-11-09 老板拍）：清单＝长文、对比 / 问答＝图文、讲故事＝视频；
-   *  载体是视频的题（案例）一律视频，视频平台一律视频。载体只兜底「这题主打什么」，不再直接当出口。 */
+  /** 出口只认写法（2026-11-19 定稿）：清单＝长文、对比 / 问答＝图文、讲述＝视频、讲故事（案例）＝视频。
+   *  写法自己写着 out 就按它；没写才退回载体兜底。视频平台一律视频。 */
   function outFor(carrier, form, platform) {
     if (isVideoPlatform(platform)) return 'video';
     const c = String(carrier || '');
+    const fi = formInfo(form || 'list');
+    if (fi && fi.out) return fi.out;
     if (c === 'video') return 'video';
     if (c === 'long') return 'long';
-    const fi = formInfo(form || 'list');
     return (fi && fi.img && fi.img.mode === 'none') ? 'long' : 'image';
   }
   /** 这条题能出的口：出口跟着写法走，一种写法只有一个口 */
@@ -187,10 +231,17 @@ var TopicTable = (function () {
      人设 / 本地场景 / 纯过程 / 资料测评四组下架——题不再出，组名和写法还留着：
      旧排班格、旧稿标签要靠这些字认。 */
   const GROUPS_OFF = { d1: 1, d2: 1, d4: 1, d5: 1 };
-  /* 知识只这三种讲法；讲故事 / 吐槽只作案例内部口径，不进知识选题的写法菜单 */
+  /* 知识只有这三种讲法（2026-11-25 定：视频那一档拉出去了）；story 只作案例成片的老键 */
   const KNOWLEDGE_FORMS = ['list', 'compare', 'qa'];
-  /* 新写法 → 现有写法键 */
-  const KIND_OF_FORM = { list: 'list', table: 'calc', fix: 'pitfall', compare: 'calc', story: 'scene', rant: 'rant', log: 'scene', qa: 'qna', check: 'pitfall' };
+  /* 讲述已在 2026-11-26 撤类：老键 desc 只留读（老档案、旧排产还要认），不再出题、不进菜单。
+     这两个常量只为老界面引用不炸，别再拿来生成选项。 */
+  const TALK_FORMS = ['desc'];
+  const TALK_VARIANTS = ['door', 'scene'];   /* door＝讲门道（演示一条做法）／scene＝讲现场（现场＋真感受） */
+  /* 新写法 → 现有写法键（desc 是 2026-11-20 补的：以前漏了，讲述题会落成 list） */
+  const KIND_OF_FORM = { list: 'list', table: 'calc', fix: 'pitfall', compare: 'calc', story: 'scene', log: 'scene', qa: 'qna', check: 'pitfall', desc: 'desc' };
+  /* 反查（2026-11-19 补写法字段）：老排产表只带「类目」，按它折回写法；没有对应写法的类目不猜 */
+  const FORM_OF_KIND = { steps: 'list', list: 'list', calc: 'compare', qna: 'qa', pitfall: 'qa' };
+  function formOfKind(kind) { return FORM_OF_KIND[String(kind || '')] || ''; }
 
   /* ══════════════════════════════════════════════════════════
      一、儿童体适能
@@ -336,16 +387,16 @@ var TopicTable = (function () {
         brief: '课上孩子哭了，教练当场怎么处理',
         fact: '今天上午第三节课，一个五岁男孩做前滚翻，翻到一半卡住了，趴在那儿不动，然后开始哭。我没把他拉起来，也没说「不哭不哭」。我蹲在旁边，等他哭完，然后问他一句：刚才是哪儿不舒服？他指了指脖子。' },
 
-      { id: 'f29', gid: 'd2', title: '带过 800 个孩子，说几句家长不爱听的话', carriers: ['video'], form: 'rant', forms: ['rant', 'list'],
+      { id: 'f29', gid: 'd2', title: '带过 800 个孩子，说几句家长不爱听的话', carriers: ['video'], form: 'list', forms: ['list'],
         brief: '几句不讨喜的实话，讲给真正想孩子好的家长',
         fact: '带过八百多个孩子，有三句话我一直想说又不好当面说：第一，孩子不动，多半是大人在动嘴不动腿；第二，报了班回家不练，等于一周白上；第三，最贵的不是课时费，是孩子养成「运动很痛苦」这个印象。' },
-      { id: 'f30', gid: 'd2', title: '这几种孩子，我会建议家长先别急着报名', carriers: ['video'], form: 'rant', forms: ['rant', 'list'],
+      { id: 'f30', gid: 'd2', title: '这几种孩子，我会建议家长先别急着报名', carriers: ['video'], form: 'list', forms: ['list'],
         brief: '哪几种情况先别急着报班，先说清楚',
         fact: '有几种孩子我会直接劝家长先别报。一种是刚上幼儿园、分离还哭的，先解决分离；一种是身上有伤还在恢复的；还有一种，是家长自己想让孩子来、孩子完全不愿意的——这种上三节课就断。' },
-      { id: 'f31', gid: 'd2', title: '我们馆最怕遇到的一类家长', carriers: ['video'], form: 'rant', forms: ['rant', 'story'],
+      { id: 'f31', gid: 'd2', title: '我们馆最怕遇到的一类家长', carriers: ['video'], form: 'list', forms: ['list'],
         brief: '说一类我们最怕的家长，不是挑刺的那种',
         fact: '我们最怕的其实不是挑剔的家长，是那种一进门就说「我不指望他练成什么样，就是来玩玩」的。这种孩子往往上到第三个月就不来了。因为家长不跟进，回家不练，孩子在课上刚有点起色，下一周又回到原点。我碰到过一个孩子，来了四个月，单脚站从 2 秒到 8 秒，结果寒假一个月没来，开学回来又站不住 3 秒。' },
-      { id: 'f32', gid: 'd2', title: '我为什么不让家长在玻璃外面盯着看', carriers: ['video'], form: 'story', forms: ['story', 'rant'],
+      { id: 'f32', gid: 'd2', title: '我为什么不让家长在玻璃外面盯着看', carriers: ['video'], form: 'story', forms: ['story'],
         brief: '为什么把家长请到等候区，讲一件真事',
         fact: '我们馆的玻璃我一直想换成磨砂的，没换成，就先跟家长说「上课别在玻璃外面站着」。有个孩子，妈妈在外面看一节课，他能回头二十次。后来妈妈去楼下坐着，那节课他一次没回头。' },
 
@@ -375,14 +426,283 @@ var TopicTable = (function () {
       { id: 'f40', gid: 'd5', title: '这个片区我带过的孩子，从幼儿园到初中', carriers: ['video'], form: 'log', forms: ['log', 'story'],
         brief: '这个片区的孩子我都带过，说说本地的实情',
         fact: '这个片区我带过的孩子，从幼儿园中班一直到初三。最早那批现在有两个在上初中校队。片区里几个幼儿园的老师都认识我，有孩子坐不住的，她们会跟家长说：你去那家馆看看。' },
+
+      /* 讲述（11-19 以「描述」拍出，11-25 独立成讲述笔记）：对着画面讲，按段分幕，画面搂素材库 */
+      { id: 'f43', gid: 'k3', title: '来试课之前，先知道我们一节课是怎么上的', carriers: ['video'], form: 'desc', forms: ['desc'],
+        brief: '一节课的完整流程：进门、热身、主线、收尾，各自在干嘛',
+        fact: '上周有个妈妈在门口问我：一节八十分钟，孩子到底在里头干什么。我没解释，带她从头看了一遍：进门先自己脱鞋、光脚踩垫子，前二十分钟是跑跳爬，中间四十分钟按孩子的卡点练，最后十分钟自由玩。她看完说：原来不是一直上课。' },
+      { id: 'f44', gid: 'k3', title: '第一次来我们馆，要提前知道这几件事', carriers: ['video'], form: 'desc', forms: ['desc'],
+        brief: '第一次来的家长最想知道的几件事，一次说清',
+        fact: '第一次来的家长，十个有八个会问同一句：孩子要不要带鞋。我们都是光脚上课，垫子每节课前拖一遍；第一次来提前十分钟到，先让孩子在垫子上玩熟了再进课。' },
       { id: 'f41', gid: 'd5', title: '在我们馆待一天，说点家长不知道的', carriers: ['video'], form: 'log', forms: ['log', 'story'],
         brief: '在馆里待一整天，讲家长看不到的那些事',
         fact: '早上七点半到馆，先开窗、擦垫子、把跳箱螺丝紧一遍。九点第一节，中间一直没停到十二点。下午两点开始排下周课表。晚上八点最后一节课下完，地上能扫出一小堆沙子——孩子鞋里带进来的。' },
     ],
   };
 
-  const INDUSTRIES = { fitness: FITNESS };
-  const INDUSTRY_ORDER = ['fitness'];
+  /* ══════════════════════════════════════════════════════════
+     二、家居软装
+     ══════════════════════════════════════════════════════════ */
+  const HOME = {
+    key: 'home', name: '家居软装',
+    account: {
+      industry: '家居软装',
+      aw: '业主',
+      persona: `我在广州做家居软装十六年，沙发、窗帘、灯具、地毯这几样都做，从一间小门店做到现在这个展厅。
+我不是只卖货的——业主拿户型图来，我先问平时怎么坐、家里几口人、客厅要不要给孩子跑，再定尺寸和面料。
+我们展厅里每样东西都能坐、能摸、能拉上窗帘看光，不让业主只看色卡下单。`,
+      bio: '广州 · 做软装第 16 年 · 沙发 / 窗帘 / 灯具 / 地毯',
+      loc: { city: '广州', district: '番禺区', poi: '家居软装展厅' },
+      proof: ['做家居软装十六年', '沙发、窗帘、灯具都在自己展厅里出样', '送装上门自己跟车', '业主可以拿户型图来先算尺寸'],
+      taboo: ['不贬低同行和其他卖场', '不编具体小区名、门牌号', '不承诺「最低价」「全网最便宜」', '不替业主做结构改造的判断'],
+      audience: '广州及周边正在装修、换沙发或做软装搭配的业主，25–45 岁，第一次装修的居多',
+      kb: `【沙发】
+坐深：常规 55–60cm，喜欢盘腿可以到 65cm；坐高 40–45cm，家里有老人别低于 40cm。
+海绵：坐垫密度高一点更耐用，按下去回弹快、不留坑；羽绒坐感软但要经常拍。
+面料：科技布好打理、布艺透气、真皮怕猫抓和暴晒；有孩子和宠物先看耐脏和可拆洗。
+尺寸：量电梯门、楼道转角、入户门，沙发能进屋比好看更重要。
+
+【窗帘】
+遮光率不是越高越好：卧室 80%–90% 够用，客厅 50%–70% 保留自然光；全遮光适合对光敏感的人。
+褶皱倍数：常规 1.8–2.2 倍；窗户窄、布料厚取小一点，做满墙取大一点。
+离地：拖地容易脏，常规离地 1–2cm；想显高就顶到天花、落地。
+轨道：窗帘盒里用轨道更顺，明装用罗马杆；先确认有没有窗帘盒再定。
+
+【灯光】
+客厅主灯 2700–3000K 偏暖，厨房和操作台 4000K 看得清，卧室 2700K 以下。
+同一空间别混太多色温；层高低于 2.6 米别做太复杂的吊灯。
+照度：客厅 100–150 lux，阅读位再加一盏落地灯或台灯。
+
+【搭配】
+主色、辅色、点缀色按 6:3:1 分，先定沙发和窗帘，再补抱枕、地毯、挂画。
+小客厅留出 80cm 以上主通道，茶几和沙发之间至少 40cm。
+挂画中心大致在视线高度 1.5 米左右；地毯至少压住沙发前腿。
+
+【送装与验收】
+送货前量门宽、电梯深、楼道转角；沙发能否拆扶手、床垫能否弯，都要提前问。
+到场先看外包装有没有破损，再拆；装完自己坐、拉窗帘、开灯看一遍。
+有味道先通风，不等同于甲醛超标；不放心就找第三方检测，别凭气味下结论。
+
+【预算】
+软装先花在每天用的东西上：沙发、床垫、窗帘；装饰画、摆件可以后补。
+同一预算下，面料和填充比造型更影响耐用；灯具看显色和售后，不只看样子。`,
+    },
+    groups: [
+      { id: 'k1', name: '选购与判断类', goal: '收藏最高的一组' },
+      { id: 'k2', name: '搭配与布置类', goal: '转发最多——业主会转给另一半' },
+      { id: 'k3', name: '量尺与避坑类', goal: '业主之间传得最快' },
+      { id: 'k4', name: '预算与换新类', goal: '长尾搜索多' },
+      { id: 'k5', name: '材质与保养类', goal: '买完还会回来看' },
+      { id: 'd3', name: '案例类', goal: '讲变化，不给结论' },
+    ],
+    topics: [
+      { id: 'h1', gid: 'k1', title: '沙发怎么试坐，别只坐三秒', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '试沙发要试哪几个动作，三分钟能试出来',
+        fact: '上周末一位业主在展厅里每张沙发坐三秒就起来，说都差不多。我让她在一张沙发上坐满十分钟，靠着、盘腿、再站起来一次——她这才发现靠背太矮，脖子是悬空的。' },
+      { id: 'h2', gid: 'k1', title: '皮沙发和布沙发，差的不只是耐脏', carriers: ['image'], form: 'compare', forms: ['compare', 'qa'],
+        brief: '从坐感、打理、耐用、适合谁来比',
+        fact: '一位业主带着猫来看沙发，先看中了一张真皮。我没劝她换，只让她把猫抱过来在样布上抓了两下——她当场改看科技布。选哪个不是好坏，是家里谁在用。' },
+      { id: 'h3', gid: 'k1', title: '窗帘遮光率怎么选，不是越高越好', carriers: ['image'], form: 'compare', forms: ['compare', 'list'],
+        brief: '卧室、客厅、儿童房各选多少，一次说清',
+        fact: '有位业主给客厅也定了全遮光，装完白天进屋要开灯。我后来给他换成 60% 的纱加布，光进来了，电视也不反光。遮光这件事，先看这个房间白天要不要用。' },
+      { id: 'h4', gid: 'k1', title: '灯具色温怎么选，家里别全用一个数', carriers: ['image'], form: 'list', forms: ['list', 'compare'],
+        brief: '客厅、厨房、卧室各用多少 K，一张单子对照',
+        fact: '一个业主全屋都装了 6000K 的白光，住进去说像办公室。我去看了一圈，客厅和卧室先换成 3000K，厨房保留 4000K，同一个家晚上就软下来了。' },
+
+      { id: 'h5', gid: 'k2', title: '沙发和窗帘怎么配不出错', carriers: ['image'], form: 'list', forms: ['list', 'compare'],
+        brief: '先定谁、再定谁，三步配下来不翻车',
+        fact: '一位业主先买了墨绿沙发，再来配窗帘，配了四次都不对。我让她把沙发靠垫拆下来带到展厅，从靠垫里取一个中间色做窗帘，才顺。顺序反了，越配越花。' },
+      { id: 'h6', gid: 'k2', title: '小客厅怎么摆，先留这条动线', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '小客厅先保通道，再谈茶几和边几',
+        fact: '一个六十多平的房子，业主非要一张一米八的茶几。我让她在地上用胶带贴出茶几的位置，走了两天，她自己说太挤，换成两个小边几，通道一下出来了。' },
+      { id: 'h7', gid: 'k2', title: '挂画和地毯怎么定尺寸', carriers: ['image'], form: 'qa', forms: ['qa', 'list'],
+        brief: '两个最常买错的尺寸，给一条能直接用的算法',
+        fact: '业主最常买小的是地毯。沙发两米四，配一块一米六的地毯，前腿都压不住。我一般按沙发宽度的 1.2 倍给，至少要让前腿压上去，空间才不散。' },
+      { id: 'h8', gid: 'k2', title: '同一空间三种灯光怎么分工', carriers: ['image'], form: 'compare', forms: ['compare', 'list'],
+        brief: '主灯、氛围灯、任务灯各管什么',
+        fact: '一个业主说家里灯不少，还是觉得暗。我晚上去看，发现全是主灯，沙发边没有一盏能看书的灯。加了一盏落地灯之后，他说整个客厅像换了一个。' },
+
+      { id: 'h9', gid: 'k3', title: '买沙发前必须量的三个尺寸', carriers: ['image'], form: 'list', forms: ['list', 'compare'],
+        brief: '门、电梯、墙面，三个尺寸少一个都可能进不去',
+        fact: '去年一张三米二的沙发卡在楼道转角，最后拆了扶手才进门。其实业主下单前拍一张楼道照片给我，我就能算出来。量尺寸这一步，省不得。' },
+      { id: 'h10', gid: 'k3', title: '窗帘褶皱倍数，2 倍不一定对', carriers: ['image'], form: 'compare', forms: ['compare', 'list'],
+        brief: '窄窗、满墙、厚料各用多少倍',
+        fact: '一位业主坚持要 2.5 倍褶皱，说看着高级。装完窗帘堆在两边，窗反而显小。她家窗户一米五，我后来建议 1.8 倍，布省了，窗户还显大。' },
+      { id: 'h11', gid: 'k3', title: '网购家具最容易踩的三个坑', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '尺寸、色差、售后，三个坑怎么提前避开',
+        fact: '有个业主网上买了一张沙发，图片是浅灰，到家偏蓝。她来找我配窗帘，我先让她把沙发放到自然光下看，再拿色卡对——不是商家发错，是屏幕和家里光不一样。' },
+      { id: 'h12', gid: 'k3', title: '送货上门前要问清的几件事', carriers: ['image'], form: 'qa', forms: ['qa', 'list'],
+        brief: '电梯、拆装、旧家具，提前问能省很多事',
+        fact: '一位业主没问旧沙发怎么处理，新沙发送到那天，旧沙发还摆在客厅。师傅只能先放楼道，又等了一天才拉走。送货前多问一句，能少折腾一趟。' },
+
+      { id: 'h13', gid: 'k4', title: '软装预算怎么分，先花在哪', carriers: ['image'], form: 'compare', forms: ['compare', 'list'],
+        brief: '同样一笔钱，先给每天用的东西',
+        fact: '一位业主预算有限，想先买装饰画和摆件。我劝她先把沙发和床垫定下来——画可以后补，沙发每天坐。半年后她回来补画，说幸亏当时听了。' },
+      { id: 'h14', gid: 'k4', title: '旧沙发换新，什么时候修比换划算', carriers: ['image'], form: 'compare', forms: ['compare', 'qa'],
+        brief: '看框架、看海绵、看面料，三种情况三种处理',
+        fact: '有位业主的沙发坐了八年，面料磨了，但框架一点不晃。我建议她只换面料和坐垫，花不到新沙发的一半；框架松了的那种，我就直接劝她换。' },
+      { id: 'h15', gid: 'k4', title: '一套房软装大概花多少，钱花在哪', carriers: ['image'], form: 'list', forms: ['list', 'compare'],
+        brief: '按空间拆开，说清哪几笔省不了',
+        fact: '业主问预算，我一般不先报一个总数，先问三件事：几口人、客厅多大、要不要养宠物。这三样定了，钱大概花在哪就清楚了，差得最多的往往是沙发和窗帘。' },
+
+      { id: 'h16', gid: 'k5', title: '布艺沙发怎么清洁，别整块泡水', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '可拆洗和不可拆洗，两种处理方式',
+        fact: '一位业主把整个沙发套拆下来泡了一夜，晾干后短了一截，装不回去。布艺清洁先看洗标，能拆的按水温洗，不能拆的用局部清洁，别整块下水。' },
+      { id: 'h17', gid: 'k5', title: '真皮沙发怎么保养，三个常见错', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '暴晒、乱擦、用错护理剂，三个错最伤皮',
+        fact: '有个业主拿湿毛巾天天擦真皮沙发，半年后表面发白。真皮怕的不是脏，是水和暴晒；平时干布掸灰，按季度用专用护理剂，别拿酒精和清洁剂上。' },
+
+      { id: 'h18', gid: 'd3', title: '送装那天，业主最在意的三个细节', carriers: ['video'], form: 'story', forms: ['story', 'log'],
+        brief: '送装当天真正影响评价的三个瞬间',
+        fact: '上周送一套沙发，业主最在意的不是沙发本身：一是进门有没有换鞋套，二是包装有没有当场收走，三是摆好之后有没有让她自己坐一下。三样都做到，她当场就发了朋友圈。' },
+      { id: 'h19', gid: 'd3', title: '一套老客厅翻新前后', carriers: ['video'], form: 'story', forms: ['story', 'log'],
+        brief: '同一个客厅，只换软装能变多少',
+        fact: '这个客厅原来是一张深色皮沙发配白墙，白天也暗。我们没动硬装，只换了浅色布沙发、把窗帘做到顶、加了一盏落地灯。业主回来看第一眼，站在门口没进来。' },
+      { id: 'h20', gid: 'd3', title: '量尺时业主改了三遍方案', carriers: ['video'], form: 'story', forms: ['story', 'log'],
+        brief: '一次量尺里，方案是怎么一步步定下来的',
+        fact: '第一次量尺，业主想要满墙柜；第二次说孩子要在客厅跑，改成半墙；第三次把窗帘盒的位置也让出来。我们前后跑了三趟，最后那张图是她自己拿着笔改定的。' },
+
+      /* 讲述（11-19 以「描述」拍出，11-25 独立成讲述笔记） */
+      { id: 'h21', gid: 'k1', title: '我们展厅里，每样东西都能坐、能摸、能试', carriers: ['video'], form: 'desc', forms: ['desc'],
+        brief: '展厅跟看色卡下单有什么不一样，说清能试到什么',
+        fact: '有个业主进门第一句是「我就看看颜色」。我让她把窗帘拉上、灯打开、在沙发上坐一会儿——同一个客厅，光一变完全是两个样子。她最后还是下单了，但选的不是原先看中的那套。' },
+      { id: 'h22', gid: 'k1', title: '我们做的软装，管到哪一步为止', carriers: ['video'], form: 'desc', forms: ['desc'],
+        brief: '接下什么、不接什么，边界一次说清',
+        fact: '经常有业主问：你们能不能把墙也砸了。我们不接硬装和结构改造，量尺、选品、送装上门这些归我们。先说清楚边界，比什么都答应下来省事。' },
+    ],
+  };
+
+  /* ══════════════════════════════════════════════════════════
+     三、全屋定制（德维尔）
+     ══════════════════════════════════════════════════════════ */
+  const CUSTOM = {
+    key: 'custom', name: '全屋定制',
+    account: {
+      industry: '全屋定制',
+      aw: '业主',
+      persona: `我们是德维尔，2005 年在广州从化建厂，做全屋定制二十年，展厅和工厂在一起。
+我不只报价格——业主拿户型图来，我先问家里几口人、衣服多不多、厨房谁做饭，再定柜体和内部格局。
+板材、五金、安装这三样，我们报价单上分开写；哪里加钱、为什么加，签合同前说清楚。`,
+      bio: '2005 年建厂 · 广州从化 · 展厅和工厂在一起',
+      loc: { city: '广州', district: '从化区', poi: '德维尔全屋定制' },
+      proof: ['2005 年建厂，做了二十年全屋定制', '展厅和工厂在一起，板材和工艺能当面看', '报价单把板材、五金、安装分开列', '安装自己厂里的师傅上门'],
+      taboo: ['不贬低同行', '不编具体小区名、门牌号', '不承诺「零甲醛」「绝对不变形」', '不替业主判断墙体能不能拆'],
+      audience: '广州及周边准备做全屋定制、打柜子的业主，28–50 岁，新房装修和旧房改造都有',
+      kb: `【板材】
+常见：颗粒板（刨花板）、多层实木、欧松板、密度板。颗粒板握钉力和稳定性够用，多层实木防潮更好，密度板适合做造型门板。
+环保等级看检测报告上的数值（GB/T 39600 里分 E1、E0、ENF），别只认销售嘴里的一个字母；报告要是这批板的。
+封边：EVA、PUR、激光封边，价格和耐水性不同；厨房、卫生间附近的柜子优先看封边。
+
+【五金】
+铰链看开合顺不顺、有没有阻尼；滑轨看承重和回弹。品牌和质保写进合同，别只写「进口五金」。
+拉篮、升降挂衣杆这些配件，先想清楚用不用得上，再决定加不加。
+
+【计价】
+两种算法：投影面积（宽×高）和展开面积（每块板分别算）。同一套柜子，两种算法报出来的总价可能差不少，签之前让商家用同一种口径重算一遍。
+常见增项：见光板、收口条、顶线、抽屉、拉直器、玻璃门、灯带。报价单上没写的，后面都可能加钱。
+
+【设计与尺寸】
+衣柜深度 55–60cm，挂大衣不关门；鞋柜深度 35cm 左右，男鞋 42 码能放平。
+厨房按洗、切、炒排，水槽和灶之间留出至少 60cm 操作台；吊柜底部离台面 50–60cm。
+柜子做到顶要留伸缩缝；踢脚线、门套、空调检修口都要提前让出来。
+
+【工期与安装】
+量尺 → 复尺 → 下单生产 → 送货安装，常规 25–45 天，板材和五金缺货会往后拖。
+安装那天业主在场最好：门缝、抽屉、台面接缝、打胶，都能当场看。
+柜体安装前先确认墙面垂直、地面水平，误差大的要先处理。
+
+【验收与售后】
+门缝均匀，常规 2–3mm；抽屉推拉顺滑、不刮边；柜门开合不碰顶、不碰墙。
+背板、层板、封边用手摸一遍，有没有毛刺和开胶；打胶要直、要匀。
+质保年限、五金更换、上门维修响应时间，写进合同；口头说的不算。`,
+    },
+    groups: [
+      { id: 'k1', name: '板材与五金类', goal: '收藏最高的一组' },
+      { id: 'k2', name: '计价与报价类', goal: '业主之间传得最快' },
+      { id: 'k3', name: '设计与尺寸类', goal: '长尾搜索多' },
+      { id: 'k4', name: '工期与安装类', goal: '签单前后都会看' },
+      { id: 'k5', name: '验收与售后类', goal: '装完还会回来看' },
+      { id: 'd3', name: '案例类', goal: '讲过程，不给结论' },
+    ],
+    topics: [
+      { id: 'c1', gid: 'k1', title: '多层实木和颗粒板差在哪', carriers: ['image'], form: 'compare', forms: ['compare', 'qa'],
+        brief: '从防潮、握钉、价格、适用位置四项比',
+        fact: '一位业主拿着两张报价来问，同样写多层实木，一张便宜三成。我让他把两张报价的板材厚度、封边方式、五金品牌逐项对，差的那三成在封边和五金上，不在板子。' },
+      { id: 'c2', gid: 'k1', title: '板材环保等级怎么看，别只认一个字母', carriers: ['image'], form: 'list', forms: ['list', 'compare'],
+        brief: '看报告、看批次、看用量，三步判断',
+        fact: '有业主进门就问「你们是不是零甲醛」。我直接把检测报告拿给他看，告诉他板材有等级、家里有用量，通风也重要；没人能保证零甲醛，能保证的是这批板有报告。' },
+      { id: 'c3', gid: 'k1', title: '五金件怎么选，铰链和滑轨看什么', carriers: ['image'], form: 'list', forms: ['list', 'compare'],
+        brief: '开合、承重、质保，三样当场能试',
+        fact: '展厅里有一扇柜门，我让业主自己开合二十次。好的铰链到第二十次还是顺的，差的已经开始发涩。五金这东西，现场试比看参数直观。' },
+      { id: 'c4', gid: 'k1', title: '封边工艺差在哪，怎么看', carriers: ['image'], form: 'qa', forms: ['qa', 'compare'],
+        brief: '三种封边的差别，以及现场怎么摸',
+        fact: '一位业主验收时发现厨房柜门边上有一道细缝，用手一抠就起来了。那是封边没压牢。封边这事不看广告，看样板、摸边角，尤其水槽下面的柜子。' },
+
+      { id: 'c5', gid: 'k2', title: '全屋定制报价单怎么看', carriers: ['image'], form: 'list', forms: ['list', 'compare'],
+        brief: '一张报价单要盯的几行，缺一行都别签',
+        fact: '我见过一张报价单只写「全屋柜体 3.8 万」，板材、五金、安装全没拆。后来业主加了见光板和抽屉，多出六千。报价单越笼统，后面越容易加钱。' },
+      { id: 'c6', gid: 'k2', title: '投影面积和展开面积，差多少钱', carriers: ['image'], form: 'compare', forms: ['compare', 'qa'],
+        brief: '两种算法各怎么算，什么情况差得最多',
+        fact: '同一套衣柜，用投影面积报两万三，用展开面积报两万八。不是谁坑谁，是算法不同。我一般让业主拿同一套图，让两家都用投影面积重报一次，再比。' },
+      { id: 'c7', gid: 'k2', title: '同样写多层实木，报价为什么差一半', carriers: ['image'], form: 'qa', forms: ['qa', 'list'],
+        brief: '差价通常藏在四个地方',
+        fact: '一位业主拿网上报价来问，同样写多层实木，便宜将近一半。我让他问清楚板厚、封边、五金、安装是不是全包，问到第三项，对方就说五金另算。' },
+      { id: 'c8', gid: 'k2', title: '增项都出在哪，签合同前问清', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '见光板、收口条、抽屉、灯带，逐项问',
+        fact: '有个业主签完合同才发现见光板要另算，一面墙多出两千多。这些项目不是不能收，是要在签之前写清楚，别等装到一半才说。' },
+
+      { id: 'c9', gid: 'k3', title: '柜子深度怎么定，少一分不好用', carriers: ['image'], form: 'list', forms: ['list', 'compare'],
+        brief: '衣柜、鞋柜、橱柜各留多深，一次说清',
+        fact: '一位业主的鞋柜做了 30cm，41 码的鞋只能斜着放。改深到 35cm 之后，男鞋能平放，柜门也关得上。深度差 5cm，用起来差很多。' },
+      { id: 'c10', gid: 'k3', title: '衣柜内部怎么分，先数衣服', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '挂衣区、叠放区、抽屉各留多少',
+        fact: '业主一般都说「多留叠放」。我让她回家数一下，是挂着多还是叠着多。数完她发现八成衣服是挂的，最后把叠放区缩了一半，挂衣区加长。' },
+      { id: 'c11', gid: 'k3', title: '厨房动线怎么排，洗切炒别打架', carriers: ['image'], form: 'compare', forms: ['compare', 'list'],
+        brief: '一字型、L 型、U 型各怎么排',
+        fact: '一个业主的厨房水槽和灶挨在一起，切菜只能挤在中间。我们把水槽往左移了 40cm，留出一整块操作台，做饭的顺序一下顺了。' },
+      { id: 'c12', gid: 'k3', title: '柜体设计最常见的三个误区', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '做到顶、塞满、只看效果图，三个坑',
+        fact: '效果图好看，落地不一定好用。我见过一个满墙开放格，住进去三个月全是灰。柜子先想怎么用，再想怎么好看。' },
+
+      { id: 'c13', gid: 'k4', title: '从量尺到安装要多久', carriers: ['image'], form: 'qa', forms: ['qa', 'list'],
+        brief: '把每一步的时间拆开，别只听一个总数',
+        fact: '业主问工期，我一般拆开说：量尺、复尺、生产、送货安装各要几天。只听一个「一个月」，中间哪一步拖了都不知道。' },
+      { id: 'c14', gid: 'k4', title: '安装那天业主该盯什么', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '门缝、抽屉、台面、打胶，四件事',
+        fact: '安装那天业主不在，后来发现一扇柜门关不严。师傅说墙面不直，柜体调过了。这种问题当场看、当场调最省事，过了那天再约就麻烦。' },
+      { id: 'c15', gid: 'k4', title: '工期延误常见原因', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '板材、五金、墙面、改图，四类原因',
+        fact: '上个月一套柜子晚了十天，不是生产慢，是业主中途把厨房的柜门换了颜色，重新下单。改图可以，但工期要重新算，签之前得说清楚。' },
+
+      { id: 'c16', gid: 'k5', title: '柜体验收看哪几处', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '门缝、抽屉、封边、打胶、背板，五处',
+        fact: '验收我一般带业主走一圈：先看门缝匀不匀，再拉每个抽屉，然后摸封边，最后看打胶。五处看完，心里就有数了。' },
+      { id: 'c17', gid: 'k5', title: '售后怎么找人，合同里要写清', carriers: ['image'], form: 'list', forms: ['list', 'qa'],
+        brief: '质保几年、五金怎么换、多久上门',
+        fact: '一位业主柜门铰链松了，找不到当初的销售。合同上只写了品牌，没写售后电话和响应时间。这种事签合同的时候多写两行，后面省很多事。' },
+
+      { id: 'c18', gid: 'd3', title: '一户人家的柜体安装全过程', carriers: ['video'], form: 'story', forms: ['story', 'log'],
+        brief: '从进场到收尾，安装一天里发生了什么',
+        fact: '早上八点师傅进场，先在地上铺保护垫，再把柜体一块块搬进来。中午装到主卧，发现墙面有一处不平，停下来打磨了半小时。晚上七点收尾，业主把每一扇门都开合了一遍。' },
+      { id: 'c19', gid: 'd3', title: '业主拿网上报价来问', carriers: ['video'], form: 'story', forms: ['story', 'log'],
+        brief: '一张网上报价单，逐项对下来差在哪',
+        fact: '业主把手机递过来，说网上这套便宜一万。我没急着解释，先让他把报价单上的板材、五金、安装三项圈出来。圈到第二项，他自己说：这里写的是「基础五金」。' },
+      { id: 'c20', gid: 'd3', title: '从量尺到完工，改了两次方案', carriers: ['video'], form: 'story', forms: ['story', 'log'],
+        brief: '两次改图分别改了什么、为什么改',
+        fact: '第一次改，是把书房的整墙柜改成半墙，业主说进屋太压。第二次改，是把厨房吊柜缩短，让出窗边的光。两次都发生在下单前，所以工期没受影响。' },
+
+      /* 讲述（11-19 以「描述」拍出，11-25 独立成讲述笔记） */
+      { id: 'c21', gid: 'k1', title: '工厂和展厅在一起，业主能当面看到什么', carriers: ['video'], form: 'desc', forms: ['desc'],
+        brief: '厂和展厅在一起意味着什么，能看能摸到哪一步',
+        fact: '业主最常问的一句是「你们是工厂还是门店」。我们展厅后面就是车间，板材从哪进、封边怎么压、样板从哪块板上下来的，都能当场看。有人看完车间才回头补签了合同。' },
+      { id: 'c22', gid: 'k4', title: '我们厂里的师傅，上门安装是怎么干的', carriers: ['video'], form: 'desc', forms: ['desc'],
+        brief: '安装这一步归谁、到场先做什么，说清楚',
+        fact: '安装是我们自己厂里的师傅上门，不是外包。进场先铺保护垫，再核一遍单号和板材，装之前会用水平尺量墙。有业主说，看师傅先量墙不先拆包，心里就踏实了。' },
+    ],
+  };
+
+  const INDUSTRIES = { fitness: FITNESS, home: HOME, custom: CUSTOM };
+  const INDUSTRY_ORDER = ['fitness', 'home', 'custom'];
 
   /* ══════════════════════════════════════════════════════════
      二、校验（数据错就停下；只告警，别把整页弄崩）
@@ -397,7 +717,7 @@ var TopicTable = (function () {
       if (t.carriers && t.carriers.some(function (c) { return CARRIER_ORDER.indexOf(c) < 0; })) bad.push('有认不出的形态');
       if (!Array.isArray(t.forms) || !t.forms.length) bad.push('没有可选写法');
       if (t.forms && t.forms.map(formKey).indexOf(formKey(t.form)) < 0) bad.push('默认写法不在可选写法里');
-      if (t.forms && t.forms.some(function (f) { return FORM_ORDER.indexOf(formKey(f)) < 0; })) bad.push('有认不出的写法');
+      if (t.forms && t.forms.some(function (f) { return !FORMS[formKey(f)]; })) bad.push('有认不出的写法');
       if (!ind.groups.some(function (g) { return g.id === t.gid; })) bad.push('组不存在');
       if (bad.length) problems.push(t.id + ' ' + t.title + ' → ' + bad.join('、'));
     });
@@ -456,15 +776,29 @@ var TopicTable = (function () {
     const ind = industry(key);
     return ind ? ind.groups.filter(function (g) { return !groupOff(g.id); }) : [];
   }
-  /** 排班这一格能挑哪几组：小红书两组都收；抖音 / 视频号只收案例（案例只出视频，知识只出图文） */
+  /** 排班这一格能挑哪几组：小红书两组都收；抖音 / 视频号只收案例（案例只出视频，知识只出图文）。
+      AI 出的表用 g.type 认案例栏目（老表没有 type，仍按组 id 那张表认）。 */
   function planGroupsFor(key, platform) {
     const all = groups(key);
     if (!isVideoPlatform(platform)) return all;
-    return all.filter(function (g) { return TYPE_OF_GROUP[g.id] === 'case'; });
+    return all.filter(function (g) { return (TYPE_OF_GROUP[g.id] || (g && g.type)) === 'case'; });
+  }
+  /** 排产表只收知识题（2026-11-20 定案）：案例走「新建笔记」的案例卡、从素材库出片，不再进排产表 */
+  function isCaseGroup(ind, gid) {
+    const g = ind && (ind.groups || []).find(function (x) { return x.id === gid; });
+    return TYPE_OF_GROUP[gid] === 'case' || !!(g && g.type === 'case');
   }
   function topics(key) {
     const ind = industry(key);
-    return ind ? ind.topics.filter(function (t) { return !groupOff(t.gid); }) : [];
+    if (!ind) return [];
+    /* 老讲述（desc）题 2026-11-26 归位：题留着，写法归成「清单」（出长文）——
+       撤的是「讲述」这一类，不再按视频算；写过的稿一篇不动（老档仍按讲述只读认）。 */
+    return ind.topics
+      .filter(function (t) { return !groupOff(t.gid) && !isCaseGroup(ind, t.gid); })
+      .map(function (t) {
+        if (formKey(t.form) !== 'desc') return t;
+        return Object.assign({}, t, { form: 'list', forms: ['list'], variant: '', carriers: ['text'], carrier: 'text' });
+      });
   }
   function groupOf(key, gid) {
     const ind = industry(key);
@@ -489,6 +823,7 @@ var TopicTable = (function () {
       key: k, variant: v ? String(variant) : '',
       name: v ? v.name : f.name, altName: v ? f.name : '',
       look: v ? v.look : f.look, why: f.why,
+      out: (v && v.out) || f.out || '',
       img: (v && v.img) || f.img || { mode: 'scene', roles: [] },
       rule: (v && v.rule) || f.rule,
     };
@@ -497,7 +832,8 @@ var TopicTable = (function () {
   function carrierToForm(k) { return ({ video: '视频', image: '图文', long: '长文' })[k] || ''; }
   function formToCarrier(f) { return ({ '视频': 'video', '图文': 'image', '长文': 'long' })[String(f || '')] || ''; }
   /** 一条题可选的新写法（默认那款排第一，带它自己的版本）
-   *  案例组固定「讲故事」；知识组只留清单 / 对比 / 问答（讲故事、吐槽只作案例内部口径）。 */
+   *  案例组固定走成片（老键 story）；知识组只留清单 / 对比 / 问答。
+   *  讲述题（老键 desc）只读：原样返回 desc，不给门道/现场两颗。 */
   function formsOf(t) {
     const out = [];
     (Array.isArray(t && t.forms) ? t.forms : []).forEach(function (k) {
@@ -517,7 +853,7 @@ var TopicTable = (function () {
   function formOpts(t) {
     const raw = (Array.isArray(t && t.forms) && t.forms.length) ? t.forms
       : (String((t && t.form) || '') ? [t.form] : []);
-    /* 案例固定按「讲故事」讲；知识只留清单 / 对比 / 问答——下架组的老条目照原样留着 */
+    /* 案例固定走成片（老键 story）；知识只留清单 / 对比 / 问答——下架组和老讲述题照原样留着（只读） */
     if (t && t.gid === 'd3') return [{ key: 'story', variant: '' }];
     const baseKey = formKey(t && t.form);
     const baseVar = String((t && t.variant) || formVariant(t && t.form) || '');
@@ -584,7 +920,6 @@ var TopicTable = (function () {
       return '读者带着问题来搜，先给答案最接得住';
     }
     if (k === 'list' && listSig) return '标题里就带着数量，列成清单最顺';
-    if (k === 'rant') return '这题适合用平语气说句实话，不绕弯';
     if (def) return '这条题的料（要讲的＋这件真事）本来就是按这个写法备的';
     return (FORMS[k] && FORMS[k].why) || '';
   }
@@ -601,7 +936,7 @@ var TopicTable = (function () {
     return {
       no: Number(no) || 0,
       title: t.title,
-      type: TYPE_OF_GROUP[t.gid] || 'howto',
+      type: TYPE_OF_GROUP[t.gid] || ((g && g.type === 'case') ? 'case' : 'howto'),
       kind: KIND_OF_FORM[t.form] || 'list',
       goal: (g && g.goal) || '',
       scope: 'related',
@@ -624,6 +959,10 @@ var TopicTable = (function () {
       formOpts: formOpts(t),
       brief: t.brief || '',
       fact: t.fact || '',
+      /* AI 案例题：出题时认下的那一天（挑段窗直接开这一天的夹子） */
+      caseDay: t.day || '',
+      caseDayKey: t.dayKey || '',
+      caseSegs: Array.isArray(t.segs) ? t.segs.slice() : [],
     };
   }
   /** 整张表 → note_plan（旧的 AI 排产表整张换掉；已写过的勾按 tid 保留） */
@@ -728,6 +1067,22 @@ var TopicTable = (function () {
   }
   function isLocal(item) { return !!item && String(item.gid || '') === 'd5'; }
   function isCase(item) { return !!item && String(item.gid || '') === 'd3'; }
+  /** 讲述（老键 desc）2026-11-26 起撤类：只读认档，不再新出题、不再进菜单 */
+  function isTalk(item) { return !!item && !isCase(item) && formKey(item.form) === 'desc'; }
+  /** 三类笔记的归属：案例（d3）／讲述（写法 desc，只读）／知识（其余）——只从题上已有的字段折，不重算排期 */
+  /** 案例那条再认一次：排产表 / 归档里 gid 可能折丢了，只剩 type=case / group=case / 写法 story */
+  function isCaseLike(item) {
+    if (!item) return false;
+    if (isCase(item)) return true;
+    return String(item.type || '') === 'case' || String(item.group || '') === 'case' || /案例/.test(String(item.group || '')) || formKey(item.form) === 'story';
+  }
+  function catOf(item) { return isCaseLike(item) ? 'case' : (isTalk(item) ? 'talk' : 'know'); }
+  const CAT_META = {
+    know: { ic: '🗂', name: '知识笔记', line: '讲判断标准：看完知道该怎么选' },
+    talk: { ic: '🎙', name: '讲述（旧）', line: '2026-11-26 起撤类：老档只读，按案例形态能开能改' },
+    case: { ic: '🎬', name: '案例笔记', line: '拿自己服务的素材拼成片：眼见为实' },
+  };
+  function catName(item) { return (CAT_META[catOf(item)] || CAT_META.know).name; }
   function lenOf(carrier, platform) {
     const p = LEN[String(platform || 'xhs')] || LEN.xhs;
     return p[carrier] || LEN.xhs[carrier] || [0, 0];
@@ -828,6 +1183,46 @@ var TopicTable = (function () {
     return head.join('\n');
   }
 
+  /** 写法那一行「这一篇怎么写」：选题格 reasons 接在句号后（单份，buildSystem 与通用写稿共用） */
+  function formHeader(fi, formWhy) {
+    return '【这一篇的写法】' + fi.name + (fi.altName ? '（' + fi.altName + '）' : '') + '——' + fi.look + '。' +
+      (String(formWhy || '').trim() ? ('这一格选它的理由：' + String(formWhy).trim() + '。') : '');
+  }
+  /** 卡片式写法要交回来的 cards：对比 / 问答 / 维度 / 其他一张版式（单份） */
+  function cardJsonSpec(dyn, fi) {
+    if (dyn === 'cmp') return 'cards 按对比出：1 张封面 + 2~4 张「维度页」（一个维度一张）+ 最后 1 张「怎么选页」，顺序照【这套图怎么出】。每张维度页写四个字段：role＝「维度页」，dim＝这个维度叫什么（≤8 字），cols＝要比的 2~3 个选项（横着排，比如 年卡 / 次卡 / 私教），title＝同 dim，lines＝一行一个角度（写成「角度｜选项一的值｜选项二的值｜…」，3~4 行，几个选项就要几列值）。怎么选页写 role＝「怎么选页」、cols＝["如果你","就选"]、lines＝3~4 行（写成「什么情况｜选哪个」）。封面只有 title 主标题和一行副标题。角色名照写，不许改。';
+    if (dyn === 'q') return 'cards 按问答出：1 张封面 + 每个问题两张（先 role＝「问题页」、再 role＝「解法页」，共 2~3 个问题，同一问题的两张必须挨着）+ 最后 1 张「总结页」。封面 lines 要把这一篇要答的问题全部列出来（一个问题一行，就是读者原话，≤14 字），title 是一句总标题。问题页 title 是那句问题、lines 是 3~4 行原因；解法页 title 是一句结论、lines 是 4~6 行做法。总结页写 role＝「总结页」、cols＝["碰到什么","怎么判断","怎么解决"]、lines＝3~4 行（每行「现象｜判断依据｜第一步做什么」）。角色名照写，不许改。';
+    if (dyn === 'dim') return 'cards 按维度出：1 张封面 + 3~6 张「维度页」+ 最后 1 张「怎么选页」，顺序照【这套图怎么出】。每张维度页写四个字段：role＝「维度页」，dim＝这个维度叫什么（≤8 字），cols＝要比的 2~3 个对象（横着排），title＝同 dim，lines＝一行一个角度（写成「角度｜对象一的值｜对象二的值」，3~5 行）。怎么选页写 role＝「怎么选页」、cols＝["什么情况","选哪个"]、lines（3~5 行，写成「什么情况｜选哪个」）。封面只有 title 主标题和一行副标题。角色名照写，不许改。';
+    return 'cards 的张数和顺序照【这套图怎么出】来：' + (((fi && fi.img && fi.img.roles) || []).join(' / ')) + '，一张不多、一张不少；每张的 role 照这几个名字写，title 是这张卡的大标题，lines 是这张卡上要出现的行（按顺序，别自己加序号）。';
+  }
+  /** 成稿那一发要交的 JSON（卡片式多 cards 字段；其余多 screens 字段）——单份 */
+  function outputJsonSpec(dyn) {
+    if (dyn === 'cmp') return '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","cards":[{"role":"封面","title":"主标题","lines":["副标题"]},{"role":"维度页","dim":"维度名","cols":["年卡","次卡","私教"],"title":"维度名","lines":["角度｜年卡的值｜次卡的值｜私教的值","…"]},{"role":"怎么选页","cols":["如果你","就选"],"lines":["什么情况｜选哪个","…"]}],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}';
+    if (dyn === 'q') return '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","cards":[{"role":"封面","title":"主标题","lines":["问题1","问题2","…"]},{"role":"问题页","title":"问题","lines":["原因1","原因2"]},{"role":"解法页","title":"结论","lines":["第1步","第2步"]},{"role":"总结页","cols":["碰到什么","怎么判断","怎么解决"],"lines":["现象｜判断｜第一步做什么","…"]}],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}';
+    if (dyn === 'dim') return '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","cards":[{"role":"封面","title":"主标题","lines":["副标题"]},{"role":"维度页","dim":"维度名","cols":["对象A","对象B"],"title":"维度名","lines":["角度｜值A｜值B","…"]}],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}';
+    if (dyn) return '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","cards":[{"role":"封面","title":"主标题","lines":["副标题"]},{"role":"清单页","title":"…","lines":["…","…","…"]}],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}';
+    return '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","screens":["第一屏/第一句","…"],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}';
+  }
+  /** 一种写法要怎么写（2026-11-19）：写法说明 + 出口 + 载体规则 + 卡片规格 + 字数区间。
+   *  行业选题表与「AI 出题＋通用写稿」共用这一份——表上给的写法建议，写稿那一发就照它落。 */
+  function formSpec(form, variant, opts) {
+    const o = opts || {};
+    const fi = formInfo(form || 'list', variant || '');
+    const carrier = fi.out === 'long' ? 'long' : (fi.out === 'video' ? 'video' : 'image');
+    const cardMode = !!(fi.img && fi.img.mode === 'card');
+    const dyn = cardMode ? String(fi.img.dyn || '') : '';
+    return {
+      key: fi.key, name: fi.name, look: fi.look, why: fi.why || '',
+      carrier: carrier, len: lenOf(carrier, o.platform),
+      header: formHeader(fi, o.formWhy), rule: fi.rule,
+      carrierRule: CARRIER_RULES[carrier] || '',
+      imagePlan: imagePlanRule(fi.img, fi.key),
+      cardMode: cardMode, cardDyn: dyn,
+      cardSpec: cardMode ? cardJsonSpec(dyn, fi) : '',
+      outputJson: outputJsonSpec(dyn),
+    };
+  }
+
   /** 拼这一篇的 system：人设 → 骨架 → 组目的 → 载体 → 写法 → 平台 → 定位 → 硬要求 */
   function buildSystem(pack, item, opts) {
     const o = opts || {};
@@ -862,8 +1257,7 @@ var TopicTable = (function () {
       '',
       CARRIER_RULES[carrier],
       '',
-      '【这一篇的写法】' + fi.name + (fi.altName ? '（' + fi.altName + '）' : '') + '——' + fi.look + '。' +
-        (String(o.formWhy || '').trim() ? ('这一格选它的理由：' + String(o.formWhy).trim() + '。') : ''),
+      formHeader(fi, o.formWhy),
       fi.rule,
       '',
       imagePlanRule(fi.img, fi.key),
@@ -887,22 +1281,8 @@ var TopicTable = (function () {
       '4) 每条知识都要挂一个「我为什么知道」——要么是我经手过的，要么是我见过的；没有来路的知识不要写。',
       '5) 不许编具体人名、小区/幼儿园名、精确价格；不做医疗或诊断式表述，不承诺多久见效。',
       '6) 字数必须落在 ' + len[0] + '~' + len[1] + ' 字（这条载体在这家平台的区间），写完自己数：超了就删掉重复和铺垫的句子，不够就补这件事里的细节，不许靠排比、不许加一段总结凑字。超上限 10 字以上算不合格。',
-      cardMode ? ('7) ' + (cardDyn === 'cmp'
-        ? 'cards 按对比出：1 张封面 + 2~4 张「维度页」（一个维度一张）+ 最后 1 张「怎么选页」，顺序照【这套图怎么出】。每张维度页写四个字段：role＝「维度页」，dim＝这个维度叫什么（≤8 字），cols＝要比的 2~3 个选项（横着排，比如 年卡 / 次卡 / 私教），title＝同 dim，lines＝一行一个角度（写成「角度｜选项一的值｜选项二的值｜…」，3~4 行，几个选项就要几列值）。怎么选页写 role＝「怎么选页」、cols＝["如果你","就选"]、lines＝3~4 行（写成「什么情况｜选哪个」）。封面只有 title 主标题和一行副标题。角色名照写，不许改。'
-        : cardDyn === 'q'
-        ? 'cards 按问答出：1 张封面 + 每个问题两张（先 role＝「问题页」、再 role＝「解法页」，共 2~3 个问题，同一问题的两张必须挨着）+ 最后 1 张「总结页」。封面 lines 要把这一篇要答的问题全部列出来（一个问题一行，就是读者原话，≤14 字），title 是一句总标题。问题页 title 是那句问题、lines 是 3~4 行原因；解法页 title 是一句结论、lines 是 4~6 行做法。总结页写 role＝「总结页」、cols＝["碰到什么","怎么判断","怎么解决"]、lines＝3~4 行（每行「现象｜判断依据｜第一步做什么」）。角色名照写，不许改。'
-        : cardDyn === 'dim'
-        ? 'cards 按维度出：1 张封面 + 3~6 张「维度页」+ 最后 1 张「怎么选页」，顺序照【这套图怎么出】。每张维度页写四个字段：role＝「维度页」，dim＝这个维度叫什么（≤8 字），cols＝要比的 2~3 个对象（横着排），title＝同 dim，lines＝一行一个角度（写成「角度｜对象一的值｜对象二的值」，3~5 行）。怎么选页写 role＝「怎么选页」、cols＝["什么情况","选哪个"]、lines（3~5 行，写成「什么情况｜选哪个」）。封面只有 title 主标题和一行副标题。'
-        : 'cards 的张数和顺序照【这套图怎么出】来：' + ((fi.img.roles || []).join(' / ')) + '，一张不多、一张不少；每张的 role 照这几个名字写，title 是这张卡的大标题，lines 是这张卡上要出现的行（按顺序，别自己加序号）。')) : '',
-      cardMode
-        ? (cardDyn === 'cmp'
-          ? '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","cards":[{"role":"封面","title":"主标题","lines":["副标题"]},{"role":"维度页","dim":"维度名","cols":["年卡","次卡","私教"],"title":"维度名","lines":["角度｜年卡的值｜次卡的值｜私教的值","…"]},{"role":"怎么选页","cols":["如果你","就选"],"lines":["什么情况｜选哪个","…"]}],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}'
-          : cardDyn === 'q'
-          ? '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","cards":[{"role":"封面","title":"主标题","lines":["问题1","问题2","…"]},{"role":"问题页","title":"问题","lines":["原因1","原因2"]},{"role":"解法页","title":"结论","lines":["第1步","第2步"]},{"role":"总结页","cols":["碰到什么","怎么判断","怎么解决"],"lines":["现象｜判断｜第一步做什么","…"]}],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}'
-          : cardDyn === 'dim'
-          ? '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","cards":[{"role":"封面","title":"主标题","lines":["副标题"]},{"role":"维度页","dim":"维度名","cols":["对象A","对象B"],"title":"维度名","lines":["角度｜值A｜值B","…"]}],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}'
-          : '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","cards":[{"role":"封面","title":"主标题","lines":["副标题"]},{"role":"清单页","title":"…","lines":["…","…","…"]}],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}')
-        : '只输出严格 JSON：{"titles":["…6条…"],"content":"正文","screens":["第一屏/第一句","…"],"tags":["…"],"location":"城市 · 区（· 门店）","timeTip":"建议时段"}',
+      cardMode ? ('7) ' + cardJsonSpec(cardDyn, fi)) : '',
+      outputJsonSpec(cardMode ? cardDyn : ''),
     ].filter(Boolean).join('\n');
   }
 
@@ -920,14 +1300,15 @@ var TopicTable = (function () {
   }
 
   return {
-    CARRIERS, CARRIER_ORDER, FORMS, FORM_ORDER, KIND_OF_FORM, TYPE_OF_GROUP,
+    CARRIERS, CARRIER_ORDER, FORMS, FORM_ORDER, KIND_OF_FORM, formOfKind, TYPE_OF_GROUP,
     FORM_ALIAS, FORM_VARIANT, carriersForForm, carrierForForm, outFor,
     PLAN_VERSION, isVideoPlatform, outletsFor, defaultCarrierFor, resolveCarrierFor,
     LEN, PLATFORM_RULES, problems,
     register,
     industry, list, groups, planGroupsFor, topics, groupOf, topicOf, groupOff, GROUPS_OFF, KNOWLEDGE_FORMS,
+    TALK_FORMS, TALK_VARIANTS, CAT_META, catOf, catName, isTalk, isCase, isCaseLike,
     carrierName, formName, carrierToForm, formToCarrier, carrierLine, formsLine, groupName,
-    formKey, formVariant, formInfo, formsOf, formOpts, formChoices, whyFor, imagePlanRule,
+    formKey, formVariant, formInfo, formsOf, formOpts, formChoices, whyFor, imagePlanRule, formSpec,
     itemOf, plan, mergeDone, withCarrier, nextForForm, nextForGroup,
     locationFor, isLocal, lenOf,
     noteRules, goalRule, buildSystem, buildUser,

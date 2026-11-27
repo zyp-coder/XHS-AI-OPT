@@ -10,13 +10,13 @@
  * 任务配置原来是个独立二级页，2026-10-24 并进配置表；2026-11-12 配置那半边搬到「获客规划」页。
  *
  * 模型：一个关键词 × 不同搜索筛选条件 → 不同类型的笔记 → 各自不同的评论/维护方式
- *   1. 最新笔记(latest)：筛选「最新」。定时看点赞涨没涨，涨了就赶去评论（抢前排）。
+ *   1. 最新笔记(latest)：筛选「评论最多」。定时看点赞涨没涨，涨了就赶去评论（抢前排）。
  *   2. 搜索TOP笔记(top)：筛选「点赞最多/评论最多/收藏最多」。走活水机制——
  *      看自己的评论还在不在前排、有多少赞，定期维护。
- *   3. 同城本业(local)：城市＋本行关键词，筛选「最新」。同城人的笔记下留判断型短评；同行/卖课的
+ *   3. 同城本业(local)：本行关键词 + 同城筛选，筛选「评论最多」。同城人的笔记下留判断型短评；同行/卖课的
  *      帖子只收人、不留言（原「竞对」2026-11-02 并进这一路）。
  *   4. 求助笔记(pain)：特殊关键词（求推荐/听劝…）。走活水机制。
- *   5. 同城异业(cross)：城市＋别家行业关键词，从别家评论区找本地人。
+ *   5. 同城异业(cross)：别家行业关键词 + 同城筛选，从别家评论区找本地人。
  *   （高V狙击 highv 不走词：它盯着**人**——在「👤 盯的账号」里挂头部博主主页，跑的是他自己的笔记）
  *
  * 笔记进本地监控列表(drain_notes 存在 chrome.storage.local)，
@@ -29,8 +29,8 @@ const SCENARIO_DRAIN = [
     scenario: 'latest',
     label: '本地泛搜索',
     icon: '🧭',
-    tag: '最新 · 找还没想过去比较的本地人',
-    desc: '城市＋场景宽词，按「最新」搜。找的是本地日常笔记下、还没想过去比较的本地人。',
+    tag: '评论最多 · 找还没想过去比较的本地人',
+    desc: '同城筛选＋场景宽词，按「评论最多」搜。找的是本地日常笔记下、还没想过去比较的本地人。',
     dmOpen: '刷到你那条，我也在{city}，说个实在的……',
     system: `刷到同城一篇日常笔记，想留一句只有本地人才说得出的提醒。
 要求：
@@ -50,7 +50,7 @@ const SCENARIO_DRAIN = [
     label: 'TOP搜索',
     icon: '🔥',
     tag: '点赞/评论/收藏最多 · 长期占位',
-    desc: '按点赞/评论/收藏最多搜；玩法「同城」列选优先/全收时先按「词＋城市」搜，本地没料再补搜全国。写一句专业热评长期占位。',
+    desc: '按点赞/评论/收藏最多搜（全国热度）；「同城」列只在评论侧按属地处理。写一句专业热评长期占位。',
     dmOpen: '看到你在那篇讲 XX 的帖子下留言，说到点上了……',
     system: `刷到一篇搜索排名靠前的笔记，想留一句同行看了点头、普通读者也看得懂的热评，长期挂在前排。
 要求：
@@ -70,8 +70,8 @@ const SCENARIO_DRAIN = [
     scenario: 'local',
     label: '同城本业',
     icon: '📍',
-    tag: '城市＋本行 · 已经在挑、在比',
-    desc: '城市＋核心品类，按「最新」搜。找的是已经在挑、在比较的本地人；同行/揽客的帖子只收人不留言。',
+    tag: '同城筛选＋本行 · 已经在挑、在比',
+    desc: '同城筛选＋核心品类，按「评论最多」搜。找的是已经在挑、在比较的本地人；同行/揽客的帖子只收人不留言。',
     dmOpen: '同在{city}，看到你在纠结选哪家……',
     system: `刷到同城人在聊本行相关的事，想留一句短、准、能帮他做判断的评论。
 先判帖：同行在招揽生意、打广告（出现「报名、名额、优惠、扫码、加微信、私信咨询」这类词，或口吻明显在推销自己的服务）→ 只回复两个字：跳过；评论区的本地人仍会被收进清单。
@@ -92,7 +92,7 @@ const SCENARIO_DRAIN = [
     label: '咨询帖',
     icon: '🎯',
     tag: '求助/避雷 · 楼主和回复区都收',
-    desc: '城市＋求助词/避雷词，按「关键词」搜。楼主和回复区里同问的人都要收。',
+    desc: '关键词＋求助词/避雷词，按「评论最多」搜（全国热度，同城靠评论侧按属地挑）。楼主和回复区里同问的人都要收。',
     dmOpen: '看到你在问 XX 那件事，我正好做这行……',
     system: `刷到一条在求助或避雷的笔记，想留一句真帮到他、又让人记住你的评论。
 先判帖，再写：
@@ -123,8 +123,8 @@ B 避雷帖
     scenario: 'cross',
     label: '同城异业',
     icon: '🧩',
-    tag: '城市＋异业 · 评论区里的本地人',
-    desc: '城市＋异业品类（也可 #话题），按「最新」搜。从别家行业的笔记评论区里找本地人。',
+    tag: '同城筛选＋异业 · 评论区里的本地人',
+    desc: '同城筛选＋异业品类（也可 #话题），按「评论最多」搜。从别家行业的笔记评论区里找本地人。',
     dmOpen: '刷到你在 XX 那条下面留言，说到那个难处……',
     system: `刷到同城异业（不是本行）的笔记，想借评论区里本地人的讨论，留一句自然、不露痕迹的评论。
 先判帖：
@@ -199,15 +199,20 @@ const DRAIN_SCAN_KEY = 'drain_scan_cfg';
 /* 🎯求助笔记的搜法＝「关键词 + 下面这个词」，一个词一搜。
    这套词内置、不给用户配（2026-09-25）：自己配也配不出更好的，少一个要维护的输入框。 */
 const DRAIN_PAIN_WORDS = ['求推荐', '听劝', '怎么办', '求建议'];
+/* 2026-11-17 老板定：一个词不拆这么多行。
+   false＝TOP 只搜「评论最多」一遍、咨询帖（词+求助词）整类先不跑；
+   要恢复旧口径（TOP 三排序、咨询帖四行），把这里改成 true 即可，别处不用动。 */
+const DRAIN_SPLIT_PASSES = false;
+const DRAIN_PB_HIDDEN = DRAIN_SPLIT_PASSES ? [] : ['pain'];
 // 旧 6 类型 → 新 4 类型的迁移映射（topic 并进 top：都是搜索流高热笔记，并入后由活水维护）
 const DRAIN_LEGACY = { burst: 'latest', evergreen: 'top', city: 'local', topic: 'top' };
 // 关键词 × 筛选 派生表：一个关键词能派生出哪些类型的来源
 const DRAIN_TYPE_META = [
   { scenario: 'top', tip: '关键词 + 点赞/评论/收藏最多（TOP搜索）' },
   { scenario: 'pain', tip: '关键词 + 求助词/避雷词（咨询帖）', painWords: true },
-  { scenario: 'latest', tip: '关键词 + 最新（本地泛搜索）' },
-  { scenario: 'local', tip: '关键词（词里自带城市）+ 最新（同城本业）', needCity: true },
-  { scenario: 'cross', tip: '关键词（词里自带城市）+ 最新（同城异业：从别家行业评论区找本地人）', needCity: true },
+  { scenario: 'latest', tip: '关键词 + 同城筛选 + 未看过 + 评论最多（本地泛搜索）', needCity: true },
+  { scenario: 'local', tip: '关键词 + 同城筛选 + 未看过 + 评论最多（同城本业）', needCity: true },
+  { scenario: 'cross', tip: '关键词 + 同城筛选 + 未看过 + 评论最多（同城异业：从别家行业评论区找本地人）', needCity: true },
 ];
 /* ── 各类型的「跑法」总表（商机发现 + 评论生成 的唯一真源，机器人/列表/生成按钮都读它）──
  * send: 'note'  = 只对笔记本身发一条一级评论
@@ -218,15 +223,15 @@ const DRAIN_TYPE_META = [
  */
 const DRAIN_PLAYBOOK = {
   latest: { name: '本地泛搜索', icon: '🧭', send: 'both', find: 'commenters', keep: '抢前排',
-    tip: '本地泛搜索：城市＋场景宽词搜最新，对笔记发一条本地人短评，同时回评论区里搭话的人，顺手把有商机的收进获客清单' },
+    tip: '本地泛搜索：同城筛选＋未看过＋场景宽词搜评论最多，对笔记发一条本地人短评，同时回评论区里搭话的人，顺手把有商机的收进获客清单' },
   top: { name: 'TOP搜索', icon: '🔥', send: 'both', find: 'commenters', keep: '活水维护',
-    tip: 'TOP搜索：按点赞/评论/收藏最多搜；玩法同城列选优先/全收时先按「词＋城市」搜，本地没料再补搜全国，发一条专业热评长期占位，同时回评论区里问方法的人' },
+    tip: 'TOP搜索：按点赞/评论/收藏最多搜（全国热度），「同城」列只在评论侧按属地处理；发一条专业热评长期占位，同时回评论区里问方法的人' },
   local: { name: '同城本业', icon: '📍', send: 'both', find: 'commenters', keep: '地域信任',
-    tip: '同城本业：城市＋本行词搜最新，在同城人的笔记下留一条判断型短评，同时回评论区里在比较的人；同行/揽客的帖子只收人、不留言' },
+    tip: '同城本业：同城筛选＋未看过＋本行词搜评论最多，在同城人的笔记下留一条判断型短评，同时回评论区里在比较的人；同行/揽客的帖子只收人、不留言' },
   pain: { name: '咨询帖', icon: '🎯', send: 'both', find: 'commenters', keep: '活水维护',
     tip: '咨询帖：求助帖/避雷帖里，对笔记发一条评论，同时回复评论区里同问的人' },
   cross: { name: '同城异业', icon: '🧩', send: 'both', find: 'commenters', keep: '跨行业关联',
-    tip: '同城异业：城市＋异业词搜最新，普通分享帖可以评论（同行揽客帖跳过），同时回评论区里说同一件难事的人' },
+    tip: '同城异业：同城筛选＋未看过＋异业词搜评论最多，普通分享帖可以评论（同行揽客帖跳过），同时回评论区里说同一件难事的人' },
   rival: { name: '同行／竞对', icon: '🕵️', send: 'none', find: 'commenters', keep: '私信跟进',
     tip: '同行／竞对：只在评论区找人拉进获客清单去私信，绝不评论、不惊动对方' },
   highv: { name: '大V', icon: '👑', send: 'both', find: 'commenters', keep: '借头部流量',
@@ -243,8 +248,8 @@ function drainPlaybookLabel(id) {
 }
 const DRAIN_SORT_LABEL = { latest: '最新', likes: '点赞最多', comments: '评论最多', collects: '收藏最多' };
 const DRAIN_DEFAULT_TYPES = { latest: true, top: true, local: true, pain: true, cross: true };
-// TOP 那列固定跑这三种排序（2026-09-25 起不给用户勾，默认就是全要）
-const DRAIN_DEFAULT_TOP_SORTS = ['likes', 'comments', 'collects'];
+// TOP 的排序（2026-09-25 起不给用户勾）：拆行开着＝三种全要；默认只搜「评论最多」
+const DRAIN_DEFAULT_TOP_SORTS = DRAIN_SPLIT_PASSES ? ['likes', 'comments', 'collects'] : ['comments'];
 const DRAIN_MODE_HOURS_DEFAULT = 6;
 /* 每类的「节奏」：整列设一次，不挂在单个词上（配置页表头那行）
    最新盯新帖要每轮跑；TOP/本地/求助是活水维护，隔几小时够用 */
@@ -281,8 +286,14 @@ function drainScenarioDef(id) {
   return SCENARIO_DRAIN.find(s => s.scenario === key) || SCENARIO_DRAIN[0];
 }
 function drainScenarioId(id) { return drainScenarioDef(id).scenario; }
+/* 玩法小标：拆行关着时 TOP 只搜「评论最多」（2026-11-17），别写三种排序 */
+function drainScenarioTag(id) {
+  const s = drainScenarioId(id);
+  if (s === 'top' && !DRAIN_SPLIT_PASSES) return '评论最多 · 长期占位';
+  return drainScenarioDef(s).tag || '';
+}
 
-/* 单个搜索动作的展示名：🆕 最新笔记 / 🔥 搜索TOP·点赞最多 / 📍 本地笔记 / 🎯 求助笔记 */
+/* 单个搜索动作的展示名：🧭 本地泛搜索·评论最多 / 🔥 TOP搜索·评论最多 / 📍 同城本业·评论最多 / 🎯 咨询帖 / 🧩 同城异业·评论最多 */
 function drainPassLabel(pass) {
   if (!pass) return '';
   const sc = drainScenarioDef(pass.scenario);
@@ -303,6 +314,10 @@ function drainPassFilter(pass) {
     return DRAIN_SORT_LABEL[s] || '点赞最多';
   }
   if (sc === 'pain') return String((pass && pass.pw) || '');
+  if (pass && pass.region === 'same') {
+    const sl = DRAIN_SORT_LABEL[String((pass && pass.sort) || '')];
+    return sl ? '同城·' + sl : '同城';
+  }
   if (sc === 'highv' || sc === 'rival') return '主页最新';
   return '';
 }
@@ -376,6 +391,9 @@ function drainBatchOnToday(batchName, cfg, now) {
 const DRAIN_PB_ORDER = ['highv', 'top', 'pain', 'latest', 'local', 'cross'];
 /* 走词的玩法（大V 只盯人、不出词） */
 const DRAIN_PB_WORD = ['top', 'pain', 'latest', 'local', 'cross'];
+/* 界面上露出来的玩法：咨询帖整类先藏（DRAIN_PB_HIDDEN），配置里的勾和词都不动 */
+const DRAIN_PB_WORD_VISIBLE = DRAIN_PB_WORD.filter(s => DRAIN_PB_HIDDEN.indexOf(s) < 0);
+const DRAIN_PB_ORDER_VISIBLE = DRAIN_PB_ORDER.filter(s => DRAIN_PB_HIDDEN.indexOf(s) < 0);
 /* 玩法图标的底色（关键词表左边那颗小方块） */
 const DRAIN_PB_ICON_STYLE = {
   latest: 'background:#e6f5f3;color:#0a7067;',
@@ -391,23 +409,23 @@ const DRAIN_PB_ICON_STYLE = {
    store 四档（2026-11-09 老板定）：不提 / 只提身份 / 讲案例 / 可报店名。
    报价、联系方式、站外链接四档都不许写；「可报店名」只给咨询帖这种放心写的玩法。 */
 const DRAIN_PB_DEFAULT = {
-  latest: { days: [1, 3, 5], perDay: 3, store: 'identity', city: 'priority' },
-  top: { days: [1, 2, 3, 4, 5, 6, 0], perDay: 3, store: 'case', city: 'priority' },
-  local: { days: [1, 3, 5], perDay: 3, store: 'identity', city: 'priority' },
-  pain: { days: [2, 4, 6], perDay: 3, store: 'store', city: 'priority' },
-  cross: { days: [2, 5], perDay: 2, store: 'case', city: 'priority' },
-  rival: { days: [6], perDay: 2, store: 'none', city: 'priority' },
-  highv: { days: [2, 4], perDay: 1, store: 'case', city: 'priority' },
+  latest: { days: [1, 3, 5], perDay: 3, store: 'identity' },
+  top: { days: [1, 2, 3, 4, 5, 6, 0], perDay: 3, store: 'case' },
+  local: { days: [1, 3, 5], perDay: 3, store: 'identity' },
+  pain: { days: [2, 4, 6], perDay: 3, store: 'store' },
+  cross: { days: [2, 5], perDay: 2, store: 'case' },
+  rival: { days: [6], perDay: 2, store: 'none' },
+  highv: { days: [2, 4], perDay: 1, store: 'case' },
 };
 const DRAIN_PB_STORE = { none: '不提', identity: '只提身份', case: '讲案例', store: '可报店名' };
 /* 上一版（v9）的默认值：迁移到 v10 时只动「还是这几个默认值」的号，自己调过的不动 */
 const DRAIN_PB_STORE_V9 = { latest: 'identity', top: 'none', local: 'store', pain: 'store', cross: 'identity', highv: 'identity' };
-/* 同城一列三档：不筛 / 优先 / 全收（只在这一列说，账号页只记城市事实） */
-const DRAIN_PB_CITY = { off: '不筛', priority: '优先', force: '全收' };
+/* 同城口径 2026-11-18 定：一律「优先」（同省排前面），页面不再给选 */
+const DRAIN_PB_CITY_MODE = 'priority';
 /* 评论策略：mode=这篇笔记做几件事 / guide=想让对方下一步做什么 / entry=怎么开口 / collect=收不收人。
    条数限制已全部撤掉（2026-11-09 老板定：找到就回）。 */
 const DRAIN_PB_MODE = { note: '只评笔记', both: '评笔记＋回评论区', reply: '只回评论区', people: '只收人' };
-const DRAIN_PB_GUIDE = { none: '不引导', dm: '私信我', home: '看主页', visit: '到店' };
+const DRAIN_PB_GUIDE = { none: '不引导', ask: '收尾问一句', dm: '私信我', home: '看主页', visit: '到店' };
 const DRAIN_PB_ENTRY = { follow: '顺着他说', judge: '给一条判断', ask: '反问一句', story: '补一条经验', light: '轻接一句' };
 /* 六个玩法＋老 rival 的默认值：没配过的号读出来跟现在一样（rival 本来就是只收人） */
 const DRAIN_PB_MODE_DEFAULT = { rival: 'people' };
@@ -423,14 +441,15 @@ const DRAIN_PB_ENTRY_DEFAULT = { top: 'light', pain: 'judge', local: 'judge' };
    打开帖子先判类型（可多个，标一个主类型），再按类型决定「评不评 / 评论动作 / 提店到哪一步 / 收不收人」。
    一项配置只留一个家：这四件事只在类型表里说，渠道（玩法）那边不再各存一份。
    mode 三档：rate＝评（动作按 act 走）；silent＝不评·只收人；block＝完全不碰（不评也不收）。 */
-const DRAIN_NOTE_TYPE_ORDER = ['bigv', 'help', 'localbiz', 'localcross', 'normal', 'ad', 'sad'];
+/* 2026-11-18 老板定顺序：大V → 求助 → 普通 → 同城异业 → 同城本业 → 广告 → 悲伤 */
+const DRAIN_NOTE_TYPE_ORDER = ['bigv', 'help', 'normal', 'localcross', 'localbiz', 'ad', 'sad'];
 const DRAIN_NOTE_TYPE_DEF = {
   bigv:       { icon: '👑', name: '大V帖',       mode: 'rate',   act: 'both', store: 'case',     collect: true,
                 judge: '盯的账号名单里的头部博主；笔记本身有热度和评论量', why: '可说自己干这行、讲做过的案例；不报店名、不提产品' },
   help:       { icon: '🎯', name: '求助咨询帖',   mode: 'rate',   act: 'both', store: 'store',    collect: true,
                 judge: '楼主在求助、避雷、问哪家靠谱；回复区里同问的也算', why: '可以先正面回答，再留下自己是谁；价格不提' },
-  localbiz:   { icon: '📍', name: '同城本业',     mode: 'rate',   act: 'both', store: 'identity', collect: true,
-                judge: '同城、本行的笔记，人在挑在比、问哪家好', why: '最多说自己是做这行的；不报店名、不提产品' },
+  localbiz:   { icon: '📍', name: '同城本业',     mode: 'silent', act: 'people', store: 'none',     collect: true, fixed: true,
+                judge: '同城、本行的笔记，人在挑在比、问哪家好', why: '不留言，只把评论区里露出需求的人收进清单' },
   localcross: { icon: '🧩', name: '同城异业',     mode: 'rate',   act: 'both', store: 'case',     collect: true,
                 judge: '同城、别家行业（舞蹈 / 游泳 / 轮滑 / 画画…）的笔记', why: '讲开店的经历和真案例；不报店名、不提自己卖什么' },
   normal:     { icon: '🔥', name: '普通帖',       mode: 'rate',   act: 'note', store: 'identity', collect: true,
@@ -453,14 +472,14 @@ function drainNoteTypeId(raw) {
   if (DRAIN_NOTE_TYPE_DEF[s]) return s;
   return DRAIN_NOTE_TYPE_ALIAS[s] || '';
 }
-/* 规整：默认值打底＋只认表里那几档；广告 / 悲伤是安全兜底，锁死不给改 */
+/* 规整：默认值打底＋只认表里那几档；广告 / 悲伤是安全兜底，同城本业按老板口径（不评只收人），都锁死不给改 */
 function drainNoteTypesNorm(raw) {
   const o = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
   const out = {};
   DRAIN_NOTE_TYPE_ORDER.forEach(id => {
     const d = DRAIN_NOTE_TYPE_DEF[id];
     const r = (o[id] && typeof o[id] === 'object') ? o[id] : {};
-    if (d.veto) {
+    if (d.veto || d.fixed) {
       out[id] = { mode: d.mode, act: d.act, store: d.store, collect: d.collect };
       return;
     }
@@ -478,7 +497,8 @@ function drainNoteTypesNorm(raw) {
 }
 function drainNoteTypesFor(cfg) { return drainNoteTypesNorm((cfg || {}).noteTypes); }
 /* 一张帖判出来的类型 → 这篇实际怎么跑：多类型取最严提店，动作 / 收人跟主类型；
-   广告（静默）只收人，悲伤（完全不碰）不评也不收。类型为空＝按渠道老口径跑（返回 null）。 */
+   广告（静默）只收人，悲伤（完全不碰）不评也不收；同城本业只在没有别的可评类型时才「不评只收人」。
+   类型为空＝按渠道老口径跑（返回 null）。 */
 function drainNoteTypePlan(cfg, ids) {
   const types = drainNoteTypesFor(cfg);
   const list = (Array.isArray(ids) ? ids : [ids]).map(drainNoteTypeId)
@@ -487,7 +507,9 @@ function drainNoteTypePlan(cfg, ids) {
   const evals = list.map(id => Object.assign({ id: id }, types[id] || {}));
   const rateTypes = evals.filter(t => t.mode === 'rate');
   const blocked = evals.some(t => t.mode === 'block');
-  const silent = !blocked && evals.some(t => t.mode === 'silent');
+  /* 广告（veto）是安全兜底，中了就整篇静默；同城本业这类「不评·只收人」只在没有可评类型时才算，
+     否则一篇同时是大V / 普通帖会被它拖成整篇不评 */
+  const vetoSilent = evals.some(t => t.mode === 'silent' && DRAIN_NOTE_TYPE_DEF[t.id] && DRAIN_NOTE_TYPE_DEF[t.id].veto);
   const primary = rateTypes[0] || evals[0] || null;
   const store = rateTypes.length ? rateTypes.reduce((best, t) =>
     DRAIN_NOTE_STORE_CAP[t.store] < DRAIN_NOTE_STORE_CAP[best] ? t.store : best, 'store') : 'none';
@@ -495,7 +517,11 @@ function drainNoteTypePlan(cfg, ids) {
     const bt = evals.find(t => t.mode === 'block');
     return { ids: list, mode: 'block', act: '', store: 'none', collect: false, mainType: bt ? bt.id : '' };
   }
-  if (silent) {
+  if (vetoSilent) {
+    const st = evals.find(t => t.mode === 'silent' && DRAIN_NOTE_TYPE_DEF[t.id] && DRAIN_NOTE_TYPE_DEF[t.id].veto);
+    return { ids: list, mode: 'silent', act: 'people', store: 'none', collect: st ? st.collect !== false : true, mainType: st ? st.id : '' };
+  }
+  if (!rateTypes.length) {
     const st = evals.find(t => t.mode === 'silent');
     return { ids: list, mode: 'silent', act: 'people', store: 'none', collect: st ? st.collect !== false : true, mainType: st ? st.id : '' };
   }
@@ -532,7 +558,7 @@ function drainPbPlanNorm(raw, scenario) {
     days,
     perDay: (Number.isFinite(per) && per >= 1) ? Math.min(20, per) : d.perDay,
     store: DRAIN_PB_STORE[o.store] ? o.store : d.store,
-    city: DRAIN_PB_CITY[o.city] ? o.city : d.city,
+    city: DRAIN_PB_CITY_MODE,
     who: String(o.who || '').replace(/\s+/g, ' ').trim().slice(0, 400),
     wordRule: drainPbWordRuleNorm(o.wordRule),
     mode,
@@ -732,6 +758,8 @@ function drainSolicitWords(cfg) {
 }
 /* 哪一行的话术编辑块是展开的（整页重绘后还留着，比如点了周几） */
 let _drainTalkOpen = null;
+/* 没挂玩法的词这次进页已经自动挂过一遍（2026-11-18）：挂失败也别整页重绘里反复重试 */
+let _drainOrphanFixTried = false;
 /* 周日历看的是本周还是下周（0＝本周，1＝下周）：只影响预览，不影响真跑 */
 /* 老 v8 的四步＋示范 → 拼成三行；只在读老数据时用 */
 function _drainTalkFromSteps(raw) {
@@ -976,6 +1004,7 @@ function drainStrategyRule(cfg, scenario, act) {
   }
   L.push('引导：' + ({
     none: '一句引导都不许有，讲完就收：别让人私信、别让人看主页、也别说到店。',
+    ask: '收尾：最后一句留一个对方能接的问题（孩子多大、平时在哪个区、现在卡在哪一步这类），让他回一句；但不让人私信、不教人看主页、也不说到店。同一批里问法要换，别每条都问同一句。',
     dm: '最多一句「拿不准就私信我」这种站内话。',
     home: '最多一句「细节在我主页 / 置顶那篇」这种站内话。',
     visit: '评论里一律不写门店名和地址；只有对方私信追问时，才说可以来店里。',
@@ -987,6 +1016,7 @@ function drainGuideByPlan(cfg, scenario) {
   const p = drainPbPlan(cfg, scenario);
   return ({
     none: '这次不引导：讲完就收，别让人私信、别让人看主页、也别说到店。',
+    ask: '收尾留一个对方能接的问题，等他回一句；不让人私信、不教看主页、也不说到店。',
     dm: '拿不准就私信我（站内私信，不出现站外联系方式）。',
     home: '细节在我主页 / 置顶那篇。',
     visit: '评论里不提门店和地址；只有对方私信追问时，才说可以来店里。',
@@ -1227,10 +1257,18 @@ function drainPassState(entry, scenario, cfg, now, plat, passId) {
 }
 
 /* 一个关键词 → 本轮要跑的几个搜索动作（获客搜索与截流扫描共用同一套派生）
-   最新=最新排序；TOP=固定三种排序各一搜；本地=关键词+属地·最新；求助=每个求助词各一搜
+   本地泛搜/同城本业/同城异业=关键词+同城筛选·评论最多；TOP=固定三种排序各一搜；求助=每个求助词各一搜
    ★ 默认只收"到点该搜"的类型（每轮跑 / 隔N小时 / 不跑）
    opts.only  只派生这一个类型（获客页手点某类时用）
    opts.force 忽略"到点"判断，立刻跑（前台手点的显式操作） */
+/* 老词里写了城市的（如「佛山装修」）先剥成纯词：同城改由搜索页「筛选 → 同城」限定（2026-11-16 老板定） */
+function drainStripCity(keyword, city) {
+  const kw = String(keyword || '').trim();
+  const c = String(city || '').trim();
+  if (!kw || !c) return kw;
+  return kw.split(c).join(' ').replace(/\s+/g, ' ').trim();
+}
+
 function drainKeywordPasses(kw, cfg, now, opts) {
   const o = opts || {};
   const c = _drainNormalizeScanCfg(cfg || {});
@@ -1242,8 +1280,7 @@ function drainKeywordPasses(kw, cfg, now, opts) {
   const keyword = entry.k;
   // 属地真源＝基础配置里的「同城城市」（drainGetScanCfg 读的时候镜像进 cfg.city，这里照旧直接读）
   const city = String(c.city || '').trim();
-  // 同城只看「TOP」这一列自己那一档（2026-11-09：账号页不再有同城挡位）
-  const sameCity = drainPbPlan(c, 'top').city;
+  // 同城挡位只在评论侧用（2026-11-16：搜索侧改走页面筛选，不再拼进词）
   const topSorts = DRAIN_DEFAULT_TOP_SORTS;
   const sel = drainPbSelMap(c, now);
   const out = [];
@@ -1257,6 +1294,7 @@ function drainKeywordPasses(kw, cfg, now, opts) {
     out.push(pass);
   };
   for (const meta of DRAIN_TYPE_META) {
+    if (DRAIN_PB_HIDDEN.indexOf(meta.scenario) >= 0) continue;   // 藏起来的玩法（咨询帖）先不跑
     if (o.only && meta.scenario !== o.only) continue;
     // 词上没挂这个玩法 / 整列关着 → 不搜（force 只跳过"排班/到点"，不跳过"没挂玩法"）
     if (drainTypeMode(entry, meta.scenario, c).mode === 'off') continue;
@@ -1264,28 +1302,23 @@ function drainKeywordPasses(kw, cfg, now, opts) {
     if (!o.force && !(sel[meta.scenario] && sel[meta.scenario].has(keyword))) continue;
     if (meta.needCity && !city) continue;
     if (meta.painWords) {
-      for (const w of DRAIN_PAIN_WORDS) add({ k: keyword, scenario: 'pain', term: keyword + ' ' + w, sort: 'latest', pw: w });
+      for (const w of DRAIN_PAIN_WORDS) add({ k: keyword, scenario: 'pain', term: keyword + ' ' + w, sort: 'comments', pw: w });
       continue;
     }
     if (meta.scenario === 'local' || meta.scenario === 'cross') {
-      // 同城两个玩法的词里必须自带城市（PC 端定不了位）；老词没带城市的兜底补一次，已带的不重复补
-      const term = (city && keyword.indexOf(city) < 0) ? (keyword + ' ' + city) : keyword;
-      add({ k: keyword, scenario: meta.scenario, term, sort: 'latest' });
+      // 同城玩法：词保持纯词，同城由搜索页「筛选 → 同城」限定
+      add({ k: keyword, scenario: meta.scenario, term: drainStripCity(keyword, city), sort: 'comments', region: 'same' });
       continue;
     }
     if (meta.scenario === 'top') {
-      /* 🏙 同城优先/同城就回：TOP 不再一律按全国热度搜——有城市就先按「词＋城市」搜（与「本地」同一写法）。
-         「同城优先」下本地一篇没捞到，由 _doSearchNotes 拿 cityFallbackTo 补搜原词；「同城就回」不补，就按本地说话。 */
-      const cityOn = !!city && sameCity !== 'off' && keyword.indexOf(city) < 0;
-      const term = cityOn ? (keyword + ' ' + city) : keyword;
+      /* 🏙 TOP 按全国热度搜，不再把城市拼进词（2026-11-16 老板定）；
+         「同城优先/同城全收」只在评论侧按属地处理。 */
       for (const s of topSorts) {
-        const p = { k: keyword, scenario: 'top', term, sort: s };
-        if (cityOn && sameCity === 'priority') p.cityFallbackTo = keyword;
-        add(p);
+        add({ k: keyword, scenario: 'top', term: keyword, sort: s });
       }
       continue;
     }
-    add({ k: keyword, scenario: meta.scenario, term: keyword, sort: 'latest' });
+    add({ k: keyword, scenario: meta.scenario, term: drainStripCity(keyword, city), sort: 'comments', region: 'same' });
   }
   return out;
 }
@@ -1490,7 +1523,7 @@ function _drainNormalizeScanCfg(raw) {
   // 队列整条每周自动跑（2026-10-01）：enabled + 星期清单(getDay 0-6) + 每天时段(from/to，相同＝全天)
   const _qa = (cfg.queueAuto && typeof cfg.queueAuto === 'object' && !Array.isArray(cfg.queueAuto)) ? cfg.queueAuto : {};
   cfg.queueAuto = {
-    enabled: !!_qa.enabled,
+    enabled: _qa.enabled === undefined ? true : !!_qa.enabled,   /* 没写过＝默认开（2026-11-19 老板定：队列排好自己起，不用点开始）；明确关过的照旧关 */
     days: Array.from(new Set((Array.isArray(_qa.days) ? _qa.days : []).map(Number).filter(d => Number.isFinite(d) && d >= 0 && d <= 6))),
     from: /^\d{1,2}:\d{2}$/.test(String(_qa.from || '').trim()) ? String(_qa.from).trim() : '09:00',
     to: /^\d{1,2}:\d{2}$/.test(String(_qa.to || '').trim()) ? String(_qa.to).trim() : '18:00',
@@ -1596,7 +1629,8 @@ async function drainPoolApplyList(list, max) {
   const cfg = await drainGetScanCfg();
   const m = Number(max);
   const maxN = (isFinite(m) && m >= 1) ? m : Infinity;
-  const want = Array.from(new Set((list || []).map(x => String(x || '').trim()).filter(Boolean)));
+  const want = Array.from(new Set((list || []).map(x => String(x || '').trim()).filter(Boolean)))
+    .map(k => drainStripCity(k, cfg.city)).filter(Boolean);
   const byKey = new Map((cfg.keywords || []).map(e => [e.k, e]));
   const next = [];
   for (const k of want) {
@@ -2129,7 +2163,7 @@ function drainQueueEmptyWhy(cfgIn, now) {
   const accts = (cfg.accounts || []).filter(a => a.on !== false);
   const why = [];
   if (!poolOn.length && !accts.length) why.push('词池里一个词都没有、「盯的账号」也是空的');
-  const pbOff = DRAIN_PB_WORD.filter(s => !drainPbPlan(cfg, s).days.length && poolOn.some(e => drainWordTypeOn(e, s)));
+  const pbOff = DRAIN_PB_WORD_VISIBLE.filter(s => !drainPbPlan(cfg, s).days.length && poolOn.some(e => drainWordTypeOn(e, s)));
   if (pbOff.length) why.push(pbOff.length + ' 个玩法没勾周几（勾了才跑）：' + pbOff.map(s => drainScenarioDef(s).label).join('、'));
   const noType = poolOn.filter(e => DRAIN_TYPE_META.every(m => drainTypeMode(e, m.scenario, cfg).mode === 'off'));
   if (noType.length) why.push(noType.length + ' 个词一个玩法都没挂（在词池那张表里勾上玩法）');
@@ -2286,6 +2320,46 @@ async function drainQueuePushFront(k, scenario, label, plat, passId, passLabel) 
     // 🌿 手拎到最前的这一趟就不必再留计划里的那条（否则同一趟会排两遍）
     dailyPlan: (sc === 'daily') ? (q.dailyPlan || []).filter(x => x.k !== String(k)) : (q.dailyPlan || []),
   }));
+}
+/* ↻ 今天重跑：先清掉这一行今天跑过的记录（不然后面还会判「今天够了」），再拎到最前，下一趟第一个跑它 */
+async function drainQueueAgain(k, scenario, label, plat, passId, passLabel) {
+  const q = await drainGetQueue();
+  const sc = drainScenarioId(scenario);
+  const dayKey = _drainDayKey();
+  const keep = (q.done || []).filter(x => drainQRecDay(x) !== dayKey || !_drainQHit(x, k, sc, plat, passId));
+  await drainSaveQueue(Object.assign({}, q, { done: keep }));
+  await drainQueuePushFront(k, sc, label, plat, passId, passLabel);
+}
+/* ↻ 今天全部重跑：一次把今天跑够了的这些行全放回队头（只存一次，免得一行推一次云端） */
+async function drainQueueAgainAll(list) {
+  const arr = (Array.isArray(list) ? list : []).filter(x => x && String(x.k || '').trim());
+  if (!arr.length) return 0;
+  const q = await drainGetQueue();
+  const dayKey = _drainDayKey();
+  const hits = arr.map(x => ({
+    k: String(x.k), sc: drainScenarioId(x.sc), plat: (x.plat === 'dy' ? 'dy' : 'xhs'),
+    pid: String(x.pid || x.passId || ''),
+  }));
+  const hitOf = (x) => hits.some(h => _drainQHit(x, h.k, h.sc, h.plat, h.pid));
+  const keep = (q.done || []).filter(x => drainQRecDay(x) !== dayKey || !hitOf(x));
+  const picked = hits.map(h => _drainQKey(h.k, h.sc, h.plat, h.pid));
+  const manual = arr.map(x => ({
+    k: String(x.k), label: String(x.name || x.label || ''), scenario: drainScenarioId(x.sc),
+    plat: (x.plat === 'dy' ? 'dy' : 'xhs'), passId: String(x.pid || x.passId || ''),
+    passLabel: String(x.plabel || ''), at: Date.now(),
+  })).concat(q.manual.filter(m => !hitOf(m)));
+  await drainSaveQueue(Object.assign({}, q, {
+    done: keep,
+    manual,
+    carry: (q.carry || []).filter(x => !hitOf(x)),
+    blocked: (q.blocked && Array.isArray(q.blocked.rows))
+      ? { day: String(q.blocked.day || ''), rows: q.blocked.rows.filter(x => !hitOf(x)) }
+      : q.blocked,
+    drop: (q.drop && q.drop.day === dayKey)
+      ? { day: dayKey, keys: q.drop.keys.filter(x => picked.indexOf(x) < 0) }
+      : q.drop,
+  }));
+  return arr.length;
 }
 async function drainQueueDrop(k, scenario, plat, passId) {
   const q = await drainGetQueue();
@@ -2445,12 +2519,17 @@ function drainJudge(scenario, signals, opts) {
 /* ================= 弹窗渲染：队列配置 / 笔记池（获客分组两个二级页） ================= */
 let _drainNotesChanged = null;
 let _cand = null;    // 配置页候选区：{ kind:'ai'|'topic', playbook, label, loading, items:[{k,n}] }
+let _kwPopFor = '';  // 关键词弹层开着时记下是哪个玩法：整页重绘后按这个重开
+let _pbPopDoc = null; // 当前挂在 document 上的 [点外面, Esc] 一对：重绘时按它撤掉上一轮的，避免点弹层里被旧监听关掉
 let _kwSel = new Set();    // 关键词表：勾了「批量移出」的词，键是「玩法|词」
 let _poolSel = new Set();  // 全部词表：勾了「批量删除」的词，键是词本身
 let _cfgWant = null; // 跳过来时要展开的候选区：'ai' | 'topic'（页面还没渲染完也认）
 let _cfgSec = 'run';  // 配置页横签：现在只剩「run 跑什么」一张卡（推广目标 2026-11-09 已撤）
 let _cfgPlanTab = 'find';  // 获客规划页内横签：find＝去哪儿找 / rate＝怎么评（2026-11-12）
-let _ntCands = null;       // 🧩 复盘补卡（2026-11-12）：{busy}|{err}|{stats:{missed},cards:[{card,srcN,state}],tip}，只在本页内存里，点「加入」才落表
+let _ntCands = null;       // 🧩 补卡（2026-11-19）：{busy}|{err}|{stats:{missed,notes,comments,src,read,rest},cards:[{card,srcN,state}],tip}，只在本页内存里，点「加入」才落表
+let _ntReadFold = false;   // 「📖 这次读了什么」整块收起
+let _ntReadOpen = {};      // 逐篇展开（下标 → 1）
+let _ntReadRest = false;   // 「另有 N 篇没带进」展开
 const _dbDetOpen = { round: false, social: false };  // 🌿 日常浏览里两个折叠块（一轮怎么刷 / 顺手互动）的展开状态，切 tab 重渲染后照旧
 let _lastScanInfo = null;   // 本轮扫描结果 { text, warn }：配置页顶栏下方那行 / 笔记池的提示行
 /* 表格里类型下拉的短标签（列窄，完整名放进 title） */
@@ -2519,7 +2598,7 @@ function _drainQLate(ts, now) {
 /* ================= 📖 评论节奏（队列页顶栏 / 工作台左侧共用这一块） =================
    把「现在到底怎么评论」用大白话写出来：跑法表 · 各列节奏 · 频率上限 · 挡位 · 执行器口径。
    全部现场读配置——改跑法 / 节奏 / 上限 / 挡位，这里跟着变，不另存一份说明文案。
-   收起＝一行摘要，点开＝四段：① 队列怎么跑 ② 六类怎么评 ③ 评论长什么样 ④ 评多少 */
+   收起＝一行摘要，点开＝四段：① 队列怎么跑 ② 各玩法怎么评 ③ 评论长什么样 ④ 评多少 */
 const STRAT_WATCH_KEYS = ['drain_scan_cfg', 'note_trend_config', 'auto_water_config', 'auto_water_daily', 'delay_config', 'delay_preset'];
 const _stratBound = (typeof WeakSet !== 'undefined') ? new WeakSet() : null;
 
@@ -2550,7 +2629,7 @@ function _stratTypeRows(cfg, growth) {
   const wN = (s) => (cfg.keywords || []).filter(e => on(e) && drainWordTypeOn(e, s)).length;
   const aN = (s) => (cfg.accounts || []).filter(a => on(a) && drainScenarioId(a.scenario || 'highv') === s).length;
   let live = 0;
-  const rows = DRAIN_PB_ORDER.map(s => {
+  const rows = DRAIN_PB_ORDER_VISIBLE.map(s => {
     const pb = DRAIN_PLAYBOOK[s];
     const run = (cfg.typeRun || {})[s] || DRAIN_TYPE_RUN_DEFAULT[s];
     const arun = (s === 'local')
@@ -2629,7 +2708,7 @@ async function drainPaintStrategy(el) {
       (scope === 'growing' ? '（只挑点赞在涨的笔记）' : '（已灌过、队列跑过的自动跳过）') +
       ' ｜ 节奏：<b>' + (pace === 'interval' ? '定时轮' : '一遍跑完') + '</b>' +
       (pace === 'interval' ? '（每 ' + (Number(trend.scanIntervalMin) || 10) + ' 分钟跑一项，把额度摊开到一天）' : '（从队首连跑到队尾）') + '</div>' +
-      '<div class="strat-sec"><span class="strat-sec-h">② 六类怎么评</span>' +
+      '<div class="strat-sec"><span class="strat-sec-h">② 各玩法怎么评</span>' +
       '<table class="strat-tab"><thead><tr><th>类型</th><th>开没开 · 节奏 · 来源</th><th>怎么评</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<div class="strat-sec"><span class="strat-sec-h">③ 评论长什么样</span><br>' +
       'AI 按这一类的口吻写 15~30 字短句（接梗 / 抖机灵 / 捧场），像真人随手留的；不提产品、品牌、链接、主页、私信。严肃、悲伤、纠纷这类内容自动「跳过」不评；刚发出去的那条也不会被当成商机回头再回一遍。</div>' +
@@ -2696,6 +2775,127 @@ function drainQueueWithBench(q, bench) {
   if (!out.lastStop && bench.lastStop) out.lastStop = pick(bench.lastStop);
   return out;
 }
+
+/* ── 公网那边什么时候派下一单（2026-11-16 老板要的透明度）──
+ * 以前这页只知道「几点到几点」，不知道服务器下一单什么时候来，看着像"偷偷起"。
+ * 结论由服务器排期每钩写进账本 key exec_sched_view，这页只负责摊开：
+ * 关着就说关着，开着就说约几点。键不在（老账本/客户机）就整行不摆。 */
+async function drainSchedView() {
+  try {
+    const o = await chrome.storage.local.get('exec_sched_view');
+    const v = o && o.exec_sched_view;
+    return (v && typeof v === 'object') ? v : null;
+  } catch (_) { return null; }
+}
+function drainSchedLine(v, now) {
+  if (!v) return '';
+  const WD = ['日', '一', '二', '三', '四', '五', '六'];
+  const hm = (ms) => {
+    const d = new Date(Number(ms) || 0);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  };
+  const whenTxt = (ms) => {
+    const t = Number(ms) || 0;
+    if (!t) return '';
+    const a = new Date(t), b = new Date(now);
+    const dayA = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime();
+    const dayB = new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime();
+    const n = Math.round((dayA - dayB) / 86400000);
+    if (n <= 0) return hm(t);
+    if (n === 1) return '明天 ' + hm(t);
+    return (a.getMonth() + 1) + '月' + a.getDate() + '日 ' + hm(t);
+  };
+  const ds = Array.isArray(v.days) ? v.days.map(Number).filter((n) => n >= 0 && n <= 6) : [];
+  const daysTxt = (!ds.length || ds.length >= 7) ? '每天' : ds.slice().sort((x, y) => x - y).map((n) => '周' + WD[n]).join('、');
+  const winTxt = (v.from && v.to) ? (v.from === v.to ? ' 全天' : ' ' + v.from + '–' + v.to) : '';
+  const segsTxt = v.segs ? (' · 今天已派 ' + v.segs + ' 趟') : ' · 今天还没派过';
+  if (!v.on) return '⏸ 自动跑：关着 · 不会再自己起' + segsTxt;
+  const head = '自动跑：' + (v.qOn ? (daysTxt + winTxt) : '日常浏览')
+    + (v.qOn && v.dbOn ? '（还有日常浏览）' : '');
+  if (v.why) {
+    return '⏸ ' + head + ' · 现在没动：' + v.why
+      + (v.nextAt ? ' · 下一单约 ' + whenTxt(v.nextAt) : '') + segsTxt;
+  }
+  if (v.nextAt) return '▶ ' + head + ' · 下一单约 ' + whenTxt(v.nextAt) + segsTxt;
+  return '▶ ' + head + ' · 下一单就在这一两分钟' + segsTxt;
+}
+
+/* ── 「下一单约几点」那句话（2026-11-19 老板定：顶栏要看得见、关着要说关着、没盖章要标是估的）──
+   v＝服务器每 60 秒盖的章（账本 key exec_sched_view）；没章就照号上时段估一句、尾巴标「估」。
+   返回 { txt 全称, short 短版, tail 跟在「获客在跑」后面那半句, quick 要不要摆「让它自己跑」 } */
+function _drainWhen(ms, now) {
+  const t = Number(ms) || 0;
+  if (!t) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  const a = new Date(t), b = new Date(now || Date.now());
+  const dayA = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime();
+  const dayB = new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime();
+  const hm = p(a.getHours()) + ':' + p(a.getMinutes());
+  const n = Math.round((dayA - dayB) / 864e5);
+  if (n <= 0) return hm;
+  if (n === 1) return '明天 ' + hm;
+  return (a.getMonth() + 1) + '月' + a.getDate() + '日 ' + hm;
+}
+function _drainQaWinTxt(qa) {
+  const WD = ['日', '一', '二', '三', '四', '五', '六'];
+  const ds = Array.isArray(qa && qa.days) ? qa.days.map(Number).filter((n) => n >= 0 && n <= 6) : [];
+  const days = (!ds.length || ds.length >= 7) ? '每天' : ds.slice().sort((x, y) => x - y).map((n) => '周' + WD[n]).join('、');
+  const from = String((qa && qa.from) || ''), to = String((qa && qa.to) || '');
+  return days + (from && to ? (from === to ? ' 全天' : ' ' + from + '–' + to) : '');
+}
+/* 下一个「时段开头」：今天还没到就今天，过了往后找允许的星期（最多看 8 天）——与服务器 exec-sched 同口径 */
+function _drainNextWinStart(qa, now) {
+  const nowMs = now || Date.now();
+  const tm = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? (Number(m[1]) % 24) * 60 + Math.min(59, Number(m[2])) : null; };
+  const ALL = [0, 1, 2, 3, 4, 5, 6];
+  const ds = Array.isArray(qa && qa.days) ? qa.days.map(Number).filter((n) => ALL.indexOf(n) >= 0) : [];
+  const days = ds.length ? ds : ALL;
+  const a = tm(qa && qa.from), b = tm(qa && qa.to);
+  const same = a == null || b == null || a === b;
+  const hh = same ? 0 : Math.floor(a / 60), mm = same ? 0 : a % 60;
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(nowMs); d.setDate(d.getDate() + i);
+    if (days.indexOf(d.getDay()) < 0) continue;
+    const x = new Date(d); x.setHours(hh, mm, 0, 0);
+    if (x.getTime() >= nowMs) return x.getTime();
+  }
+  return 0;
+}
+function drainNextRunSay(v, cfg, now, running) {
+  now = now || Date.now();
+  const qa = (cfg && typeof cfg.queueAuto === 'object' && cfg.queueAuto) ? cfg.queueAuto : {};
+  const OFF = '自动跑关着——只在你点「开始」时才跑';
+  if (!v) {
+    if (!qa.enabled) return { txt: OFF, short: '自动跑关着', tail: OFF, quick: true, on: false };
+    const est = _drainNextWinStart(qa, now);
+    const win = _drainQaWinTxt(qa);
+    const t = est ? ('自动跑 ' + win + ' · 下一单约 ' + _drainWhen(est, now) + '（按你的时段估：还没等到服务器盖章）')
+      : ('自动跑 ' + win + ' · 时段里随时会起（按你的时段估：还没等到服务器盖章）');
+    return { txt: t, short: est ? ('约 ' + _drainWhen(est, now) + '（估）') : '随时会起（估）', tail: t, quick: false, on: true };
+  }
+  if (!v.on) return { txt: OFF, short: '自动跑关着', tail: OFF, quick: true, on: false };
+  const why = String(v.why || '');
+  const when = _drainWhen(v.nextAt, now);
+  const segs = v.segs ? (' · 今天已派 ' + v.segs + ' 趟') : ' · 今天还没派过';
+  const head = '自动跑 ' + (v.qOn ? _drainQaWinTxt(v) : '（日常浏览）');
+  if (why === '机器不在线') {
+    return { txt: '这号没挂电脑——只会手点', short: '机器不在线', tail: '这号没挂电脑——只会手点', quick: false, on: true };
+  }
+  if (why === '服务器暂停了派单') {
+    return { txt: '服务器暂停了派单——到点也不会自己起', short: '服务器暂停', tail: '服务器暂停了派单', quick: false, on: true };
+  }
+  if (why === '正在跑这一趟' || running) {
+    const tl = when ? ('这一段跑完约 ' + when + ' 派下一单') : '这一段跑完歇 3~10 分钟再派下一单';
+    return { txt: head + ' · ' + tl + segs, short: when ? ('这一段跑完约 ' + when) : '跑完接着派', tail: tl, quick: false, on: true };
+  }
+  if (why) {
+    const tl = '现在没动：' + why + (when ? (' · 下一单约 ' + when) : '');
+    return { txt: head + ' · ' + tl + segs, short: '现在没动：' + why, tail: tl, quick: false, on: true };
+  }
+  const tl = when ? ('下一单约 ' + when + segs) : ('下一单就在这一两分钟' + segs);
+  return { txt: head + ' · ' + tl, short: when ? ('约 ' + when) : '就在这一两分钟', tail: tl, quick: false, on: true };
+}
+
 
 async function renderBenchQueueBar() {
   const host = document.getElementById('benchQueueBar');
@@ -2805,6 +3005,18 @@ async function renderBenchQueueBar() {
     && window.__xhsExecOnline !== false) {
     sum += '<span style="display:block;font-size:11.5px;color:#dc2626;font-weight:600;margin-top:2px;">🔴 机器上那份还是旧的：它不看这一页的队列，跑的可能不是这里排的——到那台电脑重下专属包，扩展页点一次「重新加载」</span>';
   }
+  /* 公网那边下一单什么时候来（2026-11-16）：服务器写好的结论，摊在红字下面一行 */
+  try {
+    const sv = await drainSchedView();
+    { /* 盖章没来（这号还没挂电脑／服务器还没算到）也得有话：照号上时段估一句，句子尾巴自己标明是估的 */
+      const line = sv ? drainSchedLine(sv, now)
+        : '⏰ ' + (typeof drainNextRunSay === 'function' ? drainNextRunSay(null, cfg, now, !!(p && p.running)).txt : '自动跑还没算到');
+      if (line) {
+        sum += '<span class="bq-sched"' + (sv && sv.on ? '' : ' style="color:#b45309;"') + '>'
+          + escHtml(line) + '</span>';
+      }
+    }
+  } catch (_) {}
   sumEl.innerHTML = sum;
   /* 工作台上那一行摘要（2026-11-12）：清单主体在队列页，这里只说一句、点「去队列看」过去 */
   const mini = document.getElementById('bqMiniSummary');
@@ -2850,7 +3062,8 @@ async function renderBenchQueueBar() {
     if (it._st === 'done') {
       const full = rowFullSet.has(keyOf(it));
       return '<span class="bq-prog" style="color:#0a7b5a;font-weight:600;">✅ ' + resTxt + '</span>'
-        + (full ? '<span class="bq-prog" style="color:#6b7280;" title="' + escAttr(rowWhyOf(it)) + '">今天够了 · 换下一行</span>' : '');
+        + (full ? '<span class="bq-prog" style="color:#6b7280;" title="' + escAttr(rowWhyOf(it)) + '">今天够了 · 换下一行</span>'
+          + '<span class="bq-ops"><button type="button" data-bq-again="' + escAttr(it.k) + '" data-bq-name="' + escAttr(nameOf(it)) + '" data-bq-sc="' + escAttr(it.scenario) + '" data-bq-plat="' + escAttr(it.plat || 'xhs') + '" data-bq-pass="' + escAttr(it.passId || '') + '" title="清掉这行今天的跑过记录，插到队头，下一趟先跑它">↻ 今天重跑</button></span>' : '');
     }
     if (it._st === 'wait') {
       const next = it.nextAt ? (_drainQStamp(it.nextAt, now) + ' 到点') : '计划';
@@ -2970,7 +3183,20 @@ async function renderBenchQueueBar() {
         : '')
       + '</div>'
     : '';
-  bodyEl.innerHTML = _stopTxt + (items.length
+  /* ↻ 今天全部重跑：今天跑过、判了「今天够了」的那些行，一颗按钮全放回队头 */
+  const _againRows = items
+    .filter(it => it._st === 'done' && rowFullSet.has(keyOf(it)))
+    .map(it => ({
+      k: it.k, name: nameOf(it), sc: it.scenario || 'latest', plat: it.plat || 'xhs',
+      pid: it.passId || '', plabel: it.passLabel || '',
+    }));
+  const _againHtml = _againRows.length
+    ? '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eef6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px 10px;margin-bottom:8px;">'
+      + '<button type="button" class="btn btn-sm" data-bq-again-all="1" style="font-weight:700;background:#1d4ed8;color:#fff;border-color:#1d4ed8;" title="把这些行今天跑过的记录清掉、全部插到队头；点「开始」一趟跑一行">↻ 今天全部重跑（' + _againRows.length + ' 行）</button>'
+      + '<span style="font-size:11.5px;color:#1e40af;">今天跑过、判了「今天够了」的这几行，点一下全放回队头——再点「🤖 开始」就一趟跑一行</span>'
+      + '</div>'
+    : '';
+  bodyEl.innerHTML = _stopTxt + _againHtml + (items.length
     ? bodyHtml
     : '<div class="bq-empty">' + (wordsOn.length || (cfg.accounts || []).length
       ? '今天没有排到点的搜索' + (p.waiting.length ? ' · 计划里还有 ' + p.waiting.length + ' 次搜索' : '')
@@ -3047,6 +3273,25 @@ async function renderBenchQueueBar() {
     drainToast('已从今天这份撤掉：' + nm + '（配置里的勾还在）');
     await renderBenchQueueBar();
   });
+  /* ↻ 今天重跑：清掉今天这行的跑过记录 + 插到队头，点「开始」先跑它 */
+  bodyEl.querySelectorAll('[data-bq-again]').forEach(btn => btn.onclick = async () => {
+    const k = btn.getAttribute('data-bq-again');
+    const nm = btn.getAttribute('data-bq-name') || k;
+    const sc = btn.getAttribute('data-bq-sc') || 'latest';
+    const plat = btn.getAttribute('data-bq-plat') || 'xhs';
+    const pid = btn.getAttribute('data-bq-pass') || '';
+    const plabel = btn.getAttribute('data-bq-plabel') || '';
+    await drainQueueAgain(k, sc, nm, plat, pid, plabel);
+    drainToast('已放回今天：' + nm + (plabel ? ' · ' + plabel : '') + '（点「开始」先跑它）');
+    await renderBenchQueueBar();
+  });
+  /* ↻ 今天全部重跑：一口气把今天跑够了的行全放回队头，只存一次 */
+  bodyEl.querySelectorAll('[data-bq-again-all]').forEach(btn => btn.onclick = async () => {
+    if (!_againRows.length) return;
+    const n = await drainQueueAgainAll(_againRows);
+    drainToast('已放回今天：' + n + ' 行（点「开始」从第一行跑起）');
+    await renderBenchQueueBar();
+  });
 
   /* 收/展：默认收成一行，点 ▾ 展开清单① */
   const bqBody = document.getElementById('bqBody');
@@ -3102,6 +3347,7 @@ function drainWireRowRule(cfg) {
   [iPass, iCmt, iNote].forEach((el) => { el.onchange = commit; });
 }
 if (typeof window !== 'undefined') window.renderBenchQueueBar = renderBenchQueueBar;
+if (typeof window !== 'undefined') { window.drainSchedLine = drainSchedLine; window.drainNextRunSay = drainNextRunSay; }
 
 /* 🌿 塞一趟日常浏览：队列页那颗和工作台那颗共用这一口，不依赖队列页有没有画过。
    返回 'ok' | 'off'（没开通这一档） */
@@ -3190,9 +3436,10 @@ async function renderDrainPlan(container) {
     /* 2026-11-12：这页画配置那一块 + 评论策略；
        队列那条清单自己算自己的（renderBenchQueueBar），配完顺手让它对一遍 */
     paintView();
+    /* 2026-11-18 老板撤了规划页的「📖 评论节奏」折叠块：这块也只在这一页，
+       每次重绘都按收起处理，存储一变再渲染时不会自己冒回来 */
     const sw = container.querySelector('#qStratWrap');
-    if (sw) sw.style.display = '';
-    await drainPaintStrategy(container.querySelector('#qStrat'));
+    if (sw) sw.style.display = 'none';
     try { if (typeof window.renderBenchQueueBar === 'function') await window.renderBenchQueueBar(); } catch (_) {}
   }
   container._qRender = render;   // 让「批量」保存后 / 切回规划页时能就地重算（网页版没有存储变更回推）
@@ -3204,7 +3451,7 @@ async function renderDrainPlan(container) {
 let _dqTab = 'now';
 function drainPbRotNoteHtml(cfg) {
   const lines = [];
-  DRAIN_PB_WORD.forEach(s => {
+  DRAIN_PB_WORD_VISIBLE.forEach(s => {
     const st = drainPbRotStat(cfg, s);
     if (!st || !st.N) return;
     const def = drainScenarioDef(s);
@@ -3267,7 +3514,7 @@ function drainWeekCardHtml(cfg, off) {
     <div class="pbp-weekwrap">
       <table class="pbp-week">
         <thead><tr><th style="width:150px;">玩法</th>${DRAIN_WEEK_ORDER.map(d => `<th${!off && d === todayWd ? ' class="today"' : ''}>${WK_LABELS[d]}</th>`).join('')}</tr></thead>
-        <tbody>${DRAIN_PB_ORDER.map(s => {
+        <tbody>${DRAIN_PB_ORDER_VISIBLE.map(s => {
           const def = drainScenarioDef(s);
           const n = acctN(s);
           const rs = drainPbRotStat(cfg, s);
@@ -3285,10 +3532,10 @@ function drainWeekCardHtml(cfg, off) {
   </div>`;
 }
 
-/* ================= 🧩 评论场景表（2026-11-12 就地嵌进「💬 评论配置」） =================
+/* ================= 🧩 评论场景表（2026-11-12 就地嵌进「📝 笔记类型」） =================
    原来只给一颗「打开场景表 →」跳独立页；现在整张表摊在配置页里，卡片可就地改。
    数据层还是 lib/comment-cards.js（网页和后台同一份）；独立页 comment-cards.html 留着给老入口。 */
-let _ccFolded = {};
+let _ccOpen = {};   // 2026-11-18 改表格：默认全收起，点了才把细节摊在这一行下面
 let _ccEditId = '';
 const CCB_ANGLE_STYLE = {
   '共情接住': 'background:#fff4e5;border-color:#f2d3a4;color:#9a5b00;',
@@ -3305,19 +3552,21 @@ const CCB_CSS = `
 .ccb-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 9px;}
 .ccb-q{width:280px;max-width:100%;border:1px solid #dfe3e8;border-radius:8px;padding:5px 9px;font:inherit;font-size:12px;outline:none;}
 .ccb-q:focus{border-color:#0a6b8a;}
-.ccb-list{border:1px solid #eceef0;border-radius:10px;overflow:hidden;background:#fff;}
-.ccb-card{border-bottom:1px solid #f1f3f5;}
-.ccb-card:last-child{border-bottom:0;}
-.ccb-h{display:flex;align-items:center;gap:8px;padding:9px 12px;}
-.ccb-h:hover{background:#fafbfc;}
-.ccb-no{width:22px;flex:none;font-size:11px;color:#9ca3af;font-variant-numeric:tabular-nums;}
-.ccb-main{flex:1;min-width:0;}
-.ccb-t{font-size:12.5px;font-weight:700;color:#1f2937;}
-.ccb-w{font-size:11.5px;color:#6b7280;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.ccb-n{flex:none;font-size:10.5px;color:#6b7280;background:#f3f4f6;border-radius:20px;padding:1px 8px;}
-.ccb-nt{display:inline-block;border-radius:20px;padding:1px 7px;font-size:10.5px;background:#f2f8fd;border:1px solid #cfe4f5;color:#0a6b8a;margin-right:4px;}
-.ccb-nt.general{background:#f3f4f6;border-color:#e5e7eb;color:#6b7280;}
-.ccb-b{padding:4px 12px 12px 42px;background:#fbfcfd;border-top:1px dashed #eceef0;}
+/* 列表（2026-11-18）：一行一张卡，不再用 7 列密表 */
+.ccb-list{border:1px solid #eceef0;border-radius:12px;overflow:hidden;background:#fff;}
+.ccb-item{border-bottom:1px solid #f1f3f5;}
+.ccb-item:last-child{border-bottom:0;}
+.ccb-item.open{background:#fcfdfe;}
+.ccb-it-h{display:flex;align-items:center;gap:10px;padding:11px 14px;}
+.ccb-item:hover .ccb-it-h{background:#fcfdfe;}
+.ccb-it-no{flex:none;width:26px;font-size:11px;color:#9ca3af;font-variant-numeric:tabular-nums;}
+.ccb-it-main{flex:1;min-width:0;}
+.ccb-it-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.ccb-it-nm{font-size:13px;font-weight:800;color:#1f2937;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:430px;}
+.ccb-it-when{font-size:11.5px;color:#6b7280;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ccb-it-meta{flex:none;font-size:11px;color:#9ca3af;white-space:nowrap;}
+.ccb-it-ops{flex:none;display:flex;gap:4px;}
+.ccb-it-b{padding:4px 16px 14px 50px;background:#fbfcfd;border-top:1px dashed #eef0f3;}
 .ccb-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:11px;color:#9ca3af;margin-top:9px;line-height:1.8;}
 .ccb-line b{flex:none;color:#6b7280;font-size:11px;}
 .ccb-chip{display:inline-block;border-radius:20px;padding:1px 7px;font-size:10.5px;background:#f3f4f6;border:1px solid #e5e7eb;color:#6b7280;}
@@ -3337,63 +3586,76 @@ const CCB_CSS = `
 .ccb-sayrow input{flex:1;}
 .ccb-draft{background:#f2f8fd;border:1px solid #cfe4f5;border-radius:8px;padding:11px 12px;}
 .ccb-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+/* 编辑弹窗（2026-11-18 二次重排）：加宽到 1040、正文留白更大、情况卡三列排 */
+.ccb-ed{max-width:1040px!important;width:100%;max-height:92vh!important;padding:0!important;overflow:hidden!important;display:flex!important;flex-direction:column;border-radius:14px;}
+.ccb-ed-h{display:flex;align-items:center;gap:8px;padding:15px 22px;border-bottom:1px solid #eef0f3;flex:none;}
+.ccb-ed-h h3{margin:0;font-size:16px;}
+.ccb-ed-x{margin-left:auto;border:0;background:none;font-size:16px;color:#9ca3af;cursor:pointer;line-height:1;padding:5px 7px;border-radius:6px;}
+.ccb-ed-x:hover{color:#374151;background:#f3f4f6;}
+.ccb-ed-b{padding:16px 22px;overflow:auto;flex:1;min-height:0;}
+.ccb-ed-grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:12px;}
+.ccb-ed-grid3{display:grid;grid-template-columns:150px 1fr 1fr;gap:10px;}
+.ccb-ed-sec{border:1px solid #eef1f4;border-radius:12px;padding:14px 16px;margin-bottom:12px;background:#fff;}
+.ccb-ed-sech{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12.5px;font-weight:800;color:#1f2937;}
+.ccb-ed-sech .s{font-weight:400;font-size:11px;color:#9ca3af;}
+.ccb-ed .profile-field{margin-bottom:10px;}
+.ccb-ed .profile-field label{font-size:11.5px;color:#6b7280;margin-bottom:4px;display:block;}
+.ccb-ed .profile-field input,.ccb-ed .profile-field select,.ccb-ed .profile-field textarea{font-size:12.5px;padding:7px 9px;border-radius:8px;border:1px solid #e5e7eb;background:#fff;box-sizing:border-box;}
+.ccb-ed .ccb-br-edit{border:1px solid #eef1f4;background:#fbfcfd;border-radius:11px;padding:13px 15px;margin-bottom:10px;}
+.ccb-br-no{display:inline-flex;align-items:center;height:20px;padding:0 9px;border-radius:20px;background:#eef5fb;color:#0a6b8a;font-size:11px;font-weight:800;margin-right:6px;}
+.ccb-ed .ccb-sayrow{display:grid;grid-template-columns:130px 1fr;gap:7px;align-items:center;margin-bottom:6px;}
+.ccb-ed .ccb-sayrow select,.ccb-ed .ccb-sayrow input{width:100%;height:32px;box-sizing:border-box;border:1px solid #e5e7eb;border-radius:8px;padding:6px 9px;font-size:12.5px;font-family:inherit;background:#fff;outline:none;}
+.ccb-ed .ccb-sayrow select:focus,.ccb-ed .ccb-sayrow input:focus{border-color:var(--c-brand,#0a6b8a);}
+.ccb-ed-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #eef0f3;background:#fff;flex:none;}
+.ccb-ed-f button{font-size:12px;padding:6px 16px;border-radius:8px;border:1px solid var(--line,#dfe3e8);background:#fff;cursor:pointer;font-weight:600;}
+.ccb-ed-f button.primary{background:var(--c-brand,#0a6b8a);border-color:var(--c-brand,#0a6b8a);color:#fff;}
+.ccb-ed-f button.primary:hover{filter:brightness(.96);}
 </style>`;
 function ccbCards() { return (window.DrainCards && window.DrainCards.getCards) ? window.DrainCards.getCards() : Promise.resolve([]); }
 function ccbAngles() { return (window.DrainCards && window.DrainCards.ANGLES) || ['共情接住', '案例带人', '方法拆解', '数据实证', '专业判断', '避坑提醒', '对比取舍', '随口搭话']; }
 function ccbWhos() { return (window.DrainCards && window.DrainCards.WHO_OPTS) || ['不限', '家长本人', '同行', '老师', '路人']; }
-function ccbNoteTypes() { return (window.DrainCards && window.DrainCards.NOTE_TYPES) || []; }
 function ccbAngleChip(a) {
   if (!a) return '';
   return '<span class="ccb-angle" style="' + (CCB_ANGLE_STYLE[a] || '') + '">' + escHtml(a) + '</span>';
 }
-function ccbTypeChips(c) {
-  const map = {};
-  ccbNoteTypes().forEach(t => { map[t.id] = t.name; });
-  const ids = (c && Array.isArray(c.types)) ? c.types : [];
-  if (!ids.length) return '<span class="ccb-nt general">通用（什么帖都能用）</span>';
-  return ids.map(id => '<span class="ccb-nt">' + escHtml(map[id] || id) + '</span>').join('');
-}
 function ccbCardHtml(c, idx) {
-  const folded = !!_ccFolded[c.id];
+  const open = !!_ccOpen[c.id];
   const brs = c.branches || [];
   let says = 0;
-  brs.forEach(b => { says += (b.say || []).length; });
-  const head = '<div class="ccb-h">'
-    + '<span class="ccb-no">' + (idx < 9 ? '0' : '') + (idx + 1) + '</span>'
-    + '<div class="ccb-main"><div class="ccb-t">' + escHtml(c.name) + '</div>'
-    + '<div class="ccb-w">' + ccbTypeChips(c) + '什么时候用：' + escHtml(c.when || '（还没写）') + '</div></div>'
-    + '<span class="ccb-n">' + brs.length + ' 种情况 · ' + says + ' 句</span>'
-    + '<button type="button" class="btn btn-sm" data-ccbedit="' + escAttr(c.id) + '">编辑</button>'
-    + '<button type="button" class="btn btn-sm" data-ccbcopy="' + escAttr(c.id) + '">复制</button>'
-    + '<button type="button" class="btn btn-sm" data-ccbdel="' + escAttr(c.id) + '" style="color:#a52a2a;border-color:#f2c7c7;">删</button>'
-    + '<button type="button" class="btn btn-sm" data-ccbfold="' + escAttr(c.id) + '">' + (folded ? '展开 ▾' : '收起 ▴') + '</button>'
-    + '</div>';
-  if (folded) return '<div class="ccb-card" data-ccbid="' + escAttr(c.id) + '">' + head + '</div>';
-  const exs = (c.ex || []).length
-    ? '<div class="ccb-line"><b>真实评论例子</b>' + c.ex.map(x => '<span class="ccb-chip">' + escHtml(x) + '</span>').join('') + '</div>'
-    : '';
+  brs.forEach(b => { if ((b.say || []).length) says++; });
+  const id = escAttr(c.id);
+  const head = '<div class="ccb-it-h">'
+    + '<span class="ccb-it-no">' + (idx < 9 ? '0' : '') + (idx + 1) + '</span>'
+    + '<div class="ccb-it-main">'
+      + '<div class="ccb-it-top"><span class="ccb-it-nm" title="' + escAttr(c.name) + '">' + escHtml(c.name) + '</span></div>'
+      + '<div class="ccb-it-when" title="' + escAttr(c.when || '') + '">' + escHtml(c.when || '（什么时候用还没写）') + '</div>'
+    + '</div>'
+    + '<span class="ccb-it-meta">' + brs.length + ' 种情况 · ' + says + ' 句</span>'
+    + '<div class="ccb-it-ops">'
+      + '<button type="button" class="btn btn-sm" data-ccbedit="' + id + '">编辑</button>'
+      + '<button type="button" class="btn btn-sm" data-ccbdel="' + id + '" style="color:#a52a2a;border-color:#f2c7c7;">删</button>'
+      + '<button type="button" class="btn btn-sm" data-ccbfold="' + id + '">' + (open ? '收起 ▴' : '展开 ▾') + '</button>'
+    + '</div></div>';
+  if (!open) return '<div class="ccb-item" data-ccbid="' + id + '">' + head + '</div>';
+  /* 2026-11-22：AI 只用每种情况的第一句；展开只摊这一句，多出来的老句子不显示、也不删 */
   const body = brs.map((b, i) => {
-    const say = (b.say || []).map((s, j) => '<div class="ccb-say"><span class="ccb-sn">' + (j + 1) + '</span><span>' + escHtml(s.text) + '</span>' + ccbAngleChip(s.angle) + '</div>').join('');
+    const s0 = (b.say || [])[0];
+    const say = s0 ? '<div class="ccb-say"><span>' + escHtml(s0.text) + '</span>' + ccbAngleChip(s0.angle) + '</div>' : '';
     return '<div class="ccb-br"><div class="ccb-brh"><b>情况 ' + (i + 1) + '</b>'
       + (b.who && b.who !== '不限' ? '<span class="ccb-who">对方：' + escHtml(b.who) + '</span>' : '')
       + '<span>' + escHtml(b.cond || '（没写条件）') + '</span>'
       + (b.goal ? '<span class="goal">→ ' + escHtml(b.goal) + '</span>' : '') + '</div>'
       + '<div class="ccb-says">' + (say || '<div class="ccb-line">还没写现成说法</div>') + '</div></div>';
   }).join('');
-  const tail = (c.mat || c.forbid || (c.src || []).length)
-    ? '<div class="ccb-line"><b>必须用</b>' + escHtml(c.mat || '（不需要 / 还没填）')
-      + '<b>不能说</b>' + escHtml(c.forbid || '（还没写）')
-      + (c.src || []).map(x => '<span class="ccb-chip">' + escHtml(x) + '</span>').join('') + '</div>'
-    : '';
-  return '<div class="ccb-card" data-ccbid="' + escAttr(c.id) + '">' + head
-    + '<div class="ccb-b">' + exs + (body || '<div class="ccb-line">还没分情况</div>') + tail + '</div></div>';
+  const tail = c.forbid ? '<div class="ccb-line"><b>不能说</b>' + escHtml(c.forbid) + '</div>' : '';
+  return '<div class="ccb-item open" data-ccbid="' + id + '">' + head
+    + '<div class="ccb-it-b">' + (body || '<div class="ccb-line">还没分情况</div>') + tail + '</div></div>';
 }
 /* 编辑弹窗里的一行「现成说法」 */
 function ccbSayRowHtml(angle, text) {
   return '<div class="ccb-sayrow">'
     + '<select data-s="angle">' + ccbAngles().map(a => '<option value="' + escAttr(a) + '"' + (a === angle ? ' selected' : '') + '>' + escHtml(a) + '</option>').join('') + '</select>'
     + '<input data-s="text" value="' + escAttr(text || '') + '" placeholder="现成说法；AI 会参考改写，不照抄">'
-    + '<button type="button" class="btn btn-sm" data-ccbdelsay="1">✕</button>'
     + '</div>';
 }
 function ccbBranchHtml(b) {
@@ -3401,15 +3663,14 @@ function ccbBranchHtml(b) {
   const whos = ccbWhos();
   const who = whos.indexOf(b.who) >= 0 ? b.who : '不限';
   return '<div class="ccb-br-edit">'
-    + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><b style="font-size:12px;">情况</b><span style="flex:1;"></span>'
+    + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><span class="ccb-br-no">情况</span><span style="font-size:11px;color:#9ca3af;">先认「对方是谁」，再决定说什么</span><span style="flex:1;"></span>'
     + '<button type="button" class="btn btn-sm" data-ccbdelbr="1">删这种情况</button></div>'
-    + '<div class="ccb-grid2">'
+    + '<div class="ccb-ed-grid3">'
     + '<div class="profile-field"><label>对方是谁</label><select data-b="who">' + whos.map(w => '<option value="' + escAttr(w) + '"' + (w === who ? ' selected' : '') + '>' + escHtml(w) + '</option>').join('') + '</select></div>'
     + '<div class="profile-field"><label>什么条件</label><input data-b="cond" value="' + escAttr(b.cond || '') + '" placeholder="例：只是抱怨一句，没问具体问题"></div>'
-    + '</div>'
     + '<div class="profile-field"><label>怎么回</label><input data-b="goal" value="' + escAttr(b.goal || '') + '" placeholder="例：先接住，再问几岁"></div>'
-    + '<div class="ccb-says">' + ((b.say || []).map(s => ccbSayRowHtml(s.angle, s.text)).join('') || ccbSayRowHtml('共情接住', '')) + '</div>'
-    + '<button type="button" class="btn btn-sm" data-ccbaddsay="1" style="margin-top:5px;">＋ 加一句</button>'
+    + '</div>'
+    + '<div class="ccb-says">' + ccbSayRowHtml(((b.say || [])[0] || {}).angle || '共情接住', ((b.say || [])[0] || {}).text || '') + '</div>'
     + '</div>';
 }
 async function ccbInit(root) {
@@ -3421,6 +3682,8 @@ async function ccbInit(root) {
   const qEl = root.querySelector('#ccbQ');
   let cards = [];
   let q = '';
+  let ccStatus = null;   // 这个号这一格的实话：存过没存过、什么时候、服务器收没收到
+  let accName = '';
 
   const matchCard = (c, s) => {
     if (!s) return true;
@@ -3432,39 +3695,64 @@ async function ccbInit(root) {
     });
     return hay.toLowerCase().indexOf(s.toLowerCase()) >= 0;
   };
-  const paint = () => {
+  const statLine = () => {
     let brN = 0, sayN = 0;
     cards.forEach(c => { brN += (c.branches || []).length; (c.branches || []).forEach(b => { sayN += (b.say || []).length; }); });
-    if (statEl) statEl.innerHTML = cards.length + ' 张卡 · ' + brN + ' 种情况 · ' + sayN + ' 句现成说法';
+    const P = [];
+    if (accName) P.push('这个号：' + escHtml(accName));
+    P.push(cards.length + ' 张卡 · ' + brN + ' 种情况 · ' + sayN + ' 句现成说法');
+    P.push(ccStatus && ccStatus.saved
+      ? ('本号存过 · ' + fmtTime(ccStatus.savedAt) + ' 改')
+      : '这个号还没存过卡');
+    const p = ccStatus && ccStatus.push;
+    if (p && p.error) P.push('<span style="color:#a52a2a;">云端没收到（' + escHtml(p.error) + '）</span>');
+    else if (p) P.push('干活那台拿的是云端这份 · ' + p.count + ' 张 · ' + fmtTime(p.at));
+    else if (cards.length) P.push('还没往云端存过');
+    return P.join('　｜　');
+  };
+  /* 顶行那两句实话：改完表就重读一遍（往云端存是多等一拍的回话，所以 1.6 秒后再读一次）*/
+  const syncStatus = (again) => {
+    if (!(D && D.cardStatus)) return;
+    D.cardStatus().then(s => { ccStatus = s; if (statEl) statEl.innerHTML = statLine(); }).catch(() => {});
+    if (again !== false) setTimeout(() => syncStatus(false), 1600);
+  };
+  const paint = () => {
+    if (statEl) statEl.innerHTML = statLine();
     const show = cards.filter(c => matchCard(c, q.trim()));
     if (!show.length) {
-      listEl.innerHTML = '<div class="ccb-empty">' + (q.trim() ? '没搜到匹配的场景' : '表里还没有卡') + '</div>';
+      if (q.trim()) { listEl.innerHTML = '<div class="ccb-empty">没搜到匹配的场景</div>'; return; }
+      listEl.innerHTML = `<div class="ccb-empty" style="padding:20px 16px;line-height:2;">
+        <b style="font-size:13.5px;">这个号还没有场景卡</b><br>
+        卡是按号存的，别的号的卡不会挪进来；这个号没卡时，评论就照老办法自由发挥（不套场景）。<br>
+        <span style="display:inline-flex;gap:8px;margin-top:9px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="ccbEmptyPack" title="AI 照这个号的人设、卖点、知识库出候选卡；只出候选，你点采用才写进这个号">🧩 按人设配一轮</button>
+          <button type="button" class="btn btn-sm" id="ccbEmptyDraft">✨ 自己起草一张</button>
+          <button type="button" class="btn btn-sm" id="ccbEmptyNew">＋ 新建一张</button>
+        </span>
+      </div>`;
+      const ep = listEl.querySelector('#ccbEmptyPack');
+      if (ep) ep.onclick = () => { if (window.ConfigPack && window.ConfigPack.open) window.ConfigPack.open(); else drainToast('「按人设配一轮」组件没加载，刷新一下页面', 'warn'); };
+      const ed = listEl.querySelector('#ccbEmptyDraft');
+      if (ed) ed.onclick = () => openDraft();
+      const en = listEl.querySelector('#ccbEmptyNew');
+      if (en) en.onclick = () => openEditor(null);
       return;
     }
     listEl.innerHTML = show.map((c, i) => ccbCardHtml(c, i)).join('');
     const byId = (id) => cards.filter(x => x.id === id)[0] || null;
     listEl.querySelectorAll('[data-ccbfold]').forEach(b => b.onclick = () => {
       const id = b.getAttribute('data-ccbfold');
-      if (_ccFolded[id]) delete _ccFolded[id]; else _ccFolded[id] = 1;
+      if (_ccOpen[id]) delete _ccOpen[id]; else _ccOpen[id] = 1;
       paint();
     });
     listEl.querySelectorAll('[data-ccbedit]').forEach(b => b.onclick = () => openEditor(byId(b.getAttribute('data-ccbedit'))));
-    listEl.querySelectorAll('[data-ccbcopy]').forEach(b => b.onclick = async () => {
-      const c = byId(b.getAttribute('data-ccbcopy'));
-      if (!c || !(D && D.saveCards)) return;
-      const cp = JSON.parse(JSON.stringify(c));
-      cp.id = ccbUniqueId(cp.id);
-      cp.name = c.name + '（副本）';
-      cards = await D.saveCards(cards.concat([cp]));
-      paint();
-      drainToast('已复制一张，改完记得点「编辑」保存');
-    });
     listEl.querySelectorAll('[data-ccbdel]').forEach(b => b.onclick = async () => {
       const c = byId(b.getAttribute('data-ccbdel'));
       if (!c || !(D && D.saveCards)) return;
-      if (!confirm('删掉「' + c.name + '」？删了就少一张卡，可以点「恢复默认」找回来。')) return;
+      if (!confirm('删掉「' + c.name + '」？这张卡的情况和现成说法要重录。')) return;
       cards = await D.saveCards(cards.filter(x => x.id !== c.id));
       paint();
+      syncStatus();
       drainToast('已删掉一张');
     });
     return show;
@@ -3482,7 +3770,7 @@ async function ccbInit(root) {
   const edBranches = root.querySelector('#ccbEdBranches');
   const renumber = () => {
     edBranches.querySelectorAll('.ccb-br-edit').forEach((el, i) => {
-      const t = el.querySelector('div b');
+      const t = el.querySelector('.ccb-br-no');
       if (t) t.textContent = '情况' + (i + 1);
     });
   };
@@ -3491,16 +3779,8 @@ async function ccbInit(root) {
     _ccEditId = card ? card.id : '';
     mask.querySelector('#ccbEdTitle').textContent = card ? '改这张卡' : '新建场景卡';
     mask.querySelector('#ccbEdName').value = card ? card.name : '';
-    const cur = (card && Array.isArray(card.types)) ? card.types : [];
-    mask.querySelector('#ccbEdTypes').innerHTML = ccbNoteTypes().map(t =>
-      '<label style="display:inline-flex;align-items:center;gap:4px;margin:0 14px 6px 0;font-size:12px;color:#333;">'
-      + '<input type="checkbox" data-nt="' + escAttr(t.id) + '"' + (cur.indexOf(t.id) >= 0 ? ' checked' : '') + '>' + escHtml(t.name) + '</label>'
-    ).join('') || '<span style="font-size:11.5px;color:#9ca3af;">场景表组件没加载</span>';
     mask.querySelector('#ccbEdWhen').value = card ? (card.when || '') : '';
-    mask.querySelector('#ccbEdEx').value = card ? (card.ex || []).join('\n') : '';
-    mask.querySelector('#ccbEdMat').value = card ? (card.mat || '') : '';
     mask.querySelector('#ccbEdForbid').value = card ? (card.forbid || '') : '';
-    mask.querySelector('#ccbEdSrc').value = card ? (card.src || []).join(', ') : '';
     edBranches.innerHTML = ((card && card.branches && card.branches.length) ? card.branches : [{}]).map(ccbBranchHtml).join('');
     renumber();
     mask.classList.add('open');
@@ -3508,25 +3788,34 @@ async function ccbInit(root) {
   };
   const closeEditor = () => { if (mask) mask.classList.remove('open'); };
   const collectEditor = () => {
-    const branches = Array.from(edBranches.querySelectorAll('.ccb-br-edit')).map(el => ({
-      who: (el.querySelector('[data-b="who"]') || {}).value || '不限',
-      cond: ((el.querySelector('[data-b="cond"]') || {}).value || '').trim(),
-      goal: ((el.querySelector('[data-b="goal"]') || {}).value || '').trim(),
-      say: Array.from(el.querySelectorAll('.ccb-sayrow')).map(row => ({
+    const old = cards.find(c => c.id === _ccEditId) || null;
+    const branches = Array.from(edBranches.querySelectorAll('.ccb-br-edit')).map((el, i) => {
+      const row = el.querySelector('.ccb-sayrow');
+      const first = row ? {
         angle: (row.querySelector('[data-s="angle"]') || {}).value || '',
         text: ((row.querySelector('[data-s="text"]') || {}).value || '').trim(),
-      })).filter(s => s.text),
-    })).filter(b => b.cond || b.say.length);
+      } : null;
+      /* 2026-11-22：弹层里每种情况只剩一句；老卡多出来的句子原样接在后面，不因为看不见就丢 */
+      const rest = ((old && old.branches && old.branches[i] && old.branches[i].say) || []).slice(1);
+      const say = (first && first.text ? [first] : []).concat(rest.map(s => ({ angle: s.angle, text: s.text })));
+      return {
+        who: (el.querySelector('[data-b="who"]') || {}).value || '不限',
+        cond: ((el.querySelector('[data-b="cond"]') || {}).value || '').trim(),
+        goal: ((el.querySelector('[data-b="goal"]') || {}).value || '').trim(),
+        say,
+      };
+    }).filter(b => b.cond || b.say.length);
     return {
       id: _ccEditId || ccbUniqueId('c'),
       name: (mask.querySelector('#ccbEdName').value || '').trim(),
-      types: Array.from(mask.querySelectorAll('#ccbEdTypes input[data-nt]')).filter(el => el.checked).map(el => el.getAttribute('data-nt')),
+      // 2026-11-18 老板撤了「适用帖型」、2026-11-22 又撤了例子/素材/来源三格：老数据原样留着，不在这里改
+      types: ((old || {}).types || []).slice(),
       when: (mask.querySelector('#ccbEdWhen').value || '').trim(),
-      ex: (mask.querySelector('#ccbEdEx').value || '').split('\n').map(x => x.trim()).filter(Boolean),
+      ex: ((old || {}).ex || []).slice(),
       branches,
-      mat: (mask.querySelector('#ccbEdMat').value || '').trim(),
+      mat: (old && old.mat) || '',
       forbid: (mask.querySelector('#ccbEdForbid').value || '').trim(),
-      src: (mask.querySelector('#ccbEdSrc').value || '').split(/[,，]/).map(x => x.trim()).filter(Boolean),
+      src: ((old || {}).src || []).slice(),
     };
   };
   const saveEditor = async () => {
@@ -3540,20 +3829,23 @@ async function ccbInit(root) {
     cards = await D.saveCards(next);
     closeEditor();
     paint();
+    syncStatus();
     drainToast(i >= 0 ? '已存进表，改完立刻生效' : '已新建一张，改完立刻生效');
   };
 
   if (mask) {
     mask.querySelector('#ccbEdClose').onclick = closeEditor;
+    const edX = mask.querySelector('#ccbEdX');
+    if (edX) edX.onclick = closeEditor;
     mask.querySelector('#ccbEdSave').onclick = saveEditor;
     mask.onclick = (ev) => { if (ev.target === mask) closeEditor(); };
-    mask.querySelector('#ccbEdTypes') && (mask.querySelector('#ccbEdAddBranch').onclick = () => {
+    if (mask.querySelector('#ccbEdAddBranch')) mask.querySelector('#ccbEdAddBranch').onclick = () => {
       edBranches.insertAdjacentHTML('beforeend', ccbBranchHtml({}));
       renumber();
       const all = edBranches.querySelectorAll('.ccb-br-edit');
       const last = all[all.length - 1];
       if (last) { const inp = last.querySelector('[data-b="cond"]'); if (inp) inp.focus(); }
-    });
+    };
     edBranches.addEventListener('click', (e) => {
       const t = e.target;
       if (!t || !t.closest) return;
@@ -3562,17 +3854,6 @@ async function ccbInit(root) {
         if (br) br.remove();
         renumber();
         return;
-      }
-      if (t.closest('[data-ccbaddsay]')) {
-        const box = t.closest('.ccb-br-edit').querySelector('.ccb-says');
-        if (box) box.insertAdjacentHTML('beforeend', ccbSayRowHtml('方法拆解', ''));
-        return;
-      }
-      if (t.closest('[data-ccbdelsay]')) {
-        const row = t.closest('.ccb-sayrow');
-        const box = row && row.parentNode;
-        if (row) row.remove();
-        if (box && !box.querySelector('.ccb-sayrow')) box.insertAdjacentHTML('beforeend', ccbSayRowHtml('共情接住', ''));
       }
     });
   }
@@ -3604,7 +3885,7 @@ async function ccbInit(root) {
         + (c.ex || []).map(x => '<span class="ccb-chip">' + escHtml(x) + '</span> ').join('')
         + (c.branches || []).map((b, i) => '<div class="ccb-br"><div class="ccb-brh"><b>情况' + (i + 1) + '</b><span>' + escHtml(b.cond) + '</span>'
           + (b.goal ? '<span class="goal">→ ' + escHtml(b.goal) + '</span>' : '') + '</div>'
-          + (b.say || []).map(s => '<div class="ccb-say"><span style="flex:1;">' + escHtml(s.text) + '</span>' + ccbAngleChip(s.angle) + '</div>').join('')
+          + ((b.say || [])[0] ? '<div class="ccb-say"><span style="flex:1;">' + escHtml(b.say[0].text) + '</span>' + ccbAngleChip(b.say[0].angle) + '</div>' : '')
           + '</div>').join('')
         + (c.forbid ? '<div class="ccb-line" style="color:#a52a2a;">🚫 ' + escHtml(c.forbid) + '</div>' : '')
         + '</div>';
@@ -3614,9 +3895,12 @@ async function ccbInit(root) {
       const card = JSON.parse(JSON.stringify(draft));
       card.id = ccbUniqueId(card.id || 'ai');
       card.src = ['AI 起草·你收下'];
+      /* 2026-11-22：一张卡只用一句；起草给的多句只收第一句 */
+      card.branches = (card.branches || []).map(b => Object.assign({}, b, { say: (b.say || []).slice(0, 1) }));
       cards = await D.saveCards(cards.concat([card]));
       closeDraft();
       paint();
+      syncStatus();
       drainToast('已收下，进表了；先拿 5～10 条真评论重放看效果');
     };
   }
@@ -3626,7 +3910,7 @@ async function ccbInit(root) {
   const newBtn = root.querySelector('#ccbNew');
   if (newBtn) newBtn.onclick = () => openEditor(null);
   const draftBtn = root.querySelector('#ccbDraft');
-  if (draftBtn) draftBtn.onclick = () => {
+  const openDraft = () => {
     if (!dmask) return;
     draft = null;
     dmask.querySelector('#ccbDrIdea').value = '';
@@ -3636,20 +3920,30 @@ async function ccbInit(root) {
     dmask.querySelector('#ccbDrAccept').disabled = true;
     dmask.classList.add('open');
   };
-  const resetBtn = root.querySelector('#ccbReset');
-  if (resetBtn) resetBtn.onclick = async () => {
-    if (!(D && D.resetCards)) return;
-    if (!confirm('恢复默认 14 张？你自己改过、加过的卡会被清掉。')) return;
-    await D.resetCards();
-    cards = await D.getCards();
+  if (draftBtn) draftBtn.onclick = openDraft;
+  const clearBtn = root.querySelector('#ccbClear');
+  if (clearBtn) clearBtn.onclick = async () => {
+    if (!(D && D.clearCards)) { drainToast('场景表组件没加载，刷新一下页面', 'warn'); return; }
+    if (!cards.length) { drainToast('这个号本来就是空的'); return; }
+    if (!confirm('清空「' + (accName || '这个号') + '」的场景卡？现在这 ' + cards.length
+      + ' 张全清掉，只动这个号。\n清完这个号评论就不按卡说了，要重新用可以点「🧩 按人设配一轮」。')) return;
+    await D.clearCards();
+    cards = [];
     paint();
-    drainToast('已恢复默认 14 张');
+    syncStatus();
+    drainToast('这个号的卡清空了');
   };
-  const openPage = root.querySelector('#ccbOpenPage');
-  if (openPage) openPage.onclick = (e) => { e.preventDefault(); window.open('comment-cards.html', '_blank'); };
 
+  /* 顶行先报名字：换号来看一眼就知道读的是不是这个号的表 */
+  try {
+    if (window.XhsGate && window.XhsGate.check) {
+      const g = await window.XhsGate.check(false);
+      accName = String((g && g.me && g.me.name) || '');
+    }
+  } catch (_) {}
   try { cards = D ? await D.getCards() : []; } catch (_) { cards = []; }
   paint();
+  syncStatus();
 }
 
 async function renderDrainQueue(container) {
@@ -3748,7 +4042,7 @@ async function renderAcctPanel(root) {
   /* 这个号单独的节奏：留空＝跟随「整列」（acctRun 那一列）；选了小时数就按这个号自己算 */
   const hoursOpts = (a) => {
     const g = (cfg.acctRun || {})[a.scenario] || {};
-    const follow = '跟随整列（' + (g.mode === 'each' ? '每轮跑' : (g.mode === 'off' ? '不跑' : '每' + (g.hours || 12) + '小时')) + '）';
+    const follow = '跟随整列 · ' + (g.mode === 'each' ? '每轮' : (g.mode === 'off' ? '不跑' : '每' + (g.hours || 12) + '时'));
     const cur = Number(a.hours) || 0;
     // 这个号身上带着预设之外的小时数（老配置 / 手改过）→ 补一项，别让它显示成「跟随整列」
     const opts = (cur > 0 && DRAIN_RUN_PRESETS.indexOf(cur) < 0) ? DRAIN_RUN_PRESETS.concat([cur]).sort((x, y) => x - y) : DRAIN_RUN_PRESETS;
@@ -3760,27 +4054,28 @@ async function renderAcctPanel(root) {
     const pid = _drainProfileId(a.k) || a.k;
     const sub = (a.name ? '主页 ID · ' + pid : String(a.k)) + ' · ' + (st.lastAt ? '上次 ' + ago(st.lastAt) : '还没盯过') +
       (st.mode === 'off' ? ' · 这一列不跑' : '');
-    return '<div class="acc-row">' +
-      '<input type="checkbox" data-qacc-on="' + i + '"' + (a.on !== false ? ' checked' : '') + ' style="width:14px;height:14px;margin:3px 0 0;accent-color:var(--c-brand);cursor:pointer;" title="' + escAttr(a.on !== false ? '停用：暂时不盯这个号（还留着）' : '启用') + '">' +
-      '<div class="acc-main"><div class="acc-name">' + escHtml(drainAccountLabel(a)) + '</div><div class="acc-sub">' + escHtml(sub) + '</div></div>' +
-      '<div class="acc-op">' +
-        '<select class="ie-sel" data-qacc-sc="' + i + '" title="借势＝在他笔记下发一条露脸热评借流量，顺带扫评论区；蹲人＝只扫评论区把有商机的人收进获客清单去私信">' +
-          '<option value="highv"' + (a.scenario !== 'rival' ? ' selected' : '') + '>👑 借势</option>' +
-          '<option value="rival"' + (a.scenario === 'rival' ? ' selected' : '') + '>🕵️ 蹲人</option>' +
-        '</select>' +
-        '<select class="ie-sel" data-qacc-h="' + i + '" title="多久进他主页看一次新笔记（单独设了就以这里为准）">' + hoursOpts(a) + '</select>' +
-        '<button type="button" class="del" data-qacc-del="' + i + '" title="取消盯这个账号">✕</button>' +
-      '</div></div>';
+    return '<tr>' +
+      '<td class="onc"><input type="checkbox" data-qacc-on="' + i + '"' + (a.on !== false ? ' checked' : '') + ' style="width:14px;height:14px;accent-color:var(--c-brand);cursor:pointer;" title="' + escAttr(a.on !== false ? '停用：暂时不盯这个号（还留着）' : '启用') + '"></td>' +
+      '<td><div class="nm" title="' + escAttr(drainAccountLabel(a)) + '">' + escHtml(drainAccountLabel(a)) + '</div><div class="sb" title="' + escAttr(sub) + '">' + escHtml(sub) + '</div></td>' +
+      '<td><select class="ie-sel" data-qacc-sc="' + i + '" title="借势＝在他笔记下发一条露脸热评借流量，顺带扫评论区；蹲人＝只扫评论区把有商机的人收进获客清单去私信">' +
+        '<option value="highv"' + (a.scenario !== 'rival' ? ' selected' : '') + '>👑 借势</option>' +
+        '<option value="rival"' + (a.scenario === 'rival' ? ' selected' : '') + '>🕵️ 蹲人</option>' +
+      '</select></td>' +
+      '<td><select class="ie-sel" data-qacc-h="' + i + '" title="多久进他主页看一次新笔记（单独设了就以这里为准）">' + hoursOpts(a) + '</select></td>' +
+      '<td class="delc"><button type="button" class="del" data-qacc-del="' + i + '" title="取消盯这个账号">✕</button></td>' +
+    '</tr>';
   }).join('');
   root.innerHTML =
-    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
+    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' +
       '<span style="font-size:12px;color:#6b7280;">共 ' + accts.length + ' · 启用 ' + accts.filter(a => a.on !== false).length + '</span>' +
       '<span style="flex:1;"></span>' +
       '<button type="button" class="btn btn-sm" id="qAccGrab" title="你现在停在博主主页上时，点它直接把那个主页加进来">📥 抓当前页主页</button>' +
     '</div>' +
-    (rows || '<div style="padding:18px 8px;text-align:center;color:#9ca3af;font-size:12px;line-height:2;">还没盯人<br>打开一个博主的主页点右上「📥 抓当前页主页」，或把主页链接粘到下面回车</div>') +
+    '<table class="qacct-t"><thead><tr><th class="onc">盯</th><th>账号</th><th>类型</th><th>多久看一次</th><th class="delc"></th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="5" style="padding:18px 8px;text-align:center;color:#9ca3af;font-size:12px;line-height:2;">还没盯人<br>打开博主主页点右上「📥 抓当前页主页」，或把主页链接粘到下面回车</td></tr>') +
+    '</tbody></table>' +
     '<input id="qAccAdd" placeholder="粘博主主页链接后回车" style="width:100%;box-sizing:border-box;margin-top:8px;padding:6px 8px;border:1px solid #e5e7eb;border-radius:8px;font-size:12px;outline:none;">' +
-    '<div style="font-size:10.5px;color:#9ca3af;margin-top:5px;line-height:1.7;">盯人走主页：进他的个人主页扒最近笔记（不是拿名字去搜，搜名字会漏会串）。节奏留空＝跟随整列，单独选了就按这个号自己算。</div>';
+    '<div style="font-size:10.5px;color:#9ca3af;margin-top:5px;line-height:1.7;" title="盯人走主页：进他的个人主页扒最近笔记（不是拿名字去搜，搜名字会漏会串）。节奏留空＝跟随整列，单独选了就按这个号自己算。">盯人走主页，不看名字搜索</div>';
 
   root.querySelectorAll('[data-qacc-on]').forEach(c => c.onchange = async () => {
     const i = parseInt(c.getAttribute('data-qacc-on'), 10);
@@ -3886,15 +4181,10 @@ async function renderDailyPanel(root) {
       '<span style="flex:1;"></span>' +
       '<button type="button" class="btn btn-sm" id="qDbStop" title="让当前这一轮刷完手上这篇就停；队列里其他项不受影响。点过它，今天不会再自动拉起（明天照常）">⏹ 停止本轮</button>' +
     '</div>' +
-    '<div style="font-size:10.5px;color:#9ca3af;line-height:1.6;margin-bottom:8px;">' +
-      (c.enabled
-        ? '打开着：每次跑队列（手点开始 / 每天自动开跑）会先插一轮刷首页。'
-        : '关着：队列不会自动插它；在队列页点「🌿 塞一趟」手塞的照跑一次。') +
-    '</div>' +
     '<div style="background:#f8fafc;border:1px solid #eef0f3;border-radius:8px;padding:7px 10px;font-size:12px;color:#374151;line-height:1.75;margin-bottom:10px;">' +
       '<div>' + l1 + '</div><div>' + autoLine + '</div>' +
     '</div>' +
-    '<div style="font-size:12px;font-weight:700;color:#1f2937;margin:8px 0 4px;">一轮怎么刷 <span style="font-weight:400;font-size:10.5px;color:#9ca3af;">只在首页推荐里刷，不按关键词搜</span></div>' +
+    '<div style="font-size:12px;font-weight:700;color:#1f2937;margin:8px 0 4px;">一轮怎么刷 <span style="font-weight:400;font-size:10.5px;color:#9ca3af;" title="只在首页推荐里刷，不按关键词搜">只在首页推荐里刷</span></div>' +
     '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;">' +
       num('perRoundMin', '每轮', c.perRoundMin, 1, 40, '篇') +
       num('perRoundMax', '~', c.perRoundMax, c.perRoundMin, 40, '篇', '每轮在这两个数之间随机取一个：比如 18~22，就差不多每轮 20 篇') +
@@ -3912,14 +4202,14 @@ async function renderDailyPanel(root) {
       num('likeRate', '点赞', c.likeRate, 0, 100, '%') +
       num('collectRate', '收藏', c.collectRate, 0, 100, '%') +
     '</div>' +
-    '<div style="font-size:10.5px;color:#9ca3af;margin-top:2px;">秒退那一眼就走，不点赞/收藏/评论/关注；其余按下面的概率来，不是每篇都做</div>' +
-    '<div style="font-size:12px;font-weight:700;color:#1f2937;margin:10px 0 4px;">顺手互动 <span style="font-weight:400;font-size:10.5px;color:#9ca3af;">只按概率，不设每天几条；填 0% ＝ 这个动作不做</span></div>' +
+    '<div style="font-size:10.5px;color:#9ca3af;margin-top:2px;" title="秒退那一眼就走，不点赞/收藏/评论/关注；其余按下面的概率来，不是每篇都做">秒退不互动，其余按概率</div>' +
+    '<div style="font-size:12px;font-weight:700;color:#1f2937;margin:10px 0 4px;">顺手互动 <span style="font-weight:400;font-size:10.5px;color:#9ca3af;" title="只按概率，不设每天几条；填 0% ＝ 这个动作不做">填 0% ＝ 不做</span></div>' +
     '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;">' +
       num('comment.rate', '💬 评论：打开的笔记里', c.comment.rate, 0, 100, '%', '发一条新评论，或者回评论区里某个人一句——都算这一项，不另设概率') +
       num('follow.rate', '➕ 关注作者：打开的笔记里', c.follow.rate, 0, 100, '%') +
     '</div>' +
-    '<div style="font-size:10.5px;color:#9ca3af;margin-top:2px;">一天的总量由「账号安全」那道挡位兜着（评论——含回别人一句——按挡位合计），这里不再单独卡条数</div>' +
-    '<div style="font-size:12px;font-weight:700;color:#1f2937;margin:14px 0 6px;border-top:1px dashed #e5e7eb;padding-top:10px;">整条队列什么时候自己开跑 <span style="font-weight:400;font-size:10.5px;color:#9ca3af;">跟上面那个开关不是一回事</span></div>' +
+    '<div style="font-size:10.5px;color:#9ca3af;margin-top:2px;" title="一天的总量由「账号安全」那道挡位兜着（评论——含回别人一句——按挡位合计），这里不再单独卡条数">总量由「账号安全」挡位兜着</div>' +
+    '<div style="font-size:12px;font-weight:700;color:#1f2937;margin:14px 0 6px;border-top:1px dashed #e5e7eb;padding-top:10px;">整条队列什么时候自己开跑 <span style="font-weight:400;font-size:10.5px;color:#9ca3af;">跟上面的开关不是一回事</span></div>' +
     '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">' +
       '<label style="font-size:12px;color:#374151;font-weight:600;"><input type="checkbox" id="qmAutoOn"' + (au.enabled ? ' checked' : '') + ' style="vertical-align:middle;"> 每天自动开跑</label>' +
       '<input id="qmFrom" maxlength="5" value="' + escAttr(String(au.from || '09:00')) + '" style="width:58px;padding:3px 6px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;text-align:center;">' +
@@ -3929,7 +4219,7 @@ async function renderDailyPanel(root) {
       '<span style="flex:1;"></span>' +
       '<button type="button" class="btn btn-sm btn-primary" id="qDbAutoSave">💾 保存</button>' +
     '</div>' +
-    '<div style="font-size:10.5px;color:#9ca3af;margin-top:6px;line-height:1.7;">每趟开跑（手点开始 / 每天自动开跑）时插一轮到队首；在队列页点「🌿 塞一趟」是马上塞一趟待跑。刷了什么、赞藏评了什么不进消息 / 通知 / 线索 / 评论记录。</div>';
+    '<div style="font-size:10.5px;color:#9ca3af;margin-top:6px;line-height:1.7;" title="每趟开跑（手点开始 / 每天自动开跑）时插一轮到队首；在队列页点「🌿 塞一趟」是马上塞一趟待跑。刷了什么、赞藏评了什么不进消息 / 通知 / 线索 / 评论记录。">每趟开跑先插一轮；「🌿 塞一趟」＝马上塞一趟待跑</div>';
 
   const dbSave = async (patch, msg) => {
     try { await DailyBrowse.saveConfig(patch); }
@@ -4002,7 +4292,41 @@ async function renderDailyPanel(root) {
    切页会重渲染配置卡，所以意图挂在 _cfgWant 上，渲染尾去取（同页，不走 storage）。
    本文件同时被 background.js 用 importScripts 加载，Service Worker 里没有 window：
    顶层裸写 window.xxx 会直接抛错、打断后台启动（消息路由全部失效），必须挡在 typeof 里 */
+/* 2026-11-18 老板要：「关键词」淡紫词框和「出词策略」两格一样高。
+   表格两格各自按内容撑高，长的不齐；先清掉上回写死的高度、量一遍，再按本行高的那格拉齐 */
+let _sxFitRaf = 0;
+function sxFitMergeRows() {
+  const rows = document.querySelectorAll('.kwp-table.kwp-merge tbody tr');
+  const pick = (tr) => {
+    const a = tr.children[3] && tr.children[3].firstElementChild;
+    const b = tr.children[4] && tr.children[4].firstElementChild;
+    return a && b ? [a, b] : null;
+  };
+  rows.forEach((tr) => {
+    const p = pick(tr);
+    if (!p) return;
+    p.forEach((el) => { el.style.height = ''; el.style.boxSizing = 'border-box'; });
+  });
+  rows.forEach((tr) => {
+    const p = pick(tr);
+    if (!p) return;
+    const h = Math.max(p[0].getBoundingClientRect().height, p[1].getBoundingClientRect().height);
+    if (h > 0) p.forEach((el) => { el.style.height = h + 'px'; });
+  });
+}
+/* 先同步量一次（弹窗/后台标签页里 rAF 可能一直不跑），再补两拍：等字体和懒加载的表格铺完 */
+let _sxFitT1 = 0, _sxFitT2 = 0;
+function sxFitMergeRowsSoon() {
+  const run = () => { try { sxFitMergeRows(); } catch (_) {} };
+  run();
+  if (_sxFitRaf) cancelAnimationFrame(_sxFitRaf);
+  _sxFitRaf = requestAnimationFrame(() => { _sxFitRaf = 0; run(); });
+  clearTimeout(_sxFitT1); clearTimeout(_sxFitT2);
+  _sxFitT1 = setTimeout(run, 150);
+  _sxFitT2 = setTimeout(run, 600);
+}
 if (typeof window !== 'undefined') {
+  window.addEventListener('resize', sxFitMergeRowsSoon);
   window.drainOpenCandidates = async (kind) => {
     _cfgSec = 'run';
     _cfgWant = (kind === 'topic') ? 'topic' : 'ai';
@@ -4086,7 +4410,7 @@ async function renderScenarioDrain(container, mode) {
       .sx-ico+.sx-ico{margin-left:3px;}
       .sx-ico:hover{border-color:var(--c-brand);color:var(--c-brand-text);}
       .sx-ico-del:hover{border-color:#d32f2f;color:#d32f2f;}
-      /* 🧭 渠道排班（2026-11-12）：四列——渠道 / 周几跑 / 同城 / 出词策略 */
+      /* 🧭 渠道排班（2026-11-18）：四列——渠道 / 周几跑 / 每天挑几个 / 出词策略（同城一律「优先」，不再给列） */
       .pbp-table{width:100%;min-width:680px;border-collapse:collapse;table-layout:fixed;}
       .pbp-table th{background:#f8fafc;color:#6b7280;font-size:10.5px;font-weight:700;text-align:left;padding:7px 10px;border-bottom:1px solid #eef0f3;white-space:nowrap;}
       .pbp-table td{padding:7px 10px;border-bottom:1px dashed #eef0f3;vertical-align:top;}
@@ -4137,6 +4461,51 @@ async function renderScenarioDrain(container, mode) {
       .pbp-popquick button:hover{background:var(--c-brand-soft);}
       .pbp-popfoot{display:flex;gap:6px;align-items:center;margin-top:8px;padding-top:7px;border-top:1px solid #f1f3f6;}
       .pbp-popmsg{flex:1;font-size:10.5px;color:#9ca3af;}
+      /* ✍ 出词策略弹层（2026-11-18）：点「改」弹一层写，不再在表里撑一行 */
+      .pbp-pop.pbp-popwr{min-width:380px;max-width:520px;}
+      .pbp-popwr textarea{width:100%;box-sizing:border-box;min-height:96px;font:inherit;font-size:12px;line-height:1.8;border:1px solid #e5e7eb;border-radius:8px;padding:7px 9px;color:#374151;background:#fff;resize:vertical;}
+      .pbp-popwr textarea:focus{outline:none;border-color:var(--c-brand,#2b8cc4);box-shadow:0 0 0 2px rgba(43,140,196,.12);}
+      .pbp-popwr .pbp-popdef{font-size:10.5px;line-height:1.7;color:#9ca3af;margin-top:6px;background:#f8fafc;border:1px solid #eef0f3;border-radius:7px;padding:5px 8px;max-height:76px;overflow:auto;}
+      .pbp-popwr .pbp-popfoot .btn{font-size:11px;padding:3px 10px;}
+      /* 🔑 关键词弹层（2026-11-18）：加词 / 找词 / 勾选移出都在这一层 */
+      .pbp-pop.pbp-popkw{min-width:400px;max-width:470px;}
+      .kwp-popq{display:flex;align-items:center;gap:6px;}
+      .kwp-popq input{flex:1;min-width:0;font:inherit;font-size:11.5px;padding:4px 8px;border:1px solid #e5e7eb;border-radius:7px;outline:none;}
+      .kwp-popq input:focus{border-color:var(--c-brand,#2b8cc4);}
+      .kwp-popq .n{font-size:10.5px;color:#9ca3af;white-space:nowrap;}
+      .kwp-poplist{max-height:230px;overflow:auto;margin:7px 0;border:1px solid #eef0f3;border-radius:8px;background:#fcfdfe;}
+      .kwp-poprow{display:flex;align-items:center;gap:7px;padding:5px 9px;font-size:12px;color:#374151;border-bottom:1px solid #f3f5f7;cursor:pointer;}
+      .kwp-poprow:last-child{border-bottom:none;}
+      .kwp-poprow:hover{background:#f8fafc;}
+      .kwp-poprow input{width:13px;height:13px;margin:0;accent-color:var(--c-brand);flex:none;cursor:pointer;}
+      .kwp-poprow .k{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .kwp-poprow.off .k{color:#9ca3af;text-decoration:line-through;}
+      .kwp-poprow .offtag{font-size:9px;color:#b45309;background:#fdf3e3;border-radius:4px;padding:0 4px;flex:none;}
+      .kwp-popadd{display:flex;gap:5px;margin-bottom:6px;}
+      .kwp-popadd input{flex:1;min-width:0;font:inherit;font-size:11.5px;padding:4px 8px;border:1px solid #e5e7eb;border-radius:7px;outline:none;}
+      .kwp-popadd input:focus{border-color:var(--c-brand,#2b8cc4);}
+      .kwp-poptools{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+      .kwp-popcand{margin-top:8px;padding-top:7px;border-top:1px dashed #eef0f3;}
+      .kwp-popcand-h{font-size:10.5px;font-weight:700;color:#92400e;margin-bottom:5px;}
+      .kwp-popcand-l{display:flex;flex-wrap:wrap;gap:5px;max-height:150px;overflow:auto;}
+      .kwp-popcand-l label{display:inline-flex;align-items:center;gap:4px;background:#fffdf5;border:1px solid #fde68a;border-radius:20px;padding:2px 9px;font-size:11px;color:#374151;cursor:pointer;}
+      .kwp-popcand-l label.inpb{opacity:.55;cursor:default;text-decoration:line-through;}
+      .kwp-popcand-l input{width:13px;height:13px;margin:0;accent-color:var(--c-brand);}
+      .kwp-popcand-l .n{color:#9ca3af;}
+      /* 👤 盯的账号（2026-11-18 改表）：一行一个号 */
+      .qacct-t{width:100%;border-collapse:collapse;}
+      .qacct-t th{font-size:10.5px;font-weight:700;color:#6b7280;text-align:left;padding:5px 6px;border-bottom:1px solid #eef0f3;background:#f8fafc;}
+      .qacct-t td{padding:6px;border-bottom:1px solid #f1f3f5;vertical-align:middle;font-size:12px;}
+      .qacct-t tr:last-child td{border-bottom:none;}
+      .qacct-t .onc{width:28px;text-align:center;}
+      .qacct-t .delc{width:30px;text-align:center;}
+      .qacct-t th:nth-child(3),.qacct-t td:nth-child(3){width:92px;}
+      .qacct-t th:nth-child(4),.qacct-t td:nth-child(4){width:142px;}
+      .qacct-t td:nth-child(3) .ie-sel,.qacct-t td:nth-child(4) .ie-sel{width:100%;box-sizing:border-box;}
+      .qacct-t .nm{font-size:12.5px;font-weight:600;color:#1f2937;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .qacct-t .sb{font-size:10.5px;color:#9ca3af;margin-top:1px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .qacct-t .del{border:0;background:none;color:#c7ccd4;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;}
+      .qacct-t .del:hover{color:#d32f2f;}
       .pbp-todaycell .pbp-tag{border-radius:20px;padding:0 8px;border:1px solid #eceef0;background:#f6f8fa;color:#6b7280;display:inline-block;line-height:1.8;}
       .pbp-todaycell .pbp-tag.on{background:#ecfdf5;border-color:#a7f3d0;color:#047857;}
       .pbp-todaycell .pbp-tag.off{background:#fff7ed;border-color:#fed7aa;color:#9a3412;}
@@ -4202,12 +4571,11 @@ async function renderScenarioDrain(container, mode) {
       .pbp-wrbox .wrmsg.ok{color:#0a8f4c;}
       .pbp-wrbox .wrmsg.err{color:#dc2626;}
       /* 投放平台：队列配置只有一份，这一份派给哪几个平台（2026-10-25） */
-      .sx-platsel{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--c-brand-soft,#f2f8fd);border:1px solid var(--c-brand-line,#cfe4f5);border-radius:10px;padding:8px 12px;margin:0 0 8px;font-size:12px;color:#1f2937;}
+      .sx-platsel{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;background:var(--c-brand-soft,#f2f8fd);border:1px solid var(--c-brand-line,#cfe4f5);border-radius:10px;padding:6px 12px;margin:0 0 8px;font-size:12px;color:#1f2937;}
       .sx-platsel>b{color:var(--c-brand-ink,#0a6b8a);flex:none;}
       .sx-platsel label{display:inline-flex;align-items:center;gap:4px;font-weight:600;cursor:pointer;margin:0;}
       .sx-platsel label.off{color:#9ca3af;cursor:default;font-weight:400;}
       .sx-platsel input[type=checkbox]{width:14px;height:14px;margin:0;vertical-align:middle;cursor:pointer;accent-color:var(--c-brand);}
-      .sx-platsel-note{flex-basis:100%;font-size:11px;color:#6b7280;line-height:1.6;}
       /* 📚 关键词表（2026-11-02）：一行一个玩法，中间摊词，右列节奏；底部折叠「全部词」 */
       .kwp-scroll{overflow-x:auto;border:1px solid var(--line,#eceef0);border-radius:10px;background:#fff;}
       .kwp-table{width:100%;min-width:620px;border-collapse:collapse;table-layout:fixed;}
@@ -4215,10 +4583,8 @@ async function renderScenarioDrain(container, mode) {
       .kwp-table td{border-bottom:1px solid #eef1f5;padding:9px 11px;vertical-align:top;}
       .kwp-table tbody tr:last-child td{border-bottom:none;}
       .kwp-table tbody tr:hover td{background:#fcfdfe;}
-      .kwp-table tr.kwp-orphan td{background:#fffdf7;}
       .kwp-table tr.kwp-flash td{animation:kwpFlash 1s ease;}
       @keyframes kwpFlash{0%{background:#ccfbf1;}100%{background:transparent;}}
-      .kwp-table tr.kwp-orphan .kwp-cnt{background:#fdf3e3;color:#b45309;}
       .kwp-table tr.kwp-acct td{background:#fbfcfd;}
       .kwp-acctcell{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#6b7280;line-height:1.8;}
       .kwp-acctcell b{color:#374151;}
@@ -4232,30 +4598,23 @@ async function renderScenarioDrain(container, mode) {
       .kwp-cnt{font-size:10.5px;color:#6b7280;background:#f4f6f9;border-radius:20px;padding:1px 8px;white-space:nowrap;align-self:flex-start;}
       .kwp-cnt b{color:#374151;}
       .kwp-today{font-size:10px;font-weight:800;color:#0a8f4c;background:#e8f7ef;border:1px solid #bfe8d3;border-radius:20px;padding:1px 7px;white-space:nowrap;}
-      .kwp-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;}
-      .kwp-chip{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line,#eceef0);background:#f8fafc;border-radius:20px;padding:2px 4px 2px 9px;font-size:11.5px;color:#374151;max-width:100%;}
-      .kwp-chip .wt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-      .kwp-chip.off{opacity:.5;}
-      .kwp-chip.off .wt{text-decoration:line-through;}
-      .kwp-chip .offtag{font-size:9px;color:#b45309;background:#fdf3e3;border-radius:4px;padding:0 3px;}
+      /* 🔑 关键词格（2026-11-18）：套一层淡紫框（跟玩法图标同色系），词多摆几个；增删改进「改」弹层 */
+      .kwp-brief{display:flex;flex-direction:column;gap:6px;background:#f8f5fe;border:1px solid #e8e0f9;border-radius:10px;padding:7px 9px;}
+      .kwp-brieftags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
+      .kwp-brieftags .pbtag{font-size:10.5px;background:#fff;border:1px solid #e2d7f7;border-radius:5px;padding:0 7px;color:#5947a8;white-space:nowrap;line-height:1.75;}
+      .kwp-brieftags .pbtag.off{opacity:.55;text-decoration:line-through;}
+      .kwp-more{font-size:10.5px;font-weight:700;color:#8a78c9;}
+      .kwp-briefmeta{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#9a8fc0;}
       .kwp-empty{font-size:11px;color:#9ca3af;padding:2px 0 8px;}
-      .kwp-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:7px;border-top:1px dashed #eef0f3;}
-      .kwp-tin{width:190px;font-size:11.5px;padding:4px 8px;border:1px solid #e5e7eb;border-radius:7px;outline:none;font-family:inherit;}
-      .kwp-tin:focus{border-color:var(--c-brand-line,#cfe4f5);}
-      .kwp-tsel{font-size:11px;padding:4px 6px;border:1px solid #e5e7eb;border-radius:7px;color:#374151;background:#fff;outline:none;cursor:pointer;font-family:inherit;}
-      .kwp-tools .note{font-size:10.5px;color:#9ca3af;}
-      /* ☑ 勾选框＋🗑 批量（2026-11-04）：词前面的框勾了＝给这一行的「批量移出」；全部词表最右那列＝给「批量删除」 */
-      .kwp-chip .kwp-sel{width:13px;height:13px;margin:0;accent-color:var(--c-brand);flex:none;cursor:pointer;}
+      .kwp-empty2{font-size:11px;color:#9ca3af;}
+      /* ☑ 全部词表最右那列＝给「批量删除」 */
       .kwp-batchdel{border-color:#f3c6c6;color:#b4342a;background:#fff5f5;}
       .kwp-batchdel:hover:not(:disabled){border-color:#e8a1a1;background:#feecec;}
       .kwp-batchdel:disabled{opacity:.5;cursor:default;}
-      .kwp-findcell{display:flex;flex-direction:column;gap:4px;align-items:flex-start;}
       .kwp-percell{vertical-align:middle;}
       /* 🔑 关键词配置合表（2026-11-12）：六列挤在一行里，格子留白收一点，出词策略停在 3 行内 */
-      .kwp-merge{min-width:980px;}
+      .kwp-merge{min-width:860px;}
       .kwp-merge td{padding:8px 9px;}
-      .kwp-merge .kwp-tools{gap:4px;padding-top:6px;}
-      .kwp-merge .kwp-tin{width:132px;}
       .kwp-merge .pbp-wrline{display:flex;align-items:flex-start;gap:5px;}
       .kwp-merge .pbp-wrline .tx>span:first-child{-webkit-line-clamp:3;}
       .kwp-merge .pbp-talkedit{flex:none;}
@@ -4263,14 +4622,6 @@ async function renderScenarioDrain(container, mode) {
       .kwp-allbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 0 9px;}
       .kwp-allbar .note{font-size:10.5px;color:#9ca3af;}
       .kwp-alltable .kwp-sel{width:13px;height:13px;margin:0;accent-color:#dc2626;vertical-align:middle;cursor:pointer;}
-      .kwp-cand{margin-top:7px;padding:8px 10px;background:#fffdf5;border:1px solid #fde68a;border-radius:8px;}
-      .kwp-cand .ch{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#92400e;flex-wrap:wrap;}
-      .kwp-cand .ch .sp{flex:1;}
-      .kwp-cand .cb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
-      .kwp-cand label{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #fde68a;border-radius:20px;padding:2px 9px;font-size:11px;color:#374151;cursor:pointer;}
-      .kwp-cand label.inpb{opacity:.55;cursor:default;text-decoration:line-through;}
-      .kwp-cand input{width:13px;height:13px;margin:0;accent-color:var(--c-brand);}
-      .kwp-cand .n{color:#9ca3af;}
       .kwp-all{border:1px solid var(--line,#eceef0);border-radius:10px;margin-top:9px;background:#fff;}
       .kwp-all>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:9px 11px;cursor:pointer;font-size:12px;font-weight:800;color:#374151;user-select:none;}
       .kwp-all>summary::-webkit-details-marker{display:none;}
@@ -4336,11 +4687,9 @@ async function renderScenarioDrain(container, mode) {
       .nt-table tr.nt-veto td{background:#fbfbfc;}
       .nt-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:800;color:#1f2937;}
       .nt-icon{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;background:#f4f6f9;flex:none;}
-      .nt-lock{font-size:9px;font-weight:700;color:#6b7280;background:#f3f4f6;border-radius:4px;padding:0 4px;}
       .nt-fixed{display:inline-block;font-size:11.5px;font-weight:700;color:#6b7280;background:#f3f4f6;border-radius:6px;padding:3px 8px;}
       .nt-sel{font:inherit;font-size:11.5px;padding:3px 6px;border:1px solid #dfe5ea;border-radius:6px;background:#fff;color:#374151;cursor:pointer;max-width:100%;}
       .nt-sel:disabled{opacity:.45;cursor:default;background:#f8fafc;}
-      .nt-act{display:block;margin-top:4px;}
       .nt-collect{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#374151;cursor:pointer;white-space:nowrap;}
       .nt-collect input{width:14px;height:14px;margin:0;accent-color:var(--c-brand,#0a6b8a);}
       .nt-collect input:disabled{cursor:default;}
@@ -4370,6 +4719,25 @@ async function renderScenarioDrain(container, mode) {
       .nt-say .n{flex:none;width:14px;height:14px;border-radius:50%;background:#eaf3fa;color:#23637f;font-size:9.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-top:2px;}
       .nt-cand-f{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#8a94a0;margin-top:8px;}
       .nt-cand-f .sp{flex:1;}
+      /* 📖 这次读了什么（2026-11-19）：补卡上方摊「读了哪些笔记、带进哪几句、这篇怎么决定的」 */
+      .nt-reads{border:1px solid #e6e2f5;background:linear-gradient(180deg,#faf8ff 0%,#fff 60%);border-radius:9px;padding:8px 10px;margin-bottom:10px;}
+      .nt-reads-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#4a3f7a;}
+      .nt-reads-h .s{font-size:11px;font-weight:400;color:#8a83a8;}
+      .nt-reads-h .sp{flex:1;}
+      .nt-read{border-top:1px dashed #e8e4f5;padding:6px 0 2px;}
+      .nt-read-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#374151;}
+      .nt-read-h b{font-weight:700;color:#1f2937;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .nt-read-h .sp{flex:1;}
+      .nt-read-tg{font-size:10px;font-weight:600;border-radius:20px;padding:0 7px;background:#efeafd;color:#5b43a8;}
+      .nt-read-dec{font-size:10.5px;font-weight:700;border-radius:4px;padding:0 5px;}
+      .nt-read-dec.ok{background:#e9f7ef;color:#0a8f4c;}
+      .nt-read-dec.skip{background:#f4f4f5;color:#8a94a0;}
+      .nt-read-why{font-size:10.5px;color:#8a94a0;}
+      .nt-read-b{margin:4px 0 2px 6px;padding-left:8px;border-left:2px solid #e6e2f5;}
+      .nt-read-cm{font-size:11px;color:#4b5563;line-height:1.7;}
+      .nt-read-cm .who{color:#23637f;font-weight:700;margin-right:4px;}
+      .nt-read-rest{margin-top:6px;}
+      .nt-read.rest{border-top-style:solid;opacity:.85;}
       /* 问号气泡 .qhelp / 折叠块 .fdet 是全站公用样式，在 ui.css 里 */
     </style>
     <div class="sx-wrap">
@@ -4411,8 +4779,14 @@ async function renderScenarioDrain(container, mode) {
     st.cfg = cfg;
     const panel = _sel('sxScanCfgPanel');
     if (!panel) return;
-    /* 重绘时把上一轮没关的格子弹窗收掉（它们是挂在 body 上的，不跟着 panel.innerHTML 走） */
+    /* 重绘时把上一轮没关的格子弹窗收掉（它们是挂在 body 上的，不跟着 panel.innerHTML 走）；
+       旧闭包挂在 document 上的监听也一起撤，否则它在弹层里点一下就当「点了外面」把窗关掉 */
     document.querySelectorAll('.pbp-pop').forEach(el => el.remove());
+    if (_pbPopDoc) {
+      document.removeEventListener('mousedown', _pbPopDoc[0], true);
+      document.removeEventListener('keydown', _pbPopDoc[1], true);
+      _pbPopDoc = null;
+    }
     // 这一页只剩「跑什么」一张卡（推广目标 2026-11-09 已撤）
     _cfgSec = 'run';
     const max = await drainPoolMax();
@@ -4428,7 +4802,7 @@ async function renderScenarioDrain(container, mode) {
     const enabledN = pool.filter(e => e.on !== false).length;
     const now = Date.now();
     const todayWd = new Date(now).getDay();
-    /* 启用了但一个玩法都没挂的词：永远不会进队列，表底单独留一行点出来 */
+    /* 启用了但一个玩法都没挂的词：永远不会进队列（2026-11-18 起自动挂到本地泛搜，不再单列一行） */
     const orphanWords = pool.filter(e => e.on !== false && !DRAIN_PB_WORD.some(s => drainWordTypeOn(e, s)));
     const save = async (next, quiet) => {
       const merged = Object.assign({}, cfg, next);
@@ -4455,6 +4829,24 @@ async function renderScenarioDrain(container, mode) {
       await renderScanCfg();
       return r;
     };
+    /* 2026-11-18 老板定：不再单列「未挂玩法」那一栏——启用了却没挂玩法的词，进页时一次性挂到
+       「🧭 本地泛搜索」（原来那颗按钮干的事），挂完照常排班。save 里会整页重画，这里存完就交棒 */
+    if (orphanWords.length && !_drainOrphanFixTried) {
+      _drainOrphanFixTried = true;
+      const next = pool.map(e => Object.assign({}, e, { types: Object.assign({}, e.types) }));
+      let n = 0;
+      next.forEach(e => {
+        if (e.on === false) return;
+        if (DRAIN_PB_WORD.some(s => drainWordTypeOn(e, s))) return;
+        e.types.latest = true;
+        n++;
+      });
+      if (n) {
+        const rr = await save({ keywords: next }, true);
+        if (rr && rr.ok !== false) drainToast('有 ' + n + ' 个词还没挂玩法，已自动挂到「🧭 本地泛搜索」');
+        return;
+      }
+    }
     const agoTxt = (ts) => {
       if (!ts) return '没跑过';
       const mins = Math.round((now - ts) / 60000);
@@ -4467,35 +4859,19 @@ async function renderScenarioDrain(container, mode) {
        同一天撤掉词上的 ✕（单词逐个移出／逐个删），移出与删除一律走批量按钮 */
     const kwpWords = (s) => pool.filter(e => drainWordTypeOn(e, s));
     const kwpSelN = (s) => pool.filter(e => _kwSel.has(s + '|' + e.k)).length;
-    const kwpChips = (s) => {
-      const def = drainScenarioDef(s);
+    /* 关键词格（2026-11-18）：默认只摊前几个词＋一句「共 N 个」，增删词和找词都进「改」弹窗 */
+    const kwpBrief = (s) => {
       const ws = kwpWords(s);
-      if (!ws.length) return '<div class="kwp-empty">还没配词：下面直接加一个，或点右边「✨ 找词」按这个玩法的出词策略找一批。</div>';
-      return `<div class="kwp-chips">${ws.map(e => {
-        const off = e.on === false;
-        const selKey = s + '|' + e.k;
-        return `<span class="kwp-chip${off ? ' off' : ''}" title="${escAttr(e.k + (off ? '（已停用，所有玩法都不跑它）' : ''))}">
-          <input type="checkbox" class="kwp-sel" data-kwsel="${escAttr(selKey)}"${_kwSel.has(selKey) ? ' checked' : ''} title="${escAttr('勾上＝待批量移出「' + def.label + '」（词还在词池）')}">
-          <span class="wt">${escHtml(e.k)}</span>${off ? '<span class="offtag">停用</span>' : ''}
-        </span>`;
-      }).join('')}</div>`;
-    };
-    const kwpCandHtml = (s) => {
-      if (!_cand || (_cand.playbook || 'latest') !== s) return '';
-      return `<div class="kwp-cand">
-        <div class="ch">
-          <span>${_cand.loading ? '正在找…（' + escHtml(_cand.label) + '）' : '候选（' + escHtml(_cand.label) + '）共 ' + _cand.items.length + ' 个'}</span>
-          <span class="sp"></span>
-          ${_cand.loading ? '' : `<button type="button" class="btn btn-sm" id="sxCandAll">全选</button>
-          <button type="button" class="btn btn-sm btn-primary" id="sxCandAdopt">勾选的入池</button>
-          <button type="button" class="btn btn-sm" id="sxCandClose">关</button>`}
-        </div>
-        ${_cand.loading ? '' : `<div class="cb">${_cand.items.map(x => {
-          const inPb = pool.some(e => e.k === x.k && drainWordTypeOn(e, s));
-          return `<label${inPb ? ' class="inpb"' : ''} title="${escAttr(inPb ? '已经在这个玩法里了' : '')}">
-            <input type="checkbox" data-cand="${escAttr(x.k)}"${inPb ? ' disabled' : (x.def === false ? '' : ' checked')}> ${escHtml(x.k)}${inPb ? '<span class="n"> 已在</span>' : (x.n ? '<span class="n">×' + x.n + '</span>' : '')}
-          </label>`;
-        }).join('')}</div>`}
+      const offN = ws.filter(e => e.on === false).length;
+      if (!ws.length) {
+        return `<div class="kwp-brief"><span class="kwp-empty2">还没配词</span>
+          <div class="kwp-briefmeta"><span></span><button type="button" class="pbp-talkedit" data-kwedit="${s}" title="点开加词、找词、移出这一行的词">改</button></div></div>`;
+      }
+      /* 2026-11-18 老板定：框里多摆几个，别只露 4 个显得没多少；12 个封顶，再多给「+N」 */
+      const head = ws.slice().sort((a, b) => (a.on === false ? 1 : 0) - (b.on === false ? 1 : 0)).slice(0, 12);
+      return `<div class="kwp-brief">
+        <div class="kwp-brieftags">${head.map(e => `<span class="pbtag${e.on === false ? ' off' : ''}" title="${escAttr(e.on === false ? e.k + '（停用）' : e.k)}">${escHtml(e.k)}</span>`).join('')}${ws.length > head.length ? `<span class="kwp-more">+${ws.length - head.length}</span>` : ''}</div>
+        <div class="kwp-briefmeta"><span>共 ${ws.length} 个${offN ? ' · ' + offN + ' 停用' : ''}</span><span style="flex:1;"></span><button type="button" class="pbp-talkedit" data-kwedit="${s}" title="点开加词、找词、移出这一行的词">改</button></div>
       </div>`;
     };
     const kwpHighvRow = () => {
@@ -4517,7 +4893,6 @@ async function renderScenarioDrain(container, mode) {
           warn: cadOff,
           tip: cadOff ? '老设置里这个玩法被定成「不跑」，点一下恢复默认节奏' : '点开选周几跑：一天可多选，也能一次套「每天 / 工作日 / 周末」',
         })}</td>
-        <td>${pbChipHtml('highv', 'city', pbCityShort[p.city], { tip: '同城：这个玩法对同城评论怎么处理——不筛＝不看属地；优先＝同省的排前面；全收＝同城的都算机会' })}</td>
         <td class="kwp-meta">—</td>
         <td colspan="2">
           <div class="kwp-acctcell">
@@ -4527,31 +4902,10 @@ async function renderScenarioDrain(container, mode) {
         </td>
       </tr>`;
     };
-    const kwpOrphanRow = (orphan) => `<tr id="row-orphan" class="kwp-orphan">
-      <td>
-        <div class="kwp-pbcell">
-          <div class="kwp-pbline">
-            <span class="kwp-icon" style="background:#fdf3e3;color:#b45309;">🧩</span>
-            <span class="kwp-name">未挂玩法</span>
-          </div>
-          <div class="kwp-tag">挂了 0 个玩法，永远不会进队列</div>
-          <span class="kwp-cnt"><b>${orphan.length}</b> 个词</span>
-        </div>
-      </td>
-      <td colspan="3"><span class="kwp-meta">—</span></td>
-      <td>
-        <div class="kwp-chips">${orphan.map(e => `<span class="kwp-chip"><span class="wt">${escHtml(e.k)}</span></span>`).join('')}</div>
-        <div class="kwp-tools">
-          <button type="button" class="btn btn-sm" id="sxKwOrphan" title="把这些没挂任何玩法的词一起挂到「本地泛搜」，挂完还能自己调">🧭 都挂到本地泛搜</button>
-          <span class="note">也可以到上面任意一行用「＋ 添加」把词重打一遍挂进去。</span>
-        </div>
-      </td>
-      <td><span class="kwp-meta">—</span></td>
-    </tr>`;
     const kwpAllWords = () => {
       const selN = pool.filter(e => _poolSel.has(e.k)).length;
       const rows = pool.map(e => {
-        const tags = DRAIN_PB_WORD.filter(s => drainWordTypeOn(e, s)).map(s => `<span class="pbtag">${drainScenarioDef(s).icon}${escHtml(drainScenarioDef(s).label)}</span>`);
+        const tags = DRAIN_PB_WORD_VISIBLE.filter(s => drainWordTypeOn(e, s)).map(s => `<span class="pbtag">${drainScenarioDef(s).icon}${escHtml(drainScenarioDef(s).label)}</span>`);
         const last = Math.max(0, ...DRAIN_TYPE_META.map(m => drainPassState(e, m.scenario, cfg, now).lastAt));
         return `<tr${e.on === false ? ' class="off"' : ''}>
           <td>
@@ -4593,9 +4947,8 @@ async function renderScenarioDrain(container, mode) {
         <span style="flex:1;"></span>
         <button type="button" class="btn btn-sm" data-kwacct="1" title="看现在盯了哪些大 B 账号：启停、借势还是蹲人、多久进一次主页">👤 盯的账号</button>
         <button type="button" class="btn btn-sm" id="sxKwDaily" title="日常浏览：开关 / 一轮怎么刷 / 顺手互动 / 每天自动开跑">🌿 日常浏览</button>
-        ${mpOn ? '' : '<div class="sx-platsel-note">抖音要「全平台版（699）」才开——这一档只跑小红书。</div>'}
       </div>`;
-    /* ── 🧭 渠道排班（2026-11-12 剪列）：一个渠道一行，只管周几跑 / 同城 / 出词策略 ── */
+    /* ── 🧭 渠道排班（2026-11-18 再剪列）：一个渠道一行，只管周几跑 / 每天挑几个 / 出词策略 ── */
     const WK_SHORT = ['日', '一', '二', '三', '四', '五', '六'];
     const pbAcctN = (s) => (cfg.accounts || []).filter(a => a && a.on !== false && drainScenarioId(a.scenario) === s).length;
     /* 出词策略那一格显示的那句：自己写的优先，没写就是内置那句（后面挂个「内置」小标） */
@@ -4603,7 +4956,6 @@ async function renderScenarioDrain(container, mode) {
       const full = String(custom || '').trim() || drainAiKeywordRule(s, cfg.city, '', cfg);
       return `<span class="tx" title="${escAttr(full)}"><span>${escHtml(full)}</span>${custom ? '<span class="pbp-wrsrc own">自己写的</span>' : '<span class="pbp-wrsrc">内置</span>'}</span>`;
     };
-    const pbCityShort = { off: '不筛', priority: '优先', force: '全收' };
     /* 周几压成一句：不跑 / 每天 / 工作日 / 周末 / 一、三、五 */
     const pbDayLabel = (days) => {
       const d = (days || []).slice().sort((a, b) => a - b);
@@ -4619,21 +4971,17 @@ async function renderScenarioDrain(container, mode) {
     };
     /* 🔑 关键词配置（2026-11-12 合成一张表）：一行一个玩法——周几跑 / 同城 / 每天挑几个 / 词 / 出词策略。
        一个词可以同时挂几行；出词策略点「改」在这一行下面展开写。
-       评不评、动作、提店、收人全在「💬 评论配置」的笔记类型表，这一行不再重复给。 */
+       评不评、动作、提店、收人全在「📝 笔记类型」那张表，这一行不再重复给。 */
     const pbRow = (s) => {
       const def = drainScenarioDef(s);
       const p = drainPbPlan(cfg, s);
-      const ws = kwpWords(s);
-      const offN = ws.filter(e => e.on === false).length;
       const running = drainPbOnDay(cfg, s, now);
-      const selN = kwpSelN(s);
       const rivalN = (s === 'local') ? (cfg.accounts || []).filter(a => a && a.on !== false && drainScenarioId(a.scenario) === 'rival').length : 0;
-      const tOpen = _drainTalkOpen === s;
-      /* 出词策略：自己写过就用那句，没写显示内置那句（灰、标「内置口径」），点「改」就地写 */
+      /* 出词策略：自己写过就用那句，没写显示内置那句（灰、标「内置口径」）；
+         2026-11-18 起点「改」弹一层窗写（wrPopOpen），不再在表里撑一行 */
       const wrBuiltin = drainAiKeywordRule(s, cfg.city, '', cfg);
       const wrOwn = p.wordRule;
       const cadOff = !!(run[s] && run[s].mode === 'off');
-      const cityTip = '同城：这个玩法对同城评论怎么处理——不筛＝不看属地；优先＝同省的排前面；全收＝同城的都算机会';
       return `<tr id="row-${s}" data-pb="${s}">
         <td>
           <div class="kwp-pbcell">
@@ -4642,8 +4990,7 @@ async function renderScenarioDrain(container, mode) {
               <span class="kwp-name">${escHtml(def.label)}</span>
               ${running ? '<span class="kwp-today">今天跑</span>' : ''}
             </div>
-            <div class="kwp-tag">${escHtml(drainPbCopy(cfg, s, 'tag') || def.tag || '')}</div>
-            <span class="kwp-cnt"><b>${ws.length}</b> 个词${offN ? ' · ' + offN + ' 停用' : ''}</span>
+            <div class="kwp-tag">${escHtml(drainPbCopy(cfg, s, 'tag') || drainScenarioTag(s) || '')}</div>
             ${rivalN ? `<div class="kwp-meta">👤 还盯着 <b>${rivalN}</b> 个竞对主页：只收人，不评论</div>` : ''}
           </div>
         </td>
@@ -4651,41 +4998,19 @@ async function renderScenarioDrain(container, mode) {
           warn: cadOff,
           tip: cadOff ? '老设置里这个玩法被定成「不跑」，点一下恢复默认节奏' : '点开选周几跑：一天可多选，也能一次套「每天 / 工作日 / 周末」',
         })}</td>
-        <td>${pbChipHtml(s, 'city', pbCityShort[p.city], { tip: cityTip })}</td>
         <td class="kwp-percell">
-          <label class="kwp-perlab" title="这个玩法每个排上的日子从词池里轮着挑几个词">每天 <input class="pbp-per" type="number" min="1" max="20" value="${p.perDay}" data-pbper="${s}"> 个</label>
+          <label class="kwp-perlab" title="每天挑几个：这个玩法每个排上的日子从词池里轮着挑几个词"><input class="pbp-per" type="number" min="1" max="20" value="${p.perDay}" data-pbper="${s}"> 个</label>
         </td>
         <td>
-          ${kwpChips(s)}
-          <div class="kwp-tools">
-            <input class="kwp-tin" data-kwaddinput="${s}" placeholder="加一个词，回车">
-            <button type="button" class="btn btn-sm" data-kwadd="${s}">＋ 添加</button>
-            <button type="button" class="btn btn-sm" data-kwai="${s}" title="${escAttr('按这一行最右那句出词策略找一批词，勾完只进这个玩法')}">✨ 找词</button>
-            ${s === 'cross' ? '<button type="button" class="btn btn-sm" data-kwtopic="cross" title="从话题采集池挑：挑进来只挂「同城异业」">🏷 话题</button>' : ''}
-            <button type="button" class="btn btn-sm kwp-batchdel" data-kwbatchdel="${s}"${selN ? '' : ' disabled'} title="${escAttr('把前面勾上的词一起从「' + def.label + '」移出（词还在词池，别的玩法照跑）')}">🗑 批量移出${selN ? '（' + selN + '）' : ''}</button>
-          </div>
-          ${kwpCandHtml(s)}
+          ${kwpBrief(s)}
         </td>
         <td class="pbp-wrcell">
           <div class="pbp-wrline">
             <span data-wrbox="${s}">${wrTxHtml(s, wrOwn)}</span>
-            <button type="button" class="pbp-talkedit" data-wredit="${s}">${tOpen ? '收起' : '改'}</button>
+            <button type="button" class="pbp-talkedit" data-wredit="${s}" title="点开写这一行的出词策略（点「✨ 找词」时 AI 按这句找）">改</button>
           </div>
         </td>
-      </tr>
-      <tr class="pbp-tedit${tOpen ? ' open' : ''}" id="talkedit-${s}"><td colspan="6"><div class="pbp-teditbox">
-        <div class="pbp-wrbox" style="margin-top:0;padding-top:0;border-top:0;">
-          <div class="h">出词策略：点「✨ 找词」时 AI 按这一句去找词。留空＝用下面那句内置口径。</div>
-          <textarea data-writext="${s}" rows="2" placeholder="${escAttr(wrBuiltin)}">${escHtml(wrOwn)}</textarea>
-          <div class="wrdefault">内置口径：${escHtml(wrBuiltin)}</div>
-          <div class="wracts">
-            <button type="button" class="btn btn-sm" data-wrreset="${s}">清掉自己写的</button>
-            <span class="wrmsg" data-wrmsg="${s}"></span>
-            <span style="flex:1;"></span>
-            <button type="button" class="btn btn-sm btn-primary" data-wrsave="${s}">保存出词策略</button>
-          </div>
-        </div>
-      </div></td></tr>`;
+      </tr>`;
     };
     const cardBox = 'background:#fff;border:1px solid var(--line,#eceef0);border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px rgba(16,24,40,.05);';
     /* 🔑 关键词配置这一签：上面一排（投放平台 / 盯的账号 / 日常浏览）＋一张合表＋全部词。
@@ -4694,9 +5019,9 @@ async function renderScenarioDrain(container, mode) {
        评论场景表管「遇到这个场景、对方这么问，怎么接」。AI 先判类型，再照这张表跑。 */
     const ntTypes = drainNoteTypesFor(cfg);
     const ntSel = (id, kind, cur, dis) => {
-      const map = kind === 'mode' ? DRAIN_NOTE_MODE : (kind === 'act' ? DRAIN_NOTE_ACT : DRAIN_PB_STORE);
+      const map = kind === 'act' ? DRAIN_NOTE_ACT : DRAIN_PB_STORE;
       const keys = Object.keys(map).filter(k => kind !== 'act' || k !== 'people');
-      return `<select class="nt-sel" data-nt="${id}|${kind}" title="${escAttr(kind === 'mode' ? '这一类的帖评不评：评 / 不评·只收人 / 完全不碰' : (kind === 'act' ? '这一类帖子里做几件事' : '评论里能提自己到哪一步'))}"${dis ? ' disabled' : ''}>`
+      return `<select class="nt-sel" data-nt="${id}|${kind}" title="${escAttr(kind === 'act' ? '这一类帖子里做几件事' : '评论里能提自己到哪一步')}"${dis ? ' disabled' : ''}>`
         + keys.map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${escHtml(map[k])}</option>`).join('')
         + '</select>';
     };
@@ -4704,29 +5029,90 @@ async function renderScenarioDrain(container, mode) {
       const d = DRAIN_NOTE_TYPE_DEF[id];
       const t0 = ntTypes[id];
       const veto = !!d.veto;
+      const locked = veto || !!d.fixed;
       const rate = t0.mode === 'rate';
       return `<tr${veto ? ' class="nt-veto"' : ''}>
-        <td><div class="nt-name"><span class="nt-icon">${d.icon}</span><span>${escHtml(d.name)}</span>${veto ? '<span class="nt-lock">🔒 锁死</span>' : ''}</div></td>
-        <td>${veto
+        <td><div class="nt-name"><span class="nt-icon">${d.icon}</span><span>${escHtml(d.name)}</span></div></td>
+        <td>${locked
           ? '<span class="nt-fixed">' + escHtml(DRAIN_NOTE_MODE[t0.mode]) + '</span>'
-          : ntSel(id, 'mode', t0.mode) + '<span class="nt-act">' + ntSel(id, 'act', t0.act, !rate) + '</span>'}</td>
+          : ntSel(id, 'act', t0.act, false)}</td>
         <td>${ntSel(id, 'store', t0.store, !rate)}</td>
-        <td><label class="nt-collect" title="${escAttr(t0.mode === 'block' ? '这一类一条都不碰，也不收人' : '这一类帖子里露出需求的人，进不进获客清单')}"><input type="checkbox" data-ntcollect="${id}"${t0.collect ? ' checked' : ''}${t0.mode === 'block' ? ' disabled' : ''}>${t0.mode === 'block' ? '不收' : '收进清单'}</label></td>
+        <td><label class="nt-collect" title="${escAttr(t0.mode === 'block' ? '这一类一条都不碰，也不收人' : '这一类帖子里露出需求的人，进不进获客清单')}"><input type="checkbox" data-ntcollect="${id}"${t0.collect ? ' checked' : ''}${(t0.mode === 'block' || d.fixed) ? ' disabled' : ''}>${t0.mode === 'block' ? '不收' : '收进清单'}</label></td>
         <td class="nt-judge">${escHtml(d.judge)}</td>
       </tr>`;
     };
-    /* 🧩 复盘补卡（2026-11-12）：AI 只摆候选卡，点「加入场景表」才真进表；编不出真例子/跟现卡重复的，后台已经剔掉了 */
+    /* 🧩 补卡（2026-11-19）：AI 只摆候选卡，点「加入场景表」才真进表；编不出真例子/跟现卡重复的，后台已经剔掉了 */
+    /* 📖 这次读了什么（2026-11-19）：把真交出去的那 30 条按笔记摊开——标题／判成哪类／本篇怎么决定／带进哪几句；
+       没带进的笔记折在最后一行里。出不出一张卡都照摊，这样「为什么没出」一眼能看出来。 */
+    const ntReadsHtml = (() => {
+      if (!_ntCands || _ntCands.busy || _ntCands.err) return '';
+      const stats = _ntCands.stats || {};
+      const read = Array.isArray(stats.read) ? stats.read : [];
+      const rest = Array.isArray(stats.rest) ? stats.rest : [];
+      if (!read.length && !rest.length) return '';
+      const sentN = read.reduce((n, x) => n + (x.comments || []).length, 0);
+      const head = '<div class="nt-reads-h">📖 这次读了什么' +
+        '<span class="s">' + read.length + ' 篇笔记带进 ' + sentN + ' 条原话' +
+        (rest.length ? '，另有 ' + rest.length + ' 篇打开过没带进' : '') + '</span>' +
+        '<span class="sp"></span>' +
+        '<button type="button" class="btn btn-sm" data-ntrfold="1">' + (_ntReadFold ? '展开' : '收起') + '</button></div>';
+      if (_ntReadFold) return '<div class="nt-reads">' + head + '</div>';
+      const noteRows = read.map((x, i) => {
+        const open = !!_ntReadOpen[i];
+        const dec = x.decide || '';
+        const isSkip = /不评|跳过|不碰|不参与/.test(dec);
+        const why = x.reason ? '<span class="nt-read-why">' + escHtml(x.reason) + '</span>' : '';
+        const cmN = (x.comments || []).length;
+        const h = '<div class="nt-read-h">' +
+          (x.typeName ? '<span class="nt-read-tg">' + escHtml(x.typeName) + '</span>' : '') +
+          '<b title="' + escAttr(x.title || '') + '">' + escHtml(x.title || '（无标题）') + '</b>' +
+          (dec ? '<span class="nt-read-dec' + (isSkip ? ' skip' : ' ok') + '">' + escHtml(dec) + '</span>' : '') + why +
+          '<span class="sp"></span>' +
+          '<button type="button" class="btn btn-sm" data-ntrnote="' + i + '">带进 ' + cmN + ' 条' +
+          (x.dropped ? '（' + x.dropped + ' 条没用上）' : '') + (open ? ' ▴' : ' ▾') + '</button></div>';
+        const body = open
+          ? '<div class="nt-read-b">' + (x.comments || []).map(c =>
+              '<div class="nt-read-cm">' + (c.a ? '<span class="who">@' + escHtml(c.a) + '</span>' : '') + escHtml(c.t) + '</div>'
+            ).join('') + '</div>'
+          : '';
+        return '<div class="nt-read">' + h + body + '</div>';
+      }).join('');
+      const restHtml = rest.length ? (() => {
+        const btn = '<div class="nt-read-rest"><button type="button" class="btn btn-sm" data-ntrall="1">另有 ' + rest.length + ' 篇打开过没带进' + (_ntReadRest ? ' ▴' : ' ▾') + '</button></div>';
+        if (!_ntReadRest) return btn;
+        const rows = rest.map(x => {
+          let whyNot = '';
+          if (x.readErr) whyNot = x.readErr;
+          else if (!x.readN) whyNot = '评论区没读到';
+          else whyNot = '读到 ' + x.readN + ' 条，没有能带进的原话';
+          return '<div class="nt-read rest"><div class="nt-read-h">' +
+            (x.typeName ? '<span class="nt-read-tg">' + escHtml(x.typeName) + '</span>' : '') +
+            '<b title="' + escAttr(x.title || '') + '">' + escHtml(x.title || '（无标题）') + '</b>' +
+            (x.decide ? '<span class="nt-read-dec skip">' + escHtml(x.decide) + '</span>' : '') +
+            (x.reason ? '<span class="nt-read-why">' + escHtml(x.reason) + '</span>' : '') +
+            '<span class="sp"></span><span class="nt-read-why">' + escHtml(whyNot) + '</span></div></div>';
+        }).join('');
+        return btn + rows;
+      })() : '';
+      return '<div class="nt-reads">' + head + noteRows + restHtml + '</div>';
+    })();
     const ntCandsHtml = (() => {
       if (!_ntCands) return '';
-      if (_ntCands.busy) return '<div class="nt-cands"><div class="nt-cands-h">🤖 正在读复盘日志、归场景… <span class="s">大约 10~60 秒；日志越多越慢</span></div></div>';
+      if (_ntCands.busy) return '<div class="nt-cands"><div class="nt-cands-h">🤖 正在读最近 3 天打开过的笔记、归场景… <span class="s">大约 10~60 秒；笔记越多越慢</span></div></div>';
       if (_ntCands.err) {
         return '<div class="nt-cands"><div class="nt-cands-h" style="color:#b91c1c;">没归成：' + escHtml(_ntCands.err) + '</div>' +
           '<div class="nt-cand-f"><span>再点一次「🤖 让 AI 补卡」重试。</span><span class="sp"></span></div></div>';
       }
       const stats = _ntCands.stats || {};
       const list = _ntCands.cards || [];
+      const fromSnaps = stats.src !== 'log';
       if (!list.length) {
-        return '<div class="nt-cands"><div class="nt-cands-h">🤖 读了最近 3 天的复盘日志：' + (stats.missed || 0) + ' 条没归上卡 ' +
+        const head = !fromSnaps
+          ? '🤖 读了最近 3 天的复盘日志：' + (stats.missed || 0) + ' 条没归上卡'
+          : stats.notes
+            ? '🤖 读了最近 3 天打开过的 ' + (stats.notes || 0) + ' 篇笔记、' + (stats.comments || 0) + ' 条评论'
+            : '🤖 最近 3 天没有打开过的笔记';
+        return '<div class="nt-cands">' + ntReadsHtml + '<div class="nt-cands-h">' + head + ' ' +
           '<span class="s">' + escHtml(_ntCands.tip || '没归出新场景：原话还不够 2 条，或者跟现有卡重复了') + '</span></div></div>';
       }
       const left = list.filter(x => x.state === 'new').length;
@@ -4753,8 +5139,10 @@ async function renderScenarioDrain(container, mode) {
           '</div>';
         return '<div class="nt-cand">' + head + body + '</div>';
       }).join('');
-      return '<div class="nt-cands"><div class="nt-cands-h">🤖 读了最近 3 天的复盘日志：<b>' + (stats.missed || 0) + '</b> 条没归上卡，归出 <b>' + list.length + '</b> 个场景 ' +
-        '<span class="s">（同一个场景至少 2 条才出卡；只有 1 条的先攒着）</span></div>' + items +
+      return '<div class="nt-cands">' + ntReadsHtml + '<div class="nt-cands-h">' + (fromSnaps
+          ? '🤖 读了最近 3 天打开过的 <b>' + (stats.notes || 0) + '</b> 篇笔记、<b>' + (stats.comments || 0) + '</b> 条评论，归出 <b>' + list.length + '</b> 个场景'
+          : '🤖 读了最近 3 天的复盘日志：<b>' + (stats.missed || 0) + '</b> 条没归上卡，归出 <b>' + list.length + '</b> 个场景') +
+        '<span class="s">（同一个场景至少 2 条才出卡；跟现有卡重复的不出）</span></div>' + items +
         '<div class="nt-cand-f"><span>加入后进下面「评论场景表」，改完立刻生效。</span><span class="sp"></span>' +
         (left ? '<button type="button" class="btn btn-sm" data-ntcall="1">剩下 ' + left + ' 张全部加入</button>' : '') + '</div></div>';
     })();
@@ -4766,55 +5154,64 @@ async function renderScenarioDrain(container, mode) {
           <span class="cfgcard-x">一篇怎么跑只看这张表：评不评 / 评论动作 / 提店到哪一步 / 收不收人</span>
         </div>
         <div class="cfgcard-b">
-          <div class="sx-hint" style="margin:2px 0 8px;line-height:1.8;">AI 先判这一篇是哪种帖（可以同时中几类），再照这张表跑。同时中几类时：<b>评论动作跟主类型</b>，<b>提店取最严的一档</b>（不提 &lt; 只提身份 &lt; 讲案例 &lt; 可报店名）。广告 / 悲伤两类是安全兜底，锁死不给改。</div>
+          <div class="sx-hint" style="margin:-2px 0 8px;line-height:1.8;">AI 先判这一篇是哪种帖（可以同时中几类），再照这张表跑。同时中几类时：<b>评论动作跟主类型</b>，<b>提店取最严的一档</b>（不提 &lt; 只提身份 &lt; 讲案例 &lt; 可报店名）。同城本业固定「不评 · 只收人」；广告 / 悲伤是安全兜底，不给改。</div>
           <div class="nt-scroll">
             <table class="nt-table">
-              <colgroup><col style="width:132px;"><col style="width:238px;"><col style="width:148px;"><col style="width:104px;"><col></colgroup>
-              <thead><tr><th>笔记类型</th><th>评不评 · 怎么评</th><th>提店到哪一步</th><th>收不收人</th><th>怎么认（AI 照这句判）</th></tr></thead>
+              <colgroup><col style="width:132px;"><col style="width:150px;"><col style="width:148px;"><col style="width:104px;"><col></colgroup>
+              <thead><tr><th>笔记类型</th><th>怎么评</th><th>提店到哪一步</th><th>收不收人</th><th>怎么认（AI 照这句判）</th></tr></thead>
               <tbody>${DRAIN_NOTE_TYPE_ORDER.map(ntRow).join('')}</tbody>
             </table>
           </div>
           <div class="nt-tools">
             <button type="button" class="btn btn-sm" data-ntprompt="1" title="看判帖这一步现在拼给 AI 的提示词（含这张表）">👁 看提示词</button>
-            <button type="button" class="btn btn-sm" data-ntcard="1"${_ntCands && _ntCands.busy ? ' disabled' : ''} title="读复盘日志里「没归上卡」的评论原话，AI 归出 2~3 张候选卡；点「加入场景表」才进表，不点就当没看见">🤖 让 AI 补卡</button>
-            <span class="note">新场景不用手填：AI 出候选、你点加入；想改现成的卡，去下面「评论场景表」。</span>
           </div>
-          ${ntCandsHtml}
         </div>
       </div>`;
     const cfgTabHtml = `
       <div class="plan-tabs">
-        <button type="button" class="plan-tab${_cfgPlanTab === 'find' ? ' on' : ''}" data-cfgplan="find">🔑 关键词配置<span class="s">排班 · 同城 · 词</span></button>
-        <button type="button" class="plan-tab${_cfgPlanTab === 'rate' ? ' on' : ''}" data-cfgplan="rate">💬 评论配置<span class="s">笔记类型 · 场景卡</span></button>
+        <button type="button" class="plan-tab${_cfgPlanTab === 'find' ? ' on' : ''}" data-cfgplan="find">🔑 关键词配置</button>
+        <button type="button" class="plan-tab${_cfgPlanTab === 'rate' ? ' on' : ''}" data-cfgplan="rate">📝 笔记类型</button>
+        <button type="button" class="plan-tab${_cfgPlanTab === 'cards' ? ' on' : ''}" data-cfgplan="cards">🧩 评论场景表</button>
+        <button type="button" class="plan-tab${_cfgPlanTab === 'gear' ? ' on' : ''}" data-cfgplan="gear">🕒 设置</button>
         <span style="flex:1;"></span>
-        <span class="plan-tabs-hint">一篇怎么跑、遇到什么话怎么接，都看「评论配置」</span>
+        <button type="button" class="plan-tab" id="planPackBtn" title="按人设重新生成评论场景表、角色词、写稿禁忌、获客关键词；只出候选，点了采用才写进这个号">🧩 按人设配一轮</button>
       </div>`;
-    /* 🔑 关键词配置＝一张表（2026-11-12）：一行一个玩法，周几跑 / 同城 / 每天挑几个 / 词 / 出词策略全摊在一行里。
+    /* 🕒 设置（2026-11-17）：原左栏「设置」页并进来，只留「拟人化与频率」这一页（settings.html?embed=1#delays），
+       挡位 / 各环节停留 / 灌水频率 / 互动行为都在里面，改完立刻生效 */
+    const gearHtml = `
+      <div class="cfgcard" style="margin-bottom:10px;">
+        <div class="cfgcard-h" style="cursor:default;">
+          <span class="cfgcard-t">🕒 跑活节奏 · 拟人化</span>
+          <span class="cfgcard-s">挡位 · 各环节停留 · 灌水频率 · 互动</span>
+          <span class="cfgcard-x">挡位 2「标准拟人」是推荐默认；点哪档就是哪档，立刻生效</span>
+        </div>
+        <div class="cfgcard-b" style="padding:0;">
+          <iframe id="planGearFrame" title="跑活节奏与拟人化" style="display:block;width:100%;height:76vh;min-height:520px;border:0;border-radius:0 0 10px 10px;background:#fff;"></iframe>
+        </div>
+      </div>`;
+    /* 🔑 关键词配置＝一张表（2026-11-18）：一行一个玩法，周几跑 / 每天挑几个 / 词（标签＋「改」弹层）/ 出词策略全摊在一行里。
        大V 那行不出词，关键词格换成「按排班看主页最新＋看盯的账号」。 */
     const kwHtml = `
       <div class="kwhead" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 9px;padding-bottom:9px;border-bottom:1px solid var(--line,#eceef0);">
-        <span style="font-size:12.5px;font-weight:800;color:#1f2937;">📚 关键词配置</span>
-        <span class="sx-count" style="background:#f6f8fa;border:1px solid #eceef0;border-radius:20px;padding:1px 8px;">${pool.length} 个词 · 启用 ${enabledN} · ${DRAIN_PB_WORD.length} 个玩法${orphanWords.length ? ' · <b style="color:#b45309;">' + orphanWords.length + ' 个还没挂玩法</b>' : ''}</span>
+        <span class="sx-count" style="background:#f6f8fa;border:1px solid #eceef0;border-radius:20px;padding:1px 8px;">${pool.length} 个词 · 启用 ${enabledN} · ${DRAIN_PB_WORD_VISIBLE.length} 个玩法</span>
         <span class="qhelp" tabindex="0" data-tip="一张表：一行一个玩法。周几跑＝哪几天排这个玩法；每天挑几个＝每个排上的日子从这行的词里轮着挑几个；词只有一份，一个词可以同时挂在几行里。要一次清掉几个词：先勾词前面的框，再点这一行「🗑 批量移出」（词还在池里，挂着的别的玩法照跑）。停用 / 彻底删除 / 看上次跑，在最底下「📋 全部词」里。">?</span>
         <span style="flex:1;"></span>
       </div>
       ${platBarHtml}
       <div class="kwp-scroll">
         <table class="kwp-table kwp-merge">
-          <colgroup><col style="width:176px;"><col style="width:104px;"><col style="width:78px;"><col style="width:94px;"><col><col style="width:236px;"></colgroup>
-          <thead><tr><th>玩法</th><th>周几跑</th><th>同城</th><th>每天挑几个</th><th>关键词</th><th>出词策略（找词按这句）</th></tr></thead>
+          <colgroup><col style="width:176px;"><col style="width:92px;"><col style="width:82px;"><col><col></colgroup>
+          <thead><tr><th>玩法</th><th>周几跑</th><th>每天挑几个</th><th>关键词</th><th>出词策略（找词按这句）</th></tr></thead>
           <tbody>
             ${kwpHighvRow()}
-            ${DRAIN_PB_WORD.map(pbRow).join('')}
-            ${orphanWords.length ? kwpOrphanRow(orphanWords) : ''}
+            ${DRAIN_PB_WORD_VISIBLE.map(pbRow).join('')}
           </tbody>
         </table>
       </div>
       ${kwpAllWords()}
-      <div class="sx-hint" style="margin:7px 0 0;">这一页只管「去哪儿找」：哪个玩法、周几跑、同城怎么算、找哪几个词。某篇帖子评不评、怎么评、能提到哪一步，去「💬 评论配置」那张笔记类型表看。要停一个玩法，把周几全部取消勾选。<br>玩法排上、今天又轮到 → 才进队列；队列规划在「队列 → 📅 队列规划」里看。</div>
     `;
-    /* 🧩 评论场景表入口（2026-11-11）：现场怎么说看这张表；关键词包只管跑词、排班和硬闸。 */
-    let _ccCount = null;
+    /* 🧩 评论场景表（2026-11-18 独立成一签）：现场怎么说看这张表；关键词包只管跑词、排班和硬闸。
+       这一签要用 lib/comment-cards.js，进页时先挂上（挂过就不再挂） */
     try {
       if (!window.DrainCards) {
         await new Promise((res) => {
@@ -4825,8 +5222,6 @@ async function renderScenarioDrain(container, mode) {
           document.head.appendChild(s);
         });
       }
-      if (window.DrainCards) _ccCount = await DrainCards.countCards();
-      else _ccCount = null;
     } catch (_) {}
     /* 🧩 评论场景表（2026-11-12 就地摊开）：卡片列表、编辑、AI 起草都在这页，不再跳独立页；
        独立页 comment-cards.html 仍留着（老入口、真评论重放和决策日志在那）。 */
@@ -4835,35 +5230,41 @@ async function renderScenarioDrain(container, mode) {
         <div class="cfgcard-h" style="cursor:default;">
           <span class="cfgcard-t">🧩 评论场景表</span>
           <span class="cfgcard-s" id="ccbStat">正在读表…</span>
-          <span class="cfgcard-x">遇到什么话、分几种情况、每种情况怎么说；改完立刻生效</span>
+          <span class="cfgcard-x">遇到什么话、分几种情况、每种情况怎么说；卡按号分开存，这个号的卡不会跑到别的号去；改完立刻生效</span>
         </div>
         <div class="cfgcard-b">
           <div class="ccb-tools">
             <input class="ccb-q" id="ccbQ" placeholder="搜场景 / 评论例子 / 情况 / 现成说法 / 不许说">
             <button type="button" class="btn btn-sm" id="ccbDraft" title="AI 按你写的想法或几条真评论，起草一张卡；点「收下」才进表">✨ AI 起草一张卡</button>
+            <button type="button" class="btn btn-sm" data-ntcard="1"${_ntCands && _ntCands.busy ? ' disabled' : ''} title="读最近 3 天打开过的笔记里读到的评论原话，AI 归出 2~3 张候选卡；点「加入场景表」才进表，不点就当没看见">🤖 让 AI 补卡</button>
             <button type="button" class="btn btn-sm" id="ccbNew">＋ 新建场景卡</button>
             <span style="flex:1;"></span>
-            <button type="button" class="btn btn-sm" id="ccbReset" title="清掉自己改过、加过的卡，换回默认 14 张">恢复默认</button>
-            <a href="#" id="ccbOpenPage" title="真评论重放、决策日志还在独立页里" style="font-size:11.5px;color:#0a6b8a;">独立页 →</a>
+            <button type="button" class="btn btn-sm" id="ccbClear" title="把这个号存的卡全清掉（只动这个号，别号的卡不受影响）；清完评论不按卡说，可点「🧩 按人设配一轮」重新出候选">🗑 清空这个号的卡</button>
           </div>
+          ${ntCandsHtml}
           <div id="ccbList" class="ccb-list"><div class="ccb-empty">正在读表…</div></div>
-          <div class="sx-hint" style="margin:8px 0 0;">卡上标的帖型＝这张卡只对那几类帖用；没标就是通用。AI 只从这张表里认场景，对不上就只给一句共情或一句判断，不硬套。</div>
         </div>
       </div>
-      <div class="modal-mask" id="ccbEditMask"><div class="modal-box" style="max-width:820px;max-height:86vh;overflow:auto;">
-        <h3 id="ccbEdTitle">改这张卡</h3>
-        <div class="profile-field"><label>场景名</label><input id="ccbEdName" placeholder="例：孩子上课坐不住，十分钟就要起来走"></div>
-        <div class="profile-field"><label>适用帖子类型（不勾＝通用，什么帖都能用）</label><div id="ccbEdTypes" style="font-size:12px;"></div></div>
-        <div class="profile-field"><label>什么时候用</label><input id="ccbEdWhen" placeholder="例：家长说孩子坐不住、老师说不专心"></div>
-        <div class="profile-field"><label>真实评论例子（一行一条）</label><textarea id="ccbEdEx" style="min-height:70px;"></textarea></div>
-        <div class="profile-field"><label>情况（先认「对方是谁」，再决定说什么）</label><div id="ccbEdBranches"></div>
-          <button type="button" class="btn btn-sm" id="ccbEdAddBranch">＋ 加一种情况</button></div>
-        <div class="ccb-grid2">
-          <div class="profile-field"><label>必须用的素材</label><input id="ccbEdMat" placeholder="例：分龄表 / 知识库某篇"></div>
-          <div class="profile-field"><label>这个场景不能说</label><input id="ccbEdForbid" placeholder="例：不说多动症，不承诺坐得住"></div>
+      <div class="modal-mask" id="ccbEditMask"><div class="modal-box ccb-ed">
+        <div class="ccb-ed-h"><h3 id="ccbEdTitle">改这张卡</h3><button type="button" class="ccb-ed-x" id="ccbEdX" title="关掉">✕</button></div>
+        <div class="ccb-ed-b">
+          <div class="ccb-ed-sec">
+            <div class="ccb-ed-sech"><span>基本信息</span><span class="s">场景名一句话说清</span></div>
+            <div class="ccb-ed-grid2">
+              <div class="profile-field"><label>场景名</label><input id="ccbEdName" placeholder="例：孩子上课坐不住，十分钟就要起来走"></div>
+              <div class="profile-field"><label>什么时候用</label><input id="ccbEdWhen" placeholder="例：家长说孩子坐不住、老师说不专心"></div>
+            </div>
+          </div>
+          <div class="ccb-ed-sec">
+            <div class="ccb-ed-sech"><span>分几种情况</span><span class="s">先认「对方是谁」，再决定说什么</span><span style="flex:1;"></span><button type="button" class="btn btn-sm" id="ccbEdAddBranch">＋ 加一种情况</button></div>
+            <div id="ccbEdBranches"></div>
+          </div>
+          <div class="ccb-ed-sec">
+            <div class="ccb-ed-sech"><span>这个场景不能说</span><span class="s">写死的红线，AI 会守住</span></div>
+            <div class="profile-field" style="margin-bottom:0;"><input id="ccbEdForbid" placeholder="例：不说多动症，不承诺坐得住"></div>
+          </div>
         </div>
-        <div class="profile-field"><label>来源（逗号隔开）</label><input id="ccbEdSrc" placeholder="例：知识库, 你的例子"></div>
-        <div class="modal-footer"><button type="button" id="ccbEdClose">取消</button><button type="button" id="ccbEdSave" style="background:#0a6b8a;border-color:#0a6b8a;color:#fff;">存下</button></div>
+        <div class="ccb-ed-f"><button type="button" id="ccbEdClose">取消</button><button type="button" class="primary" id="ccbEdSave">存下</button></div>
       </div></div>
       <div class="modal-mask" id="ccbDraftMask"><div class="modal-box" style="max-width:720px;max-height:86vh;overflow:auto;">
         <h3>✨ AI 起草一张卡</h3>
@@ -4881,10 +5282,23 @@ async function renderScenarioDrain(container, mode) {
     panel.innerHTML = `
       ${cfgTabHtml}
       ${_cfgPlanTab === 'rate'
-        ? (ntHtml + ccBoardHtml)
-        : `<div style="${cardBox}">${kwHtml}</div>`}
+        ? ntHtml
+        : (_cfgPlanTab === 'cards'
+          ? ccBoardHtml
+          : (_cfgPlanTab === 'gear'
+            ? gearHtml
+            : `<div style="${cardBox}">${kwHtml}</div>`))}
     `;
-    if (_cfgPlanTab === 'rate') { try { await ccbInit(panel); } catch (_) {} }
+    if (_cfgPlanTab === 'cards') { try { await ccbInit(panel); } catch (_) {} }
+    if (_cfgPlanTab === 'gear') {
+      try {
+        if (typeof _embedSettingsFrame === 'function') _embedSettingsFrame('planGearFrame', 'delays');
+        else { const gf = panel.querySelector('#planGearFrame'); if (gf) gf.setAttribute('src', 'settings.html?embed=1#delays'); }
+      } catch (_) {}
+    }
+    // 2026-11-18 老板要：获客规划页不再挂「📖 评论节奏」这条折叠块（队列页那份照旧）
+    try { const sw = document.getElementById('qStratWrap'); if (sw) sw.style.display = 'none'; } catch (_) {}
+    sxFitMergeRowsSoon();
 
     /* 🎯 玩法配置：周几跑 / 评论动作 / 引导 / 提店 / 开口 / 收进清单，
        改哪一格就存哪一格（存完整页重绘，展开块按 _drainTalkOpen 自己回来） */
@@ -4906,13 +5320,15 @@ async function renderScenarioDrain(container, mode) {
       /* 整页重绘时旧闭包里的 _pbPopEl 已经不是这一个了：按名字把它们全收掉，别留在页面外面 */
       document.querySelectorAll('.pbp-pop').forEach(el => el.remove());
       _pbPopEl = null;
+      _kwPopFor = '';
       document.removeEventListener('mousedown', pbPopOutside, true);
       document.removeEventListener('keydown', pbPopKey, true);
+      if (_pbPopDoc && _pbPopDoc[0] === pbPopOutside) _pbPopDoc = null;
     };
     function pbPopOutside(ev) {
       if (!_pbPopEl) return;
       if (_pbPopEl.contains(ev.target)) return;
-      if (ev.target && ev.target.closest && ev.target.closest('[data-pbpop]')) return;
+      if (ev.target && ev.target.closest && ev.target.closest('[data-pbpop],[data-wredit],[data-kwedit]')) return;
       pbClosePop();
     }
     function pbPopKey(ev) { if (ev.key === 'Escape') pbClosePop(); }
@@ -4925,12 +5341,11 @@ async function renderScenarioDrain(container, mode) {
         days: '周几跑（可多选）',
         mode: drainScenarioId(s) === 'top' ? '评论动作：TOP 一定先评主笔记（不适合的帖仍跳过）' : '评论动作：这篇笔记做几件事',
         who: '捞谁 · 为了什么（这个玩法找什么样的人、为了什么）',
-        city: '同城：这个玩法对同城评论怎么处理',
         guide: '引导：想让对方下一步做什么',
         store: '提店：能提自己到哪一步', entry: '进场：这条评论怎么开口',
         collect: '收不收人',
       };
-      const OPT = { mode: drainPbModeOptions(s), city: DRAIN_PB_CITY, guide: DRAIN_PB_GUIDE, store: DRAIN_PB_STORE, entry: DRAIN_PB_ENTRY };
+      const OPT = { mode: drainPbModeOptions(s), guide: DRAIN_PB_GUIDE, store: DRAIN_PB_STORE, entry: DRAIN_PB_ENTRY };
       let body = '';
       if (kind === 'days') {
         const cur = p.days.slice();
@@ -5015,14 +5430,227 @@ async function renderScenarioDrain(container, mode) {
           const msg = document.createElement('div');
           msg.className = 'pbp-pop-h';
           msg.style.margin = '6px 0 0';
-          msg.textContent = '回评论区：同城那一列选「优先 / 全收」时，同省的人排前面（按账号规划里的城市）。';
+          msg.textContent = '回评论区：同省的人排前面（按账号规划里填的城市）。';
           el.appendChild(msg);
         }
       }
       setTimeout(() => {
+        _pbPopDoc = [pbPopOutside, pbPopKey];
         document.addEventListener('mousedown', pbPopOutside, true);
         document.addEventListener('keydown', pbPopKey, true);
       }, 0);
+    };
+    /* ✍ 出词策略弹层（2026-11-18）：点「改」弹一层写，不再在表里撑一行；
+       存完窗关掉，格子里那句立刻换 */
+    const wrPopOpen = (s, anchor) => {
+      pbClosePop();
+      const def = drainScenarioDef(s);
+      const p = drainPbPlan(cfg, s);
+      const builtin = drainAiKeywordRule(s, cfg.city, '', cfg);
+      const own = p.wordRule;
+      const el = document.createElement('div');
+      el.className = 'pbp-pop pbp-popwr';
+      el.setAttribute('data-wrpop', s);
+      el.innerHTML = `<div class="pbp-pop-h">${escHtml(def.icon + ' ' + def.label + '：出词策略')}</div>
+        <div class="pbp-pop-h" style="font-weight:400;color:#6b7280;margin:2px 0 8px;">点「✨ 找词」时 AI 按这句去找词</div>
+        <textarea data-popwr rows="5" maxlength="400" placeholder="写这一行怎么出词；留空＝用下面那句内置口径">${escHtml(own)}</textarea>
+        <div class="pbp-popdef">内置口径：${escHtml(builtin)}</div>
+        <div class="pbp-popfoot"><button type="button" class="btn btn-sm" data-popwrreset="1">清掉自己写的</button><span class="pbp-popmsg">留空＝用内置那句</span><button type="button" class="btn btn-sm btn-primary" data-popwrsave="1">保存</button></div>`;
+      document.body.appendChild(el);
+      _pbPopEl = el;
+      const r = anchor.getBoundingClientRect();
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+      let top = r.bottom + 6;
+      if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+      el.style.left = left + 'px';
+      el.style.top = top + 'px';
+      const ta = el.querySelector('[data-popwr]');
+      const msg = el.querySelector('.pbp-popmsg');
+      const okBtn = el.querySelector('[data-popwrsave]');
+      const resetBtn = el.querySelector('[data-popwrreset]');
+      const saveWr = async () => {
+        const txt = drainPbWordRuleNorm(ta ? ta.value : '');
+        if (txt.length < 6) { if (msg) msg.textContent = '太短了 AI 抓不住：至少写一句怎么说词（如「都要带杭州、别出品牌名」）'; return; }
+        const nextPb = Object.assign({}, cfg.pbPlan || {});
+        nextPb[s] = drainPbPlanNorm(Object.assign({}, drainPbPlan(cfg, s), { wordRule: txt }), s);
+        if (okBtn) okBtn.disabled = true;
+        try {
+          const rr = await chrome.runtime.sendMessage({ action: 'drainSaveScanCfg', cfg: Object.assign({}, cfg, { pbPlan: nextPb }) });
+          if (!rr || rr.ok === false) throw new Error((rr && rr.error) || '服务器没回话');
+          cfg.pbPlan = nextPb;
+          const box = panel.querySelector('[data-wrbox="' + s + '"]');
+          if (box) box.innerHTML = wrTxHtml(s, txt);
+          pbClosePop();
+          drainToast(`${def.icon}${def.label}：出词策略已存（${txt.length} 字）`);
+        } catch (e) {
+          if (msg) msg.textContent = '没存上：' + ((e && e.message) || e) + '，原来那句还在';
+          if (okBtn) okBtn.disabled = false;
+        }
+      };
+      if (resetBtn) resetBtn.onclick = () => {
+        if (ta) { ta.value = ''; ta.focus(); }
+        if (msg) msg.textContent = '框里空着＝用下面那句内置口径，点「保存」才生效';
+      };
+      if (ta) ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) saveWr(); };
+      if (okBtn) okBtn.onclick = saveWr;
+      setTimeout(() => {
+        if (ta) ta.focus();
+        _pbPopDoc = [pbPopOutside, pbPopKey];
+        document.addEventListener('mousedown', pbPopOutside, true);
+        document.addEventListener('keydown', pbPopKey, true);
+      }, 30);
+    };
+    /* 🔑 关键词弹层（2026-11-18）：格子里只看得到几个词，加词 / 找词 / 移出全放这一层。
+       存一次会整页重绘，_kwPopFor 记着是哪个玩法，画完照原样把窗开回来。 */
+    const adoptCand = async (picked) => {
+      if (!picked.length) { drainToast('先勾几个词', 'warn'); return; }
+      if (!_cand) return;
+      // 候选里带的城市名一并剥掉，和手打进来的词统一（同城走搜索页的「筛选 → 同城」）
+      picked = Array.from(new Set(picked.map(k => drainStripCity(k, cfg.city)).filter(Boolean)));
+      if (!picked.length) return;
+      // 候选是谁出的，就挂到哪个玩法上：AI 找词＝用户选的玩法，话题采集＝同城异业
+      const pb = _cand.playbook || 'latest';
+      const pbLabel = drainScenarioDef(pb).icon + ' ' + drainScenarioDef(pb).label;
+      const next = pool.map(e => Object.assign({}, e, { types: Object.assign({}, e.types) }));
+      const byKey = new Map(next.map(e => [e.k, e]));
+      let onN = next.filter(e => e.on !== false).length, added = 0, back = 0, skip = 0, tick = 0;
+      for (const k of picked) {
+        const hit = byKey.get(k);
+        if (hit) {
+          if (hit.on === false) {
+            if (onN >= max) { skip++; continue; }
+            hit.on = true; onN++; back++;
+          }
+          if (!drainWordTypeOn(hit, pb)) { hit.types = Object.assign({}, hit.types, { [pb]: true }); tick++; }
+          continue;
+        }
+        if (next.length >= max || onN >= max) { skip++; continue; }
+        const ne = _drainPoolEntry(k, { src: _cand.kind, types: { [pb]: true } });
+        next.push(ne); byKey.set(k, ne); onN++; added++;
+      }
+      const bits = [];
+      if (added) bits.push('新加 ' + added);
+      if (back) bits.push('恢复 ' + back);
+      if (tick) bits.push('补挂 ' + tick);
+      if (skip) bits.push(skip + ' 个因上限/已在池跳过');
+      drainToast((bits.length ? '入池：' + bits.join('，') : '没变化') + '（挂到「' + pbLabel + '」）', (added + back + tick) ? 'ok' : 'warn');
+      _cand = null;
+      save({ keywords: next });
+    };
+    const kwPopOpen = (s, anchor) => {
+      pbClosePop();
+      _kwPopFor = s;
+      const def = drainScenarioDef(s);
+      const el = document.createElement('div');
+      el.className = 'pbp-pop pbp-popkw';
+      el.setAttribute('data-kwpop', s);
+      el.innerHTML = `<div class="pbp-pop-h">${escHtml(def.icon + ' ' + def.label + ' · 关键词')}</div>
+        <div class="kwp-popq"><input data-kwq placeholder="搜这一行的词"><span class="n" data-kwqcnt></span></div>
+        <div class="kwp-poplist" data-kwlist></div>
+        <div class="kwp-popadd"><input data-kwnew placeholder="加一个词，回车"><button type="button" class="btn btn-sm" data-kwnewadd="1">＋ 添加</button></div>
+        <div class="kwp-poptools">
+          <button type="button" class="btn btn-sm" data-kwaipop="1" title="按这一行的出词策略找一批词，勾完只进这个玩法">✨ 找词</button>
+          ${s === 'cross' ? '<button type="button" class="btn btn-sm" data-kwtopicpop="1" title="从话题采集池挑：挑进来只挂「同城异业」">🏷 话题</button>' : ''}
+          <span style="flex:1;"></span>
+          <button type="button" class="btn btn-sm kwp-batchdel" data-kwdelpop="1">🗑 移出勾选的</button>
+        </div>
+        <div data-kwcand></div>
+        <div class="pbp-popfoot"><span class="pbp-popmsg">勾上的词可以一次移出这一行，词还留在词池</span><button type="button" class="btn btn-sm" data-kwclose="1">关</button></div>`;
+      document.body.appendChild(el);
+      _pbPopEl = el;
+      const r = anchor.getBoundingClientRect();
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+      let top = r.bottom + 6;
+      if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+      el.style.left = left + 'px';
+      el.style.top = top + 'px';
+
+      const qEl = el.querySelector('[data-kwq]');
+      const listEl = el.querySelector('[data-kwlist]');
+      const cntEl = el.querySelector('[data-kwqcnt]');
+      const delBtn = el.querySelector('[data-kwdelpop]');
+      const candBox = el.querySelector('[data-kwcand]');
+      const paintDel = () => {
+        const n = kwpSelN(s);
+        if (delBtn) { delBtn.disabled = !n; delBtn.textContent = '🗑 移出勾选的' + (n ? '（' + n + '）' : ''); }
+      };
+      const paintList = () => {
+        const q = String(qEl.value || '').trim().toLowerCase();
+        const all = kwpWords(s);
+        const ws = all.filter(e => !q || e.k.toLowerCase().indexOf(q) >= 0);
+        listEl.innerHTML = ws.length ? ws.map(e => {
+          const key = s + '|' + e.k;
+          const off = e.on === false;
+          return `<label class="kwp-poprow${off ? ' off' : ''}"><input type="checkbox" data-kwsel2="${escAttr(key)}"${_kwSel.has(key) ? ' checked' : ''}><span class="k">${escHtml(e.k)}</span>${off ? '<span class="offtag">停用</span>' : ''}</label>`;
+        }).join('') : `<div class="kwp-empty2" style="padding:10px 8px;">${all.length ? '没有含「' + escHtml(q) + '」的词' : '这一行还没词：下面直接加一个，或点「✨ 找词」'}</div>`;
+        listEl.querySelectorAll('[data-kwsel2]').forEach(c => c.onchange = () => {
+          const key = c.getAttribute('data-kwsel2');
+          if (c.checked) _kwSel.add(key); else _kwSel.delete(key);
+          paintDel();
+        });
+        cntEl.textContent = all.length ? (q ? ws.length + ' / ' + all.length + ' 个' : '共 ' + all.length + ' 个') : '';
+        paintDel();
+      };
+      const paintCand = () => {
+        if (!_cand || (_cand.playbook || 'latest') !== s) { candBox.innerHTML = ''; return; }
+        const its = _cand.items || [];
+        candBox.innerHTML = `<div class="kwp-popcand">
+          <div class="kwp-popcand-h">${_cand.loading ? '正在找…（' + escHtml(_cand.label || '') + '）' : '候选（' + escHtml(_cand.label || '') + '）共 ' + its.length + ' 个'}</div>
+          ${_cand.loading ? '' : `<div class="kwp-popcand-l">${its.map(x => {
+            const inPb = pool.some(e => e.k === x.k && drainWordTypeOn(e, s));
+            return `<label${inPb ? ' class="inpb"' : ''} title="${escAttr(inPb ? '已经在这个玩法里了' : '')}"><input type="checkbox" data-cand2="${escAttr(x.k)}"${inPb ? ' disabled' : (x.def === false ? '' : ' checked')}> ${escHtml(x.k)}${inPb ? '<span class="n"> 已在</span>' : (x.n ? '<span class="n">×' + x.n + '</span>' : '')}</label>`;
+          }).join('')}</div>
+          <div class="kwp-poptools" style="margin-top:6px;"><button type="button" class="btn btn-sm" data-cand2all="1">全选</button><span style="flex:1;"></span><button type="button" class="btn btn-sm" data-cand2close="1">关掉候选</button><button type="button" class="btn btn-sm btn-primary" data-cand2ok="1">勾选的入池</button></div>`}
+        </div>`;
+        if (_cand.loading) return;
+        const allB = candBox.querySelector('[data-cand2all]');
+        if (allB) allB.onclick = () => {
+          const boxes = candBox.querySelectorAll('input[data-cand2]');
+          const on = Array.from(boxes).every(b => b.checked);
+          boxes.forEach(b => { b.checked = !on; });
+          allB.textContent = on ? '全选' : '全不选';
+        };
+        const clB = candBox.querySelector('[data-cand2close]');
+        if (clB) clB.onclick = () => { _cand = null; paintCand(); };
+        const okB = candBox.querySelector('[data-cand2ok]');
+        if (okB) okB.onclick = () => adoptCand(Array.from(candBox.querySelectorAll('input[data-cand2]:checked')).map(b => b.getAttribute('data-cand2')));
+      };
+      qEl.oninput = paintList;
+      const newInp = el.querySelector('[data-kwnew]');
+      const addBtn = el.querySelector('[data-kwnewadd]');
+      newInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addWordTo(s, newInp); } });
+      addBtn.onclick = () => addWordTo(s, newInp);
+      const aiBtn = el.querySelector('[data-kwaipop]');
+      if (aiBtn) aiBtn.onclick = () => fetchAiCandidates(s);
+      const tpBtn = el.querySelector('[data-kwtopicpop]');
+      if (tpBtn) tpBtn.onclick = () => fetchTopicCandidates();
+      delBtn.onclick = async () => {
+        const keys = pool.filter(e => _kwSel.has(s + '|' + e.k)).map(e => e.k);
+        if (!keys.length) { drainToast('先勾几个词', 'warn'); return; }
+        const next = pool.map(e => Object.assign({}, e, { types: Object.assign({}, e.types) }));
+        const old = delBtn.textContent;
+        delBtn.disabled = true;
+        for (let i = 0; i < keys.length; i++) {
+          delBtn.textContent = '移出中 ' + (i + 1) + '/' + keys.length + '…';
+          const it = next.find(x => x.k === keys[i]);
+          if (it) it.types[s] = false;
+          _kwSel.delete(s + '|' + keys[i]);
+          await new Promise(rs => setTimeout(rs, 140));
+        }
+        delBtn.textContent = old;
+        save({ keywords: next });
+        drainToast('已从「' + def.label + '」移出 ' + keys.length + ' 个词；词还在词池，挂着的别的玩法照跑');
+      };
+      el.querySelector('[data-kwclose]').onclick = () => pbClosePop();
+      paintList();
+      paintCand();
+      setTimeout(() => {
+        _pbPopDoc = [pbPopOutside, pbPopKey];
+        document.addEventListener('mousedown', pbPopOutside, true);
+        document.addEventListener('keydown', pbPopKey, true);
+      }, 30);
     };
     /* 一处的点击委托：格子弹窗、话术/出词展开都走这里（整页重绘后不用重新绑）
        用 onclick 赋值而不是 addEventListener：panel 一直是同一个元素，
@@ -5265,39 +5893,176 @@ async function renderScenarioDrain(container, mode) {
       paint();
     };
 
-    /* 🧩 复盘补卡（2026-11-12）：读「没归上卡」的评论原话 → 后台 AI 归成候选卡 → 点「加入场景表」才落表。
-       只出候选、不自动改表；忽略只在这次页面里生效，刷新后再点会重新出。 */
+    /* 🧩 补卡（2026-11-19）：先读执行器回传的「打开过的笔记」（标题＋读到的评论＋回过的话），
+       没有快照再回退旧复盘日志；只出候选、不自动改表；忽略只在这次页面里生效，刷新后再点会重新出。 */
+    const loadSuggestSnaps = async () => {
+      if (window.chrome && chrome.runtime && chrome.runtime.id === 'demo-page') {
+        try {
+          const r = await fetch('api/exec/notesnap/get', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ all: 1 }),
+          });
+          const j = await r.json();
+          return (j && j.ok && Array.isArray(j.snaps)) ? j.snaps : [];
+        } catch (_) { return []; }
+      }
+      try {
+        const d = await chrome.storage.local.get('ex_note_snaps');
+        return Array.isArray(d && d.ex_note_snaps) ? d.ex_note_snaps : [];
+      } catch (_) { return []; }
+    };
+    /* 回传的评论尾巴常带「10-25 广东 回复」「刚刚 广东」；还有「作者 」前缀和「猜你想搜…」这种不是评论的条目 */
+    const cleanPeer = (t) => {
+      let x = String(t || '').replace(/\s+/g, ' ').trim();
+      x = x.replace(/^作者\s+/, '');
+      const DT = '(?:20\\d{2}-\\d{1,2}-\\d{1,2}|\\d{1,2}-\\d{1,2}|\\d+\\s*(?:秒|分钟|小时|天)前|刚刚|昨天|今天|前天)';
+      const TAIL = '(?:\\s+(?:[\\u4e00-\\u9fa5]{2,6}|\\d+)){0,2}';
+      const reReply = new RegExp('\\s+' + DT + TAIL + '\\s*回复\\s*$');
+      const reBare = new RegExp('\\s+' + DT + TAIL + '\\s*$');
+      for (let i = 0; i < 3; i++) {
+        const y = x.replace(reReply, '').replace(reBare, '');
+        if (y === x) break;
+        x = y.trim();
+      }
+      return x.replace(/\s*回复\s*$/, '').trim();
+    };
+    const isJunkPeer = (peer, s) => {
+      const n = peer.replace(/\s+/g, '');
+      if (!n) return true;
+      if (/^猜你想搜/.test(peer)) return true;
+      if (/^\d{1,2}-\d{1,2}\S*$/.test(n)) return true;
+      const body = String(s.body || '').replace(/\s+/g, '');
+      if (body && n.length >= 20 && (body.indexOf(n.slice(0, 40)) >= 0 || n.indexOf(body.slice(0, 40)) >= 0)) return true;
+      return false;
+    };
+    /* 同一篇跑过几趟只算最新那趟；回过的话一起带上（AI 参照），没回过的排前面；
+       能评的笔记排前、不评的（穿搭/广告帖）垫后；同一篇最多带 6 条，别让一篇占满 30 格。
+       同时留一份「每篇读了什么」给面板摊开看：类型 / 本篇决定 / 带进的原话。 */
+    const rowsFromSnaps = (snaps, cut) => {
+      const byNote = {};
+      (snaps || []).forEach(s => {
+        if (!s) return;
+        const at = Number(s.at || s.ts || 0);
+        if (at < cut) return;
+        const key = String(s.noteId || s.title || s.id || '').trim();
+        if (!key) return;
+        if (!byNote[key] || at >= Number(byNote[key].at || 0)) byNote[key] = s;
+      });
+      const list = Object.keys(byNote).map(k => byNote[k]).sort((a, b) => {
+        const sa = a.result === 'skip' ? 1 : 0;
+        const sb = b.result === 'skip' ? 1 : 0;
+        if (sa !== sb) return sa - sb;
+        return Number(b.at || 0) - Number(a.at || 0);
+      });
+      const fresh = [], done = [];
+      const notesRead = [];
+      let comments = 0;
+      list.forEach(s => {
+        const seen = {};
+        const note = String(s.title || '').replace(/\s+/g, ' ').trim();
+        const reps = {};
+        (Array.isArray(s.replies) ? s.replies : []).forEach(r => {
+          const a = String((r && r.a) || '').trim();
+          if (a) reps[a] = String((r && r.t) || '').replace(/\s+/g, ' ').trim();
+        });
+        const rv = s.noteReview || {};
+        const typeId = drainNoteTypeId(rv.mainType || (Array.isArray(rv.noteTypes) ? rv.noteTypes[0] : '')) || '';
+        const entry = {
+          title: note,
+          typeName: typeId ? ((DRAIN_NOTE_TYPE_DEF[typeId] || {}).name || '') : '',
+          decide: String(s.decide || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+          reason: String(s.reason || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+          readErr: String(s.readErr || '').trim(),
+          total: Number(s.totalComments || 0),
+          readN: Array.isArray(s.comments) ? s.comments.length : 0,
+          comments: [], dropped: 0,
+        };
+        let perNote = 0;
+        (Array.isArray(s.comments) ? s.comments : []).forEach(c => {
+          const peer = cleanPeer((c && c.t) || '');
+          if (!peer || isJunkPeer(peer, s)) { entry.dropped++; return; }
+          const key = peer.replace(/\s+/g, '').slice(0, 20);
+          if (seen[key]) { entry.dropped++; return; }
+          seen[key] = 1;
+          comments++;
+          if (perNote >= 6) { entry.dropped++; return; }
+          perNote++;
+          const ours = reps[String((c && c.a) || '').trim()] || '';
+          const row = { pos: '评论回复', note: note.slice(0, 60), peer: peer.slice(0, 100), ours: ours.slice(0, 120), type: '' };
+          (ours ? done : fresh).push(row);
+          entry.comments.push({ a: String((c && c.a) || '').trim().slice(0, 24), t: peer.slice(0, 100), row: row });
+        });
+        notesRead.push(entry);
+      });
+      const rows = fresh.concat(done).slice(0, 30);
+      rows.forEach((r, i) => { r.k = 's' + i; });
+      /* 摊给面板看的只能是「真交出去的那 30 条」，没挤进名额的算没带进 */
+      const used = new Set(rows);
+      const read = [], rest = [];
+      notesRead.forEach(e => {
+        const sent = e.comments.filter(c => used.has(c.row)).map(c => ({ a: c.a, t: c.t }));
+        if (!sent.length) {
+          if (e.total || e.decide || e.readErr) rest.push({ title: e.title, typeName: e.typeName, decide: e.decide, reason: e.reason, total: e.total, readN: e.readN, readErr: e.readErr });
+          return;
+        }
+        read.push({
+          title: e.title, typeName: e.typeName, decide: e.decide, reason: e.reason,
+          total: e.total, readN: e.readN, dropped: e.dropped + (e.comments.length - sent.length),
+          comments: sent,
+        });
+      });
+      return { rows: rows, notes: list.length, comments: comments, unreplied: rows.filter(r => !r.ours).length, read: read, rest: rest };
+    };
     const runCardSuggest = async () => {
       if (_ntCands && _ntCands.busy) return;
       if (!window.DrainCards) { drainToast('场景表还没加载，刷新一下再试', 'warn'); return; }
       _ntCands = { busy: true };
+      _ntReadFold = false; _ntReadOpen = {}; _ntReadRest = false;
       renderScanCfg();
       try {
-        let dec = [];
-        try { dec = await window.DrainCards.getDecisions(300); } catch (_) {}
         const cut = Date.now() - 3 * 86400000;
-        const seen = {};
-        const rows = [];
-        (dec || []).forEach(d => {
-          if (!d || Number(d.at || 0) < cut) return;
-          const sc = String(d.scene || '').trim();
-          if (sc && sc !== 'none') return;   // 只补「没归上卡」的，已归上的不用再归
-          const note = String(d.noteTitle || '').trim();
-          let peer = String(d.peer || '').trim();
-          if (!peer || peer === '（这篇笔记本身）') peer = note;
-          peer = peer.replace(/\s+/g, ' ');
-          if (!peer) return;
-          const key = peer.replace(/\s+/g, '').slice(0, 20);
-          if (seen[key]) return;
-          seen[key] = 1;
-          rows.push({
-            k: 'd' + rows.length, pos: d.kind === 'note' ? '笔记留言' : '评论回复',
-            note: note.slice(0, 60), peer: peer.slice(0, 100),
-            ours: String(d.picked || '').slice(0, 120), type: String(d.angle || ''),
-          });
-        });
+        let snaps = [];
+        try { snaps = await loadSuggestSnaps(); } catch (_) { snaps = []; }
+        const fromSnaps = rowsFromSnaps(snaps, cut);
+        let rows = fromSnaps.rows;
+        let src = 'snaps';
         if (!rows.length) {
-          _ntCands = { stats: { missed: 0 }, cards: [], tip: '最近 3 天没有没归上卡的评论，先攒着，等评论多了再点' };
+          /* 还没有笔记快照（老机器 / 这 3 天没跑过）：回退旧的复盘日志 */
+          let dec = [];
+          try { dec = await window.DrainCards.getDecisions(300); } catch (_) {}
+          const seen = {};
+          (dec || []).forEach(d => {
+            if (!d || Number(d.at || 0) < cut) return;
+            const sc = String(d.scene || '').trim();
+            if (sc && sc !== 'none') return;
+            const note = String(d.noteTitle || '').trim();
+            let peer = String(d.peer || '').trim();
+            if (!peer || peer === '（这篇笔记本身）') peer = note;
+            peer = peer.replace(/\s+/g, ' ');
+            if (!peer) return;
+            const key = peer.replace(/\s+/g, '').slice(0, 20);
+            if (seen[key]) return;
+            seen[key] = 1;
+            rows.push({
+              k: 'd' + rows.length, pos: d.kind === 'note' ? '笔记留言' : '评论回复',
+              note: note.slice(0, 60), peer: peer.slice(0, 100),
+              ours: String(d.picked || '').slice(0, 120), type: String(d.angle || ''),
+            });
+          });
+          if (rows.length) src = 'log';
+        }
+        const stats = {
+          missed: rows.length, notes: fromSnaps.notes, comments: fromSnaps.comments,
+          unreplied: fromSnaps.unreplied, src: src,
+          read: fromSnaps.read || [], rest: fromSnaps.rest || [],
+        };
+        if (!rows.length) {
+          _ntCands = {
+            stats: stats, cards: [],
+            tip: fromSnaps.notes
+              ? '最近 3 天打开过 ' + fromSnaps.notes + ' 篇笔记，但没读到能归的评论'
+              : '最近 3 天没有打开过的笔记，先跑一趟获客再来补卡',
+          };
           renderScanCfg();
           return;
         }
@@ -5307,7 +6072,7 @@ async function renderScenarioDrain(container, mode) {
         });
         if (!res || res.ok === false) throw new Error((res && res.error) || 'AI 没回话');
         const list = (Array.isArray(res.cards) ? res.cards : []).map(x => ({ card: x, srcN: x.srcN || 0, state: 'new' }));
-        _ntCands = { stats: { missed: rows.length }, cards: list, tip: res.tip || '', at: Date.now() };
+        _ntCands = { stats: stats, cards: list, tip: res.tip || '', at: Date.now() };
         if (!list.length) drainToast('这回没归出新场景：原话还不够，或者跟现有卡重复了');
         else drainToast('AI 归出 ' + list.length + ' 张候选卡：点「加入场景表」才进表');
       } catch (e) {
@@ -5326,7 +6091,11 @@ async function renderScenarioDrain(container, mode) {
         let id = String(x.card.id || ('ai' + Date.now().toString(36)));
         while (ids.indexOf(id) >= 0) id = id + '2';
         ids.push(id);
-        add.push({ i: i, card: Object.assign({}, x.card, { id: id, src: ['复盘日志'] }) });
+        const srcLabel = (_ntCands && _ntCands.stats && _ntCands.stats.src === 'log') ? '复盘日志' : '打开过的笔记';
+        /* 2026-11-22：一张卡只用一句；AI 给的多句只收第一句，界面也只编这一句 */
+        const card = Object.assign({}, x.card, { id: id, src: [srcLabel] });
+        card.branches = (card.branches || []).map(b => Object.assign({}, b, { say: (b.say || []).slice(0, 1) }));
+        add.push({ i: i, card: card });
       });
       if (!add.length) return 0;
       try { await window.DrainCards.saveCards(cards.concat(add.map(a => a.card))); } catch (_) {}
@@ -5337,6 +6106,12 @@ async function renderScenarioDrain(container, mode) {
     panel.onclick = (ev) => {
       const t = ev.target;
       if (!t || !t.closest) return;
+      if (t.closest('#planPackBtn')) {
+        ev.preventDefault();
+        if (window.ConfigPack) window.ConfigPack.open();
+        else drainToast('配一轮的组件还没加载，刷新页面再试', 'warn');
+        return;
+      }
       const cpt = t.closest('[data-cfgplan]');
       if (cpt) {
         ev.preventDefault();
@@ -5347,6 +6122,16 @@ async function renderScenarioDrain(container, mode) {
       const ntp = t.closest('[data-ntprompt]');
       if (ntp) { ev.preventDefault(); openPromptView('latest'); return; }
       if (t.closest('[data-ntcard]')) { ev.preventDefault(); runCardSuggest(); return; }
+      const nrt = t.closest('[data-ntrnote]');
+      if (nrt) {
+        ev.preventDefault();
+        const i = Number(nrt.getAttribute('data-ntrnote'));
+        if (_ntReadOpen[i]) delete _ntReadOpen[i]; else _ntReadOpen[i] = 1;
+        renderScanCfg();
+        return;
+      }
+      if (t.closest('[data-ntrfold]')) { ev.preventDefault(); _ntReadFold = !_ntReadFold; renderScanCfg(); return; }
+      if (t.closest('[data-ntrall]')) { ev.preventDefault(); _ntReadRest = !_ntReadRest; renderScanCfg(); return; }
       const nca = t.closest('[data-ntcadd]');
       if (nca) {
         ev.preventDefault();
@@ -5401,7 +6186,21 @@ async function renderScenarioDrain(container, mode) {
       const tk = t.closest('[data-talkedit],[data-talkclose]');
       if (tk) { ev.preventDefault(); talkToggle(tk.getAttribute('data-talkedit') || tk.getAttribute('data-talkclose')); return; }
       const wr = t.closest('[data-wredit]');
-      if (wr) { ev.preventDefault(); talkToggle(wr.getAttribute('data-wredit'), 'wr'); }
+      if (wr) {
+        ev.preventDefault();
+        const sid = wr.getAttribute('data-wredit');
+        if (_pbPopEl && _pbPopEl.getAttribute('data-wrpop') === sid) pbClosePop();
+        else wrPopOpen(sid, wr);
+        return;
+      }
+      const kw = t.closest('[data-kwedit]');
+      if (kw) {
+        ev.preventDefault();
+        const sid = kw.getAttribute('data-kwedit');
+        if (_pbPopEl && _pbPopEl.getAttribute('data-kwpop') === sid) pbClosePop();
+        else kwPopOpen(sid, kw);
+        return;
+      }
     };
     panel.querySelectorAll('[data-pbper]').forEach(inp => inp.onchange = () => {
       const s = inp.getAttribute('data-pbper');
@@ -5432,38 +6231,6 @@ async function renderScenarioDrain(container, mode) {
       types[id] = Object.assign({}, types[id], { collect: !!inp.checked });
       const r = await save({ noteTypes: drainNoteTypesNorm(types) }, true);
       if (r && r.ok !== false) drainToast(d0.icon + d0.name + '：' + (inp.checked ? '有需求的人收进清单' : '不收人'));
-    });
-    /* 出词策略（2026-11-04 老板加）：写在排班行右边那一格，存进 pbPlan[玩法].wordRule；
-       找词时后端优先用这句，空着才用内置那句。存完不整页重绘——展开块还开着，接着改。 */
-    const wrMsg = (s, txt, cls) => {
-      const el = panel.querySelector('[data-wrmsg="' + s + '"]');
-      if (el) { el.className = 'wrmsg' + (cls ? ' ' + cls : ''); el.textContent = txt || ''; }
-    };
-    panel.querySelectorAll('[data-wrreset]').forEach(b => b.onclick = () => {
-      const ta = panel.querySelector('[data-writext="' + b.getAttribute('data-wrreset') + '"]');
-      if (ta) ta.value = '';
-      wrMsg(b.getAttribute('data-wrreset'), '框里空着＝用下面那句内置口径，点「保存出词策略」才生效。');
-    });
-    panel.querySelectorAll('[data-wrsave]').forEach(b => b.onclick = async () => {
-      const s = b.getAttribute('data-wrsave');
-      const ta = panel.querySelector('[data-writext="' + s + '"]');
-      const txt = drainPbWordRuleNorm(ta ? ta.value : '');
-      if (txt.length < 6) { wrMsg(s, '太短了 AI 抓不住：至少写一句怎么说词（如「都要带杭州、别出品牌名」）。', 'err'); return; }
-      const nextPb = Object.assign({}, cfg.pbPlan || {});
-      nextPb[s] = drainPbPlanNorm(Object.assign({}, drainPbPlan(cfg, s), { wordRule: txt }), s);
-      b.disabled = true;
-      try {
-        const r = await chrome.runtime.sendMessage({ action: 'drainSaveScanCfg', cfg: Object.assign({}, cfg, { pbPlan: nextPb }) });
-        if (!r || r.ok === false) throw new Error((r && r.error) || '服务器没回话');
-        cfg.pbPlan = nextPb;
-        const box = panel.querySelector('[data-wrbox="' + s + '"]');
-        if (box) box.innerHTML = wrTxHtml(s, txt);
-        wrMsg(s, '✅ 已存（' + txt.length + ' 字），下次点「✨ 找词」就按这句找。', 'ok');
-        const def = drainScenarioDef(s);
-        drainToast(`${def.icon}${def.label}：出词策略已存`);
-      } catch (e) {
-        wrMsg(s, '没存上：' + ((e && e.message) || e) + '，原来那句还在。', 'err');
-      } finally { b.disabled = false; }
     });
     /* 💬 排班行的「评论策略」（原「话术」）：摆在排班行下面，点「改」就地展开，不再弹窗 */
     const _talkEl = (s, attr) => panel.querySelector('[' + attr + '="' + s + '"]');
@@ -5589,35 +6356,7 @@ async function renderScenarioDrain(container, mode) {
       if (it) it.on = c.checked;
       save({ keywords: next });
     });
-    /* 批量移出（2026-11-04 老板加）：词前的小方框只是记账，点右边「找词」列那颗主按钮才真动；
-       过程中在按钮上报「移出中 2/5」，整批一次保存（不是一个词存一次） */
-    panel.querySelectorAll('[data-kwsel]').forEach(c => c.onchange = () => {
-      const key = c.getAttribute('data-kwsel');
-      if (c.checked) _kwSel.add(key); else _kwSel.delete(key);
-      const s = key.split('|')[0];
-      const btn = panel.querySelector('[data-kwbatchdel="' + s + '"]');
-      const n = kwpSelN(s);
-      if (btn) { btn.disabled = !n; btn.textContent = '🗑 批量移出' + (n ? '（' + n + '）' : ''); }
-    });
-    panel.querySelectorAll('[data-kwbatchdel]').forEach(b => b.onclick = async () => {
-      const s = b.getAttribute('data-kwbatchdel');
-      const def = drainScenarioDef(s);
-      const keys = pool.filter(e => _kwSel.has(s + '|' + e.k)).map(e => e.k);
-      if (!keys.length) { drainToast('先勾几个词：词名左边那个小方框', 'warn'); return; }
-      const next = pool.map(e => Object.assign({}, e, { types: Object.assign({}, e.types) }));
-      const old = b.textContent;
-      b.disabled = true;
-      for (let i = 0; i < keys.length; i++) {
-        b.textContent = '移出中 ' + (i + 1) + '/' + keys.length + '…';
-        const it = next.find(x => x.k === keys[i]);
-        if (it) it.types[s] = false;
-        _kwSel.delete(s + '|' + keys[i]);
-        await new Promise(r => setTimeout(r, 140));
-      }
-      b.textContent = old;
-      save({ keywords: next });
-      drainToast('已从「' + def.label + '」批量移出 ' + keys.length + ' 个词；词还在词池，挂着的别的玩法照跑');
-    });
+    /* 批量移出：勾选与「移出」按钮都在关键词弹层里（kwPopOpen） */
     /* 「📋 全部词」：最右边那一列勾，上面那颗主按钮一次删（彻底从词池删掉） */
     panel.querySelectorAll('[data-poolsel]').forEach(c => c.onchange = () => {
       const k = c.getAttribute('data-poolsel');
@@ -5662,7 +6401,8 @@ async function renderScenarioDrain(container, mode) {
 
     /* ＋ 添加 / 回车加词：加到这一行对应的玩法里；这个词以前没有就新建，已经在池里就直接挂过去 */
     const addWordTo = (s, input) => {
-      const v = String((input && input.value) || '').trim();
+      /* 词里不带城市（2026-11-18 老板定）：同城改由搜索页「筛选 → 同城」限定，手打的「佛山xx」先剥掉 */
+      const v = drainStripCity(String((input && input.value) || '').trim(), cfg.city);
       if (!v) return;
       if (input) input.value = '';
       const def = drainScenarioDef(s);
@@ -5683,30 +6423,6 @@ async function renderScenarioDrain(container, mode) {
       save({ keywords: pool.map(x => Object.assign({}, x)).concat(_drainPoolEntry(v, { src: 'manual', types: { [s]: true } })) });
       drainToast('已加词「' + v + '」，挂在「' + def.label + '」');
     };
-    panel.querySelectorAll('[data-kwaddinput]').forEach(inp => inp.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') addWordTo(inp.getAttribute('data-kwaddinput'), inp);
-    }));
-    panel.querySelectorAll('[data-kwadd]').forEach(b => b.onclick = () => {
-      const s = b.getAttribute('data-kwadd');
-      addWordTo(s, panel.querySelector('[data-kwaddinput="' + s + '"]'));
-    });
-    /* 没挂任何玩法的词（永远不会跑）：一键挂到「本地泛搜索」，之后照常排班 */
-    const kwOrphan = _sel('sxKwOrphan');
-    if (kwOrphan) kwOrphan.onclick = async () => {
-      const next = pool.map(e => Object.assign({}, e, { types: Object.assign({}, e.types) }));
-      let n = 0;
-      next.forEach(e => {
-        if (e.on === false) return;
-        if (DRAIN_PB_WORD.some(s => drainWordTypeOn(e, s))) return;
-        e.types.latest = true;
-        n++;
-      });
-      if (!n) return;
-      const r = await save({ keywords: next }, true);
-      if (r && r.ok !== false) drainToast('已把 ' + n + ' 个词挂到「🧭 本地泛搜索」；要跑别的玩法再在表里挑');
-    };
-    panel.querySelectorAll('[data-kwai]').forEach(b => b.onclick = () => fetchAiCandidates(b.getAttribute('data-kwai')));
-    panel.querySelectorAll('[data-kwtopic]').forEach(b => b.onclick = () => fetchTopicCandidates());
     /* 👤 盯的账号 / 🌿 日常浏览：配置入口在获客规划页（弹窗在该页壳上，由 renderDrainPlan 挂） */
     panel.querySelectorAll('[data-kwacct]').forEach(b => b.onclick = () => {
       const box = document.getElementById('drainPlanContent');
@@ -5717,52 +6433,13 @@ async function renderScenarioDrain(container, mode) {
       const box = document.getElementById('drainPlanContent');
       if (box && typeof box._openBrowse === 'function') box._openBrowse();
     };
-    // 候选区只在「关键词池」那一节里挂载；切到别的节时 _cand 还留着，回来再接着勾
-    const candAll = _sel('sxCandAll'), candClose = _sel('sxCandClose'), candAdopt = _sel('sxCandAdopt');
-    if (_cand && !_cand.loading && candAll && candClose && candAdopt) {
-      candAll.onclick = (e) => {
-        const boxes = panel.querySelectorAll('input[data-cand]');
-        const allOn = Array.from(boxes).every(b => b.checked);
-        boxes.forEach(b => { b.checked = !allOn; });
-        e.target.textContent = allOn ? '全选' : '全不选';
-      };
-      candClose.onclick = () => { _cand = null; renderScanCfg(); };
-      candAdopt.onclick = async () => {
-        const picked = Array.from(panel.querySelectorAll('input[data-cand]:checked')).map(b => b.getAttribute('data-cand'));
-        if (!picked.length) { drainToast('先勾几个词', 'warn'); return; }
-        // 候选是谁出的，就挂到哪个玩法上：AI 找词＝用户选的玩法，话题采集＝同城异业
-        const pb = _cand.playbook || 'latest';
-        const pbLabel = drainScenarioDef(pb).icon + ' ' + drainScenarioDef(pb).label;
-        const next = pool.map(e => Object.assign({}, e, { types: Object.assign({}, e.types) }));
-        const byKey = new Map(next.map(e => [e.k, e]));
-        let onN = next.filter(e => e.on !== false).length, added = 0, back = 0, skip = 0, tick = 0;
-        for (const k of picked) {
-          const hit = byKey.get(k);
-          if (hit) {
-            if (hit.on === false) {
-              if (onN >= max) { skip++; continue; }
-              hit.on = true; onN++; back++;
-            }
-            if (!drainWordTypeOn(hit, pb)) { hit.types = Object.assign({}, hit.types, { [pb]: true }); tick++; }
-            continue;
-          }
-          if (next.length >= max || onN >= max) { skip++; continue; }
-          const ne = _drainPoolEntry(k, { src: _cand.kind, types: { [pb]: true } });
-          next.push(ne); byKey.set(k, ne); onN++; added++;
-        }
-        const bits = [];
-        if (added) bits.push('新加 ' + added);
-        if (back) bits.push('恢复 ' + back);
-        if (tick) bits.push('补挂 ' + tick);
-        if (skip) bits.push(skip + ' 个因上限/已在池跳过');
-        drainToast((bits.length ? '入池：' + bits.join('，') : '没变化') + '（挂到「' + pbLabel + '」）', (added + back + tick) ? 'ok' : 'warn');
-        _cand = null;
-        save({ keywords: next });
-      };
-    }
-
     // 上次扫描那行：每重渲染一次就得重挂一次
     await renderLastScan();
+    /* 关键词弹层开着时存一次会重绘：按 _kwPopFor 把窗开回原样的位置 */
+    if (_kwPopFor) {
+      const kb = panel.querySelector('[data-kwedit="' + _kwPopFor + '"]');
+      if (kb) kwPopOpen(_kwPopFor, kb); else _kwPopFor = '';
+    }
   };
 
   /* ---- 候选区：AI 找词（按玩法出）/ 话题采集 → 勾选入池（不直接塞进池子） ---- */
@@ -5787,6 +6464,10 @@ async function renderScenarioDrain(container, mode) {
       drainToast('AI 找词失败：' + (e.message || e), 'error');
     }
     await renderScanCfg();
+    // 弹层被点到外面关掉了也要让人知道结果回来了：点这一行的「改」还能接着勾
+    if (_cand && _kwPopFor !== (_cand.playbook || playbook)) {
+      drainToast('AI 找词回来 ' + ((_cand.items || []).length) + ' 个，点这一行的「改」进去勾', 'ok');
+    }
   };
   const fetchTopicCandidates = async () => {
     let list = [];
@@ -5801,6 +6482,7 @@ async function renderScenarioDrain(container, mode) {
     // 刷到过 2 次以上的默认勾上（一次性的偶发话题不算）
     _cand = { kind: 'topic', playbook: 'cross', label: '话题采集池（挂同城异业）', items: list.slice(0, 40).map(x => ({ k: x.tag, n: x.n, def: (x.n || 0) >= 2 })) };
     await renderScanCfg();
+    if (_kwPopFor !== 'cross') drainToast('话题池回来 ' + _cand.items.length + ' 个，点「同城异业」那一行的「改」进去勾', 'ok');
   };
 
   /* ---- 📊 这几天：逐篇记录按天归档（处理了多少篇 / 评论了多少条 / 没评的都为什么）----
@@ -6870,10 +7552,12 @@ function drainStoreRule(store, cfg, opt) {
     else if (key === 'identity') L.push('这个号这一趟：可以在句尾带一句「我自己开过店／我是做这行的」，让人知道你是同行；不报店名、不说产品、不报价、不留联系方式。');
     else L.push('这个号这一趟：一个字都不提自己做什么、有什么工具、做过什么案例。');
   }
+  /* 🎣 钩子不算「产品／报价」（2026-11-20 定）：这段原本写着「不说产品、不报价」，跟上面【引流钩子怎么用】同屏时 AI 一律按更严的那句执行，体验方案永远递不出去。 */
+  if (!priv && key !== 'none') L.push('这一段禁的是店名、地址、联系方式、具体金额；【引流钩子】里那个体验方案、活动不算被禁的东西——按钩子那段该递就递，照旧不报店名、不写地址、不留联系方式。');
   /* 同行揽客、避雷吐槽的帖子：只解决问题，不露自己（2026-11-07 定的，四档都保留） */
   if (!priv) L.push('同行在揽客、避雷吐槽的帖子：一句都不提自己，先把他的问题解决。');
   /* 只有配成「私信我」的玩法才提价格往私信走；不引导的玩法说了这句就自相矛盾 */
-  if (!priv && guide === 'dm') L.push('对方问价格就说「价格私信说」。');
+  if (!priv && guide === 'dm') L.push('对方问价格：不报数，先邀请一句（「我们这边有体验课，可以先过来看一下」——按钩子里那条政策自己的叫法说，不提金额）；对方还追问，再用一顿家常饭／一件孩子T恤这种生活对比说，一句说完、40 字以内，紧接一句「价格私信里说」；评论里一个具体金额都不许出现。没配钩子就只说「价格私信说」。');
   return L.join('\n');
 }
 
@@ -6903,7 +7587,7 @@ function _fillSentiment(pick, data) {
     .replace(/\{content\}/g, (data && data.noteContent) || '（未提供正文，基于标题发挥）')
     .replace(/\{author\}/g, (data && data.noteAuthor) || '博主')
     .replace(/\{keyword\}/g, (data && data.keyword) || '示例关键词')
-    .replace(/\{city\}/g, (data && data.city) || '深圳')
+    .replace(/\{city\}/g, (data && data.city) || '')
     .replace(/\{region\}/g, (data && data.region) || '')   // 区域没填就留空：「我家就住附近」比「我家就住这边附近」自然
     .replace(/\{pain\}/g, (data && data.painText) || (data && data.noteTitle) || '用户正在求助的原文')
     .replace(/\{store_rule\}/g, (data && data.storeRule) || drainStoreRule('none'))
@@ -6932,6 +7616,149 @@ function drainPersonaBlock(config) {
 function drainResolveGuide(config) {
   const p = String(((config && config.product) || {}).guideText || '').trim();
   return p || DRAIN_GUIDE_DEFAULT;
+}
+
+/* 🎣 钩子（2026-11-21）：资料和销售政策都按号存在 config.hooks；老号那一句 product.hook 当成第一条政策，
+   只在内存里认，不写回配置。评论里资料可以点名、政策金额一律说模糊 */
+function drainHookList(config) {
+  const c = config || {};
+  if (Array.isArray(c.hooks)) {
+    return c.hooks.filter(function (h) {
+      return h && (h.type === 'material' || h.type === 'policy' || h.type === 'case') && String(h.name || '').trim();
+    });
+  }
+  const raw = String(((c.product || {}).hook) || '').trim();
+  if (!raw) return [];
+  const name = raw.replace(/^\s*\d+(?:\.\d+)?\s*(?:元|块)\s*[＝=]?\s*/, '')
+    .split(/[，,。；;]/)[0].trim().slice(0, 18) || '销售政策';
+  return [{ id: 'legacy', type: 'policy', name: name, body: raw, ratio: 0.3, on: true, legacy: true }];
+}
+function drainHookAmount(text) {
+  const m = String(text || '').match(/(\d+(?:\.\d+)?)\s*(元|块)/);
+  return m ? parseFloat(m[1]) : null;
+}
+function drainHookWord(amount) {
+  if (!(amount > 0)) return '几十块钱';
+  return amount <= 100 ? '几十块钱' : amount <= 300 ? '一两百块钱' : '几百块钱';
+}
+/* 评论提示词里插的那一块：资料直接点名，政策金额模糊；每条政策按自己的曝光档位抽一次「这一批带不带」 */
+function drainHookCommentBlock(config) {
+  const list = drainHookList(config).filter(function (h) { return h.on !== false; });
+  const mats = list.filter(function (h) { return h.type === 'material'; });
+  const pols = list.filter(function (h) { return h.type === 'policy'; });
+  const cases = list.filter(function (h) { return h.type === 'case'; });
+  if (!mats.length && !pols.length && !cases.length) return '';
+  const lines = [];
+  lines.push('【钩子怎么带】这条评论必须带、且只带一个（资料 / 案例 / 政策三选一），别一段话里塞两样，也别整段念。'
+    + '① 帖子里或对方的话刚好对得上——孩子怕、不敢、坐不住、学一半不想去 → 挑一个最贴的案例；问方法、要清单、问怎么选 → 挑一份资料；问体验、嫌贵、犹豫、问报名、问地址、同城有话题 → 用政策邀请；对得上就带对上的。'
+    + '② 都对不上：按帖子在讲什么挑最贴近的一类——讲孩子的状态就带案例，讲怎么练、怎么选就带资料，讲上课、报班、价格、体验就带政策；实在都不沾边，就用政策那句「我们这边有体验课，可以先过来看一下」收尾。'
+    + '③ 同一篇笔记下要连评几条：钩子换着用，同一份资料、同一个案例、同一句说法别连着重复。');
+  if (mats.length) {
+    lines.push('【能递的资料】（可以大大方方说，不算引流；只提资料本身，不贴全文、不报价）');
+    mats.forEach(function (h) {
+      const name = String(h.name || '').trim();
+      const digest = String(h.digest || '').trim();
+      lines.push('· 《' + name + '》' + (digest ? '：' + digest.slice(0, 200) : '') +
+        '\n  用这种口气带一句：「我这边整理了一份《' + name + '》，需要的话跟我说一声，我发你」；只提资料本身，别把整份内容贴进评论，不报价、不说收费。');
+    });
+  }
+  if (cases.length) {
+    lines.push('【能说的服务案例】（不带名字、学校、班级、门店和具体数字，也不许拿案例引到课程、价格、报名上）');
+    cases.forEach(function (h) {
+      const sit = String(h.situation || '').trim();
+      const act = String(h.action || '').trim();
+      const res = String(h.result || '').trim();
+      lines.push('· 【' + String(h.name || '案例').trim() + '】情况：' + sit + (act ? '；怎么处理：' + act : '') + (res ? '；后来：' + res : '')
+        + '\n  开口先说「哎，我有一个案例也是这样」，再把情况和结果压到 40 字上下（怎么处理可以带一句，别整段照念），别引到报名和价格上。');
+    });
+  }
+  if (pols.length) {
+    pols.forEach(function (h) {
+      const name = String(h.name || '').trim();
+      const body = String(h.body || '').trim();
+      const word = drainHookWord(drainHookAmount(body));
+      lines.push('· 【' + name + '】政策：' + body +
+        '\n  先邀请、不提金额，说成「我们这边有体验课，可以先过来看一下」——政策里怎么叫就怎么叫（体验课 / 试听 / 量房 / 看样），别硬套「体验课」三个字。' +
+        '\n  对方追问价，再用「' + word + '」这类生活对比，一句说完、紧接一句「价格私信里说」；含什么照说；原价现价、团购链接、微信号都不写。');
+    });
+    lines.push('【这六类必须接话，不能装没看见】问价 / 问体验 / 嫌贵 / 犹豫 / 问报名 / 问地址——'
+      + '按上面政策的说法回，先邀请、金额一律模糊。');
+  }
+  return lines.join('\n');
+}
+/* 每条评论必须带一个钩子（2026-11-23 定）：AI 自己带了就不动，漏了按帖子内容补一句最贴的 */
+function drainHookHasInText(config, text) {
+  const t = String(text || '');
+  if (!t) return false;
+  if (/整理了一份|我整理过|我发你|需要的话我发|要的话说一声|资料/.test(t)) return true;
+  if (/案例|带过.*孩子|有个孩子|遇到过一个|接过类似|可以问我|可以找我/.test(t)) return true;
+  if (/过来看|来试|来玩|试一次|试听|体验一下|可以来|想来的话|量房|看样/.test(t)) return true;
+  const list = drainHookList(config).filter(function (h) { return h.on !== false; });
+  return list.some(function (h) {
+    const n = String(h.name || '').trim();
+    return n && h.type === 'material' && t.indexOf(n) >= 0;
+  });
+}
+function drainHookPick(config, seed, ctx) {
+  const list = drainHookList(config).filter(function (h) { return h.on !== false; });
+  const pools = {
+    material: list.filter(function (h) { return h.type === 'material'; }),
+    case: list.filter(function (h) { return h.type === 'case'; }),
+    policy: list.filter(function (h) { return h.type === 'policy'; })
+  };
+  const txt = String(ctx || '');
+  let kind = '';
+  if (/怕|不敢|哭|坐不住|不想去|抗拒|焦虑|摔|绊|发呆/.test(txt)) kind = 'case';
+  else if (/怎么练|方法|选班|报班|选哪|清单|几步|练什么|先报什么|动作|力竭|质量|强度|顺序/.test(txt)) kind = 'material';
+  else if (/体验|多少钱|价格|贵|报名|地址|试一试|试课/.test(txt)) kind = 'policy';
+  if (!pools[kind] || !pools[kind].length) {
+    kind = ['case', 'material', 'policy'].filter(function (k) { return pools[k] && pools[k].length; })[0] || '';
+  }
+  if (!kind) return '';
+  const arr = pools[kind];
+  const v = Math.abs(Number(seed) || 0);
+  const _pref = kind === 'material'
+    ? (/报班|选班|避坑|试课|教练/.test(ctx) ? /选班|避坑/ : (/在家|平衡|单脚|摔|绊/.test(ctx) ? /在家|平衡/ : null))
+    : null;
+  const it = (_pref && arr.find(function (x) { return _pref.test(String(x.name || '')); })) || arr[v % arr.length] || arr[0] || {};
+  if (kind === 'material') {
+    const name = String(it.name || '').trim() || '选班避坑清单';
+    const says = [
+      '我这边整理了一份《' + name + '》，需要的话我发你',
+      '《' + name + '》我这边有整理，要的话说一声',
+      '我整理过一份《' + name + '》，想看看可以找我'
+    ];
+    return says[v % says.length];
+  }
+  if (kind === 'case') {
+    const says = [
+      '哎，我这边带过情况差不多的孩子，后来愿意自己来了，想听可以问我',
+      '这种情况我这边遇到过，后来孩子肯自己试了，想看怎么弄的可以问我',
+      '我们馆也接过类似的，后来能自己上场了，想了解可以找我'
+    ];
+    return says[v % says.length];
+  }
+  /* 政策名里可能带金额，只按品类说，绝不把名字整段念出去 */
+  const pname = String(it.name || '').trim();
+  return /量房|上门/.test(pname) ? '我们这边可以先上门量房看一下'
+    : /看样|样板|样块|样品/.test(pname) ? '我们这边可以先来看看样'
+    : '我们这边有体验课，可以先过来看一下';
+}
+function drainEnsureHookLine(config, copy, seed, ctx) {
+  const t = String(copy || '').trim();
+  if (!t || drainHookHasInText(config, t)) return t;
+  const add = drainHookPick(config, seed, ctx + ' ' + t);
+  if (!add) return t;
+  return t.replace(/[。！!，,；;\s]+$/, '') + '。' + add;
+}
+/* 出口兜底：AI 漏出具体金额，换成这条政策对应档位的模糊说法 */
+function drainFuzzyAmounts(text, config) {
+  const s = String(text || '');
+  if (!/\d+(?:\.\d+)?\s*(元|块)/.test(s)) return s;
+  const pols = drainHookList(config).filter(function (h) { return h.type === 'policy' && h.on !== false; });
+  if (!pols.length) return s;
+  /* 每个金额按它自己的档位换说法（299 说一两百、99 说几十），别一律按第一条政策 */
+  return s.replace(/\d+(?:\.\d+)?\s*(元|块)/g, function (m) { return drainHookWord(parseFloat(m)); });
 }
 
 /* 同城本业合并同行后（2026-11-02）：同行卖课招生的帖子不留言，只收评论区里的人。
@@ -7047,6 +7874,8 @@ async function handleDrainComment(data) {
       : drainStoreRule(store, scanCfg, { guide: plan ? plan.guide : '' }),
     personaBlock: drainPersonaBlock(config),
   });
+  /* 城市：这条路以前没把号里的城市带进来，{city} 会退成别人的城市（2026-11-18 修） */
+  if (!String(payload.city || '').trim()) payload.city = String((scanCfg && scanCfg.city) || '').trim();
   /* 提示词本体：铺底子时抄进 cfg.pbPrompt 的那份优先，没有才用内置 */
   const ownPrompt = ((scanCfg || {}).pbPrompt || {})[drainScenarioId(data.scenario)] || {};
   const sysBuiltin = String(ownPrompt.system || '').trim() || sc.system;
@@ -7055,8 +7884,8 @@ async function handleDrainComment(data) {
   const personaHead = '【你是谁】\n这个号就是你在打理。下面这段人设就是你的真实身份、经历和立场，不能改、不能演别人：\n'
     + String(payload.personaBlock || '（这个号还没填人设：就按一个懂行的真人说，别装专家、也别说外行话）')
     + '\n人设里写过的经历、数字可以自然用；没写过的一律不许编，别把自己写成顾客、路人或别的职业。';
-  const cityLine = (['latest', 'local', 'cross'].indexOf(drainScenarioId(data.scenario)) >= 0)
-    ? '\n你是本地人，就在' + (payload.city || '本地') + '做这一行。' : '';
+  const cityLine = (['latest', 'local', 'cross'].indexOf(drainScenarioId(data.scenario)) >= 0 && String(payload.city || '').trim())
+    ? '\n你是本地人，就在' + String(payload.city).trim() + '做这一行。' : '';
   /* 铺过底子的号：模板里自己就带人设 / 提店那两段，外面不再叠一遍 */
   const tplHasPersona = /\{persona_block\}|【这个账号是谁】/.test(sysBuiltin);
   const tplHasStore = /\{store_rule\}|【提店口径】|【能提自己到哪一步】/.test(sysBuiltin);
@@ -7076,6 +7905,8 @@ async function handleDrainComment(data) {
   if (talkBlock) sysPrompt += '\n\n' + talkBlock;
   sysPrompt += '\n\n【话术库（每条挑一种说法，整批别一个套路）】\n' + talkStyleCatalog();
   sysPrompt += '\n\n【红线】\n不出现站外平台名、链接、二维码、微信号；不承诺效果（几天见效、涨多少粉）；不贬低同行、不点名别家。';
+  const hookBlock = drainHookCommentBlock(config);
+  if (hookBlock) sysPrompt += '\n\n' + hookBlock;
   if (isJudge) {
     const relText = data.matched === 'highv' ? '大V（「盯的账号」名单里的头部博主）'
       : data.matched === 'rival' ? '竞对／同行' : '普通作者';
@@ -7123,13 +7954,16 @@ async function handleDrainComment(data) {
     sysPrompt += '\n\n【只输出】\n直接返回评论正文，不要解释、不要标题、不要分点。';
   }
   let userPrompt = _fillSentiment(userBuiltin, payload);
+  /* 没填城市：整行去掉，别让 AI 自己挑一个（2026-11-18） */
+  if (!String(payload.city || '').trim()) userPrompt = userPrompt.replace(/^【城市】.*$/gm, '');
   /* 判帖时玩法模板最后那句「直接返回评论文本」会顶掉 JSON 要求：删掉，把 JSON 压在最末 */
   if (isJudge) {
     userPrompt = userPrompt.replace(/直接返回[^。\n]*。?/g, '').trim();
-    userPrompt += '\n\n【最后一步·按这个回，覆盖上面所有出稿要求】'
+    userPrompt += '\n\n【最后一步·只约束回什么格式，不改上面怎么写】'
       + '\n只回一个 JSON 对象，不要 markdown、不要代码块、不要在 JSON 前后写任何字：'
       + '\n{"note_types":["bigv|help|localbiz|localcross|normal|ad|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话原因","block":"招聘|纯广告|纠纷|悲伤|纯带货|","comment":"要发的评论；none/ignore/blocked 留空"}'
       + '\nverdict=ignore（没话题的日常帖）时 comment 留空。';
+      + '\n写 comment 时仍按【你是谁】的身份说话；这里只约束回什么形状，不推翻上面任何写法要求。';
   }
   if (_pvOnly) return { ok: true, preview: true, comment: '', scenario: data.scenario, prompts: { system: sysPrompt, user: userPrompt } };
   const _t0 = Date.now();
@@ -7243,7 +8077,11 @@ async function handleDrainComment(data) {
       prompts: { system: sysPrompt, user: userPrompt },
     };
   }
-  const used = drainClipComment(text, 300);
+  let used = drainFuzzyAmounts(drainClipComment(text, 300), config);
+  if (used) {
+    used = drainEnsureHookLine(config, used, Number(data && data.index) || 0,
+      String((data && data.noteContent) || '') + ' ' + String((data && data.noteTitle) || ''));
+  }
   await drainPromptSave({
     act: 'note', scenario: data.scenario, sys: sysPrompt, user: userPrompt,
     raw: text, used: used, ms: _ms, tokensIn: _usage.prompt_tokens || 0,

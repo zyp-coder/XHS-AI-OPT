@@ -10,14 +10,14 @@
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="lib/video/video.css">
   <script src="theme.js"></script>
+  <script>
+  // 左栏收/展：先按本机记忆把类挂上，免得大窗先展开再收到窄条闪一下
+  try { if (localStorage.getItem('xhs_rail_folded') === '1') document.documentElement.classList.add('rail-folded'); } catch (_) {}
+  </script>
   <!-- 第一次进工作台：先过一遍新手引导（2026-10-16 流程重排：看过按号记、旧号不拦，判断在 gate.js） -->
   <script src="gate.js"></script>
   <script>
   try { XhsGate.popupGate(); } catch (_) {}
-  </script>
-  <script>
-  // 左栏收/展：先按本机记忆把类挂上，免得大窗先展开再收到窄条闪一下
-  try { if (localStorage.getItem('xhs_rail_folded') === '1') document.documentElement.classList.add('rail-folded'); } catch (_) {}
   </script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -936,11 +936,13 @@
       html.rail-folded .main-tab.active .rail-emo { opacity: 1; }
       html.rail-folded .main-tab.active::before { height: 24px; }
     }
+    /* 窄窗本来就是收起的形态，这颗钮点了没变化，不摆 */
+    @media (max-width: 899px) {
+      .rail-fold { display: none; }
+    }
     /* 窄窗（手动把大窗拉小）：导航只剩图标，笔记列表也让一步，别把右栏挤到换行 */
     @media (max-width: 899px) {
       .panel-left { width: 260px; min-width: 220px; }
-      /* 窄窗本来就是收起的形态，这颗钮点了没变化，不摆 */
-      .rail-fold { display: none; }
     }
 
     /* 线索页：渠道胶囊（看哪一批） */
@@ -1152,6 +1154,10 @@
     .bench-qbar .bq-sum { font-size: 12.5px; font-weight: 700; color: var(--ink); min-width: 0; }
     .bench-qbar .bq-sum .bq-sub { font-weight: 400; color: var(--sub); }
     .bench-qbar .bq-sum b { color: var(--c-brand-text); }
+    /* 公网排期那一行（2026-11-16）：下一单约几点 / 关着不会自己起 */
+    .bench-qbar .bq-sum .bq-sched {
+      display: block; font-size: 11.5px; font-weight: 600; color: var(--sub); margin-top: 2px;
+    }
     .bench-qbar .bq-acts { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     /* 队列条里的执行器控件跟按钮排一排（别再按老队列栏那样独占一行） */
     .bench-qbar #leftBotSlot { flex: 0 1 auto; flex-basis: auto; }
@@ -2204,10 +2210,20 @@
     .npc-sc-head { margin: 0 0 10px; }
     .npc-sc-head h2 { font-size: var(--fs-lg); font-weight: 800; color: var(--c-ink); margin: 0 0 2px; }
     .npc-sc-head p { font-size: var(--fs-xs); color: var(--c-ink-3); margin: 0; }
-    .npc-film-grid { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
-    .npc-film-main { flex: 1 1 520px; min-width: 0; }
-    .npc-film-side { flex: 0 0 300px; min-width: 0; }
-    @media (max-width: 900px) { .npc-film-side { flex: 1 1 100%; } }
+    .npc-film-grid { display: flex; gap: 14px; align-items: stretch; flex-wrap: wrap; }
+    .npc-film-main { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; }
+    /* 右栏并排两张卡：左「出片设置」、右「标题＋封面」（2026-11-17 老板点单）
+       2026-11-18：两卡等高、一路撑到左列底（换素材那条），最后一行贴底 */
+    .npc-film-side { flex: 0 0 auto; min-width: 0; display: flex; gap: 10px; align-items: stretch; align-content: stretch; flex-wrap: wrap; }
+    .npc-film-side > .card { flex: 0 0 300px; min-width: 0; display: flex; flex-direction: column; }
+    .npc-film-side > .card > *:last-child { margin-top: auto; }
+    @media (max-width: 900px) {
+      .npc-film-grid { align-items: flex-start; }
+      .npc-film-side { flex: 1 1 100%; align-items: flex-start; display: block; }
+      .npc-film-side > .card { flex: 1 1 100%; display: block; }
+      .npc-film-side > .card + .card { margin-top: 10px; }
+      .npc-film-side > .card > *:last-child { margin-top: 0; }
+    }
     .npc-scblock { border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-surface);
       margin-bottom: 10px; overflow: hidden; }
     .npc-scblock .hd { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
@@ -2221,6 +2237,9 @@
     .npc-scblock .tag2 { font-size: 10px; color: var(--c-ink-3); }
     .npc-scblock .hint { padding: 5px 10px; font-size: 10.5px; color: var(--c-ink-3);
       border-top: 1px dashed var(--c-line); line-height: 1.7; }
+    .npc-scsay { padding: 6px 10px; background: var(--c-bg-2); border-top: 1px solid var(--c-line);
+      font-size: 11.5px; line-height: 1.7; color: var(--c-ink-2); }
+    .npc-scsay b { display: block; font-size: 10.5px; color: var(--c-ink-3); font-weight: 700; margin-bottom: 2px; }
     .npc-scrow { padding: 7px 10px; font-size: 12.5px; line-height: 1.8; color: var(--c-ink-2);
       border-bottom: 1px solid var(--c-bg-2); cursor: pointer; }
     .npc-scrow:last-child { border-bottom: none; }
@@ -2275,6 +2294,79 @@
     .npc-film-cut { margin-top: 12px; border: 1px solid var(--c-line); border-radius: var(--r-md);
       background: var(--c-surface); padding: 8px 10px; }
     .npc-film-cut summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 700; color: var(--c-ink-2); }
+
+    /* ── 数据看板（2026-11-16）── */
+    .shop-dash { padding: 14px 18px 22px; max-width: 980px; }
+    .sd-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .sd-head h2 { margin: 0; font-size: 19px; color: var(--c-ink); font-weight: 800; }
+    .sd-head .sd-day { font-size: 12.5px; color: var(--c-ink-3); }
+    .sd-head .sd-shop { font-size: 12.5px; font-weight: 700; color: var(--c-brand-ink, var(--c-brand));
+      background: var(--c-brand-soft); border: 1px solid var(--c-brand-line); border-radius: 999px; padding: 1px 10px; }
+    .sd-head .sd-refresh { margin-left: auto; border: 1px solid var(--c-line); background: var(--c-surface);
+      color: var(--c-ink-2); border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .sd-hint { font-size: 12.5px; color: var(--c-ink-2); background: #FBF3EE; border: 1px solid var(--c-line);
+      border-radius: 9px; padding: 8px 12px; line-height: 1.75; margin-bottom: 12px; }
+    .sd-hint b { color: var(--c-ink); }
+    .sd-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+    .sd-stat { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: 11px;
+      padding: 12px 14px; cursor: pointer; transition: border-color .15s, box-shadow .15s; text-align: left;
+      font: inherit; color: inherit; }
+    .sd-stat:hover { border-color: var(--c-brand-line); box-shadow: 0 3px 12px rgba(232,65,60,.08); }
+    .sd-stat .sd-k { font-size: 12.5px; color: var(--c-ink-2); font-weight: 600; display: flex; align-items: center; gap: 5px; }
+    .sd-stat .sd-v { font-size: 30px; font-weight: 800; color: var(--c-ink); line-height: 1.25; margin-top: 2px; }
+    .sd-stat .sd-v small { font-size: 13px; font-weight: 600; color: var(--c-ink-3); margin-left: 3px; }
+    .sd-stat .sd-pair { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; }
+    .sd-stat .sd-n { display: flex; flex-direction: column; line-height: 1.15; }
+    .sd-stat .sd-n b { font-size: 26px; font-weight: 800; color: var(--c-ink); }
+    .sd-stat .sd-n span { font-size: 11px; color: var(--c-ink-3); margin-top: 1px; }
+    .sd-stat .sd-n.mo b { font-size: 20px; color: var(--c-brand-text, var(--c-brand)); }
+    .sd-stat .sd-sub { font-size: 11.5px; color: var(--c-ink-3); margin-top: 2px; min-height: 16px; }
+    .sd-stat .sd-go { font-size: 11.5px; color: var(--c-brand-text, var(--c-brand)); font-weight: 700; margin-top: 4px; }
+    .sd-stat.na { cursor: default; background: #FAF7F5; }
+    .sd-stat.na:hover { border-color: var(--c-line); box-shadow: none; }
+    .sd-stat.na .sd-v { color: var(--c-ink-3); }
+    .sd-card { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: 11px;
+      padding: 12px 14px; margin-bottom: 12px; }
+    .sd-card h3 { margin: 0 0 10px; font-size: 13.5px; color: var(--c-ink); font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .sd-card h3 .dim { font-weight: 500; font-size: 11.5px; color: var(--c-ink-3); }
+    .sd-bars { display: flex; align-items: flex-end; gap: 8px; height: 132px; padding-top: 6px; }
+    .sd-bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+      height: 100%; gap: 3px; cursor: pointer; border-radius: 7px; padding-bottom: 2px; }
+    .sd-bar:hover { background: #FBF3EE; }
+    .sd-bar.on { background: var(--c-brand-soft); }
+    .sd-bar .sd-bcol { width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; }
+    .sd-bar .sd-b1 { width: 32%; max-width: 16px; background: var(--c-brand); border-radius: 3px 3px 0 0; min-height: 0; }
+    .sd-bar .sd-b2 { width: 32%; max-width: 16px; background: #F0A9A4; border-radius: 3px 3px 0 0; min-height: 0; }
+    .sd-bar .sd-bn { font-size: 10.5px; color: var(--c-ink-2); font-weight: 700; }
+    .sd-bar .sd-bl { font-size: 10.5px; color: var(--c-ink-3); }
+    .sd-bar.today .sd-bl { color: var(--c-brand-text, var(--c-brand)); font-weight: 700; }
+    .sd-legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--c-ink-2); margin-top: 8px; }
+    .sd-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
+    .sd-daypick { font-size: 12px; color: var(--c-ink-2); margin-top: 8px; padding: 7px 10px;
+      background: #FBF3EE; border-radius: 8px; border: 1px solid var(--c-line); }
+    .sd-daypick b { color: var(--c-ink); }
+    .sd-split { display: flex; flex-direction: column; gap: 1px; }
+    .sd-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px dashed var(--c-line); }
+    .sd-row:last-child { border-bottom: none; }
+    .sd-row .sd-who { flex: 1; min-width: 0; }
+    .sd-row .sd-who b { font-size: 13px; color: var(--c-ink); }
+    .sd-row .sd-tag { font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 0 7px; margin-left: 6px;
+      background: var(--c-brand-soft); color: var(--c-brand-text, var(--c-brand)); border: 1px solid var(--c-brand-line); }
+    .sd-row .sd-tag.other { background: #F2F4F7; color: var(--c-ink-2); border-color: var(--c-line); }
+    .sd-row .sd-mach { font-size: 11.5px; margin-top: 2px; }
+    .sd-row .sd-mach.on { color: #157F5F; }
+    .sd-row .sd-mach.off { color: #B23B36; }
+    .sd-row .sd-mach.none { color: var(--c-ink-3); }
+    .sd-row .sd-nums { display: flex; gap: 16px; text-align: right; flex: none; }
+    .sd-row .sd-nums div { min-width: 42px; }
+    .sd-row .sd-nums b { font-size: 16px; color: var(--c-ink); font-weight: 800; }
+    .sd-row .sd-nums span { display: block; font-size: 10.5px; color: var(--c-ink-3); }
+    .sd-row.off { background: #FDF8F6; border-radius: 8px; }
+    .sd-warn { font-size: 12.5px; color: #8A3B33; background: #FDEFEC; border: 1px solid #F3CDC6;
+      border-radius: 9px; padding: 8px 12px; line-height: 1.75; margin-bottom: 12px; }
+    .sd-note { font-size: 11.5px; color: var(--c-ink-3); line-height: 1.8; margin-top: 7px; }
+    .sd-load { padding: 40px 10px; text-align: center; color: var(--c-ink-3); font-size: 13px; }
+    @media (max-width: 720px) { .sd-stats { grid-template-columns: repeat(2, 1fr); } .sd-row .sd-nums { gap: 9px; } }
     .npc-film-cut .npc-sccuts { margin-top: 8px; max-height: none; }
   </style>
 </head>
@@ -2372,7 +2464,7 @@
         <a class="hdr-link" id="hdrGuideLink" href="help-features.html" title="帮助说明：先看这套系统能干啥，或查左栏每页怎么用">❓ 帮助说明</a>
         <div class="pop hdr-menu" id="hdrHelpMenu" style="display:none;">
           <div class="pop-hd">帮助说明</div>
-          <a class="pop-item" id="hdrHelpStart" href="start.html">这套系统是干啥的<span class="hlp-go">去起始页 →</span></a>
+          <a class="pop-item" id="hdrHelpStart" href="intro-deck.html" target="_blank" rel="noopener">这套系统是干啥的<span class="hlp-go">看完整介绍 →</span></a>
           <a class="pop-item" id="hdrHelpFeat" href="help-features.html">左栏每页怎么用<span class="hlp-go">功能说明 →</span></a>
         </div>
       </span>
@@ -2414,21 +2506,22 @@
         <button id="railFoldBtn" class="rail-fold" title="收起左栏，把地方让给正文">
           <span class="rail-emo rail-fold-ic">«</span><span class="rail-tx rail-fold-tx">收起</span>
         </button>
+        <button id="tabShop" class="main-tab" title="数据看板：这个月发出几篇、回了多少评论、AI 回评多少条、回了多少私信；每项都分今天和本月。两个号在后台填成同一家店后，两边看到的是合起来的数"><span class="rail-emo">📊</span><span class="rail-tx">数据看板</span></button>
         <button id="tabNotePublish" class="main-tab" title="发笔记：这里的「我的笔记」是这一块的主页 —— 每篇写过的都留档，新建 / 继续写 / 出片都从这里进；素材库备料也挂在它下面"><span class="rail-emo">📝</span><span class="rail-tx">发笔记</span></button>
-        <!-- 二级导航（2026-11-14 菜单整合）：我的笔记（主入口）→ 发布台（页内两签：发布排期 / 发布进度）→ 素材 → 复盘，挂在「发笔记」正下方（切到别的 Tab 这组就没了） -->
+        <!-- 二级导航（2026-11-17 顺序：切片台 → 我的笔记（主入口）→ 发布台（页内两签：发布排期 / 发布进度）→ 复盘），挂在「发笔记」正下方（切到别的 Tab 这组就没了） -->
         <nav id="noteTabs" class="rail-group" style="display:none;">
+          <button id="tabNoteBench" class="sub-tab" title="切片台：拍完的原片都从这儿进——点「⬆ 导入原片」一次放几条，导进来 AI 直接切完；切好的段都进「📚 素材库」，这一页只摆原片、标每条切到哪一步，想改刀 / 重切也在这儿。"><span class="rail-emo">✂</span><span class="rail-tx">切片台</span></button>
           <button id="tabNoteArchive" class="sub-tab active" title="我的笔记：这一块的主页 —— 写过的每一篇都留档（没写完的草稿也在），页顶「✍️ 新建笔记」起新篇；每行一颗「下一步」——按这篇做到哪了（写稿 / 出图 / 出片 / 预览）直接送过去；行尾「🚀 发布」立刻发这一篇"><span class="rail-emo">📒</span><span class="rail-tx">我的笔记</span></button>
           <button id="tabNoteDesk" class="sub-tab" title="发布台：排期和进度在一页——发布排期（哪天发、发什么，三行平台 × 七天；凌晨 02:00 自动备稿、到点自动发）＋ 发布进度（现在发到哪一步、最近发过、卡住要你接手的）"><span class="rail-emo">🗓</span><span class="rail-tx">发布台</span></button>
-          <button id="tabNoteBench" class="sub-tab" title="素材：切原片、整理成素材。页内两签——「切片台」导入这一批、挑片切段、整批放进素材文件夹；「素材库」放整理好的文件夹和段，按标签 / 名字 / 说明搜，跨文件夹也能找到。切完就在旁边，直接来用"><span class="rail-emo">📚</span><span class="rail-tx">素材</span></button>
           <button id="tabNoteReview" class="sub-tab" title="发布复盘：选题盘点（按知识库类看讲过 / 没讲过）+ 已发复盘（抓主页数字趋势）"><span class="rail-emo">📈</span><span class="rail-tx">发布复盘</span></button>
         </nav>
-        <button id="tabHuoke" class="main-tab active" title="获客：获客规划（关键词配置 · 评论配置）+ 队列（队列规划 / 今天队列 / 工作台）+ 获客记录 + 设置（跑活节奏）"><span class="rail-emo">🔥</span><span class="rail-tx">获客</span></button>
-        <!-- 二级导航：挂在「获客」正下方，跟着它展开收起（切到别的 Tab 这组就没了） -->
+        <button id="tabHuoke" class="main-tab active" title="获客：获客规划（关键词配置 · 评论配置 · 设置）+ 队列（队列规划 / 今天队列 / 工作台）+ 获客记录"><span class="rail-emo">🔥</span><span class="rail-tx">获客</span></button>
+        <!-- 二级导航：挂在「获客」正下方，跟着它展开收起（切到别的 Tab 这组就没了）。
+             2026-11-17：跑活节奏（原「设置」页）并进「获客规划」的第三个横签，这里不再单挂一条 -->
         <nav id="subTabs" class="rail-group" style="display:none;">
-          <button id="tabPlan" class="sub-tab" title="获客规划：去哪儿找（词 · 排班 · 盯号 · 同城搜索）｜怎么评（笔记类型表 · 场景卡）"><span class="rail-emo">🗂</span><span class="rail-tx">获客规划</span></button>
+          <button id="tabPlan" class="sub-tab" title="获客规划：去哪儿找（词 · 排班 · 盯号 · 同城搜索）｜怎么评（笔记类型表 · 场景卡）｜设置（挡位 · 跑活节奏）"><span class="rail-emo">🗂</span><span class="rail-tx">获客规划</span></button>
           <button id="tabQueue" class="sub-tab" title="队列：这一周怎么排（队列规划）、今天跑什么、跑到哪（今天队列），跑的时候看评论和日志（工作台）也在这页"><span class="rail-emo">📜</span><span class="rail-tx">队列</span></button>
           <button id="tabPool" class="sub-tab" title="获客记录：扫进来的笔记都在这（按类型判状态）——点开去截流评论，扫描一轮 / 补开 / 评论记录也在这页；最近 3 天发的评论逐条摊在表格里，建议就在表格上方"><span class="rail-emo">📥</span><span class="rail-tx">获客记录</span></button>
-          <button id="tabHuokeCfg" class="sub-tab" title="设置：跑活节奏 —— 灌水跑多少 / 多久不重复、操作节奏挡位、每一步停多久、关注这类互动行为"><span class="rail-emo">🕒</span><span class="rail-tx">设置</span></button>
         </nav>
         <button id="tabProspect" class="main-tab" title="AI客服：谁来了、谁该去聊。互动通知＝平台消息（评论/赞藏/关注），消息＝私信往来"><span class="rail-emo">💬</span><span class="rail-tx">AI客服</span></button>
         <!-- 二级导航：任务配置 / 通知 / 消息 / 设置，挂在「线索」正下方（切到别的 Tab 这组就没了） -->
@@ -2451,17 +2544,18 @@
           <button class="sub-tab" data-go="4" title="产品卖点：卖点清单。这一页可以直接维护，也可以在「新增卖点」里选「从问卷同步」重新提炼"><span class="rail-emo">💎</span><span class="rail-tx">产品卖点</span></button>
           <button class="sub-tab" data-go="5" title="知识库：条目的新增 / 编辑 / 启停 + 整套账号资料的备份与导入"><span class="rail-emo">📚</span><span class="rail-tx">知识库</span></button>
           <button class="sub-tab" data-go="8" title="写稿禁忌：写案例正文时不能说的话（删一条＝允许写一条）、孩子起不起小名、默认写法；可按人设和行业让 AI 出候选"><span class="rail-emo">✍</span><span class="rail-tx">写稿禁忌</span></button>
+          <button class="sub-tab" data-go="9" title="钩子：资料（名字＋PDF，评论里直接说、私信发文件）和销售政策（名字＋正文，评论里金额模糊、私信报准数）；每条政策可配评论曝光档位"><span class="rail-emo">🎣</span><span class="rail-tx">钩子</span></button>
         </nav>
         <!-- 设置：只剩「系统级」那几页。业务侧配置都跟着业务走了 ——
              诊断&配置（人设 / 卖点 / 知识库 / 说话风格 / 客服话术 / 规划）、获客 → 任务配置（词池 / 盯的账号 / 推广目标与评论区承接）、
-             获客 → 设置（拟人化与频率）、线索 → 设置（Bot 间隔）/ 线索 → 任务配置（渠道基调与成交引导） -->
+             获客规划 → 设置（拟人化与频率）、线索 → 设置（Bot 间隔）/ 线索 → 任务配置（渠道基调与成交引导） -->
         <div class="rail-sep"></div>
         <button id="tabSettings" class="main-tab" title="设置：系统配置 —— 跑活节奏、界面主题"><span class="rail-emo">🔧</span><span class="rail-tx">设置</span></button>
         <!-- 二级导航：设置的几页，挂在「设置」正下方。一层平铺，别再插分组名（那会看着像三层） -->
         <nav id="setTabs" class="rail-group" style="display:none;">
           <!-- 写稿禁忌 2026-11-13 搬去「账号规划 → 写稿禁忌」（配置跟着业务走：写稿时就在那一页改） -->
           <!-- 账号安全 / 日志统计 2026-11-13 先从侧栏撤下（账本早就不拦事、统计没跑起来），页面与逻辑留在 settings.html 里 -->
-          <!-- 拟人化与频率：② 升级版起（随获客开通），在 获客 → ⚙️ 设置 里（applyEditionToPopup 会删掉这条）；
+          <!-- 拟人化与频率：② 升级版起（随获客开通），在 获客 → 获客规划 → 🕒 设置 横签里（applyEditionToPopup 会删掉这条）；
                没开通获客的档（① 基础版 / 自定义包）用它兜底，否则那档没地方改节奏 -->
           <button class="sub-tab" data-stab="delays" title="跑活节奏：灌水跑多少/多久不重复 + 操作节奏挡位、每一步停多久、互动行为"><span class="rail-emo">🚶</span><span class="rail-tx">跑活节奏</span></button>
           <button class="sub-tab" data-stab="theme" title="界面主题：整个界面的配色（预设 / 自定义主色），选完立刻生效；主题跟着当前产品走"><span class="rail-emo">🎨</span><span class="rail-tx">界面主题</span></button>
@@ -2574,6 +2668,9 @@
       <div id="benchRecord" class="bench-record content" style="display:none;"></div>
       <div id="statusBar" class="status-bar">⏸️ 待机中（未开始扫描）</div>
       <div id="mainContent" class="content"></div>
+      <!-- 数据看板（2026-11-16）：四个数＋七天柱＋两个号各出了多少。数据全从服务器已有的账本里数，
+           后台把两个号关联成「同一家店」后就合起来看；没关联只算自己这个号 -->
+      <div id="shopDashContent" class="content" style="display:none;"></div>
       <!-- 工作台 · 抖音页签（按平台各看各的）：执行器跑完一轮把问价的回传到服务器，这里只读展示 -->
       <div id="dyLeadsContent" class="content" style="display:none;"></div>
       <!-- 线索：通知 + 消息合成一份清单（渠道在页内用胶囊切换） -->
@@ -2627,10 +2724,8 @@
       <div id="settingsContent" class="content" style="display:none;padding:0;overflow:hidden;position:relative;">
         <iframe id="settingsFrame" title="设置" style="position:absolute;inset:0;width:100%;height:100%;border:0;"></iframe>
       </div>
-      <!-- 获客 · 设置（🤖 拟人化与频率：挡位 + 灌水频率与去重 + 各环节停留/间隔 + 互动行为）：同一份 settings.html?embed=1 的第 #delays 页 -->
-      <div id="huokeCfgContent" class="content" style="display:none;padding:0;overflow:hidden;position:relative;">
-        <iframe id="huokeCfgFrame" title="获客设置" style="position:absolute;inset:0;width:100%;height:100%;border:0;"></iframe>
-      </div>
+      <!-- 获客 · 设置（🤖 拟人化与频率：挡位 + 灌水频率与去重 + 各环节停留/间隔 + 互动行为）：
+           2026-11-17 起并进「获客规划」页的第三个横签，由 lib/scenario-drain.js 在规划页里内嵌同一份 #delays -->
       <!-- 线索 · 设置（🤖 Bot 间隔：多久扫一次新线索）：同一份 settings.html?embed=1 的第 #leadtouch 页 -->
       <div id="leadCfgContent" class="content" style="display:none;padding:0;overflow:hidden;position:relative;">
         <iframe id="leadCfgFrame" title="AI客服设置" style="position:absolute;inset:0;width:100%;height:100%;border:0;"></iframe>
@@ -2921,8 +3016,10 @@
   <script src="lib/account-guard.js"></script>
   <script src="lib/video/tts-edge.js"></script>
   <script src="lib/video/voices.js"></script>
+  <script src="lib/video/scenes.js"></script>
   <script src="lib/edition-source.js"></script>
   <script src="popup.js"></script>
+  <script src="lib/config-pack.js"></script>
   <script src="lib/daily-browse.js"></script>
   <script src="dropdown-ui.js"></script>
   <script src="exec-bridge.js"></script>

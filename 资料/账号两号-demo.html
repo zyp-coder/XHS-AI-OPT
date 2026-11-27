@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客满来 · 两个号 + 店铺看板（演示）</title>
+<!-- 演示稿：照 web/popup.html 的大窗和 web/admin.html 发放页画的。
+     三处是新的：
+       ① 左栏第一项「店铺看板」——两台电脑都有，数据在管理员关联后互通，两边看到的是同一份
+       ② 管理员发放页多一列「同一家店」——关联就在这儿做
+       ③ 同机双号的红条（勾最下面那个框看效果）
+     其余页面（我的笔记 / 队列三签）保持现状，这里不重复画。不动真数据、不碰 web/ 文件。 -->
+<style>
+  :root{
+    --c-bg:#FBF7F4; --c-bg-2:#F5EFEA; --c-surface:#FFFDFB; --c-surface-2:#FCF8F5;
+    --c-line:#E9E0DA; --c-line-2:#DFD3CB;
+    --c-ink:#241F1C; --c-ink-2:#6E635C; --c-ink-3:#9C8F87; --c-ink-4:#C9BEB6;
+    --c-brand:#e8413c; --c-brand-ink:#ae312d; --c-brand-soft:#fdf0ef; --c-brand-line:#fad5d4;
+    --ok:#0a7b5a; --ok-soft:#eef6f1; --ok-line:#cfe7db;
+    --warn:#b45309; --warn-soft:#fdf6e7; --warn-line:#f0e0b8;
+    --err:#c62828; --err-soft:#fdeeee; --err-line:#f2cccc;
+    --info:#1f5f9e; --info-soft:#eef4fb; --info-line:#cfe0f2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#F2EEEA;color:var(--c-ink);font:13px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;padding:22px 18px 50px}
+  .page-title{max-width:1120px;margin:0 auto 14px}
+  .page-title h1{font-size:17px;font-weight:800}
+  .page-title p{font-size:12.5px;color:var(--c-ink-2);margin-top:3px}
+  .seg{display:inline-flex;background:#fff;border:1px solid var(--c-line);border-radius:9px;padding:3px;margin-top:10px;flex-wrap:wrap}
+  .seg button{border:none;background:transparent;border-radius:7px;padding:7px 15px;font:inherit;font-size:12.5px;font-weight:700;color:var(--c-ink-2);cursor:pointer}
+  .seg button.on{background:var(--c-brand-soft);color:var(--c-brand-ink);box-shadow:0 1px 4px rgba(201,50,45,.14)}
+
+  .win{max-width:1120px;margin:0 auto;background:var(--c-surface);border:1px solid var(--c-line);border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(80,50,40,.10);display:flex;flex-direction:column;height:640px}
+  .warnbar{flex:none;background:var(--err-soft);border-bottom:1px solid var(--err-line);color:var(--err);font-size:12px;line-height:1.7;padding:8px 16px}
+  .topbar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--c-line);background:var(--c-surface)}
+  .topbar .logo{font-size:14px;font-weight:800}
+  .topbar .logo em{font-style:normal;color:var(--c-brand)}
+  .topbar .who{display:flex;align-items:center;gap:6px;background:var(--c-bg-2);border:1px solid var(--c-line);border-radius:999px;padding:3px 10px;font-size:11.5px;color:var(--c-ink-2)}
+  .topbar .who b{color:var(--c-ink);font-weight:700}
+  .topbar .dot{width:7px;height:7px;border-radius:50%;background:#2e9e6b;display:inline-block}
+  .topbar .lamp{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ok);background:var(--ok-soft);border:1px solid var(--ok-line);border-radius:999px;padding:3px 10px}
+
+  .app-row{flex:1;min-height:0;display:flex}
+  .rail{flex:none;width:186px;padding:12px 10px;border-right:1px solid var(--c-line);display:flex;flex-direction:column;gap:2px;overflow:auto}
+  .rail button{position:relative;display:flex;align-items:center;gap:9px;width:100%;border:none;background:transparent;border-radius:8px;padding:8px 10px;font:600 12.5px/1.4 inherit;color:var(--c-ink-2);cursor:default;text-align:left}
+  .rail button .emo{width:17px;text-align:center;font-size:14px;flex:none}
+  .rail button.on{background:var(--c-brand-soft);color:var(--c-brand-ink)}
+  .rail button.on::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:2px;height:16px;border-radius:0 2px 2px 0;background:var(--c-brand)}
+  .rail .grp{margin:0 0 6px 15px;padding-left:6px;border-left:1px dashed var(--c-line-2);display:flex;flex-direction:column;gap:1px}
+  .rail .grp button{padding:6px 10px 6px 14px;font:500 12px/1.4 inherit;color:var(--c-ink-3)}
+  .rail .grp button .emo{font-size:12px;width:15px}
+  .rail .sep{margin-top:auto;height:1px;background:var(--c-line);margin-bottom:5px}
+  .rail .newbadge{margin-left:auto;font-size:10px;font-weight:800;color:var(--c-brand-ink);background:var(--c-brand-soft);border:1px solid var(--c-brand-line);border-radius:4px;padding:0 4px}
+  .rail .hide-note{margin-top:8px;padding:7px 9px;border:1px dashed var(--c-line-2);border-radius:8px;font-size:11px;line-height:1.7;color:var(--c-ink-3)}
+  .rail .hide-note b{color:var(--c-ink-2)}
+
+  .work{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--c-bg)}
+  .hero{flex:none;display:flex;align-items:stretch;background:linear-gradient(90deg,var(--c-brand-soft) 0,#fff 72%)}
+  .hero .name{flex:none;display:flex;align-items:center;padding:10px 18px;margin-right:12px;background:var(--c-brand);color:#fff;border-radius:0 11px 11px 0;font-size:16px;font-weight:800;letter-spacing:.4px;white-space:nowrap}
+  .hero .sub{flex:1;min-width:0;display:flex;align-items:center;padding-right:16px;font-size:12px;color:var(--c-brand-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .body{flex:1;min-height:0;overflow:auto;padding:16px 18px 22px}
+
+  .card{background:var(--c-surface);border:1px solid var(--c-line);border-radius:11px;padding:14px 16px}
+  .card + .card{margin-top:12px}
+  .card h3{font-size:13.5px;font-weight:800;margin-bottom:4px}
+  .card .desc{font-size:11.5px;color:var(--c-ink-3);line-height:1.7}
+  .rowline{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--c-line);font-size:12.5px}
+  .rowline:last-child{border-bottom:none}
+  .rowline .t{font-weight:700}
+  .rowline .meta{color:var(--c-ink-3);font-size:11.5px}
+  .rowline .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:11px;font-weight:700;white-space:nowrap}
+  .tag.ok{background:var(--ok-soft);color:#14532d;border:1px solid var(--ok-line)}
+  .tag.warn{background:var(--warn-soft);color:#7a5a00;border:1px solid var(--warn-line)}
+  .tag.gray{background:var(--c-bg-2);color:var(--c-ink-2);border:1px solid var(--c-line)}
+  .tag.blue{background:var(--info-soft);color:#1d4f80;border:1px solid var(--info-line)}
+  .go{border:1px solid var(--c-line-2);background:#fff;border-radius:7px;padding:4px 11px;font:700 11.5px inherit;color:var(--c-brand-ink);cursor:default;white-space:nowrap}
+
+  .board-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .board-head .d{font-size:13px;font-weight:800}
+  .board-head .merged{font-size:11.5px;color:var(--info);background:var(--info-soft);border:1px solid var(--info-line);border-radius:6px;padding:2px 9px}
+  .board-head .same{margin-left:auto;font-size:11px;color:var(--c-ink-3)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+  .stat{background:var(--c-surface);border:1px solid var(--c-line);border-radius:10px;padding:11px 13px}
+  .stat .n{font-size:22px;font-weight:800;color:var(--c-brand-ink);line-height:1.2}
+  .stat .n small{font-size:11.5px;font-weight:700;color:var(--c-ink-3);margin-left:2px}
+  .stat .t{font-size:11px;color:var(--c-ink-2)}
+
+  .bars{display:flex;align-items:flex-end;gap:10px;height:96px;margin:6px 0 2px;padding:0 4px}
+  .bcol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+  .bcol .b{width:100%;max-width:34px;background:var(--c-brand-line);border-radius:3px 3px 0 0}
+  .bcol .b.hi{background:var(--c-brand)}
+  .bcol .n{font-size:10.5px;color:var(--c-ink-2);font-weight:700}
+  .bcol .lb{font-size:10.5px;color:var(--c-ink-3)}
+
+  .split{display:grid;gap:4px;font-size:12.5px}
+  .split .l{display:flex;gap:8px;align-items:center}
+  .split .l b{font-weight:700}
+
+  /* 管理员页 */
+  .adm-top{flex:none;display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--c-line)}
+  .adm-top h2{font-size:15px;font-weight:800}
+  .adm-top .ver{font-size:11px;color:var(--c-ink-3)}
+  .adm-top .me{margin-left:auto;font-size:11.5px;color:var(--c-ink-2);background:var(--c-bg-2);border:1px solid var(--c-line);border-radius:999px;padding:3px 10px}
+  .adm-tabs{display:flex;gap:4px;padding:10px 16px 0}
+  .adm-tabs button{border:none;background:transparent;border-radius:8px 8px 0 0;padding:8px 15px;font:700 12.5px inherit;color:var(--c-ink-2);cursor:default}
+  .adm-tabs button.on{background:var(--c-brand-soft);color:var(--c-brand-ink);box-shadow:inset 0 -2px 0 var(--c-brand)}
+  .adm-body{flex:1;min-height:0;overflow:auto;padding:12px 16px 20px;background:var(--c-bg)}
+  table.tbl{width:100%;border-collapse:collapse;background:var(--c-surface);border:1px solid var(--c-line);border-radius:10px;overflow:hidden;font-size:12px}
+  table.tbl th{background:var(--c-surface-2);text-align:left;font-weight:700;color:var(--c-ink-2);padding:9px 10px;border-bottom:1px solid var(--c-line);white-space:nowrap}
+  table.tbl td{padding:10px;border-bottom:1px solid var(--c-line);vertical-align:middle}
+  table.tbl tr:last-child td{border-bottom:none}
+  table.tbl .sub{display:block;font-size:10.5px;color:var(--c-ink-3);font-weight:400}
+  .linkbtn{display:inline-flex;align-items:center;gap:5px;border:1px dashed var(--c-line-2);background:#fff;border-radius:7px;padding:3px 9px;font:700 11.5px inherit;color:var(--c-ink-2);cursor:default}
+  .linkbtn.on{border-style:solid;border-color:var(--c-brand-line);background:var(--c-brand-soft);color:var(--c-brand-ink)}
+  .note{font-size:11.5px;color:var(--c-ink-2);line-height:1.85;margin-top:10px;background:#fff;border:1px solid var(--c-line);border-radius:9px;padding:11px 13px}
+  .note b{color:var(--c-ink)}
+  .foot{max-width:1120px;margin:18px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .foot .box{background:#fff;border:1px solid var(--c-line);border-radius:11px;padding:13px 15px}
+  .foot .box h4{font-size:12.5px;font-weight:800;margin-bottom:6px}
+  .foot .box li{font-size:11.5px;color:var(--c-ink-2);line-height:1.85;list-style:none;padding-left:12px;position:relative}
+  .foot .box li::before{content:"·";position:absolute;left:2px;color:var(--c-brand);font-weight:800}
+  .foot .box b{color:var(--c-ink)}
+  .foot .box .k{font-weight:800;color:var(--c-brand-ink)}
+  .sim{max-width:1120px;margin:12px auto 0;background:#fff;border:1px dashed var(--c-line-2);border-radius:10px;padding:10px 14px;display:flex;gap:9px;align-items:flex-start;cursor:pointer}
+  .sim .txt{font-size:11.5px;color:var(--c-ink-2);line-height:1.7}
+  .sim .txt b{color:var(--c-ink)}
+  .hidden{display:none !important}
+  @media (max-width:900px){
+    .win{height:auto}
+    .rail{width:150px}
+    .stats{grid-template-columns:1fr 1fr}
+    .foot{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<div class="page-title">
+  <h1>两个号 + 店铺看板</h1>
+  <p>两台电脑都有看板；你在管理员那边把两个号关联成一家店之后，两边看到的是同一份整合数。</p>
+  <div class="seg">
+    <button id="segShop" class="on">店里的电脑（官方号）</button>
+    <button id="segHome">家里的电脑（素人号）</button>
+    <button id="segAdmin">管理员后台（你）</button>
+  </div>
+</div>
+
+<!-- ================= 店里的电脑 · 官方号 ================= -->
+<div class="win" id="winShop">
+  <div class="warnbar hidden" id="warnShop"><b>这台电脑同时认到了两个号。</b>平台能看出是同一台机器 —— 建议一台电脑只登一个号。（只是给你看提醒长什么样）</div>
+  <div class="topbar">
+    <div class="logo">客满来 <em>·</em></div>
+    <div class="who"><span class="dot"></span>这台电脑：<b>官方号 · 齐美生活</b></div>
+    <div class="lamp">小红书 · 号对上了</div>
+  </div>
+  <div class="app-row">
+    <aside class="rail">
+      <button class="on"><span class="emo">📊</span>店铺看板<span class="newbadge">新</span></button>
+      <button><span class="emo">📝</span>发笔记</button>
+      <div class="grp">
+        <button><span class="emo">📒</span>我的笔记</button>
+        <button><span class="emo">🗓</span>发布台</button>
+        <button><span class="emo">📚</span>素材</button>
+        <button><span class="emo">📈</span>发布复盘</button>
+      </div>
+      <button><span class="emo">🔥</span>获客</button>
+      <button><span class="emo">💬</span>AI客服</button>
+      <button><span class="emo">🧭</span>账号规划</button>
+      <div class="sep"></div>
+      <button><span class="emo">🔧</span>设置</button>
+    </aside>
+    <div class="work">
+      <div class="hero">
+        <span class="name">店铺看板</span>
+        <span class="sub">你这家店两个号今天合起来干了多少 —— 官方号和素人号的数据在这页合在一起</span>
+      </div>
+      <div class="body">
+        <div class="board-head">
+          <span class="d">今天 · 11 月 16 日</span>
+          <span class="merged">已关联 · 两家号合起来算</span>
+          <span class="same">两边看到的是同一份数</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="n">2<small>篇</small></div><div class="t">发出去</div></div>
+          <div class="stat"><div class="n">27<small>条</small></div><div class="t">评论区回了</div></div>
+          <div class="stat"><div class="n">7<small>人</small></div><div class="t">收进清单</div></div>
+          <div class="stat"><div class="n">3<small>人</small></div><div class="t">问价待回</div></div>
+        </div>
+        <div class="card">
+          <h3>最近 7 天</h3>
+          <div class="desc">柱高＝当天发出的篇数 ＋ 评论条数，鼠标不用悬停，点哪根看哪天明细</div>
+          <div class="bars">
+            <div class="bcol"><span class="n">9</span><span class="b" style="height:18px"></span><span class="lb">10</span></div>
+            <div class="bcol"><span class="n">14</span><span class="b" style="height:28px"></span><span class="lb">11</span></div>
+            <div class="bcol"><span class="n">6</span><span class="b" style="height:12px"></span><span class="lb">12</span></div>
+            <div class="bcol"><span class="n">21</span><span class="b" style="height:42px"></span><span class="lb">13</span></div>
+            <div class="bcol"><span class="n">17</span><span class="b" style="height:34px"></span><span class="lb">14</span></div>
+            <div class="bcol"><span class="n">12</span><span class="b" style="height:24px"></span><span class="lb">15</span></div>
+            <div class="bcol"><span class="n">29</span><span class="b hi" style="height:58px"></span><span class="lb">16</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>两个号各干了多少</h3>
+          <div class="split">
+            <div class="l"><b>官方号 · 齐美生活</b><span class="meta">店里的电脑</span><span class="tag ok">在线</span><span class="meta" style="margin-left:auto">2 篇 · 6 条评论</span></div>
+            <div class="l"><b>素人号 · 一个普通人的号</b><span class="meta">家里的电脑</span><span class="tag ok">在线</span><span class="meta" style="margin-left:auto">0 篇 · 21 条评论</span></div>
+          </div>
+          <div class="rowline" style="margin-top:10px;border-top:1px solid var(--c-line)">
+            <span class="t">今天来问价的</span><span class="meta">3 人</span>
+            <span class="right"><span class="tag warn">等你回</span><button class="go">去接待</button></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 家里的电脑 · 素人号 ================= -->
+<div class="win hidden" id="winHome">
+  <div class="warnbar hidden" id="warnHome"><b>这台电脑同时认到了两个号。</b>平台能看出是同一台机器 —— 建议一台电脑只登一个号。（只是给你看提醒长什么样）</div>
+  <div class="topbar">
+    <div class="logo">客满来 <em>·</em></div>
+    <div class="who"><span class="dot"></span>这台电脑：<b>素人号 · 一个普通人的号</b></div>
+    <div class="lamp">小红书 · 号对上了</div>
+  </div>
+  <div class="app-row">
+    <aside class="rail">
+      <button class="on"><span class="emo">📊</span>店铺看板<span class="newbadge">新</span></button>
+      <button><span class="emo">🔥</span>获客</button>
+      <div class="grp">
+        <button><span class="emo">🗂</span>获客规划</button>
+        <button><span class="emo">📜</span>队列</button>
+        <button><span class="emo">📥</span>获客记录</button>
+        <button><span class="emo">🕒</span>设置</button>
+      </div>
+      <button><span class="emo">🧭</span>账号规划</button>
+      <div class="grp">
+        <button><span class="emo">👥</span>基础配置</button>
+        <button><span class="emo">📋</span>问卷</button>
+        <button><span class="emo">👤</span>人设</button>
+        <button><span class="emo">💎</span>产品卖点</button>
+        <button><span class="emo">📚</span>知识库</button>
+        <button><span class="emo">✍</span>写稿禁忌</button>
+      </div>
+      <div class="sep"></div>
+      <button><span class="emo">🔧</span>设置</button>
+      <div class="hide-note">这个号是 <b>升级档</b>，小灶把「发笔记」关掉了 —— 所以只看得到获客。<b>人设 / 知识库 / 推荐都在这个号自己这里配</b>，不跟店里那台共用。</div>
+    </aside>
+    <div class="work">
+      <div class="hero">
+        <span class="name">店铺看板</span>
+        <span class="sub">跟店里那台看到的是同一份 —— 看板合起来算；人设、知识库、推荐仍在这个号自己这里配</span>
+      </div>
+      <div class="body">
+        <div class="board-head">
+          <span class="d">今天 · 11 月 16 日</span>
+          <span class="merged">已关联 · 两家号合起来算</span>
+          <span class="same">两边看到的是同一份数</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="n">2<small>篇</small></div><div class="t">发出去</div></div>
+          <div class="stat"><div class="n">27<small>条</small></div><div class="t">评论区回了</div></div>
+          <div class="stat"><div class="n">7<small>人</small></div><div class="t">收进清单</div></div>
+          <div class="stat"><div class="n">3<small>人</small></div><div class="t">问价待回</div></div>
+        </div>
+        <div class="card">
+          <h3>最近 7 天</h3>
+          <div class="desc">柱高＝当天发出的篇数 ＋ 评论条数</div>
+          <div class="bars">
+            <div class="bcol"><span class="n">9</span><span class="b" style="height:18px"></span><span class="lb">10</span></div>
+            <div class="bcol"><span class="n">14</span><span class="b" style="height:28px"></span><span class="lb">11</span></div>
+            <div class="bcol"><span class="n">6</span><span class="b" style="height:12px"></span><span class="lb">12</span></div>
+            <div class="bcol"><span class="n">21</span><span class="b" style="height:42px"></span><span class="lb">13</span></div>
+            <div class="bcol"><span class="n">17</span><span class="b" style="height:34px"></span><span class="lb">14</span></div>
+            <div class="bcol"><span class="n">12</span><span class="b" style="height:24px"></span><span class="lb">15</span></div>
+            <div class="bcol"><span class="n">29</span><span class="b hi" style="height:58px"></span><span class="lb">16</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>两个号各干了多少</h3>
+          <div class="split">
+            <div class="l"><b>官方号 · 齐美生活</b><span class="meta">店里的电脑</span><span class="tag ok">在线</span><span class="meta" style="margin-left:auto">2 篇 · 6 条评论</span></div>
+            <div class="l"><b>素人号 · 一个普通人的号</b><span class="meta">家里的电脑（就是这台）</span><span class="tag ok">在线</span><span class="meta" style="margin-left:auto">0 篇 · 21 条评论</span></div>
+          </div>
+          <div class="rowline" style="margin-top:10px;border-top:1px solid var(--c-line)">
+            <span class="t">今天来问价的</span><span class="meta">3 人</span>
+            <span class="right"><span class="tag warn">等你回</span><button class="go">去接待</button></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 管理员后台 ================= -->
+<div class="win hidden" id="winAdmin">
+  <div class="adm-top">
+    <h2>发放管理</h2><span class="ver">客满来 · 服务器版</span>
+    <span class="me">你是管理员</span>
+  </div>
+  <div class="adm-tabs">
+    <button>演示号</button>
+    <button class="on">执行器发放</button>
+    <button>档位表</button>
+  </div>
+  <div class="adm-body">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>称呼</th><th>档位</th><th>配对号</th><th>同一家店</th><th>最近心跳</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>齐美生活 · 旧房改造<span class="sub">官方号 · acc_a325…</span></td>
+          <td><span class="tag ok">全功能</span></td>
+          <td>KM-8F2K</td>
+          <td><span class="linkbtn on">📍 齐美生活（这家）</span></td>
+          <td>刚刚</td>
+          <td><button class="go">开档位</button> <button class="go">换码</button></td>
+        </tr>
+        <tr>
+          <td>一个普通人的号<span class="sub">素人号 · acc_7e59…</span></td>
+          <td><span class="tag gray">升级</span><span class="sub">小灶：发笔记 关</span></td>
+          <td>KM-3D9Q</td>
+          <td><span class="linkbtn on">📍 齐美生活（这家）</span></td>
+          <td>3 分钟前</td>
+          <td><button class="go">开档位</button> <button class="go">换码</button></td>
+        </tr>
+        <tr>
+          <td>体适能 · 另一个客户<span class="sub">官方号 · acc_20b6…</span></td>
+          <td><span class="tag warn">试用</span></td>
+          <td>KM-7H1M</td>
+          <td><span class="linkbtn">＋ 关联到一家店</span></td>
+          <td>2 小时前</td>
+          <td><button class="go">开档位</button> <button class="go">换码</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="note">
+      <b>新加的就是「同一家店」这一列。</b>点「＋ 关联到一家店」，选一个已有的店（或者新建一家），两行的店名对上，看板就开始合算。<br>
+      不关联＝各看各的，跟现在一样；解除关联＝立刻变回各看各的。关联只影响看板怎么合数，<b>不影响谁挂哪台机器、也不影响配对号</b>。
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  <div class="box">
+    <h4>哪些是现成的、哪些要新加</h4>
+    <ul>
+      <li><span class="k">现成</span>：管理员口令后台（发放管理）已经在跑：开档位、配对号、换码、试用、小灶、算力包都在 <code>web/admin.html</code>。</li>
+      <li><span class="k">现成</span>：两个号各挂各的执行器、回执里带「哪个号、哪台机器、发了什么、评了几条」。</li>
+      <li><span class="k">新加一</span>：账号上多一个「同一家店」，在管理员发放页这一列改。</li>
+      <li><span class="k">新加二</span>：左栏第一项「店铺看板」，两台电脑都有；关联了就合算，没关联就只显示自己的。</li>
+      <li><span class="k">不用新加</span>：两个号的「角色」不另设字段 —— 素人号开升级档、用小灶关掉发笔记，菜单自然就短了；人设、知识库、推荐都配在它自己那边。</li>
+    </ul>
+  </div>
+  <div class="box">
+    <h4>看板的口径</h4>
+    <ul>
+      <li>四个数：发出去、评论区回了、收进清单、问价待回 —— 都是当天这家店两个号加起来。</li>
+      <li>下面一行拆开：哪个号贡献了多少，谁没开机就明说，不显示成 0。</li>
+      <li>点任意一个数，跳到那个号对应的明细页（发笔记 / 获客记录），不让人再找。</li>
+      <li>数据从现有回执和账本来，不新增埋点，不拖慢跑活。</li>
+    </ul>
+  </div>
+</div>
+
+<label class="sim" for="simSame">
+  <input type="checkbox" id="simSame">
+  <div class="txt"><b>勾一下：假设两个号装在同一台电脑上</b><br>看两台电脑顶部出来的红条 —— 这就是要把两台电脑分开的理由：平台看得见是一台机器。</div>
+</label>
+
+<script>
+(function(){
+  var segs = {
+    shop: document.getElementById('segShop'),
+    home: document.getElementById('segHome'),
+    admin: document.getElementById('segAdmin')
+  };
+  var wins = {
+    shop: document.getElementById('winShop'),
+    home: document.getElementById('winHome'),
+    admin: document.getElementById('winAdmin')
+  };
+  function show(v){
+    Object.keys(segs).forEach(function(k){
+      segs[k].classList.toggle('on', k === v);
+      wins[k].classList.toggle('hidden', k !== v);
+    });
+  }
+  segs.shop.onclick = function(){ show('shop'); };
+  segs.home.onclick = function(){ show('home'); };
+  segs.admin.onclick = function(){ show('admin'); };
+  document.getElementById('simSame').onchange = function(){
+    var on = this.checked;
+    document.getElementById('warnShop').classList.toggle('hidden', !on);
+    document.getElementById('warnHome').classList.toggle('hidden', !on);
+  };
+})();
+</script>
+</body>
+</html>

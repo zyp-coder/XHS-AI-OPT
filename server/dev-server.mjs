@@ -59,6 +59,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { bootBackground, DEMO_KEY_MARKER } from './bg-env.mjs';
 import { createExecChannel } from './exec-channel.mjs';
 import { createExecSched } from './exec-sched.mjs';
+import { createMpApi } from './mp-api.mjs';
 import { ensureSeatPackage } from './seat-pack.mjs';
 import { createFilmJobs } from './film/jobs.mjs';
 import { createLipJobs } from './lip/jobs.mjs';
@@ -144,7 +145,9 @@ const META_KEYS = new Set(['accounts', 'sessions', 'books', 'signup_ips', 'demo_
   /* 2026-11-01 试用：给存量免费档号补 30 天的一次性标记 */
   'trial_backfill_30d_at', 'paid_backfill_30d_at',
   /* 2026-11-16 店铺：管理员把两个号关联成「同一家店」，看板按店合数（只影响看板） */
-  'shops']);
+  'shops',
+  /* 2026-11-26 小程序：一次性绑定码 / 绑定试错账（挂在根上，别搬进账号模板） */
+  'mp_bind_codes', 'mp_bind_fails']);
 const BOOK_TEMPLATE = '__template__';
 const SESSION_DAYS = 30;
 const deepClone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -415,6 +418,10 @@ function adminAccountOf(body) {
 function newToken() { return randomBytes(18).toString('hex'); }
 
 function sessionToken(req) {
+  /* 小程序走 Bearer：Authorization: Bearer <token>；网页仍旧读 cookie */
+  const auth = String((req && req.headers && req.headers.authorization) || '');
+  const bm = /^Bearer\s+([A-Za-z0-9]+)$/i.exec(auth.trim());
+  if (bm) return bm[1];
   const raw = (req && req.headers && req.headers.cookie) || '';
   const m = /(?:^|;\s*)demo_session=([A-Za-z0-9]+)/.exec(raw);
   return m ? m[1] : '';
@@ -429,9 +436,10 @@ function resolveAccount(req) {
   }
   return store.accounts[s.accountId] || null;
 }
-function startSession(accountId) {
+function startSession(accountId, days) {
   const token = newToken();
-  store.sessions[token] = { accountId, createdAt: Date.now(), expiresAt: Date.now() + SESSION_DAYS * 86400000 };
+  const n = Number(days) > 0 ? Number(days) : SESSION_DAYS;
+  store.sessions[token] = { accountId, createdAt: Date.now(), expiresAt: Date.now() + n * 86400000 };
   return token;
 }
 function cookieFor(token, req, maxAgeSec) {
@@ -1705,6 +1713,67 @@ async function textChatOnce(opts) {
     throw e;
   } finally { clearTimeout(timer); }
 }
+/* 案例插知识（2026-11-26）：正文在「为什么这么做」的地方插 1~3 处知识句，每句 15~25 字。
+   来源只认这篇题上挂的 kb（笔记题挂 / 环节挂 / 段落挂，客户端合成一批标题传上来）——
+   按标题到本号知识库现查，查不到就整段跳过，绝不自己补；不编数字、原话、承诺。
+   返回 know:{titles,lines}；titles 用来校验 AI 交回的「这句出自哪条」，对不上就丢。 */
+async function caseKbBrief(acc, data) {
+  const want = (Array.isArray(data && data.kb) ? data.kb : [])
+    .map(x => String((x && typeof x === 'object') ? (x.title || x.id) : x || '').trim())
+    .filter(Boolean)
+    .slice(0, 12);
+  if (!want.length || !bg) return { titles: [], lines: '' };
+  let entries = [];
+  try {
+    const r = await quotaCtx.run({ ip: 'case-kb', accountId: acc.id, swaps: 0, action: 'getKnowledgeBase' },
+      () => bg.dispatch({ action: 'getKnowledgeBase' }));
+    entries = (r && Array.isArray(r.entries)) ? r.entries : [];
+  } catch (_) { entries = []; }
+  const got = [];
+  const seen = new Set();
+  for (const t of want) {
+    const hit = entries.find(e => {
+      if (!e || e.isActive === false) return false;
+      const et = String(e.title || '').trim();
+      return !!et && (et === t || et.indexOf(t) >= 0 || t.indexOf(et) >= 0);
+    });
+    if (!hit) continue;
+    const et = String(hit.title || '').trim();
+    if (!et || seen.has(et)) continue;
+    const body = String(hit.content || hit.text || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+    if (!body) continue;
+    seen.add(et);
+    got.push({ title: et, body: body });
+  }
+  if (!got.length) return { titles: [], lines: '' };
+  return { titles: got.map(x => x.title), lines: got.map(x => '《' + x.title + '》：' + x.body).join('\n') };
+}
+/* AI 交回的知识句：必须是正文里真有的单独一句、长度 15~25 字（留一点余量）、来源还得是给过的那几条 */
+function caseKnowsNorm(list, content, titles) {
+  const okTitles = new Set((titles || []).map(String));
+  const flat = String(content || '').replace(/\s+/g, '');
+  const out = [], seen = new Set();
+  (Array.isArray(list) ? list : []).forEach(x => {
+    const t = String((x && (x.text || x.w)) || '')
+      .replace(/^["“「『]+|["”」』]+$/g, '').replace(/\s+/g, '').replace(/[。！？!?，,；;、]+$/, '').trim();
+    const k = String((x && (x.kb || x.src || x.source)) || '').replace(/^[《「【\[]+|[》」】\]]+$/g, '').trim();
+    if (!t || !okTitles.has(k)) return;
+    if (t.length < 12 || t.length > 30 || /[。！？!?]/.test(t)) return;
+    if (!flat.includes(t) || seen.has(t)) return;
+    seen.add(t); out.push({ text: t, kb: k });
+  });
+  return out.slice(0, 3);
+}
+const CASE_KNOW_RULES = [
+  '【插知识】这一篇的题上挂了知识（见下面「题上挂的知识」）。在正文里「为什么这么做」的地方插 1~3 处知识句：',
+  '1) 每处就一句话、15~25 个字，单独成句（前后用句号断死，不许和上下句拿逗号连成一长句）；',
+  '2) 只讲知识里写明的东西，用来解释这个动作/工序为什么这么做；知识里没有的工序细节别补；',
+  '3) 不编数字（尺寸、价格、工期、次数）、不编业主/家长原话、不承诺效果；知识原文里有数字可以照说，没写就一个数字都不出；',
+  '4) 不要放在正文最后一句——结尾照旧自然收住，不下结论、不总结、不拔高；',
+  '5) 这三处之间要岔开位置，别都挤在一段里；',
+  '6) 另交一份 knows，把插进去的那几句原样抄回来，每句标上出自哪一条知识（kb 必须用给的标题原样）。',
+];
+
 async function runCaseArticleAction(body, req) {
   const acc = resolveAccount(req);
   if (!acc) return { ok: false, error: '先领个号（或登录）就能用了', demo: 'need-account' };
@@ -1723,18 +1792,32 @@ async function runCaseArticleAction(body, req) {
   if (info && info.left <= 0) return { ok: false, code: 'quota', error: textQuotaBlockedText(acc, info) };
   const colName = String(data.colName || '').trim().slice(0, 40) || '这次做的案例';
   const brief = String(data.brief || '').trim().slice(0, 120);
+  const kb = await caseKbBrief(acc, data);
   const lines = segs.map((s, i) => (i + 1) + '. ' + (s.name || '') + '：' + (s.desc || '') + (s.tags.length ? '（标签：' + s.tags.join('、') + '）' : '')).join('\n');
   try {
     const r = await textChatOnce({
-      system: '你是小红书案例笔记的写手，行业以「集合」和「背景」里给的为准，不预设行业。只写正文，不写标题，不加话题标签，不用 Markdown，不用编号。只用给出的每段说明里的信息，不编数字、不编人名、不编品牌、不评价好坏。按拍摄顺序写，像带人从头走一遍；自然分段，口语一点，不要“首先/其次/最后”这种套话。',
-      user: '集合：' + colName + '\n背景：' + (brief || '（没写）') + '\n按这个顺序写一条案例正文：\n' + lines + '\n\n直接给正文，别解释，别加引号。',
+      system: '你是小红书案例笔记的写手，行业以「集合」和「背景」里给的为准，不预设行业。只写正文，不写标题，不加话题标签，不用 Markdown，不用编号。只用给出的每段说明里的信息，不编数字、不编人名、不编品牌、不评价好坏。按拍摄顺序写，像带人从头走一遍；自然分段，口语一点，不要“首先/其次/最后”这种套话。' +
+        (kb.lines ? '\n' + CASE_KNOW_RULES.join('\n') + '\n只输出一个 JSON 对象，前后不要任何解释文字：{"text":"正文","knows":[{"text":"插进正文里的一句（原样）","kb":"出自哪条知识的标题"}]}' : ''),
+      user: '集合：' + colName + '\n背景：' + (brief || '（没写）') + '\n按这个顺序写一条案例正文：\n' + lines +
+        (kb.lines ? '\n\n【题上挂的知识（插知识只能用这里面的内容，标 kb 用这里的标题）】\n' + kb.lines : '') +
+        '\n\n' + (kb.lines ? '交 JSON。' : '直接给正文，别解释，别加引号。'),
       maxTokens: 1200, temperature: 0.65,
     });
     let text = String(r.content || '').trim().replace(/^```[a-z]*\s*/i, '').replace(/```$/, '').trim().replace(/^["“]|["”]$/g, '').trim();
+    let knows = [];
+    if (kb.lines) {
+      const m = text.match(/\{[\s\S]*\}/);
+      let obj = null;
+      try { obj = JSON.parse(m ? m[0] : text); } catch (_) { obj = null; }
+      if (obj && typeof obj.text === 'string') text = obj.text;
+      text = text.replace(/^```[a-z]*\s*/i, '').replace(/```$/, '').trim().replace(/^["“]|["”]$/g, '').trim();
+      knows = caseKnowsNorm(obj && obj.knows, text, kb.titles);
+    }
     if (text.length > 1500) text = text.slice(0, 1500);
     if (text.length < 30) throw new Error('写出来的正文太短');
+    if (knows.length) knows = caseKnowsNorm(knows, text, kb.titles);
     try { await bumpQuota(acc.id, 'genCaseArticle', true, true); } catch (_) {}
-    return { ok: true, text, chars: text.length };
+    return { ok: true, text, chars: text.length, knows: knows };
   } catch (e) {
     return { ok: false, code: 'gen-failed', error: '案例正文没写出来：' + String((e && e.message) || e) };
   }
@@ -1841,6 +1924,8 @@ async function runCaseScriptAction(body, req) {
     ? '最近写过的几篇（换对象、换称呼、换开头、换讲法——这些称呼、开头句式、用过的例子别再用）：\n' +
       recentTexts.map((t, i) => (i + 1) + '. ' + t).join('\n')
     : '';
+  /* 题上挂了知识才插；一条都查不到就整段跳过（不插、不提示） */
+  const kb = await caseKbBrief(acc, data);
 
   /* 人设／位置：开场"我是谁、做了多少年、这是我们的场馆"、到店"店在哪儿"都从账号资料读 */
   let cfg = {};
@@ -2430,6 +2515,8 @@ async function runCaseScriptAction(body, req) {
     '口语，' + (styleKey === 'diary' ? '6~10' : '5~8') + ' 句，一段写完不分段；总共不超过 ' + contentMax + ' 字——这是硬上限，写超了会被截断。',
     '字数紧就先压场景描写和' + (isKid ? '项目' : '东西') + '罗列，' + IC.who + '的变化和卖点必须留着。',
     '结尾自然收住，别写“欢迎来店里”“附近的朋友来看看”“店在哪儿”这类到店招呼，系统会在后面接一句。',
+    kb.lines ? CASE_KNOW_RULES.join('\n') : '',
+    kb.lines ? '【题上挂的知识（插知识只能用这里面的内容，knows 的 kb 用这里的标题原样）】\n' + kb.lines : '',
     '全文不提镜头、视频、字幕、片段；不用“首先/其次/最后”；不堆感叹号；不带话题标签；不用 Markdown。',
     recentLine,
     banLine,
@@ -2445,7 +2532,8 @@ async function runCaseScriptAction(body, req) {
       'big＝能当小标题的短句（不超过 14 字，比如“他自己走完了平衡木”）。',
     '一句最多标一处；同一处别标两条；没有真正值得放大的，宁可不给，别为了凑数把整句都标上。',
     '只输出 JSON，不要解释、不要代码块：{"title":"不超过 20 字","content":"…","persona":"正文里那句能听出我是谁/我的态度的话（原样抄，4~20 字）","kidName":' +
-      (isKid ? '"正文里那个孩子的称呼（比如小宇）；正文没写具体孩子就留空"' : '""') + ',"em":[{"w":"正文里原样的一段话","k":"num"},{"w":"…","k":"card"}]}',
+      (isKid ? '"正文里那个孩子的称呼（比如小宇）；正文没写具体孩子就留空"' : '""') + ',"em":[{"w":"正文里原样的一段话","k":"num"},{"w":"…","k":"card"}]' +
+      (kb.lines ? ',"knows":[{"text":"插进正文里的那一句（原样抄，不含句号）","kb":"出自哪条知识的标题"}]' : '') + '}',
   ].filter(Boolean).join('\n');
   const parseReply = (rawIn) => {
     let raw = String(rawIn || '').trim().replace(/^```[a-z]*\s*/i, '').replace(/```$/, '').trim();
@@ -2487,6 +2575,7 @@ async function runCaseScriptAction(body, req) {
       aiTitle: cleanLine(obj && obj.title), content: content, sents: splitSent(content), mark: cleanLine(obj && obj.persona),
       kidName: (kidRaw && /^[\u4e00-\u9fa5]{1,4}$/.test(kidRaw) && content.includes(kidRaw)) ? kidRaw : '',
       em: em.slice(0, 6),
+      knows: caseKnowsNorm(obj && obj.knows, content, kb.titles),
     };
   };
   /* 人设自检：正文里得真能听出「我」——AI 抄回的那句要在正文里，或正文里出现人设的身份/态度/口头禅 */
@@ -2577,9 +2666,10 @@ async function runCaseScriptAction(body, req) {
     groups.forEach(g => g.segIdx.forEach(i => { lines[i] = g.text; maxBy[i] = g.max; }));
 
     try { await bumpQuota(acc.id, 'genCaseScript', true, true); } catch (_) {}
+    const knows = parsed.knows.length ? caseKnowsNorm(parsed.knows, content, kb.titles) : [];
     return {
       ok: true, blocks: true, title: title, intro: intro, content: content, door: door, doorSay: doorSay, body: body,
-      em: em,
+      em: em, knows: knows,
       style: styleKey, styleName: CASE_STYLE[styleKey].name,
       kidName: kidNone ? ''
         : (kidNameWant && content.includes(kidNameWant)) ? String(kidNameWant)
@@ -2822,6 +2912,13 @@ const execCh = createExecChannel({
   getBlob: getBlobFull,   // v10：执行器取回托管素材（/api/exec/blob）
   putBlobBuf,             // 2026-10-26：派单兜底——工单里还带 b64 的先转成素材编号（工单别扛大文件）
   authGate,               // v11：挂线口过密码试错闸（与网页登录同一本 IP 账）
+});
+
+/* ── 小程序薄接口（2026-11-26）：绑定码 / Bearer 登录 / 看状态 / 发已备好的稿 / 开始-停止获客。
+ *    只是把现有 placeOrder 和账本包一层，不另起一套执行逻辑。 ── */
+const mpApi = createMpApi({
+  store, persist, json, resolveAccount, startSession, webEdition, quotaOf,
+  bookBagFor, adminGate, adminAccountOf, clientIp, execCh,
 });
 
 /* ── 排期到点自动下单（v10 · §8.2 #6 收尾）：网页手点单与它共用 placeOrder 一条链。
@@ -4264,6 +4361,8 @@ function adminGate(req, res) {
  * /api/storage/clear  {}                        → {ok, changes}
  * /api/action         {action, data}            → {ok, result}   result＝后台 sendResponse 原样 */
 async function handleApi(path, body, req, res) {
+  /* 小程序薄接口先过一手：/api/mp/* 全归它（绑定码 / Bearer 登录 / 状态 / 发布 / 获客） */
+  if (path.startsWith('/api/mp/')) { if (await mpApi.handle(path, body, req, res)) return; }
   /* v8 执行器通道先过一手：/api/exec/* 全归它；不是它的一律往下走 */
   if (path.startsWith('/api/exec/')) { if (await execCh.handle(path, body, req, res)) return; }
   /* 云端出片五口（POST JSON）：收单 / 查一条 / 查我的 / 撤单 / 环境体检；取成片走 GET /api/film/out/<id> */
@@ -4464,6 +4563,8 @@ async function handleApi(path, body, req, res) {
         /* 2026-11-16：本人换号记录（最近 5 条，名单「更多」里摊开）；11-18 起再给个总次数 */
         switches: demo ? [] : execCh.api.switchesOf(a.id, 5),
         switchCount: demo ? 0 : (execCh.api.switchCountOf ? execCh.api.switchCountOf(a.id) : 0),
+        /* 2026-11-26 小程序：微信绑没绑（发放页「更多」里生成一次性绑定码） */
+        mpBound: !!(a.mp && a.mp.openid), mpBoundAt: (a.mp && a.mp.boundAt) || 0, mpLabel: (a.mp && a.mp.label) || '',
         /* 2026-10-25：两头各一个暂停开关＋各自主活最近一单（发放页两格） */
         platformPause: execCh.api.platformPauseOf(a),
         jobs: lastJob[a.id] || {},

@@ -50,6 +50,11 @@
   .notice.info { background: #eef6f1; border: 1px solid #cfe7db; color: #14532d; }
   .notice.warn { background: #fdf6e7; border: 1px solid #f0e0b8; color: #7a5a00; }
   .notice.err  { background: #fdeeee; border: 1px solid #f2cccc; color: var(--err); }
+  /* 最近换号一条：客户自己在工作台点的换号，列表页顶上看一眼就知道谁换过 */
+  .switchbar { background: #fff; border: 1px solid var(--line); border-left: 3px solid #0a7b5a; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: var(--ink2); line-height: 1.9; }
+  .switchbar b { color: var(--ink); margin-right: 4px; }
+  .switchbar .sw { white-space: nowrap; }
+  .switchbar .sw i { font-style: normal; color: var(--ink3); margin: 0 6px; }
 
   /* 页内三签 */
   .adm-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -159,6 +164,8 @@
   </div>
   <div class="sub">谁领了号、给他开了什么档、执行器包发出去没有、他挂上没有——都在这页。看和改都在这。</div>
 
+  <div id="recentSwitchBar" class="switchbar hidden"></div>
+
   <div id="notice" class="notice info hidden"></div>
 
   <div class="adm-tabs hidden" id="tabsRow">
@@ -255,13 +262,13 @@
     <div class="tblwrap">
       <table class="grant-tbl">
         <thead><tr>
-          <th>称呼</th><th>交付状态</th><th>档位</th><th>配对号</th><th>小红书 · 获客</th><th>抖音 · 发笔记</th><th>视频号 · 发笔记</th><th>包发了没</th><th>最近心跳</th><th>更多</th><th>操作</th>
+          <th>称呼</th><th>交付状态</th><th>档位</th><th>配对号</th><th>同一家店</th><th>小红书 · 获客</th><th>抖音 · 发笔记</th><th>视频号 · 发笔记</th><th>包发了没</th><th>最近心跳</th><th>更多</th><th>操作</th>
         </tr></thead>
         <tbody id="grantRows"></tbody>
       </table>
       <div class="empty hidden" id="grantEmpty">还没有人领号——起始页还没有人来过。</div>
     </div>
-    <div class="tbl-foot">「交付状态」按下一步该谁动手排：<b>未开档</b>（我们开）→ <b>待发装机消息</b>（我们发）→ <b>已发待装机</b>（等他装）→ <b>已装离线</b>（要跟进）→ <b>在线</b>。点某一行右边的「复制装机消息」＝把网址、配对号、装法一起抄进剪贴板，并发给客户（专属包服务器自己出，消息里直接带下载链接）；复制的当场记成「已发」。<br>「档位」列点「开档位」＝免费→基础→升级→全功能→全平台 逐级往上；「试用到期」和「小灶」两列也在这页改。「算力包」列：<b>＋</b>＝加一份 30 元算力包（+150 次文本 / +30 张图 / +2 条数字人，购买起 30 天有效，同一自然月最多 2 份），<b>－</b>＝撤掉最新一份还没过期的（已经用掉的不往回补）。档位、小灶、试用、算力包都只在这页改，改完存到公网那台，客户机下一次对账（≤15 秒）自己跟上——<b>不用重打包、不用他重开页面</b>。「包发了没」＝你把执行器包给出去没有（点标记手工改）；「最近心跳」＝他电脑上那只手最后一次报到；试用、小灶、算力包收在「更多」里。<b>换码会把已挂的机器踢下线</b>，对方用新码重挂。<br>「小红书 · 获客」「抖音 · 发笔记」「视频号 · 发笔记」三格分开看：各带绑的号、认号结果、最近一次活、执行器在线离线（视频号一天只发一条）。<b>暂停</b>只挡以后的新活（含定时自动派），正在跑的那一趟不打断——要停当场用右边的「停这一趟」；恢复后下一分钟定时轮接上。多平台同发的一篇：暂停或没认上哪一家，就只跳过那一家、别家照发，恢复/认上后只补那一家；搜索链跑一半暂停，当前那一类跑完就停住，恢复后从下一类接着。点哪一格的「清掉重认」就只作废哪个平台、只踢这台机器，另外两家一点不动；同一个号不能绑到两个网页账号，撞了会被拒绝。只做小红书的客户，抖音、视频号那格「没绑」不影响交付。</div>
+    <div class="tbl-foot">「交付状态」按下一步该谁动手排：<b>未开档</b>（我们开）→ <b>待发装机消息</b>（我们发）→ <b>已发待装机</b>（等他装）→ <b>已装离线</b>（要跟进）→ <b>在线</b>。点某一行右边的「复制装机消息」＝把网址、配对号、装法一起抄进剪贴板，并发给客户（专属包服务器自己出，消息里直接带下载链接）；复制的当场记成「已发」。<br>「档位」列点「开档位」＝免费→基础→升级→全功能→全平台 逐级往上；「试用到期」和「小灶」两列也在这页改。「算力包」列：<b>＋</b>＝加一份 30 元算力包（+150 次文本 / +30 张图 / +2 条数字人，购买起 30 天有效，同一自然月最多 2 份），<b>－</b>＝撤掉最新一份还没过期的（已经用掉的不往回补）。档位、小灶、试用、算力包都只在这页改，改完存到公网那台，客户机下一次对账（≤15 秒）自己跟上——<b>不用重打包、不用他重开页面</b>。「包发了没」＝你把执行器包给出去没有（点标记手工改）；「最近心跳」＝他电脑上那只手最后一次报到；试用、小灶、算力包收在「更多」里。<b>换码会把已挂的机器踢下线</b>，对方用新码重挂。<br>「小红书 · 获客」「抖音 · 发笔记」「视频号 · 发笔记」三格分开看：各带绑的号、认号结果、最近一次活、执行器在线离线（视频号一天只发一条）。<b>暂停</b>只挡以后的新活（含定时自动派），正在跑的那一趟不打断——要停当场用右边的「停这一趟」；恢复后下一分钟定时轮接上。多平台同发的一篇：暂停或没认上哪一家，就只跳过那一家、别家照发，恢复/认上后只补那一家；搜索链跑一半暂停，当前那一类跑完就停住，恢复后从下一类接着。点哪一格的「清掉重认」就只作废哪个平台、只踢这台机器，另外两家一点不动；同一个号不能绑到两个网页账号，撞了会被拒绝。只做小红书的客户，抖音、视频号那格「没绑」不影响交付。<br>「同一家店」这一列（2026-11-16）：点「＋ 关联到一家店」填个店名，另一个号填同一个店名就并进这家店；关联后两个号打开工作台的「📊 数据看板」看到的是<b>合起来的数</b>（发出去 / 评论区回了 / 收进清单 / AI 客服回了），下面再分每个号各出了多少。<b>只影响看板</b>——档位、执行器、两边各配各的人设都不动；点「解除」就各看各的。演示号不进店。</div>
   </section>
 
   <!-- 「档位表」签：全系统唯一真源——每一档开哪几格；改一处，落在该档的客户机全体跟着变 -->
@@ -300,6 +307,13 @@
     if (s < 86400) return Math.floor(s / 3600) + ' 小时前';
     const d = Math.floor(s / 86400);
     return d < 30 ? d + ' 天前' : fmtTime(ts).slice(0, 10);
+  };
+  /* 换号记录一行字：谁、哪个平台、从哪个号换到哪个号（2026-11-16） */
+  const fmtSwitch = (s) => {
+    if (!s) return '';
+    const plat = s.platform === 'xhs' ? '小红书' : (s.platform === 'douyin' ? '抖音' : '视频号');
+    const nm = (b) => (b && (b.name || b.displayId || b.uid)) || '';
+    return plat + ' ' + fmtTime(s.at) + '：' + (s.from ? nm(s.from) : '没绑') + ' → ' + nm(s.to);
   };
 
   function showNotice(kind, html) { const n = $('notice'); n.className = 'notice ' + kind; n.innerHTML = html; n.classList.remove('hidden'); }
@@ -378,19 +392,26 @@
       '   ' + base + '/setup',
       '   登录后能看到你自己的配对号：' + a.pairCode,
       '',
-      '然后四步：',
+      '然后五步（全程手动，不用双击任何安装脚本）：',
       '',
       ...pkgLines,
       '',
-      '② 解压后双击「装我.bat」——它自己放好文件、打开扩展页。',
-      '   弹「Windows 已保护你的电脑」就点「更多信息」→「仍要运行」。',
+      '② 右键 zip →「属性」→ 勾「解除锁定」→「全部解压」，',
+      '   把解压出来的文件夹改名成你的代号（就是 zip 文件名去掉 .zip 那一串）。',
       '',
-      '③ 扩展页里两下：打开右上角「开发者模式」→「加载解压缩的扩展程序」',
-      '   → 在选文件夹的窗口按 Ctrl+V → 点「选择文件夹」。',
+      '③ 地址栏粘 %LOCALAPPDATA%\XhsHand 回车（提示没有就在那儿新建一个 XhsHand），',
+      '   把改好名的文件夹整个拖进去。装好的文件夹别挪——挪了扩展就失效。',
       '',
-      '④ 点工具栏上的执行器图标，点「挂上」；变成「在线待命」就成了。',
+      '④ 扩展页里两下：打开右上角「开发者模式」→「加载解压缩的扩展程序」',
+      '   → 地址栏粘 %LOCALAPPDATA%\XhsHand\你的代号 → 点「选择文件夹」。',
       '',
-      '卡住了看这份图文教程（每步点哪里、六种卡点都写着）：',
+      '⑤ 点工具栏上的执行器图标，点「挂上」；变成「🟢 在线待命」就成了，',
+      '   再点面板里的「🌐 打开工作台（网页）」，平时都在网页上干活。',
+      '',
+      '可选（只做一次）：进 %LOCALAPPDATA%\XhsHand\你的代号，双击「设置开机自启.bat」，',
+      '   以后开机自己上线。不做也行，只是每次开机要自己打开浏览器。',
+      '',
+      '卡住了看这份图文教程（每步点哪里、七种卡点都写着）：',
       '   ' + base + '/tutorial.html',
       '',
       '只能用 Edge 或 Chrome；360、QQ 浏览器装不了。',
@@ -444,8 +465,30 @@
     box.focus(); box.select();
   }
 
+  /* 小程序绑定码（2026-11-26）：老板点一下出一张 6 位码，10 分钟、只用一次。
+     客户在小程序「绑定」页输码 → 微信绑到这只客户号，之后打开小程序直接看状态。 */
+  function showMpCodeModal(acc, j) {
+    const until = new Date(j.expiresAt || 0);
+    const p = (n) => String(n).padStart(2, '0');
+    const hm = p(until.getHours()) + ':' + p(until.getMinutes());
+    $('modal').innerHTML = '<div class="modal">'
+      + '<h3>小程序绑定码 · ' + esc(acc.name) + '</h3>'
+      + '<div class="dim" style="font-size:12.5px;line-height:1.7;margin-bottom:10px;">'
+      + '让客户打开「客满来」小程序 → 绑定页输这 6 位数字。'
+      + '<b>10 分钟内有效，只能用一次</b>（到 ' + hm + '）。'
+      + (j.mpBound ? '<br>这个号之前已经绑过微信；再绑一次会把旧微信换掉。' : '')
+      + '</div>'
+      + '<div style="font:700 34px/1.2 ui-monospace,Consolas,monospace;letter-spacing:8px;text-align:center;padding:16px 10px;border:1px solid var(--line);border-radius:10px;background:#fafbfc;">' + esc(j.code) + '</div>'
+      + '<div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">'
+      + '<button class="act strong" data-mpdo="copy" data-code="' + esc(j.code) + '">复制绑定码</button>'
+      + '<button class="act" data-mode="close">关掉</button></div>'
+      + '</div>';
+    $('modal').classList.remove('hidden');
+  }
+
   /* ── 发放签：一行一个号——配对号 / 包发了没 / 挂没挂上，右边几个动作 ── */
   let lastAccounts = [];
+  let lastShops = [];
   function renderGrant(accounts) {
     lastAccounts = accounts;
     renderGrantChips(accounts);
@@ -462,6 +505,11 @@
         ? '<span class="pill ok" data-do="sent" title="点一下改成「未发」">已发</span>'
         : '<span class="pill off" data-do="sent" title="点一下记成「已发」">未发</span>';
       const beat = (a.exec && a.exec.lastSeen) ? fmtAgo(a.exec.lastSeen) : '—';
+      /* 同一家店（2026-11-16）：关联后两边的「数据看板」看到同一份合起来的数；账号各管各的，只影响看板 */
+      const shopCell = a.shopId
+        ? '<span class="pill ok" title="已和同一家店的号关联：两边看板看到的是合起来的数">' + esc(a.shopName || '已关联') + '</span> '
+          + '<button class="act" data-do="shopleave" title="解除后两边各看各的">解除</button>'
+        : '<button class="act" data-do="shopjoin" title="和这家店的另一个号合起来看看板：两边填同一个店名就关联上了">＋ 关联到一家店</button>';
       const ed = a.edition || {};
       const trial = ed.trialUntil
         ? (ed.onTrial
@@ -564,6 +612,15 @@
         + '<div class="more-line"><button class="act" data-do="seedfd" title="把一套写好的行业底子（人设 / 卖点 / 知识库 / 排产）整份灌进这个号">铺底子</button>'
         + (a.foundationKey ? ' <span class="dim">现铺：' + esc(a.foundationKey) + '</span>' : '') + '</div>'
         + '<div class="more-line">' + perk + '</div>'
+        + ((a.switches && a.switches.length)
+          ? '<div class="more-line"><span class="dim" title="客户自己在工作台或执行器面板点的「换成这个号」——不是老板清格">🔁 换过 ' + esc(String(a.switchCount || a.switches.length)) + ' 次：</span>'
+            + a.switches.map((s) => '<span class="dim">' + esc(fmtSwitch(s)) + (s.machine ? '（' + esc(s.machine) + '）' : '') + '</span>').join(' ｜ ')
+            + '</div>'
+          : '')
+        + '<div class="more-line">' + (a.mpBound
+          ? '<span class="pill ok" title="这个微信已绑上「' + esc(a.name) + '」；' + (a.mpLabel ? '备注：' + esc(a.mpLabel) : '') + '">小程序已绑</span> '
+          : '<span class="dim">小程序没绑</span> ')
+        + '<button class="act" data-do="mpcode" title="给客户发一张 6 位绑定码：10 分钟内有效、只能用一次；小程序里输码就把微信绑到这个号">生成小程序绑定码</button></div>'
         + '<div class="more-line">' + packCell + '</div>'
         + (a.pairCode
           ? '<div class="more-line"><button class="act" data-do="pkgget" title="直接下载这个号的专属包（配对号已填好，可以转发给他）">下载专属包</button></div>'
@@ -574,6 +631,7 @@
         + '<td><span class="pill ' + d.cls + '">' + d.label + '</span></td>'
         + '<td>' + tierCell + '</td>'
         + '<td>' + codeCell + '</td>'
+        + '<td>' + shopCell + '</td>'
         + '<td>' + pfCell('xhs') + '</td>'
         + '<td>' + pfCell('douyin') + '</td>'
         + '<td>' + pfCell('channels') + '</td>'
@@ -700,6 +758,15 @@
       } catch (err) { toast('没成：' + err.message, true); el.disabled = false; }
       return;
     }
+    if (kind === 'mpcode') {
+      el.disabled = true;
+      try {
+        const j = await admPost('api/mp/admin/code', { accountId: acc.id });
+        if (!j || !j.ok) throw new Error((j && j.error) || '没成');
+        showMpCodeModal(acc, j);
+      } catch (err) { toast('没成：' + err.message, true); el.disabled = false; }
+      return;
+    }
     if (kind === 'stop') {
       el.disabled = true;
       try {
@@ -708,6 +775,37 @@
         toast(j.delivered
           ? ('已让「' + acc.name + '」那只手停这一趟（当场送达）')
           : ('已记下——「' + acc.name + '」那只手下次一上线就停'));
+        await load();
+      } catch (err) { toast('没成：' + err.message, true); el.disabled = false; }
+      return;
+    }
+    if (kind === 'shopjoin') {
+      const names = (lastShops || []).map((s) => s.name);
+      const hint = names.length ? '\n\n已有的店（填一样的就并进那家）：' + names.join('、') : '';
+      const name = prompt('「' + acc.name + '」归到哪家店？填店名（比如「齐美生活·旧房改造」）。\n\n'
+        + '关联以后，这家店的号打开「数据看板」看到的是合起来的数；解除后各看各的。账号本身不受影响（档位、执行器都不动）。' + hint,
+        acc.shopName || (names[0] || ''));
+      if (name === null) return;
+      const shopName = String(name).trim();
+      if (!shopName) { toast('店名还没填'); return; }
+      el.disabled = true;
+      try {
+        const j = await admPost('api/admin/shop-join', { accountId: acc.id, shopName });
+        if (!j || !j.ok) throw new Error((j && j.error) || '没成');
+        toast('「' + acc.name + '」→ 店铺「' + ((j.shop && j.shop.name) || shopName) + '」（现在 ' + (j.members || 1) + ' 个号，看板合起来看）');
+        await load();
+      } catch (err) { toast('没成：' + err.message, true); el.disabled = false; }
+      return;
+    }
+    if (kind === 'shopleave') {
+      const ok = window.confirm('把「' + acc.name + '」从店铺「' + (acc.shopName || '') + '」里拿出来？\n\n'
+        + '拿出来以后：两边的数据看板各看各的；账号、档位、执行器一点都不动。');
+      if (!ok) return;
+      el.disabled = true;
+      try {
+        const j = await admPost('api/admin/shop-leave', { accountId: acc.id });
+        if (!j || !j.ok) throw new Error((j && j.error) || '没成');
+        toast('「' + acc.name + '」已解除店铺关联——两边各看各的');
         await load();
       } catch (err) { toast('没成：' + err.message, true); el.disabled = false; }
       return;
@@ -838,6 +936,16 @@
     } catch (err) { toast('没成：' + err.message, true); b.disabled = false; }
   });
 
+  /* 小程序绑定码弹窗里的「复制绑定码」 */
+  $('modal').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-mpdo]');
+    if (!b) return;
+    if (b.dataset.mpdo === 'copy') {
+      const ok = await copyText(b.dataset.code || '');
+      toast(ok ? '绑定码已复制——发给客户，让他在小程序里输' : '复制没成，手动抄一下：' + (b.dataset.code || ''), !ok);
+    }
+  });
+
   /* ── 按行业铺底子（2026-11-04）：选一套写好的底子，整份灌给这个真号 ── */
   let fdList = null, fdAcc = null;
   function fdBox(inner) { $('modal').innerHTML = '<div class="modal">' + inner + '</div>'; }
@@ -947,6 +1055,7 @@
           $('tabsRow').classList.add('hidden'); $('tabList').classList.add('hidden'); $('tabGrant').classList.add('hidden');
           $('tabTable').classList.add('hidden');
           $('sumCard').classList.add('hidden'); $('listCard').classList.add('hidden'); $('demoCard').classList.add('hidden');
+          $('recentSwitchBar').classList.add('hidden');
           if (pass) { showNotice('warn', '口令不对——再试一次。'); if (!$('passInput').value) $('passInput').value = pass; }
           else $('notice').classList.add('hidden');
           return;
@@ -962,8 +1071,20 @@
     $('notice').classList.add('hidden');
     $('tabsRow').classList.remove('hidden');
 
+    /* 顶上一条最近换号：客户自己点「换成这个号」的痕迹，不用点开某个号才看得到 */
+    const sws = Array.isArray(j.recentSwitches) ? j.recentSwitches : [];
+    if (sws.length) {
+      $('recentSwitchBar').innerHTML = '<b>🔁 最近换号</b>（客户自己在工作台点的，不是老板清格）<br>'
+        + sws.slice(0, 6).map((s) => '<span class="sw">' + esc(s.accountName || '（没名字）') + ' · ' + esc(fmtSwitch(s))
+          + (s.machine ? '（' + esc(s.machine) + '）' : '') + '</span>').join('<i>｜</i>');
+      $('recentSwitchBar').classList.remove('hidden');
+    } else {
+      $('recentSwitchBar').classList.add('hidden');
+    }
+
     const accounts = j.accounts || [];
     const demoAccounts = j.demoAccounts || [];
+    lastShops = j.shops || [];
     const fresh = accounts.filter((a) => a.hasSample).length;
     const full = accounts.filter((a) => a.max && a.used >= a.max).length;
     $('cntAll').textContent = accounts.length;
