@@ -826,6 +826,11 @@
         .catch(e => sendResponse({ ok: false, error: e.message }));
       return true;
     }
+    // ── 一键灌水：页面现在搜的是哪个词、结果卡片签名（换词后先核对，别读旧列表） ──
+    if (request.action === 'getSearchState') {
+      sendResponse(searchPageState());
+      return true;
+    }
     // ── 截流活水：查我的评论在评论区的位置/点赞 ──
     if (request.action === 'extractMyComment') {
       extractMyComment(request.names || [])
@@ -896,6 +901,13 @@
     // ── 一键灌水：在搜索页点击笔记链接 ──
     if (request.action === 'clickNoteLink') {
       sendResponse(clickNoteLink(request.title, request.noteId, request.rawLinkIndex));
+      return true;
+    }
+    // ── 一键灌水：按笔记 ID 滚动查找（虚拟列表里屏幕外的卡片不在 DOM，没滚到就点不着） ──
+    if (request.action === 'findNoteByScroll') {
+      findNoteByScroll(request.noteId, request.maxScreens)
+        .then(sendResponse)
+        .catch(e => sendResponse({ ok: false, found: false, error: (e && e.message) || String(e) }));
       return true;
     }
     // ── 打开笔记（稳健通路）：当前页没这张卡片时，搜「笔记名」→ 匹配作者名 → 再点开 ──
@@ -5210,6 +5222,18 @@ async function sendDmOnProfile(userLink, text) {
         .slice(0, 10).map(a => a.getAttribute('href') || '').join('|');
     } catch (_) { return ''; }
   }
+  // 页面现在搜的是什么词、结果卡片签名是什么样：换词后先核对，别拿上一页的旧列表往下跑
+  function searchPageState() {
+    let kw = '';
+    try { kw = new URLSearchParams(location.search).get('keyword') || ''; } catch (_) {}
+    if (!kw) {
+      try {
+        const inp = document.querySelector('input[type="text"][placeholder*="搜索"], input[placeholder*="搜"], input[class*="search"]');
+        if (inp && inp.value) kw = String(inp.value).trim();
+      } catch (_) {}
+    }
+    return { ok: true, href: location.href, keyword: kw, sig: _xhsSig(), searching: /\/search_result/.test(location.pathname) };
+  }
   async function applySearchRegion(region) {
     const out = { ok: false, applied: [], changed: false, options: [], reason: '' };
     try {
@@ -5457,6 +5481,43 @@ async function sendDmOnProfile(userLink, text) {
     const byTitle = notes.find(titleHit);
     if (byTitle) return Object.assign({}, byTitle, { by: na ? '标题(作者没对上)' : '标题' });
     return null;
+  }
+
+  /* ── 按笔记 ID 在搜索结果里滚动查找（虚拟列表只留视口附近的卡片，没滚到就不在 DOM 里） ──
+     只认 href 里的精确 noteId，绝不按标题去点别的卡片；找到就滚进视口。
+     最多扫 maxScreens 屏（默认 8），到底就停，返回 { ok, found, screens }。 */
+  async function findNoteByScroll(noteId, maxScreens) {
+    const id = String(noteId || '').trim();
+    if (!id) return { ok: false, found: false, error: '没有笔记 ID' };
+    const sel = `a[href*="/explore/${id}"], a[href*="/note/${id}"], a[href*="/search_result/${id}"]`;
+    const hit = () => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) return null;
+      return el;
+    };
+    let el = hit();
+    let screens = 0;
+    if (!el) {
+      /* 返回列表后滚动位置不一定停在刚才那屏 → 从顶部重新扫 */
+      try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { try { window.scrollTo(0, 0); } catch (_) {} }
+      await sleep(500);
+      el = hit();
+    }
+    const limit = Math.max(1, Math.min(20, Number(maxScreens) || 8));
+    while (!el && screens < limit) {
+      const before = window.scrollY;
+      window.scrollBy({ top: Math.round((window.innerHeight || 800) * 0.85), behavior: 'auto' });
+      screens++;
+      await sleep(800);
+      el = hit();
+      if (!el && Math.abs(window.scrollY - before) < 30) break;   // 已经到底
+    }
+    if (!el) return { ok: false, found: false, screens };
+    try { el.scrollIntoView({ behavior: 'auto', block: 'center' }); } catch (_) { try { el.scrollIntoView(); } catch (_) {} }
+    await sleep(300);
+    return { ok: true, found: true, screens };
   }
 
   // ── 在搜索页找到并点击指定笔记的链接（模拟用户点击） ──

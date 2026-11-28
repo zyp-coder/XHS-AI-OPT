@@ -200,6 +200,12 @@ function check(dir) {
     ['auto-bot.js', /finishSnap/, '每一篇「为什么不评」的留痕'],
     ['popup.js', /broadcastAiScanDone\s*\(\s*ok\s*,\s*code\s*,\s*label\s*\)/, '扫描结束广播带真实原因'],
     ['exec-shell.js', /ex\.notesnap/, '逐篇快照回传口'],
+    /* content.js 这三个动作口少一个，整条链就在客户机上静默停摆：
+       10-30 丢过 whoAmI（全停在「认号没读出来」），11-28 瘦身丢过 getSearchState/findNoteByScroll
+       （获客连两天每轮「搜到 0 篇」，日志里只报「这趟干完了」）。 */
+    ['content.js', /action === 'whoAmI'/, '认号口（whoAmI）'],
+    ['content.js', /action === 'getSearchState'/, '换词核对口（getSearchState）'],
+    ['content.js', /action === 'findNoteByScroll'/, '滚动找卡片口（findNoteByScroll）'],
   ];
   for (const [file, re, what] of PAIR_CHECKS) {
     const p = path.join(dir, file);
