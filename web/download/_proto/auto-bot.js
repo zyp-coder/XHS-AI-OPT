@@ -733,6 +733,8 @@
       var card = self._qTypeName(item.scenario);
       self._guardStop = false;   // 🛡 总账拦下＝整项停下记欠账（额度已删，现在只留兜底）
       self._stats = { found: 0, comments: 0, notes: [] };
+      self._ccMiss = 0;
+      self._ccMissKw = [];
       /* 🧠 分段回执要说清"这一段是哪一行"（公网按它记账） */
       self._stats.segRow = {
         k: item.k, scenario: item.scenario, plat: item.plat || 'xhs',
@@ -799,7 +801,8 @@
       botLog('✅ 第 ' + seq + seqUnit + '跑完（' + cardLine + '）：搜到 ' + self._stats.found + ' 篇 · ' +
         (self._allSkipped
           ? ((self._skipOpenedToday >= self._stats.found && self._stats.found > 0) ? '今天都开过了 · 0 条' : '都评过了 · 0 条')
-          : ('评论 ' + self._stats.comments + ' 条')), 'success');
+          : ('评论 ' + self._stats.comments + ' 条'))
+        + (self._ccMiss ? (' · 未收录 ' + self._ccMiss + ' 篇（' + ((self._ccMissKw || []).join('、') || '没题面') + '）要补场景卡') : ''), 'success');
       return { done: true };
     },
 
@@ -1959,6 +1962,17 @@
         botLog('  ⏭ AI 判断这篇不适合评论（' + (g.reason || '口吻/内容不合适') + '），跳过一级评论', 'info');
         return { count: 0, reason: 'skip', error: g.reason || '' };
       }
+      /* 🧩 未收录自报（2026-11-28）：这句没对上任何场景卡 → 把题面报出来。
+         只说「评论 0 条」分不出是词不行还是表不行，他看不见就不会去补那张表。 */
+      var _ccCardName = String((pre && pre.sceneName) || (g && g.sceneName) || '').trim();
+      var _ccMissed = !((pre && pre.sceneCard) || (g && g.sceneCard) || '');
+      var _ccKw = String(self._curKw || sc || '未知');
+      if (_ccMissed) {
+        self._ccMiss = (self._ccMiss || 0) + 1;
+        if (self._ccMissKw && self._ccMissKw.indexOf(_ccKw) < 0 && self._ccMissKw.length < 4) self._ccMissKw.push(_ccKw);
+        botLog('  📋 未收录：「' + _ccKw + '」这篇没对上场景卡（判成 '
+          + (((pre && pre.noteType) || (g && g.noteType) || '没判型')) + '），只走了一句共情——要它照卡写，去「评论场景表」补一张', 'info');
+      }
       var text = String(((g || {}).comment) || '').trim();
       if (!g || !g.ok || !text) {
         var ge = (g && g.error) || 'AI 没生成出评论';
@@ -2012,7 +2026,8 @@
       }
       if (res && res.success) {
         try { if (typeof AccountGuard !== 'undefined') await AccountGuard.spend('comment', 1); } catch (_) {}
-        botLog('  ✅ 已发一级评论（' + label + '）：' + text.slice(0, 60) + (text.length > 60 ? '…' : ''), 'success');
+        botLog('  ✅ 已发一级评论（' + label + (_ccCardName ? '·卡：' + _ccCardName : '') + '）：'
+          + text.slice(0, 60) + (text.length > 60 ? '…' : ''), 'success');
         /* 评论记录／数据看板要这条：一级评论也是一句真发出去的评论，以前只记回评论区的，这条一直漏账 */
         try { await self._logNoteComment(tId, noteTitle, text, sc); } catch (_) {}
         return { count: 1, reason: 'sent', comment: text };

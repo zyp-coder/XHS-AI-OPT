@@ -6180,6 +6180,15 @@ async function handleDrainComment(data) {
   const isJudge = !!(data && data.judge);   // 判这篇＋写评论合成一次（2026-11-10）
   const _pvMat = drainPromptMaterial('note', data || {});
   const config = await Storage.getConfig();
+  /* 🧩 评论场景表（2026-11-11 建表，11-28 接进执行器）：认场景/情况、按说法参考改写 2～3 句候选。
+     表读不到就当没有：老链条照旧只写一句，不因为新表挂了就不评。 */
+  let _ccCards = null, _ccMenu = '';
+  try {
+    if (typeof DrainCards !== 'undefined' && DrainCards) {
+      _ccCards = await DrainCards.getCards();
+      _ccMenu = DrainCards.sceneMenuText(_ccCards, { kind: 'note' });
+    }
+  } catch (_) {}
   let store = (data && data.store) || '';
   let talkBlock = '';
   let scanCfg = null;
@@ -6293,13 +6302,25 @@ async function handleDrainComment(data) {
       + '热帖（评论已经很多）只要还有话题，照样评、照样往前排靠；不要因为「人多了」「已经很多人评了」就不评，也不要为了避免重复而不评。\n'
       + '作者是' + relText + '：' + (data.matched === 'highv'
         ? '只借势（赞同＋补一句本行视角），不抢话、不教育博主；内容没得接就 none。'
-        : (data.matched === 'rival' ? '一律 none（不评论）。' : '按上面正常判断。')) + '\n'
+        : (data.matched === 'rival' ? '一律 none（不评论）。'
+          : (data.matched === 'selfsell'
+            ? '一律 none、comment 留空（名单里已经记了她自己在卖货，不在她笔记下露面）；但她的评论区里问「哪家／多少钱」的人照样回、照样收——那是她没接住的人。'
+            : '按上面正常判断。'))) + '\n'
       + '发布时间、赞数、评论数只是参考，不设任何门槛：发得早不等于该评，发得晚也不等于不该评。\n'
-      + 'verdict 是 none / ignore / blocked 时，comment 必须是空字符串。\n'
-      + 'comment 只能是要发出去的那句话本身：不许写「这篇/本条/分析/结论/跳过/没必要/不值得」这类判断和解释，不许提 AI、不许说明你为什么写或不写。\n'
+      + 'verdict 是 none / ignore / blocked 时，candidates 和 comment 都留空。\n'
+      + '这是笔记下面的一条公开评论（不是回某个评论人）：博主正文就在讲某个具体场景时，用对应的普通场景卡；正文是在讲一类现象、没有具体场景时，用 #first_ 开头的「首评」卡。\n'
+      + '场景表里每张卡只给一句「参考」：按它的 angle 改写成 2～3 句候选，同一个 angle 整批最多 2 条；对不上任何一张卡就填 "scene":"none"（未收录），最多给一句共情或一句内行判断，拿不准就不给候选，绝不硬套。\n'
+      + 'candidates / comment 只能是要发出去的话本身：不许写「这篇/本条/分析/结论/跳过/没必要/不值得」这类判断和解释，不许提 AI、不许说明你为什么写或不写。\n'
+      + (isJudge && _ccMenu ? ('\n' + _ccMenu + '\n') : '')
       + '输出只给一个 JSON（不要 markdown、不要多余文字）：\n'
-      + '{"note_types":["bigv|help|localbiz|localcross|normal|ad|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话说清为什么","block":"招聘|纯广告|纠纷|悲伤|纯带货|","comment":"要发的评论；none/ignore/blocked 留空"}';
+      + '{"note_types":["bigv|help|localbiz|localcross|normal|ad|selfsell|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话说清为什么","block":"招聘|纯广告|纠纷|悲伤|纯带货|","scene":"场景 id 或 none","branch":2,"candidates":[{"angle":"共情接住","text":"候选1"},{"angle":"方法拆解","text":"候选2"}],"comment":"（可留空；程序从 candidates 随机选一句）"}';
     sysPrompt += '\n【笔记信息】\n作者：' + (data.noteAuthor || '未知') + '（' + relText + '）\n' + timeText + '\n赞：' + likes + ' · 评论：' + cmts;
+    sysPrompt += _says.length
+      ? ('\n作者本人在她评论区说过的话（' + _says.length + ' 条，页面原话）：\n' + _says.map(s => '· ' + s).join('\n'))
+      : '\n作者本人在她评论区说过的话：这次没读到——别因为「没读到」就判「作者自营带货」，也不排除它，按笔记本身判。';
+    sysPrompt += _mch.length
+      ? ('\n这条笔记挂着的：' + _mch.join(' / ') + '（挂了商品/团购/门店＝作者自己在卖货的硬证据）')
+      : '\n这条笔记挂着的：没读到商品/团购/门店（页面没认出来，不等于没挂）';
   } else {
     sysPrompt += '\n\n【只输出】\n直接返回评论正文，不要解释、不要标题、不要分点。';
   }
@@ -6322,6 +6343,9 @@ async function handleDrainComment(data) {
   const _usage = (r && r.usage) || {};
   let text = String((r && r.content) || '').trim();
   let verdict = '', block = '', aiReason = '', noteTypes = [], mainType = '', typePlan = null;
+  /* 🧩 场景 / 情况 / 候选（2026-11-11）：AI 只认和写，选哪一句由程序随机 */
+  let cardScene = '', cardBranch = 0, cardCands = [], cardBlocked = [], cardPick = null, cardAngle = '';
+  let autoWatchNote = '';   // 这次自动记进名单的依据（没记就空）——回带给运行时写进日志，别让降级悄悄发生
   if (isJudge) {
     const o = drainParseJudgeJson(text);
     if (o) {
@@ -6332,15 +6356,55 @@ async function handleDrainComment(data) {
       noteTypes = (Array.isArray(o.note_types) ? o.note_types : [o.note_types || o.note_type])
         .map(drainNoteTypeId).filter((id, i, a) => id && a.indexOf(id) === i);
       mainType = drainNoteTypeId(o.main_type) || noteTypes[0] || '';
-      /* 名单认到的作者不让 AI 改类型：大V＝只借势，竞对＝同行招生（只收人） */
+      /* 名单认到的作者不让 AI 改类型：大V＝只借势，竞对＝同行招生（只收人），自营带货＝只回评论区 */
       if (data.matched === 'highv') { noteTypes = ['bigv']; mainType = 'bigv'; }
       else if (data.matched === 'rival') { noteTypes = ['ad']; mainType = 'ad'; }
+      else if (data.matched === 'selfsell') { noteTypes = ['selfsell']; mainType = 'selfsell'; }
+      else if (data.matched === 'blocked') { noteTypes = ['sad']; mainType = 'sad'; }
+      // 页面真读到挂了商品/团购/门店：硬证据，不等 AI 认（补进类型里，由表把动作压成只回评论区）
+      else if (_mch.length && noteTypes.indexOf('selfsell') < 0) { noteTypes = noteTypes.concat(['selfsell']); }
       typePlan = drainNoteTypePlan(scanCfg, noteTypes);
+      // 表判成自营带货时主类型跟着改：日志里那行要说清「为什么这篇没发首评」，不能留着 AI 那句「普通帖」
+      if (typePlan && typePlan.mainType === 'selfsell') mainType = 'selfsell';
+      /* 认出来她自己在卖货 → 记进名单（她的笔记不止一篇，下一篇认上人就自动压住，不用再赌 AI 判得一致）。
+         依据必须是可以引用的原话或挂载：只有挂载、或她自己说过的那句，才够格进；光「像同行」不记。 */
+      if (typePlan && typePlan.mainType === 'selfsell' && data.matched !== 'selfsell' && !_pvOnly) {
+        const _ev = []
+          .concat(_mch.length ? ['挂了' + _mch.join('、')] : [])
+          .concat(_says.length ? ['她自己在评论区说：「' + _says[0].slice(0, 40) + '」'] : [])
+          .concat(aiReason ? ['判词：' + aiReason.slice(0, 40)] : []);
+        try {
+          const aw = await drainAutoWatchAdd('selfsell', { uid: (data && (data.authorUid || data.uid)) || '', name: data.noteAuthor || '', why: _ev.join('；') });
+          if (aw && aw.ok && !aw.dup) autoWatchNote = _ev.join('；') || '作者自营带货';
+          else if (aw && !aw.ok) autoWatchNote = '没记进名单（' + aw.reason + '），这篇按自营带货处理';
+        } catch (_) { autoWatchNote = '名单没写进去（本机写入失败），这篇按自营带货处理'; }
+      }
       /* 2026-11-13：这四档不管类型表怎么算，一律完全不碰（AI 判的拦截档说话） */
       if (['招聘', '纠纷', '悲伤', '纯带货'].indexOf(block) >= 0) {
         typePlan = Object.assign({ ids: noteTypes }, typePlan || {}, { mode: 'block', act: '', store: 'none', collect: false });
       }
       text = String(o.comment || '').trim();
+      cardScene = String(o.scene || '').trim();
+      cardBranch = Math.max(0, parseInt(o.branch, 10) || 0);
+      if (typeof DrainCards !== 'undefined' && DrainCards) {
+        cardCands = DrainCards.normalizeCands(o.candidates).slice(0, 4);
+        if (cardScene && cardScene !== 'none' && _ccCards) {
+          const _card = DrainCards.findCard(_ccCards, cardScene);
+          /* 按类型取卡（2026-11-12）：卡标了适用类型、但跟这次判出的类型一个都不对 → 算未收录，
+             不把这张卡记成用过的（句子里没编材料就照发，编了材料由下面的红线/出口闸兜） */
+          const _cardTypes = (_card && Array.isArray(_card.types)) ? _card.types : [];
+          const _hit = !_cardTypes.length || !noteTypes.length || _cardTypes.some(t => noteTypes.indexOf(t) >= 0);
+          if (!_card || !_hit) cardScene = 'none';
+        }
+        if (cardCands.length) {
+          const _recent = await DrainCards.recentTexts(7);
+          cardPick = DrainCards.pickCandidate(cardCands, _recent, { angleMax: 2 });
+          cardAngle = cardPick.angle || '';
+          cardBlocked = cardPick.blocked || [];
+          text = cardPick.picked || '';
+          if (!text) aiReason = cardPick.reason || '候选都跟最近 7 天撞了';
+        }
+      }
     } else {
       /* AI 没按 JSON 回：判不出有没有话题 → 这篇不在笔记下评论（评论区的人照收） */
       verdict = 'none';
@@ -6409,20 +6473,38 @@ async function handleDrainComment(data) {
   const looksMeta = drainLooksMetaText(text);
   const verdictAllows = !verdict || verdict === 'grab' || verdict === 'worth';
   if (looksMeta || !verdictAllows) {
-    const reason = !verdictAllows
-      ? (aiReason || 'AI 判断这篇不值得评论')
-      : 'AI 想解释，没发（没有可发的评论正文）';
+    const reason = (cardPick && !cardPick.picked)
+      ? (cardPick.reason || '候选都跟最近 7 天撞了，这条不发')
+      : (!verdictAllows
+        ? (aiReason || 'AI 判断这篇不值得评论')
+        : 'AI 想解释，没发（没有可发的评论正文）');
     await drainPromptSave({
       act: 'note', scenario: data.scenario, sys: sysPrompt, user: userPrompt,
       raw: text, skip: reason, ms: _ms, tokensIn: _usage.prompt_tokens || 0,
       tokensOut: _usage.completion_tokens || 0, model: aiCfg.model, material: _pvMat,
+      sceneCard: cardScene, branch: cardBranch, angle: cardAngle,
+      candidates: cardCands, blocked: cardBlocked, pickReason: cardPick ? cardPick.reason : '',
     });
+    try {
+      if (typeof DrainCards !== 'undefined' && DrainCards) {
+        await DrainCards.recordDecision({
+          kind: 'note', scenario: data.scenario, noteId: data.noteId || '',
+          noteTitle: data.title || data.noteTitle || '', peer: '（这篇笔记本身）',
+          scene: cardScene, branch: cardBranch, angle: cardAngle,
+          candidates: cardCands, picked: '', blocked: cardBlocked,
+          reason: reason, verdict: isJudge ? (verdict || 'none') : '',
+        });
+      }
+    } catch (_) {}
     return {
       ok: true, skip: true, comment: '', scenario: data.scenario,
       verdict: isJudge ? (verdict || 'none') : undefined, block: block || '', reason: reason,
       noteType: isJudge ? mainType : undefined, noteTypes: noteTypes, mainType: mainType,
       typeMode: typePlan ? typePlan.mode : '', typeAct: typePlan ? typePlan.act : '',
       typeStore: typePlan ? typePlan.store : '', typeCollect: typePlan ? typePlan.collect : null,
+      sceneCard: cardScene || undefined, branch: cardBranch || undefined, angle: cardAngle || '',
+      candidates: cardCands.length ? cardCands : undefined, blocked: cardBlocked.length ? cardBlocked : undefined,
+      pickReason: cardPick ? cardPick.reason : '',
       ms: _ms, tokensIn: _usage.prompt_tokens || 0, tokensOut: _usage.completion_tokens || 0,
       prompts: { system: sysPrompt, user: userPrompt },
     };
@@ -6436,13 +6518,33 @@ async function handleDrainComment(data) {
     act: 'note', scenario: data.scenario, sys: sysPrompt, user: userPrompt,
     raw: text, used: used, ms: _ms, tokensIn: _usage.prompt_tokens || 0,
     tokensOut: _usage.completion_tokens || 0, model: aiCfg.model, material: _pvMat,
+    sceneCard: cardScene, branch: cardBranch, angle: cardAngle,
+    candidates: cardCands, blocked: cardBlocked, pickReason: cardPick ? cardPick.reason : '',
   });
+  try {
+    if (typeof DrainCards !== 'undefined' && DrainCards) {
+      await DrainCards.recordDecision({
+        kind: 'note', scenario: data.scenario, noteId: data.noteId || '',
+        noteTitle: data.title || data.noteTitle || '', peer: '（这篇笔记本身）',
+        scene: cardScene, branch: cardBranch, angle: cardAngle,
+        candidates: cardCands, picked: used, blocked: cardBlocked,
+        reason: cardPick ? cardPick.reason : '老链路只写了一句，没有候选',
+        verdict: isJudge ? verdict : '',
+      });
+    }
+  } catch (_) {}
   return {
     comment: used, scenario: data.scenario,
     verdict: isJudge ? verdict : undefined, block: block || '', reason: aiReason,
     noteType: isJudge ? mainType : undefined, noteTypes: noteTypes, mainType: mainType,
     typeMode: typePlan ? typePlan.mode : '', typeAct: typePlan ? typePlan.act : '',
     typeStore: typePlan ? typePlan.store : '', typeCollect: typePlan ? typePlan.collect : null,
+    sceneCard: cardScene || undefined, branch: cardBranch || undefined,
+    sceneName: (() => { try { const c = _ccCards && DrainCards.findCard(_ccCards, cardScene); return c ? c.name : ''; } catch (_) { return ''; } })(),
+    sceneBranchLabel: (() => { try { const c = _ccCards && DrainCards.findCard(_ccCards, cardScene); return c ? DrainCards.branchLabel(c, cardBranch) : ''; } catch (_) { return ''; } })(),
+    angle: cardAngle || '', candidates: cardCands.length ? cardCands : undefined,
+    blocked: cardBlocked.length ? cardBlocked : undefined, pickReason: cardPick ? cardPick.reason : '',
+    autoWatch: autoWatchNote,
     ms: _ms, tokensIn: _usage.prompt_tokens || 0, tokensOut: _usage.completion_tokens || 0,
     prompts: { system: sysPrompt, user: userPrompt },
   };

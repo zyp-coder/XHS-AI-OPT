@@ -2485,7 +2485,14 @@ async function handleReviewNote(data) {
     typeAct: String((r && r.typeAct) || ''),
     typeStore: String((r && r.typeStore) || ''),
     typeCollect: (r && r.typeCollect === false) ? false : ((r && r.typeCollect === true) ? true : null),
+    autoWatch: String((r && r.autoWatch) || ''),   // 🧾 这次自动记进名单的依据（空＝没记）
     card: (r && r.card) || null,
+    /* 🧩 场景表（2026-11-28 接进执行器）：这句用的是哪张卡、哪一档情况；空＝没对上（未收录） */
+    sceneCard: String((r && r.sceneCard) || ''),
+    sceneName: String((r && r.sceneName) || ''),
+    sceneBranchLabel: String((r && r.sceneBranchLabel) || ''),
+    angle: String((r && r.angle) || ''),
+    pickReason: String((r && r.pickReason) || ''),
     ms: (r && r.ms) || 0,
   };
 }
@@ -2786,6 +2793,27 @@ async function handleFindProspects(data) {
       ? systemPrompt.slice(0, _atR) + _roleBlock.trim() + '\n\n' + systemPrompt.slice(_atR)
       : systemPrompt + _roleBlock;
   }
+  /* 🧩 评论场景表（2026-11-11 建表，11-28 接进执行器）：认场景/情况、按说法参考写 2～3 句候选；
+     选哪一句由程序随机（下面解析时做），AI 不替我们选。表读不到就维持老链条。 */
+  const _noteTypes = (Array.isArray(data && data.noteTypes) ? data.noteTypes : [])
+    .map(t => String(t || '').toLowerCase()).filter(Boolean);
+  let _ccCards = null;
+  try {
+    if (typeof DrainCards !== 'undefined' && DrainCards) {
+      _ccCards = await DrainCards.getCards();
+      systemPrompt += '\n\n' + DrainCards.sceneMenuText(_ccCards, { kind: 'reply', types: _noteTypes })
+        + '\n\n【回评论·先认场景再写候选】\n'
+        + (_noteTypes.length
+          ? ('这张帖判成：' + _noteTypes.join(' / ') + '。都对不上就填 "scene":"none"，只给一句共情或一句判断。\n')
+          : '')
+        + '每条商机先认 scene（场景 id）和 branch（情况序号，从 1 数），对不上就填 "scene":"none"。\n'
+        + '按对应情况的「参考」改成 2～3 句 candidates，每句带一个 angle（共情接住/案例带人/方法拆解/数据实证/专业判断/避坑提醒/对比取舍/随口搭话）；同一个 angle 整批最多用 2 条。\n'
+        + 'suggested_copies 可以留空——上层会从 candidates 里随机挑一句发，不按 AI 的顺序。\n'
+        + 'scene="none" 时只给一句共情或一句专业判断；没有真材料就不许编案例、编数字、编别家孩子。\n'
+        + '跟最近 7 天发过的句子开头 6 个字相同、或连续 8 个字相同，一律别写。';
+      userPrompt += '\n\n（每条商机再加 "scene"（场景 id 或 none）、"branch"（情况序号）、"candidates":[{"angle":"...","text":"..."}]，给 2～3 句；suggested_copies 可留空）';
+    }
+  } catch (_) {}
   console.log('[小红书助手] 商机·目的可用打法 System Prompt:', systemPrompt);
   if (_pvOnly) {
     return {
@@ -2808,6 +2836,12 @@ async function handleFindProspects(data) {
   const _noteType = String((data && data.noteType) || '').toLowerCase();
   const _askLike = (_noteType === 'ask' || _noteType === 'solicit');
   let skippedPeers = 0;
+  let skippedDup = 0;
+  /* 🧩 场景候选：最近 7 天真账本、这批已经用掉的讲法、这批已经发出去的句子（都只在本趟内存里数） */
+  let _ccRecent = [], _ccAngleUsed = {}, _ccBatchTexts = [];
+  try {
+    if (typeof DrainCards !== 'undefined' && DrainCards) _ccRecent = await DrainCards.recentTexts(7);
+  } catch (_) {}
   const _findVisible = (k) => (visible || []).find(c => c && c._idx === k) || null;
   const prospects = [];
   const idxSeen = new Set();
@@ -2830,6 +2864,36 @@ async function handleFindProspects(data) {
       } catch (_) {}
     }
     if (_isPeer) { skippedPeers++; continue; }
+    /* 🧩 先认场景、再认情况，按卡里 2～3 句候选随机挑一句发。
+       挑不出来（全跟最近 7 天撞了 / 踩红线）就这一条不发——宁可少回一条，也不重复。 */
+    let _ccScene = '', _ccBranch = 0, _ccCands = [], _ccPick = null;
+    try {
+      if (typeof DrainCards !== 'undefined' && DrainCards) {
+        _ccScene = String(p.scene || '').trim();
+        _ccBranch = Math.max(0, parseInt(p.branch, 10) || 0);
+        if (_ccScene && _ccScene !== 'none' && _ccCards && !DrainCards.findCard(_ccCards, _ccScene)) _ccScene = 'none';
+        _ccCands = DrainCards.normalizeCands(p.candidates).slice(0, 4);
+        if (_ccCands.length) {
+          _ccPick = DrainCards.pickCandidate(_ccCands, _ccRecent, { angleMax: 2, angleCount: _ccAngleUsed, batchTexts: _ccBatchTexts });
+          if (!_ccPick.picked) {
+            skippedDup++;
+            await DrainCards.recordDecision({
+              kind: 'reply', scenario: (data && data.scenario) || '',
+              noteId: String((data && (data.noteId || data.noteUrl)) || ''),
+              noteTitle: String(title || ''),
+              peer: String(p.original_comment || '').slice(0, 40),
+              scene: _ccScene, branch: _ccBranch, angle: '', candidates: _ccCands,
+              blocked: _ccPick.blocked || [], picked: '', reason: _ccPick.reason || '',
+            });
+            continue;
+          }
+          _ccAngleUsed[_ccPick.angle] = (_ccAngleUsed[_ccPick.angle] || 0) + 1;
+          _ccBatchTexts.push(_ccPick.picked);
+          p.suggested_copies = [_ccPick.picked];
+          p.copy_labels = [_ccPick.angle];
+        }
+      }
+    } catch (_) {}
     const rawCopies = (Array.isArray(p.suggested_copies) ? p.suggested_copies : [])
       .map(c => String((c && c.trim) ? c.trim() : c || '').trim())
       .filter(Boolean)
@@ -2858,14 +2922,34 @@ async function handleFindProspects(data) {
       suggested_copies: hookedCopies,
       copy_labels,
       best_index: 0,
+      scene: _ccScene || '',
+      branch: _ccBranch || 0,
+      angle: (_ccPick && _ccPick.angle) || '',
+      pickReason: _ccPick ? (_ccPick.reason || '') : '',
     });
+    /* 记一笔：这条用了哪个场景/情况、AI 给了哪几句、程序挑了哪句、为什么 */
+    if (_ccPick && _ccPick.picked && typeof DrainCards !== 'undefined' && DrainCards) {
+      try {
+        await DrainCards.recordDecision({
+          kind: 'reply', scenario: (data && data.scenario) || '',
+          noteId: String((data && (data.noteId || data.noteUrl)) || ''),
+          noteTitle: String(title || ''),
+          peer: String(p.original_comment || '').slice(0, 40),
+          scene: _ccScene, branch: _ccBranch, angle: _ccPick.angle,
+          candidates: _ccCands, blocked: _ccPick.blocked || [],
+          picked: _ccPick.picked, reason: _ccPick.reason || '',
+        });
+      } catch (_) {}
+    }
   }
   if (prospects.length === 0) {
     /* 全是同行 / 认不准的人：不报错、不重试，就这一篇没可回的人 */
-    if (skippedPeers > 0) {
+    if (skippedPeers > 0 || skippedDup > 0) {
       return {
-        prospects: [], skippedPeers,
-        summary: '评论区 ' + skippedPeers + ' 条都是同行或认不准的人，这篇没可回的人',
+        prospects: [], skippedPeers, skippedDup,
+        summary: skippedPeers > 0
+          ? '评论区 ' + skippedPeers + ' 条都是同行或认不准的人，这篇没可回的人'
+          : '这 ' + skippedDup + ' 条的话都跟最近 7 天发过的撞了，这篇先不回',
         has_opportunity: false,
         images: kbImages, matchedEntries: kbMatchedEntries,
         prompts: { system: systemPrompt, user: userPrompt },
