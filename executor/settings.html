@@ -30,7 +30,16 @@
     <!-- 主内容区 -->
     <main class="main">
 
-      <!-- 免责声明与数据说明整块 2026-11-18 撤掉（老板定） -->
+      <!-- 合规与数据说明：默认收起，避免每页顶上压两块大色块（内容与原文一致，仅改呈现） -->
+      <details class="legal-note">
+        <summary><svg class="ic ic-sm"><use href="#i-info"></use></svg>免责声明与数据说明<span class="ln-hint">你的数据都存在本机 · 点开看细则</span></summary>
+        <div class="ln-body">
+          <p><b>免责声明：</b>因使用本工具、操作过于频繁或任何平台原因导致的账号异常、限流或封禁，责任由使用者自担，作者与工具方概不负责。任何自动化都有风险，请自行判断频率与节奏。</p>
+          <p><b>数据说明：</b>你的全部数据——产品配置、知识库、话术、评论/私信同步记录、灌水与回复历史——都保存在<b>本机浏览器本地存储</b>；调用 AI 生成内容时，仅将生成所必需的文本发送给系统使用的 AI 服务。</p>
+          <p><b>加密：</b>昵称、邮箱、会话与评论正文等敏感字段在本机<b>加密落盘</b>；导出的知识库 / AI 客服配置文件由你设置的口令整体加密，换机器导入时输入同一口令即可还原。</p>
+          <p><b>保留期：</b><b>顾客数据</b>（获客清单 / 私信往来 / 评论）自最后一次互动起静默满 <b>90 天</b>自动清除，<b>运行数据</b>（灌水历史 / AI 日志 / 回复流水）满 <b>30 天</b>自动清除；到期即删、不可恢复，成交客户同样按此规则处理。需要长期留存的内容请及时在「账号规划 → 知识库 → 📦 备份」里导出。</p>
+        </div>
+      </details>
 
       <!-- ── Tab: 账号安全（🛡 只讲什么时候不跑 / 今天实际干了多少 / 体检记录；每日额度 2026-11-09 已全删）── -->
       <!-- 与「拟人化与频率」页各管各的：那边管每一步停多久，这边管什么时候不许干 -->
@@ -63,26 +72,23 @@
            私信/触达场合的渠道基调与成交引导 2026-09-25 拆出去，归 线索 → 任务配置（#tab-leadtask） -->
       <section id="tab-delays" class="tab-panel active">
         <div class="panel-header">
-          <h2>🤖 拟人化与频率 <span class="qhelp" tabindex="0" data-tip="这页只有 一个旋钮：挡位——点哪一档就是哪一档的节奏，点完即生效（不用点保存），评论灌水/回复、私信(DM)发送、通知页获取与回复、消息/会话读取都按它走。挡位只管「每一步停多久 / 隔多久」，不管「一天能跑多少」：灌水上限、防重复冷却、每一步停留这些细项都按稳妥值内置好了，真要逐项改才点下面的「⚙️ 高级配置」。">?</span></h2>
+          <h2>🤖 拟人化与频率 <span class="qhelp" tabindex="0" data-tip="这页只有 一个旋钮：挡位——拖到哪档就是哪档的节奏，拖完即生效（不用点保存），评论灌水/回复、私信(DM)发送、通知页获取与回复、消息/会话读取都按它走。挡位只管「每一步停多久 / 隔多久」，不管「一天能跑多少」：灌水上限、防重复冷却、每一步停留这些细项都按稳妥值内置好了，真要逐项改才点下面的「⚙️ 高级配置」。">?</span></h2>
         </div>
 
-        <div class="gear-card">
-          <div class="gear-head">
-            <div class="gear-title">🕐 拟人化挡位</div>
+        <div style="border:1px solid #e3e7f0;border-radius:10px;padding:14px 16px;background:#f8fafd;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <div style="font-weight:700;font-size:14px;">🕐 拟人化挡位</div>
             <span id="delaySaveMsg" class="save-msg"></span>
           </div>
-          <input type="range" id="delayPreset" min="0" max="5" step="1" value="2" style="display:none;">
-          <div id="delayGearRow" class="gear-row" role="radiogroup" aria-label="拟人化挡位"></div>
-          <div class="gear-detail">
-            <div id="delayPresetName" class="gear-name"></div>
-            <div id="delayPresetDesc" class="gear-desc"></div>
-            <div class="gear-meta">
-              <span class="gm">预计灌完 <b id="delayPresetEst"></b></span>
-              <span class="gm">每轮处理 <b id="delayPresetRound">不限</b></span>
-            </div>
+          <input type="range" id="delayPreset" min="0" max="5" step="1" value="2" style="width:100%;margin:12px 0 4px;">
+          <div id="delayTickRow" style="display:flex;justify-content:space-between;color:#999;font-size:11px;margin-bottom:8px;"></div>
+          <div id="delayPresetName" style="font-weight:600;color:#1f6feb;font-size:13px;margin-bottom:2px;"></div>
+          <div id="delayPresetDesc" style="font-size:12px;color:#555;"></div>
+          <div style="margin-top:10px;font-size:13px;">
+            ｜ 预计灌完 <b id="delayPresetEst" style="color:var(--c-danger);"></b>
           </div>
           <!-- 这一行是指路（回归脚本按 inner_text 认「关键词池 / 灌水历史」），别收进问号 -->
-          <div class="gear-tip">
+          <div style="font-size:11px;color:#999;margin-top:8px;line-height:1.7;">
             每轮跑几篇、多久不重复、扫哪些词（关键词池）在下面的「⚙️ 高级配置」里；灌水历史在「🎯 获客 → 复盘」页尾的折叠块。
           </div>
         </div>
@@ -100,7 +106,7 @@
             <h3>⚙️ 高级配置 · 拟人化与频率</h3>
             <button class="modal-close" id="delayAdvClose" title="关闭">✕</button>
           </div>
-          <p style="font-size:11px;color:#888;margin:-6px 0 12px;line-height:1.7;">这里的改动存本机、立即生效。停留/间隔那两组是区域下拉的「底片」：<b>下次点挡位会整组覆盖</b>，所以调完别再点挡位。</p>
+          <p style="font-size:11px;color:#888;margin:-6px 0 12px;line-height:1.7;">这里的改动存本机、立即生效。停留/间隔那两组是区域下拉的「底片」：<b>下次拖挡位会整组覆盖</b>，所以调完别再拖挡位。</p>
 
           <!-- 灌水频率与去重：原来「一键灌水 → 灌水规则」那一页，2026-09-25 并进来（都是"跑多快"的口径）；
                没开通获客的版本整块收掉（applyEditionToSettings 里 remove #delayWaterFreq） -->

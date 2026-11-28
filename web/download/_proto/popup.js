@@ -2786,7 +2786,7 @@ async function npKFinishLongform() {
   const w = _npWiz;
   if (!w) return;
   if (!String(w.longform || '').trim()) {
-    if (typeof toast === 'function') toast('长文还没出来——先点「✨ 出长文」，等它写完再收', 'error');
+    if (typeof toast === 'function') toast('长文还没出来——进「📝 出长文」那一屏底子一好我就自动排；等不及点「✨ 补一版」', 'error');
     return;
   }
   const n = await npKFinishBase('text', 'text');
@@ -2817,8 +2817,8 @@ function npLongBodyHtml(w) {
   }
   return _npLongHeadHtml(w) +
     '<div style="border:1px dashed var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;">' +
-    '<span style="font-size:11.5px;color:#9aa0ac;flex:1;">' + (w.longError ? '这回没写成：' + esc(w.longError) + '——' : '稿子定了就能出——') + '</span>' +
-    '<button type="button" class="btn btn-sm btn-primary np-long-gen" style="font-size:11px;">✨ 出长文</button></div>';
+    '<span style="font-size:11.5px;color:#9aa0ac;flex:1;">' + (w.longError ? '❌ 这回没写成：' + esc(w.longError) + '——点右边补一版' : '⏳ 底子在手，长文我自动排——这一屏不用你点第二下') + '</span>' +
+    '<button type="button" class="btn btn-sm np-long-gen" style="border:1px solid var(--line);background:#fff;color:#555;border-radius:8px;font-size:11px;cursor:pointer;">✨ 补一版</button></div>';
 }
 function _npLongHeadHtml(w) {
   /* 📝 长文两条线的调性分开（2026-10-19 老板定稿）：知识＝科普讲透；引流＝拿这行身份说话、开头先把人钉住 */
@@ -2831,6 +2831,21 @@ function _npLongHeadHtml(w) {
 function npLongPaint(container) {
   const box = container && _npEl(container, 'npLongBody');
   if (box) box.innerHTML = npLongBodyHtml(_npWiz);
+}
+
+
+/** 📝 底子 → 长文自动串（2026-11-27 老板定：两稿一次出，别再要人手点第二下）
+ *  副本＝五站老结构：底子收尾先串一发；进 ⑤「📝 出长文」那一屏再补一发。
+ *  挂过 / 已有长文 / 本轮串过（w.longAuto）都不重烧。 */
+function npLongAutoFire(container) {
+  const w = _npWiz;
+  if (!w || !npIsLongLine(w) || w.longBusy || w.longAuto) return false;
+  if (String(w.longform || '').trim() || String(w.longError || '').trim()) return false;
+  if (!String((w.draft && w.draft.content) || '').trim()) return false;   // 底子没落地：等 npBuildDraft 收尾那一发
+  w.longAuto = true;   // 先立守卫再发：切走再切回、从档案重进都不重烧
+  if (typeof toast === 'function') toast('底子好了 → 自动接第 2 发排长文（你什么都没点）');
+  npGenLongform(container || npActiveC(), { auto: true });
+  return true;
 }
 
 
@@ -2882,8 +2897,8 @@ function npLongStepHtml(w) {
   }
   return head +
     '<div style="border:1px dashed var(--line);border-radius:10px;padding:14px;display:flex;align-items:center;gap:10px;">' +
-      '<span style="font-size:11.5px;color:#9aa0ac;flex:1;line-height:1.7;">' + (w.longError ? '这回没写成：' + esc(w.longError) + '——再点一次试试。' : '稿子定了就能出——点右边这颗，AI 按「' + tone.t + '」把改好的短稿排成长文。') + '</span>' +
-      '<button type="button" class="btn btn-sm btn-primary np-long-gen" style="font-size:12px;padding:9px 18px;">✨ 出长文</button></div>';
+      '<span style="font-size:11.5px;color:#9aa0ac;flex:1;line-height:1.7;">' + (w.longError ? '❌ 这回没写成：' + esc(w.longError) + '——点右边补一版' : '⏳ 底子在手，长文我自动排——这一屏不用你点第二下') + '</span>' +
+      '<button type="button" class="btn btn-sm np-long-gen" style="border:1px solid var(--line);background:#fff;color:#555;border-radius:8px;font-size:11px;cursor:pointer;">✨ 补一版</button></div>';
 }
 /** ⑥ 长文预览：标题、全文、字数、腔调、发布方式、状态（预览不拦收口） */
 function npLongPreviewHtml(w) {
@@ -2905,7 +2920,7 @@ async function npLongFinish(container) {
   if (!w) return;
   npLongCollect(w, container || npActiveC());
   const lf = String(w.longform || '').trim();
-  if (!lf) { if (typeof toast === 'function') toast('长文还是空的——先点「✨ 出长文」，等它写完再收', 'error'); return; }
+  if (!lf) { if (typeof toast === 'function') toast('长文还是空的——进「📝 出长文」那一屏底子一好我就自动排；等不及点「✨ 补一版」', 'error'); return; }
   const copy = String((w.draft && w.draft.content) || '').trim();
   w.voice = copy || lf;     // 档案「稿子定了」那一判认 voice；长文篇也不能空着
   w.path = 'text';
@@ -2934,7 +2949,7 @@ async function npGenLongform(container, opts) {
   w.longBusy = true; w.longError = '';
   if (isLine) { if (npS() === w) await npWizRender(container); }
   else npLongPaint(container);
-  const stopWait = npWaitInto(container, 'npLongWait', 'AI 正在把这篇排成长文', 'notelongform', () => npS() === w && (isL ? Number(w.lStep || 0) === 1 : (isLine ? w.step === 5 : w.step === 4)));
+  const stopWait = npWaitInto(container, 'npLongWait', o.auto ? '底子好了 → 自动接第 2 发排长文' : 'AI 正在把这篇排成长文', 'notelongform', () => npS() === w && (isL ? Number(w.lStep || 0) === 1 : (isLine ? w.step === 5 : w.step === 4)));
   try {
     const r = await chrome.runtime.sendMessage({
       action: 'genNoteLongform',
@@ -2949,7 +2964,7 @@ async function npGenLongform(container, opts) {
         noteStyle: w.noteStyle || null,
       },
     });
-    if (!r || r.ok === false || !r.script) throw new Error((r && r.error) || 'AI 没给出长文，点「✨ 出长文」再试');
+    if (!r || r.ok === false || !r.script) throw new Error((r && r.error) || 'AI 没给出长文，点「✨ 补一版」再试');
     w.longform = String(r.script);
     w.longSrc = copy;   // 记下这版长文是哪份短稿排的：短稿再改＝旧版；重排不拿旧长文当参考
   } catch (e) { w.longError = String((e && e.message) || e); }
@@ -2960,6 +2975,10 @@ async function npGenLongform(container, opts) {
     else if (isLine) await npWizRender(container);
     else npLongPaint(container);
     if (w.longform) await npArchiveSave(w);   // 长文落地就回写档案（等存完再走，别让「出了稿档案还是空的」）
+    /* 📝 自动串那一发（第 2 发）成/败都要出声 */
+    if (isLine && o.auto && typeof toast === 'function') {
+      toast(w.longform ? '长文也好了——这一趟底子＋长文两稿齐了，点「下一步 →」直接预览' : '长文这一发没写成——面板里点「✨ 补一版」补上');
+    }
   }
 }
 
@@ -3010,7 +3029,7 @@ async function npDFinishLong() {
   const w = _npWiz;
   if (!w) return;
   if (!String(w.longform || '').trim()) {
-    if (typeof toast === 'function') toast('长文还没出来——先点「✨ 出长文」，等它写完再收', 'error');
+    if (typeof toast === 'function') toast('长文还没出来——进「📝 出长文」那一屏底子一好我就自动排；等不及点「✨ 补一版」', 'error');
     return;
   }
   const n = await npDFinishBase('text');
@@ -11617,8 +11636,8 @@ function renderStep(container) {
             nextNo: nextPlan ? nextPlan.no : '',
           });
           pane = weekLine + selHtml +
-            '<div style="border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden;">' + npPlanHeadHtml() + rows + '</div>' +
-            '<div style="font-size:10px;color:#9aa0ac;margin-top:4px;">已成稿 ' + doneN + '/' + planItems.length + ' 篇——「✅ 写过」的篇不再重复推；点「按这条写」，成稿就按它的类型与写法写。</div>';
+            '<div style="border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden;">' + npPlanHeadHtml({ use: true }) + rows + '</div>' +
+            '<div style="font-size:10px;color:#9aa0ac;margin-top:4px;">已成稿 ' + doneN + '/' + planItems.length + ' 篇——「✅ 写过」的篇不再重复推；点「按这条写」直接进④起稿，成稿就按它的类型与写法写（要改写法点「上一步」回来）。</div>';
         }
       }
       npBody(container, strategyHtml + pickedHtml + tabBar + pane + npKFormHtml(_npWiz));
@@ -11648,6 +11667,13 @@ function renderStep(container) {
       container.querySelectorAll('.np-plan-row-use').forEach(b => b.addEventListener('click', function () {
         const it = planItems[parseInt(this.getAttribute('data-i'), 10) || 0];
         if (!it || !_npWiz) return;
+        /* 换题＝换底子：上一题那稿（底子／长文／画面／口播）不能跟到 ④ 去，那一屏照新题重写一发 */
+        if (_npWiz.draft && String((_npWiz.planItem && _npWiz.planItem.no) || '') !== String(it.no || '')) {
+          _npWiz.draft = null; _npWiz.longform = ''; _npWiz.revisePrev = ''; _npWiz.revSentIdx = -1;
+          _npWiz.path = ''; _npWiz.visual = null; _npWiz.shots = null;
+          _npWiz.voice = ''; _npWiz.voiceError = ''; _npWiz.voicePrev = '';
+          _npNote = { draft: null, title: '', tags: [], titleIdx: 0 };
+        }
         /* 行业题：点了就是选了这条——直接进改稿，别再停在这一屏等「下一步」 */
         if (npIsInd({ planItem: it })) {
           npWizIndustryPreset(it);
@@ -11660,6 +11686,10 @@ function renderStep(container) {
         if (!npKbPickForPlan(it) && String(it.kb || it.title || '').trim() && typeof toast === 'function') {
           toast('这条在知识库里没找到——没关系，直接按题写；想加料可到「🧬 账号规划 → 知识库」补');
         }
+        /* 点了就走（2026-11-27 老板定，跟网页版同一口径）：选完题直接进 ④，那一屏没有底子就自己起稿；
+           想换一条回「上一步」就回到这张选题表，已选那条还在上面顶着。 */
+        _npWiz.step = 4;
+        _npWiz.topicError = '';
         npWizRender(container);
       }));
       const planClr = _npEl(container, 'npPlanClear');
@@ -11840,7 +11870,7 @@ function renderStep(container) {
   }
   if (s === 5) {
     // 📝 长文站（2026-10-21 回挂知识/引流）：进这一屏只摆大钮，点了才调 AI；稿子铺在框里能直接改
-    if (npIsLongLine(_npWiz)) { npBody(container, npLongStepHtml(_npWiz)); return; }
+    if (npIsLongLine(_npWiz)) { npBody(container, npLongStepHtml(_npWiz)); npLongAutoFire(container); return; }
     // 🎬 文案直出视频（四十四改）：这个 5 是引流视频线的「分镜出词」站——不是通用发稿那站。
     //    没排过（或改过稿 src 对不上）就自动现排；排过直接摆（要重排点「🔁 再排一次」）。
     //    档案「🎬 录片」把知识线那篇硬推进来的（npIsDvForced）也走这一站，不然条画对了、身子还是发稿那屏。
@@ -12040,6 +12070,7 @@ async function npBuildDraft(container) {
   w.path = '';   // 出图走哪条路也跟着作废（旧料没了，别让 ⑤ 停在半截状态）
   w.visual = null; w.shots = null; w.voice = ''; w.voiceError = ''; w.voicePrev = '';
   w.revisePrev = ''; w.revSentIdx = -1;
+  w.longAuto = false;   // 📝 底子重写这一发＝新底子：长文自动串重新武装（切走再切回没重写，不重烧）
   // 写稿期间锁按钮，防重复发起（npNav 在 renderStep 之后还会重画一次导航，会丢掉 disabled，所以下一微任务再锁一遍）
   const lockNav = () => { const nv = _npEl(container, 'npWizNav'); if (nv) nv.querySelectorAll('button').forEach(b => { b.disabled = true; }); };
   lockNav();
@@ -12128,6 +12159,8 @@ async function npBuildDraft(container) {
       : ('<span style="color:#d32f2f;">❌ ' + esc(failMsg || '这次没写出内容') + '，点「上一步」再点「🔀 重写这批」再试一次</span>');
     const navEl = _npEl(container, 'npWizNav');
     if (navEl) npNav(container, navForStep());   // 按钮复位
+    /* 📝 2026-11-27 老板定：底子这一发写好了，第 2 发排长文自动接上（写挂不重试，面板留原因＋「✨ 补一版」） */
+    if (ok && _npWiz === w) npLongAutoFire(container);
   }
 }
 
@@ -12178,7 +12211,7 @@ function navForStep() {
       if (s === 6) return backK + ' <span style="flex:1;"></span> ' +
         btnWiz('np-k-long-done', '✓ 存好，回档案', true, false, '长文还是空的——回上一站先出一版') + ' <span style="font-size:11px;color:#8a929e;">标「代发」，到档案行尾点「🚀 发布」</span>';
       if (s === 5) return backK + ' <span style="flex:1;"></span> ' +
-        btnWiz('np-wiz-next', '下一步 →', true, false, '长文还没出来——先点「✨ 出长文」') + ' <span style="font-size:11px;color:#8a929e;">预览这篇长文</span>';
+        btnWiz('np-wiz-next', '下一步 →', true, false, '长文还没出来——这一屏自动排；等不及点「✨ 补一版」') + ' <span style="font-size:11px;color:#8a929e;">预览这篇长文</span>';
       return backK + ' <span style="flex:1;"></span> ' +
         btnWiz('np-wiz-next', '下一步 →', true, false, '正文还没写出来——等它写完') + ' <span style="font-size:11px;color:#8a929e;">出长文（拿改好的稿排）</span>';
     }
@@ -12230,7 +12263,7 @@ function navForStep() {
       if (s === 6) return backL + ' <span style="flex:1;"></span> ' +
         btnWiz('np-d-long-done', '✓ 存好，回档案', true, false, '长文还是空的——回上一站先出一版') + ' <span style="font-size:11px;color:#8a929e;">标「代发」，到档案行尾点「🚀 发布」</span>';
       if (s === 5) return backL + ' <span style="flex:1;"></span> ' +
-        btnWiz('np-wiz-next', '下一步 →', true, false, '长文还没出来——先点「✨ 出长文」') + ' <span style="font-size:11px;color:#8a929e;">预览这篇长文</span>';
+        btnWiz('np-wiz-next', '下一步 →', true, false, '长文还没出来——这一屏自动排；等不及点「✨ 补一版」') + ' <span style="font-size:11px;color:#8a929e;">预览这篇长文</span>';
       return backL + ' <span style="flex:1;"></span> ' +
         btnWiz('np-wiz-next', '下一步 →', true, false, dStory ? '正文还没写出来——回上一步换一段故事' : '正文还没写出来——回上一步挑一篇') + ' <span style="font-size:11px;color:#8a929e;">出长文（拿改好的稿排）</span>';
     }
@@ -20669,14 +20702,15 @@ const NP_PLAN_COLS = [
   { key: 'form', lab: '写法', cls: '' },
   { key: 'out', lab: '出什么', cls: '' },
   { key: 'cred', lab: '凭据', cls: 'nppt-cred' },
-  { key: 'act', lab: '状态', cls: 'nppt-h-act' },
+  { key: 'st', lab: '状态', cls: 'nppt-h-act' },
+  { key: 'op', lab: '操作', cls: 'nppt-h-act' },
 ];
 function _npPlanTableStyle() {
   if (typeof document === 'undefined' || document.getElementById('__npPlanTblStyle')) return;
   const st = document.createElement('style');
   st.id = '__npPlanTblStyle';
   st.textContent =
-    '.nppt-head,.nppt-row{display:grid;grid-template-columns:26px minmax(0,1fr) 58px 44px minmax(0,150px) 92px;gap:8px;align-items:center;}' +
+    '.nppt-head,.nppt-row{display:grid;grid-template-columns:26px minmax(0,1fr) 58px 44px minmax(0,150px) 84px 76px;gap:8px;align-items:center;}' +
     '.nppt-head{position:sticky;top:0;z-index:2;background:#f4f5f7;color:#5b6472;font-size:10.5px;font-weight:700;padding:6px 8px;border-bottom:1px solid #e2e6ec;}' +
     '.nppt-h-act{text-align:right;}' +
     '.nppt-row{padding:7px 8px;border-bottom:1px solid #f2f3f5;background:#fff;font-size:12px;}' +
@@ -20697,19 +20731,25 @@ function _npPlanTableStyle() {
     '.nppt-o-video{background:#f6f2ff;color:#6b3fd4;}' +
     '.nppt-o-n{background:#f4f5f7;color:#9aa3ad;}' +
     '.nppt-cred{font-size:10.5px;color:#8a929e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
-    '.nppt-act{text-align:right;white-space:nowrap;}' +
-    '@media (max-width:900px){.nppt-head,.nppt-row{grid-template-columns:26px minmax(0,1fr) 58px 44px 92px;}.nppt-cred{display:none;}}';
+    '.nppt-st{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:3px;white-space:nowrap;}' +
+    '.nppt-op{display:flex;justify-content:flex-end;align-items:center;white-space:nowrap;}' +
+    '.nppt-wr{font-size:10px;line-height:16px;color:#8a6d3b;background:#fff7e6;border:1px solid #f0dcb0;border-radius:8px;padding:0 5px;}' +
+    '.nppt-wr.none{color:#2e7d32;background:#f1faf3;border-color:#cfead6;}' +
+    '@media (max-width:900px){.nppt-head,.nppt-row{grid-template-columns:26px minmax(0,1fr) 58px 44px 84px 76px;}.nppt-cred{display:none;}}';
   (document.head || document.documentElement).appendChild(st);
 }
-function npPlanHeadHtml() {
+function npPlanHeadHtml(opts) {
   _npPlanTableStyle();
+  const canUse = !!(opts && opts.use);
   return '<div class="nppt-head">' + NP_PLAN_COLS.map(function (c) {
-    return '<div class="nppt-cell ' + (c.key === 'act' ? 'nppt-h-act' : '') + (c.cls ? ' ' + c.cls : '') + '">' + c.lab + '</div>';
+    const lab = (c.key === 'op' && !canUse) ? '' : c.lab;
+    return '<div class="nppt-cell ' + (c.cls || '') + '">' + lab + '</div>';
   }).join('') + '</div>';
 }
-/** 一行六格：篇号｜题面｜写法｜出什么｜凭据｜状态/操作
+/** 一行七格：篇号｜题面｜写法｜出什么｜凭据｜状态｜操作
  *  opts.use ＝给「按这条写」按钮（写稿③用）；不传＝只读（排产表弹窗用）
- *  opts.chosenNo / opts.nextNo ＝已选那一篇 / 下一篇该写它 */
+ *  opts.chosenNo / opts.nextNo ＝已选那一篇 / 下一篇该写它
+ *  状态那格＝写过没有／已下架，操作那格＝按钮，两格不再叠在同一列。 */
 function npPlanRowsHtml(items, opts) {
   _npPlanTableStyle();
   const o = opts || {};
@@ -20724,10 +20764,10 @@ function npPlanRowsHtml(items, opts) {
     const out = _npPlanOut(it);
     const ocls = out === '长文' ? 'nppt-o-long' : (out === '图文' ? 'nppt-o-image' : (out === '视频' ? 'nppt-o-video' : 'nppt-o-n'));
     const cls = 'nppt-row' + (it.done || retired ? ' dim' : '') + (retired || it.done ? ' strike' : '') + (isSel ? ' sel' : '');
-    let act = '';
-    if (it.done) act = '<span class="nppt-tag nppt-g-n">✅ 写过</span>';
-    else if (retired) act = '<span class="nppt-tag nppt-g-n" title="这条线（感悟 / 情绪 / 热梗 / 热点）已下架，只能看不能写">旧线 · 已下架</span>';
-    else if (o.use) act = '<button type="button" class="np-plan-row-use" data-i="' + i + '"' +
+    let st = '<span class="nppt-wr none">还没写过</span>', act = '';
+    if (it.done) st = '<span class="nppt-wr" title="档案里这篇已经成过稿">✅ 写过</span>';
+    else if (retired) st = '<span class="nppt-tag nppt-g-n" title="这条线（感悟 / 情绪 / 热梗 / 热点）已下架，只能看不能写">旧线 · 已下架</span>';
+    if (o.use && !it.done && !retired) act = '<button type="button" class="np-plan-row-use" data-i="' + i + '"' +
       (isNext ? ' title="下一篇该写它"' : '') + ' style="font-size:11px;font-weight:700;border-radius:8px;padding:3px 10px;cursor:pointer;border:' +
       (isNext ? 'none;background:var(--grad-brand);color:var(--c-brand-on, #fff)' : '1px solid var(--line);background:#fff;color:#666') + ';">按这条写</button>';
     return '<div class="' + cls + '">' +
@@ -20742,7 +20782,8 @@ function npPlanRowsHtml(items, opts) {
       '<div><span class="nppt-tag nppt-f">' + esc(form || '—') + '</span></div>' +
       '<div><span class="nppt-tag ' + ocls + '">' + esc(out || '—') + '</span></div>' +
       '<div class="nppt-cred" title="' + _npPlanAttr(it.credential || '') + '">' + esc(it.credential || '—') + '</div>' +
-      '<div class="nppt-act">' + act + '</div>' +
+      '<div class="nppt-st">' + st + '</div>' +
+      '<div class="nppt-op">' + act + '</div>' +
     '</div>';
   }).join('');
 }

@@ -7,7 +7,6 @@
   <link rel="preload" as="script" href="auto-water-app.js">
   <link rel="preload" as="script" href="auto-bot.js">
   <link rel="stylesheet" href="ui.css">
-  <link rel="stylesheet" href="bench-ui.css">
   <link rel="stylesheet" href="lib/video/video.css">
   <script src="hand-mode.js"></script>
 <script src="hand-cover.js"></script>
@@ -59,27 +58,17 @@
       z-index: 10;
     }
     .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .brand-txt { display: flex; align-items: center; min-width: 0; }
     .brand-name {
       font-size: var(--fs-lg); font-weight: 700; letter-spacing: .2px;
       color: var(--c-ink); white-space: nowrap;
     }
-    .brand-slogan {
-      display: none;
-      margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--c-line);
-      font-size: var(--fs-xs); line-height: 1.3; letter-spacing: .2px;
-      color: var(--c-ink-3); white-space: nowrap;
-    }
-    /* 短句只在大窗（?mode=big）露面：640 小窗顶栏右边已经排到 513px，塞进去就把「今天」那颗挤走 */
-    body[data-mode="big"] .brand-slogan { display: inline-block; }
-    @media (max-width: 1080px) { body[data-mode="big"] .brand-slogan { display: none; } }
     .logo-dot {
       display: inline-flex; align-items: center; justify-content: center;
       width: 26px; height: 26px; border-radius: var(--r-sm);
       color: var(--c-brand-on); background: var(--c-brand); flex: none;
     }
     .hdr-right { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
-    /* 顶栏文字入口：❓ 帮助说明（运行日志已收进「今天」那一排） */
+    /* 顶栏两条文字入口：⬇️ 执行器（→装执行器页）/ ❓ 新手引导 */
     .hdr-link {
       display: inline-flex; align-items: center;
       height: 28px; padding: 0 11px;
@@ -110,14 +99,20 @@
       font: 700 12.5px/1.4 var(--font-ui); white-space: nowrap;
     }
     .hdr-acct:hover { border-color: var(--c-brand-line); background: var(--c-brand-soft); }
-    /* 试用中／本期到期／快到期：整颗胶囊描一圈橙边，顶栏不再写文字提醒 */
-    .hdr-acct.trial { border-color: #fdba74; background: #fff7ed; }
     .hdr-acct-ava {
       width: 20px; height: 20px; border-radius: 50%; flex: none;
       display: inline-flex; align-items: center; justify-content: center;
       background: var(--c-brand); color: var(--c-brand-on); font-size: 11px; font-weight: 800;
     }
     .hdr-acct-nm { max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
+    .hdr-acct-tier {
+      font-size: 10.5px; font-weight: 800; color: var(--c-brand-ink);
+      background: var(--c-brand-soft); border: 1px solid var(--c-brand-line);
+      border-radius: 999px; padding: 0 6px;
+    }
+    .hdr-acct-tier.free { color: #9a3412; background: #fff7ed; border-color: #fdba74; }
+    .hdr-acct-tier.trial { color: #9a3412; background: #fff7ed; border-color: #fdba74; }
+    .hdr-acct-tier.demo { color: #7a5a00; background: #fdf6e7; border-color: #f0e0b8; }
     .hdr-acct-menu { top: 34px; right: 0; min-width: 320px; max-height: calc(100vh - 96px); overflow-y: auto; }
     .hdr-acct-menu .pop-item { padding: 6px 10px; }
     .hdr-acct-menu .pop-hd { padding: 4px 10px 2px; }
@@ -146,12 +141,12 @@
     .hdr-acct .pl[data-s="ok"] i { background: #0f9d58; }
     .hdr-acct .pl[data-s="bad"] i { background: #e0a12b; }
     .hdr-acct .pl[data-s="off"] i { background: #c3c9d2; }
-    /* 窄窗把名字/灯收掉，换成一颗「已绑 2/3」小标 */
+    /* 窄窗把名字/档位/灯收掉，换成一颗「已绑 2/3」小标 */
     .hdr-acct-cnt {
       display: none; font-size: 10.5px; font-weight: 800; padding: 0 6px; border-radius: 999px;
       background: var(--c-bg-2); border: 1px solid var(--c-line-2); color: var(--c-ink-2); line-height: 18px;
     }
-    /* 菜单第一行：谁 ＋ 尾号/剩几天 ＋ 配对号（点一下复制）；档位名不写，鼠标放在顶栏那颗上看 */
+    /* 菜单第一行：谁 ＋ 档位/尾号 ＋ 配对号（点一下复制） */
     .acct-who { display: flex; align-items: center; gap: 7px; padding: 6px 10px; font-size: var(--fs-md); }
     .acct-who b { white-space: nowrap; flex: none; }
     .acct-who .t { font-size: 11.5px; color: var(--c-ink-3); min-width: 0; line-height: 1.35; }
@@ -168,7 +163,7 @@
     .acct-plat .st.off { color: #9aa3af; }
     .acct-bind-go { display: flex; align-items: center; padding: 5px 0 1px; font-size: 12px; font-weight: 700; color: var(--c-brand-ink); cursor: pointer; }
     .acct-bind-go:hover { text-decoration: underline; }
-    /* 没登录时顶栏那颗兜底：点开去帮助说明看档位 / 登录 */
+    /* 没登录时顶栏那颗兜底：点开去新手引导看档位 / 登录 */
     .hdr-login {
       display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px;
       border: 1px solid var(--c-line-2); border-radius: var(--r-sm); background: var(--c-surface);
@@ -177,7 +172,10 @@
     .hdr-login:hover { border-color: var(--c-brand-line); color: var(--c-brand-ink); background: var(--c-brand-soft); }
     @media (max-width: 899px) {
       .hdr-acct-nm, .hdr-acct-lights { display: none; }
-      /* 窄窗顶栏只留「头像＋已绑 x/y」；试用／到期靠胶囊那圈橙边提醒，不占字位 */
+      /* 试用 / 到期：小窗也把这颗徽标留着（替掉「已绑 x/y」，不然顶栏挤） */
+      .hdr-acct-tier { display: none; }
+      .hdr-acct-tier.trial { display: inline-block; padding: 0 5px; }
+      .hdr-acct.trial .hdr-acct-cnt { display: none; }
       .hdr-acct-cnt { display: inline-flex; }
       .hdr-acct { padding: 0 4px; }
     }
@@ -990,6 +988,7 @@
     .refresh-btn:hover { background: var(--primary-bg); }
     .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+    
     .batch-send-btn {
           padding: 5px 14px;
           font-size: 12px;
@@ -1903,12 +1902,6 @@
     .np-dir-eff b { font-size: 13px; color: var(--c-ink, #1f2937); }
     .np-dir-eff .np-dir-eff-d { margin: 5px 0 0; min-height: 38px; font-size: 12px; color: var(--c-ink-3, #8b95a3); line-height: 1.6; }
     .np-dir-eff .np-dir-eff-lv { display: inline-block; font-size: 10px; color: #1f4e8c; background: #eef4ff; border-radius: 6px; padding: 1px 6px; }
-    /* 🧩 选题表那一屏：表头钉住、表身自己滚（41 条一屏摆不下） */
-    .np-dir-tbl { max-height: 50vh; overflow: auto; border: 1px solid var(--line, #eceef0); border-radius: 10px; }
-    .np-dir-tbl thead th { position: sticky; top: 0; z-index: 1; background: #f7f9fb; padding: 6px 8px; border-bottom: 1px solid var(--line, #eceef0); font-weight: 700; white-space: nowrap; }
-    .np-dir-tbl tbody td { padding: 7px 8px; border-bottom: 1px solid #f4f6f8; vertical-align: top; }
-    .np-dir-tbl tbody tr:hover { background: #fafcfe; }
-    .np-dir-tbl tr.np-dir-done { background: #fbfcfd; }
 
     /* 🎭 玩法三步向导（2026-10-19 玩法合并·批2）：引流笔记新建＝第 1 步定玩法 → 第 2 步定出口 → 第 3 步写稿。
        一张卡＝玩法表的一行（名＋只摆数的账＋默认出口），一次摊 7 张；镜像 tmp/玩法合并-demo.html */
@@ -2120,7 +2113,7 @@
   <div id="wbLoadOverlay">
     <div class="wb-load-card">
       <span class="wb-load-spin"></span>
-      <div class="wb-load-t1">小来正在打开工作台…</div>
+      <div class="wb-load-t1">正在打开工作台…</div>
       <div class="wb-load-t2">第一次打开要下载一批程序文件，网络慢的时候大约要十几秒到半分钟。<br>下载过的机器第二次打开就快了。</div>
       <div class="wb-load-bar"><i></i></div>
       <div class="wb-load-pct">准备中…</div>
@@ -2129,11 +2122,10 @@
   <div class="header">
     <div class="brand">
       <span class="logo-dot"><svg class="ic ic-sm"><use href="#i-spark"></use></svg></span>
-      <span class="brand-txt">
-        <span class="brand-name">客满来</span>
-        <span class="brand-slogan">评论区里寻线索，好店自有满客来</span>
-      </span>
+      <span class="brand-name">客满来</span>
       <span class="badge" id="statusBadge">检查中…</span>
+      <!-- 🛡 账号安全小标（只读）：当前挡位「🛡 保守」；悬停看今日总账 / 单休 / 静默（由 renderGuardBadge 填） -->
+      <span class="badge" id="guardBadge" style="display:none;">🛡 —</span>
     </div>
     <div class="hdr-right">
       <!-- ☀️ 今天：今天跑到哪 / 卡在哪一眼看；点开配「每天自己开始」（字由 renderTodayBtn 填） -->
@@ -2180,6 +2172,7 @@
         <button type="button" class="hdr-acct" id="hdrAcctBtn" title="当前账号：平台登录灯 / 配对号 / 执行器 / 退出换账号">
           <span class="hdr-acct-ava" id="hdrAcctAva">我</span>
           <span class="hdr-acct-nm" id="hdrAcctNm"></span>
+          <span class="hdr-acct-tier" id="hdrAcctTier"></span>
           <span class="hdr-acct-lights" id="hdrAcctLights"></span>
           <span class="hdr-acct-cnt" id="hdrAcctCnt"></span>
         </button>
@@ -2225,9 +2218,8 @@
     <span class="ph-sub" id="phSub"></span>
   </div>
 
-  <!-- 左侧导航栏：一级 3 个（诊断&配置 / 获客 / 线索，设置独立在最下），各自下挂二级
-       （诊断&配置 6 节点 / 获客：任务配置·队列·工作台·笔记池·设置 / 线索：任务配置·通知·消息·设置 / 设置：系统级几页）
-       发笔记那一块 2026-11-27 从客户包撤掉：客户在网页上写稿 / 出图 / 发笔记，包里只留获客 / 客服 / 后台干活（配图 / 录片 / 到点发）。
+  <!-- 左侧导航栏：一级 4 个（诊断&配置 / 获客 / 线索 / 发笔记，设置独立在最下），各自下挂二级
+       （诊断&配置 6 节点 / 发笔记：笔记规划·笔记档案·工作台·素材·复盘（素材页内两签：切片台 / 素材库） / 获客：任务配置·队列·工作台·笔记池·设置 / 线索：任务配置·通知·消息·设置 / 设置：系统级几页）
        窄窗（默认 640 弹窗）只 58px 宽——竖着排省下原来两行 Tab 的高度；窗宽 ≥900 自动展成带文字的整栏 -->
   <div class="app-row">
     <aside class="rail" id="rail">
@@ -2236,6 +2228,15 @@
         <button id="railFoldBtn" class="rail-fold" title="收起左栏，把地方让给正文">
           <span class="rail-emo rail-fold-ic">«</span><span class="rail-tx rail-fold-tx">收起</span>
         </button>
+        <button id="tabNotePublish" class="main-tab" title="发笔记：这里的「笔记档案」是这一块的主页 —— 每篇写过的都留档，新建 / 继续写 / 出片都从档案里进；素材库备料也挂在它下面"><span class="rail-emo">📝</span><span class="rail-tx">发笔记</span></button>
+        <!-- 二级导航（2026-11-17 重排）：素材 → 笔记规划 → 笔记档案（主入口）→ 工作台（只看发布动态）→ 复盘，挂在「发笔记」正下方（切到别的 Tab 这组就没了） -->
+        <nav id="noteTabs" class="rail-group" style="display:none;">
+          <button id="tabNoteBench" class="sub-tab" title="素材：切原片、整理成素材。页内两签——「切片台」导入这一批、挑片切段、整批放进素材文件夹；「素材库」放整理好的文件夹和段，按标签 / 名字 / 说明搜，跨文件夹也能找到。切完就在旁边，直接来用"><span class="rail-emo">📚</span><span class="rail-tx">素材</span></button>
+          <button id="tabNotePlan" class="sub-tab" title="笔记规划：哪天发、发什么——三行平台 × 七天，一家一格；小红书图文/长文/视频，抖音、视频号只有视频。同一天视频共用一支片。凌晨 02:00 自动把稿子写好、进笔记档案标「代发」，配图在档案里出，料齐了到点自动发"><span class="rail-emo">🗓</span><span class="rail-tx">笔记规划</span></button>
+          <button id="tabNoteArchive" class="sub-tab active" title="笔记档案：这一块的主页 —— 写过的每一篇都留档（没写完的草稿也在），页顶「✍️ 新建笔记」起新篇；每行一颗「下一步」——按这篇做到哪了（写稿 / 出图 / 出片 / 预览）直接送过去；行尾「🚀 发布」立刻发这一篇"><span class="rail-emo">📒</span><span class="rail-tx">笔记档案</span></button>
+          <button id="tabNoteWork" class="sub-tab" title="工作台：现在发到哪一步（第几篇 / 第几家 / 改稿中 / 开页面 / 传素材 / 点发布）、最近发过什么、卡住要你接手的"><span class="rail-emo">🛠</span><span class="rail-tx">工作台</span></button>
+          <button id="tabNoteReview" class="sub-tab" title="复盘：选题盘点（按知识库类看讲过 / 没讲过）+ 已发复盘（抓主页数字趋势）"><span class="rail-emo">📈</span><span class="rail-tx">复盘</span></button>
+        </nav>
         <button id="tabHuoke" class="main-tab active" title="获客：队列（看进度 / 配怎么跑：搜什么词·盯谁·日常浏览·推广目标）+ 工作台（评论分析/商机）+ 复盘 + 设置（跑活节奏）"><span class="rail-emo">🔥</span><span class="rail-tx">获客</span></button>
         <!-- 二级导航：挂在「获客」正下方，跟着它展开收起（切到别的 Tab 这组就没了） -->
         <nav id="subTabs" class="rail-group" style="display:none;">
@@ -2256,7 +2257,7 @@
 
         <!-- 二级导航：6 个节点（节点号只是内部 id，界面上不再显示 ①~⑨）。
              顺序＝配置链：先填基本盘，问卷出资料，人设（含说话风格）/卖点/知识库是资料本身。
-             原第 6 项「规划」2026-10-30 撤掉：排产表在网页「发笔记 → 笔记规划」页（客户包 2026-11-27 起不带发笔记界面）。
+             原第 6 项「规划」2026-10-30 撤掉：排产表搬到「发笔记 → 笔记规划」页，本页右上留一颗跳转按钮。
              说话风格已并进「人设」页 tab；客服话术搬到「线索 → 任务配置」；内容基调在写稿 ③、出图风格在写稿 ⑤ 就地展开 -->
         <nav id="diagSubTabs" class="rail-group" style="display:none;">
           <button class="sub-tab" data-go="1" title="基础配置：产品名称（可多个）+ 账号类型 + 抓主页 + 昵称 / 同城挡位（推广目标与评论区承接在 获客 → 任务配置）"><span class="rail-emo">👥</span><span class="rail-tx">基础配置</span></button>
@@ -2389,9 +2390,34 @@
       <!-- 线索：通知 + 消息合成一份清单（渠道在页内用胶囊切换） -->
       <div id="prospectContent" class="content" style="display:none;"></div>
       <!-- 灌水记录：不单独占页，收在「笔记池」页尾的折叠块里（点开才算） -->
-      <!-- 发笔记的页面（写稿 / 出图 / 案例 / 切片台 / 素材库 / 档案 / 规划 / 工作台 / 复盘）2026-11-27 从客户包撤掉：
-           客户在网页上做；包里那套函数还留着给后台干活（配图 / 录片 / 到点发），只是不再有页面和入口。 -->
-      <!-- 后台出片：字效编辑器（口播稿 → 分幕 → 配音 → 本机出片）——不挂导航，凌晨录片/派单时程序性切进来。
+      <!-- 发笔记：写稿（向导：卖点 → 人群 → 话题 → 挑稿 → 改稿 → 发稿）-->
+      <div id="notePublishContent" class="content" style="display:none;"></div>
+      <!-- 发笔记：出图（按篇出图：定风格流派 → 断句出图提示词 / 口播稿）。入口在「笔记档案」那一行的「下一步」 -->
+      <div id="noteOutputContent" class="content" style="display:none;"></div>
+      <!-- 发笔记：案例工作台（案例篇走这条：① 进料·剪切·定义 → ② 大组装）。入口在「笔记档案」那篇的「🎬 开始做片」 -->
+      <div id="noteCaseContent" class="content" style="display:none;"></div>
+      <!-- 发笔记：切片台（生产：导入这一批 → 挑片切段 → 打名字/标签/说明 → 整批放进一个素材文件夹；只管原片和批次） -->
+      <div id="noteBenchContent" class="content" style="display:none;"></div>
+      <!-- 发笔记：素材库（成品：文件夹卡片 + 跨文件夹搜段；点文件夹看原片入口和段） -->
+      <div id="noteAssetsContent" class="content" style="display:none;"></div>
+      <!-- 发笔记：笔记档案（写过的每一篇都留档，标状态跟进）-->
+      <div id="noteArchiveContent" class="content" style="display:none;"></div>
+      <!-- 发笔记：笔记规划（哪天发 / 发什么 / 备稿 02:00 / 几点发；一天一篇） -->
+      <div id="notePlanContent" class="content" style="display:none;"></div>
+      <!-- 发笔记：工作台（发布跑到哪一步 + 最近发过 + 等您接手；只读动态，不放排期操作） -->
+      <div id="noteWorkContent" class="content" style="display:none;"></div>
+      <!-- 发笔记：复盘分析（按知识库类看讲过 / 没讲过 + 已发复盘的抓主页数字趋势） -->
+      <div id="noteReviewContent" class="content" style="display:none;">
+        <nav class="audit-tabs">
+          <button class="audit-tab active" data-atab="topics" title="选题盘点：按知识库类看没写过、撞过的、已发的">📋 选题盘点与规划</button>
+          <button class="audit-tab" data-atab="sent" title="已发复盘：基于抓主页的 stats 数据，没抓的可以现场抓">📈 已发复盘</button>
+          <button class="audit-tab" data-atab="play" title="玩法效果：IP 玩法篇按招牌归堆，拿评论对账号平均——哪招带得动、哪招该换">🎭 玩法效果</button>
+        </nav>
+        <div id="auditTopicsPane" class="audit-pane"></div>
+        <div id="auditSentPane" class="audit-pane" style="display:none;"></div>
+        <div id="auditPlayPane" class="audit-pane" style="display:none;"></div>
+      </div>
+      <!-- 发笔记：字效编辑器（口播稿 → 分幕 → 配音 → 本机出片）。
            这一页有自己的一套外壳，跟「挑知识／改稿」那几页同画法：
            #filmHead 顶栏一行 ＋ #filmSteps 工作流圆点条 ＋ #filmFoot 那颗钉窗口右下的底栏；
            拆墙：里面那页不再隔一层网页——#filmPane 就在这页里，零件由 video.js 现搭
@@ -2569,7 +2595,7 @@
 
   <!-- ✍️ 新建笔记：六卡一页（三方向 × 各自最终效果，点一张卡直接开工；内容由 npDirOpen() 画） -->
   <div class="modal-mask" id="dirModal">
-    <div class="modal-box" id="dirBox" style="max-width:1080px;"></div>
+    <div class="modal-box" id="dirBox" style="max-width:760px;"></div>
   </div>
 
   <!-- 👁 适配稿对照层（发布队列「👁 适配稿」开；内容由 npPubCopyPaint() 画） -->
@@ -2582,9 +2608,7 @@
   <script src="lib/data-privacy.js"></script>
   <script src="lib/delay-presets.js"></script>
   <script src="lib/ai-providers.js"></script>
-<script src="lib/note-trend.js"></script>
 <script src="lib/note-tags.js"></script>
-<script src="lib/kb-file.js"></script>
 <script src="lib/platforms.js"></script>
   <script src="lib/visual-motif.js"></script>
   <script src="lib/asset-kinds.js"></script>
@@ -2598,6 +2622,5 @@
   <script src="dropdown-ui.js"></script>
   <script src="boot-pack.js"></script>
 <script src="work-boot.js"></script>
-<script src="bench-ui.js"></script>
 </body>
 </html>

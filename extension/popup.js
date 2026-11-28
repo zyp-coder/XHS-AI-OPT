@@ -2170,7 +2170,7 @@ function npOutShape(n) {
     imgDocs: npImgRowsOf(n), imgOpen: '', imgSibs: [], uiTab: '',   
     filmDocs: npFilmRowsOf(n), filmSibs: [],   
     voice: String(n.voice || ''), voiceError: '', voicePrev: '', voiceBusy: false,
-    longform: String(n.longform || ''), longSrc: String(n.longSrc || ''), longBusy: false, longError: '',   
+    longform: String(n.longform || ''), longSrc: String(n.longSrc || ''), longBusy: false, longError: '', longAuto: false,   
     lTone: String(n.lTone || ''), lTopic: String(n.lTopic || ''), lSeed: String(n.lSeed || ''), lStep: Number(n.lStep || 0) || 0,
     longDoc: (n.longDoc && Number(n.longDoc.n) > 0) ? { n: Number(n.longDoc.n) || 0, need: Number(n.longDoc.need) || Number(n.longDoc.n) || 0, at: Number(n.longDoc.at) || 0 } : null,   
     step: 5, loading: false, hotHook: null,
@@ -2586,7 +2586,7 @@ async function npKFinishLongform() {
   const w = _npWiz;
   if (!w) return;
   if (!String(w.longform || '').trim()) {
-    if (typeof toast === 'function') toast('长文还没出来——先点「✨ 出长文」，等它写完再收', 'error');
+    if (typeof toast === 'function') toast('长文还没出来——进「📝 出长文」那一屏底子一好我就自动排；等不及点「✨ 补一版」', 'error');
     return;
   }
   const n = await npKFinishBase('text', 'text');
@@ -2617,8 +2617,8 @@ function npLongBodyHtml(w) {
   }
   return _npLongHeadHtml(w) +
     '<div style="border:1px dashed var(--line);border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;">' +
-    '<span style="font-size:11.5px;color:#9aa0ac;flex:1;">' + (w.longError ? '这回没写成：' + esc(w.longError) + '——' : '稿子定了就能出——') + '</span>' +
-    '<button type="button" class="btn btn-sm btn-primary np-long-gen" style="font-size:11px;">✨ 出长文</button></div>';
+    '<span style="font-size:11.5px;color:#9aa0ac;flex:1;">' + (w.longError ? '❌ 这回没写成：' + esc(w.longError) + '——点右边补一版' : '⏳ 底子在手，长文我自动排——这一屏不用你点第二下') + '</span>' +
+    '<button type="button" class="btn btn-sm np-long-gen" style="border:1px solid var(--line);background:#fff;color:#555;border-radius:8px;font-size:11px;cursor:pointer;">✨ 补一版</button></div>';
 }
 function _npLongHeadHtml(w) {
    
@@ -2633,6 +2633,21 @@ function npLongPaint(container) {
   if (box) box.innerHTML = npLongBodyHtml(_npWiz);
 }
 function npOpenLongformPanel() { npLongPaint(npActiveC()); }
+
+/** 📝 底子 → 长文自动串（2026-11-27 老板定：两稿一次出，别再要人手点第二下）
+ *  副本＝五站老结构：底子收尾先串一发；进 ⑤「📝 出长文」那一屏再补一发。
+ *  挂过 / 已有长文 / 本轮串过（w.longAuto）都不重烧。 */
+function npLongAutoFire(container) {
+  const w = _npWiz;
+  if (!w || !npIsLongLine(w) || w.longBusy || w.longAuto) return false;
+  if (String(w.longform || '').trim() || String(w.longError || '').trim()) return false;
+  if (!String((w.draft && w.draft.content) || '').trim()) return false;   // 底子没落地：等 npBuildDraft 收尾那一发
+  w.longAuto = true;   // 先立守卫再发：切走再切回、从档案重进都不重烧
+  if (typeof toast === 'function') toast('底子好了 → 自动接第 2 发排长文（你什么都没点）');
+  npGenLongform(container || npActiveC(), { auto: true });
+  return true;
+}
+
 
  
 function npIsKLong(w) { return !!(w && npIsK(w) && String(w.kOut || '') === 'text'); }
@@ -2680,8 +2695,8 @@ function npLongStepHtml(w) {
   }
   return head +
     '<div style="border:1px dashed var(--line);border-radius:10px;padding:14px;display:flex;align-items:center;gap:10px;">' +
-      '<span style="font-size:11.5px;color:#9aa0ac;flex:1;line-height:1.7;">' + (w.longError ? '这回没写成：' + esc(w.longError) + '——再点一次试试。' : '稿子定了就能出——点右边这颗，AI 按「' + tone.t + '」把改好的短稿排成长文。') + '</span>' +
-      '<button type="button" class="btn btn-sm btn-primary np-long-gen" style="font-size:12px;padding:9px 18px;">✨ 出长文</button></div>';
+      '<span style="font-size:11.5px;color:#9aa0ac;flex:1;line-height:1.7;">' + (w.longError ? '❌ 这回没写成：' + esc(w.longError) + '——点右边补一版' : '⏳ 底子在手，长文我自动排——这一屏不用你点第二下') + '</span>' +
+      '<button type="button" class="btn btn-sm np-long-gen" style="border:1px solid var(--line);background:#fff;color:#555;border-radius:8px;font-size:11px;cursor:pointer;">✨ 补一版</button></div>';
 }
  
 function npLongPreviewHtml(w) {
@@ -2703,7 +2718,7 @@ async function npLongFinish(container) {
   if (!w) return;
   npLongCollect(w, container || npActiveC());
   const lf = String(w.longform || '').trim();
-  if (!lf) { if (typeof toast === 'function') toast('长文还是空的——先点「✨ 出长文」，等它写完再收', 'error'); return; }
+  if (!lf) { if (typeof toast === 'function') toast('长文还是空的——进「📝 出长文」那一屏底子一好我就自动排；等不及点「✨ 补一版」', 'error'); return; }
   const copy = String((w.draft && w.draft.content) || '').trim();
   w.voice = copy || lf;     
   w.path = 'text';
@@ -2732,7 +2747,7 @@ async function npGenLongform(container, opts) {
   w.longBusy = true; w.longError = '';
   if (isLine) { if (npS() === w) await npWizRender(container); }
   else npLongPaint(container);
-  const stopWait = npWaitInto(container, 'npLongWait', 'AI 正在把这篇排成长文', 'notelongform', () => npS() === w && (isL ? Number(w.lStep || 0) === 1 : (isLine ? w.step === 5 : w.step === 4)));
+  const stopWait = npWaitInto(container, 'npLongWait', o.auto ? '底子好了 → 自动接第 2 发排长文' : 'AI 正在把这篇排成长文', 'notelongform', () => npS() === w && (isL ? Number(w.lStep || 0) === 1 : (isLine ? w.step === 5 : w.step === 4)));
   try {
     const r = await chrome.runtime.sendMessage({
       action: 'genNoteLongform',
@@ -2747,7 +2762,7 @@ async function npGenLongform(container, opts) {
         noteStyle: w.noteStyle || null,
       },
     });
-    if (!r || r.ok === false || !r.script) throw new Error((r && r.error) || 'AI 没给出长文，点「✨ 出长文」再试');
+    if (!r || r.ok === false || !r.script) throw new Error((r && r.error) || 'AI 没给出长文，点「✨ 补一版」再试');
     w.longform = String(r.script);
     w.longSrc = copy;   
   } catch (e) { w.longError = String((e && e.message) || e); }
@@ -2757,7 +2772,10 @@ async function npGenLongform(container, opts) {
     if (isL) npLRender(container);
     else if (isLine) await npWizRender(container);
     else npLongPaint(container);
-    if (w.longform) await npArchiveSave(w);   
+    if (w.longform) await npArchiveSave(w);   // 自动串那一发成/败都要出声
+    if (isLine && o.auto && typeof toast === 'function') {
+      toast(w.longform ? '长文也好了——这一趟底子＋长文两稿齐了，点「下一步 →」直接预览' : '长文这一发没写成——面板里点「✨ 补一版」补上');
+    }
   }
 }
 
@@ -2808,7 +2826,7 @@ async function npDFinishLong() {
   const w = _npWiz;
   if (!w) return;
   if (!String(w.longform || '').trim()) {
-    if (typeof toast === 'function') toast('长文还没出来——先点「✨ 出长文」，等它写完再收', 'error');
+    if (typeof toast === 'function') toast('长文还没出来——进「📝 出长文」那一屏底子一好我就自动排；等不及点「✨ 补一版」', 'error');
     return;
   }
   const n = await npDFinishBase('text');
@@ -10534,7 +10552,7 @@ function renderStep(container) {
   }
   if (s === 5) {
     
-    if (npIsLongLine(_npWiz)) { npBody(container, npLongStepHtml(_npWiz)); return; }
+    if (npIsLongLine(_npWiz)) { npBody(container, npLongStepHtml(_npWiz)); npLongAutoFire(container); return; }
     
     
     
@@ -10706,6 +10724,7 @@ async function npBuildDraft(container) {
   w.path = '';   
   w.visual = null; w.shots = null; w.voice = ''; w.voiceError = ''; w.voicePrev = '';
   w.revisePrev = ''; w.revSentIdx = -1;
+  w.longAuto = false;   // 📝 底子重写这一发＝新底子：长文自动串重新武装（切走再切回没重写，不重烧）
   
   const lockNav = () => { const nv = _npEl(container, 'npWizNav'); if (nv) nv.querySelectorAll('button').forEach(b => { b.disabled = true; }); };
   lockNav();
@@ -10789,7 +10808,9 @@ async function npBuildDraft(container) {
       ? (looseWarn ? '<span style="color:#b45309;">⚠️ AI 这次没按格式交稿，正文已整段放进下面——可直接手改，或用下面的「🖊 AI 改整篇」换一版</span>' : '')
       : ('<span style="color:#d32f2f;">❌ ' + esc(failMsg || '这次没写出内容') + '，点「上一步」再点「🔀 重写这批」再试一次</span>');
     const navEl = _npEl(container, 'npWizNav');
-    if (navEl) npNav(container, navForStep());   
+    if (navEl) npNav(container, navForStep());
+    /* 📝 2026-11-27 老板定：底子这一发写好了，第 2 发排长文自动接上（写挂不重试，面板留原因＋「✨ 补一版」） */
+    if (ok && _npWiz === w) npLongAutoFire(container);
   }
 }
 
@@ -10822,7 +10843,7 @@ function navForStep() {
       if (s === 6) return backK + ' <span style="flex:1;"></span> ' +
         btnWiz('np-k-long-done', '✓ 存好，回档案', true, false, '长文还是空的——回上一站先出一版') + ' <span style="font-size:11px;color:#8a929e;">标「代发」，到档案行尾点「🚀 发布」</span>';
       if (s === 5) return backK + ' <span style="flex:1;"></span> ' +
-        btnWiz('np-wiz-next', '下一步 →', true, false, '长文还没出来——先点「✨ 出长文」') + ' <span style="font-size:11px;color:#8a929e;">预览这篇长文</span>';
+        btnWiz('np-wiz-next', '下一步 →', true, false, '长文还没出来——这一屏自动排；等不及点「✨ 补一版」') + ' <span style="font-size:11px;color:#8a929e;">预览这篇长文</span>';
       return backK + ' <span style="flex:1;"></span> ' +
         btnWiz('np-wiz-next', '下一步 →', true, false, '正文还没写出来——等它写完') + ' <span style="font-size:11px;color:#8a929e;">出长文（拿改好的稿排）</span>';
     }
@@ -10874,7 +10895,7 @@ function navForStep() {
       if (s === 6) return backL + ' <span style="flex:1;"></span> ' +
         btnWiz('np-d-long-done', '✓ 存好，回档案', true, false, '长文还是空的——回上一站先出一版') + ' <span style="font-size:11px;color:#8a929e;">标「代发」，到档案行尾点「🚀 发布」</span>';
       if (s === 5) return backL + ' <span style="flex:1;"></span> ' +
-        btnWiz('np-wiz-next', '下一步 →', true, false, '长文还没出来——先点「✨ 出长文」') + ' <span style="font-size:11px;color:#8a929e;">预览这篇长文</span>';
+        btnWiz('np-wiz-next', '下一步 →', true, false, '长文还没出来——这一屏自动排；等不及点「✨ 补一版」') + ' <span style="font-size:11px;color:#8a929e;">预览这篇长文</span>';
       return backL + ' <span style="flex:1;"></span> ' +
         btnWiz('np-wiz-next', '下一步 →', true, false, dStory ? '正文还没写出来——回上一步换一段故事' : '正文还没写出来——回上一步挑一篇') + ' <span style="font-size:11px;color:#8a929e;">出长文（拿改好的稿排）</span>';
     }
@@ -31901,7 +31922,7 @@ async function startup() {
     setStatus('⚠️ 请先点开一篇笔记再扫描', 'error');
     showEmpty('多次返回重开后仍抓到<b>笔记卡片</b>而不是评论。<br>请手动点开具体的<b>一篇笔记详情页</b>（能看到评论区）再点扫描。');
     addLog(`⚠️ 重试 ${MAX_TRY} 次后仍不是笔记详情页（卡片×${result._cardLinkCount || 0}），已阻止把卡片当评论发给 AI`, 'warn');
-    broadcastAiScanDone(false); 
+    broadcastAiScanDone(false, 'not_note_page', '当前页面不是笔记详情页（多次重开后仍抓到卡片）'); 
     return;
   }
 
@@ -31909,7 +31930,7 @@ async function startup() {
     await _finishTabStatusBar();
     setStatus('⚠️ 未找到评论，请确认在笔记页面', 'error');
     showEmpty('未找到评论，请确认在<b>笔记详情页</b>（不是首页或搜索页）');
-    broadcastAiScanDone(false); 
+    broadcastAiScanDone(false, 'no_comments', '这一篇一条评论都没读到'); 
     return;
   }
 
@@ -31943,7 +31964,7 @@ async function startup() {
         addLog(`✅ 发现本篇已有你的评论（@${esc(myComment.author)}），判定为已灌水，跳过 AI 分析`, 'success');
         await markNoteWateredBySelf(pageData.url || '', myComment);
         await _finishTabStatusBar();
-        broadcastAiScanDone(false); 
+        broadcastAiScanDone(false, 'already_watered', '这一篇已经有你的评论了'); 
         return;
       }
     }
@@ -32041,7 +32062,7 @@ async function refreshData() {
     console.error('[刷新] 扫描异常:', _scanErr);
     addLog('❌ 扫描中止：' + (_scanErr.message || String(_scanErr)), 'error');
     setStatus('❌ 扫描出错：' + String(_scanErr.message || _scanErr).slice(0, 60), 'error');
-    broadcastAiScanDone(false);
+    broadcastAiScanDone(false, 'scan_error', '扫描过程出错：' + String(_scanErr.message || _scanErr).slice(0, 80));
   }
 }
  
@@ -33258,7 +33279,7 @@ async function loadProspecting(container, skipScreen) {
       });
       setStatus('✅ 所有评论已回复', 'success');
       await _finishTabStatusBar();
-      broadcastAiScanDone(false); 
+      broadcastAiScanDone(false, 'all_replied', '这一篇的评论都回过了，没有待发的'); 
       return;
     }
 
@@ -33274,7 +33295,7 @@ async function loadProspecting(container, skipScreen) {
         await renderShareLeads(container, shareHits, { repliedBanner });
         
         
-        broadcastAiScanDone(false);
+        broadcastAiScanDone(false, 'collision_share', '这一篇是同行求分享的碰撞笔记，不灌水');
         await _finishTabStatusBar();
         return;
       }
@@ -33308,7 +33329,7 @@ async function loadProspecting(container, skipScreen) {
       });
       setStatus('📉 评论不足 10 条，已跳过', 'success');
       await _finishTabStatusBar();
-      broadcastAiScanDone(false); 
+      broadcastAiScanDone(false, 'too_few_comments', '这一篇评论不足 10 条，没够着分析线'); 
       return;
     }
 
@@ -33417,7 +33438,7 @@ async function loadProspecting(container, skipScreen) {
     if (result.captureError) {
       if (_lastScanWasAuto) {
         addLog(`⏭ 本篇抓取异常，自动跳过（AI 快筛：${result.captureError}）`, 'warn');
-        broadcastAiScanDone(false); 
+        broadcastAiScanDone(false, 'capture_error', 'AI 快筛判定抓到的不是真评论：' + String(result.captureError || '').slice(0, 80)); 
         return;
       }
       while (container.firstChild) container.removeChild(container.firstChild);
@@ -33436,7 +33457,7 @@ async function loadProspecting(container, skipScreen) {
       });
       addLog(`🛑 AI 判定抓取内容异常，已打断分析：${result.captureError}`, 'warn');
       setStatus('🛑 抓取内容异常，已打断', 'error');
-      broadcastAiScanDone(false); 
+      broadcastAiScanDone(false, 'capture_error', '抓取内容异常：' + String(result.captureError || '').slice(0, 80)); 
       return;
     }
 
@@ -33464,7 +33485,7 @@ async function loadProspecting(container, skipScreen) {
       });
       addLog(`⚡ AI 快筛（${((result.screenMs || 0) / 1000).toFixed(1)} 秒）：本篇无相关商机，已跳过完整分析，省下约 20 秒`, 'success');
       setStatus('⚡ AI 快筛：本篇无相关商机', 'success');
-      broadcastAiScanDone(false); 
+      broadcastAiScanDone(false, 'screen_no_prospect', 'AI 快筛：这一篇没看到相关商机（没跑完整分析）'); 
       return;
     }
 
@@ -33654,7 +33675,7 @@ async function loadProspecting(container, skipScreen) {
         await refreshData();
       });
       setStatus('🎯 扫描完成 · 未发现潜在顾客', 'success');
-      broadcastAiScanDone(false); 
+      broadcastAiScanDone(false, 'no_prospect', 'AI 分析完：这一篇没找到潜在顾客'); 
       return;
     }
 
@@ -34160,7 +34181,7 @@ async function loadProspecting(container, skipScreen) {
       ${e.aiRaw ? `<details style="margin-top:8px;text-align:left;background:#f7f7f7;border:1px solid #e0e0e0;border-radius:6px;padding:8px;"><summary style="cursor:pointer;font-size:11px;font-weight:600;color:#333;">📋 AI 原始回复（${e.aiRaw.length} 字 · 点击展开）</summary><pre style="white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;margin:8px 0 0;font-size:11px;line-height:1.5;color:#444;">${esc(e.aiRaw)}</pre><button id="copyAiRawBtn" class="retry-btn" style="margin-top:8px;font-size:11px;">📋 复制全文</button></details>` : ''}
       <button id="retryAiBtn" class="retry-btn">🔄 重试</button>`;
     container.appendChild(errDiv);
-    broadcastAiScanDone(false); 
+    broadcastAiScanDone(false, 'ai_error', 'AI 调用失败：' + String(e.message || e).slice(0, 80)); 
     document.getElementById('copyAiRawBtn')?.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(e.aiRaw); } catch (_) {}
     });
@@ -35005,9 +35026,9 @@ function stopScanHeartbeat() { window.__scanRunning = false; }
 
 
 
-function broadcastAiScanDone(ok) {
+function broadcastAiScanDone(ok, code, label) {
   stopScanHeartbeat();
-  try { window.dispatchEvent(new CustomEvent('xhsAiScanDone', { detail: { ok: !!ok, noteId: _scanCurNoteId || '' } })); } catch (_) {}
+  try { window.dispatchEvent(new CustomEvent('xhsAiScanDone', { detail: { ok: !!ok, noteId: _scanCurNoteId || '', code: code || '', label: label || '' } })); } catch (_) {}
   noteDone(null, { sent: false, reason: 'scan_done' }); 
   
   drainScheduleReplenishAfterRound();

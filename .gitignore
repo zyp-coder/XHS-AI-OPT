@@ -50,6 +50,7 @@ relay/worker/.wrangler/
 # ── 临时杂项 ──
 nul
 __test_escape.txt
+.deploy-baseline.json
 
 # ── 上传整理（2026-10-12）：临时草稿 / 档案 / 超大导出成片 ──
 tmp/*

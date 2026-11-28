@@ -19,6 +19,8 @@
  *
  * 用法（在项目根目录执行）：
  *   node sync-executor.js
+ *   主本比执行器旧时（如 popup.js 这类漂了的）默认拦下；真要拿主本盖：SYNC_ACK=1 node sync-executor.js
+ *   —— 拦下与放行都会先把被盖的那份留到 tmp/sync-backup/，丢的功能一条 copy 就能捞回来。
  *
  * 每次改完主本（extension/）以后跑这一条，再打包/发版。
  */
@@ -67,6 +69,30 @@ const NEEDED_HOOKS = ['_dbEnsureTick', '_dbAutoTick', '_dbAutoKick', '_npPubBgRe
 const md5 = (p) => crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex');
 const say = (s) => console.log(s);
 function die(msg) { console.error('\n❌ ' + msg + '\n'); process.exit(1); }
+
+/* ── 覆盖前对码（2026-11-27 装）：主本比执行器旧＝这次同步会把执行器独有的东西整件抹掉。
+      那天一次 sync 就把执行器 popup.js 的选题表／材料包那套盖没了，靠 git 才捞回来。
+      同一个「看定义丢没丢」的判断复用推公网那道闸：scripts/prepush-guard.js ── */
+const { lostDefs } = require(path.join(ROOT, 'scripts', 'prepush-guard.js'));
+const SNIPPET_OF = {
+  'popup.js': 'hand-popup-gate.snippet.js',
+  'video.js': 'hand-video-auto.snippet.js',
+  'content.js': 'hand-content-whoami.snippet.js',
+};
+const STAMP = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
+function driftRows() {
+  const rows = [];
+  for (const f of [...FILES, KERNEL[1]]) {
+    const dp = path.join(DST, f);
+    const sp = f === KERNEL[1] ? path.join(SRC, KERNEL[0]) : path.join(SRC, f);
+    if (!fs.existsSync(dp) || !fs.existsSync(sp)) continue;
+    const snipName = SNIPPET_OF[f];
+    const snip = snipName && fs.existsSync(path.join(DST, snipName)) ? fs.readFileSync(path.join(DST, snipName), 'utf8') : '';
+    const lost = lostDefs(fs.readFileSync(dp, 'utf8'), fs.readFileSync(sp, 'utf8') + '\n' + snip);
+    if (lost.length) rows.push([f, lost]);
+  }
+  return rows;
+}
 
 /* ── lib 镜像：把 SRC 树复制到 DST，并删掉 DST 里 SRC 没有的（多出来的＝改名遗留/过期件） ──
    备份件（.bak/.backup/.orig/改前留底）一律不进执行器：主本里随手留的备份不该跟着上客户机器。 */
@@ -188,6 +214,29 @@ function main() {
   if (missingSrc.length) die('主本里缺这些文件，先补齐再同步：\n   ' + missingSrc.join('、'));
   const missingOwn = OWN.filter((f) => !fs.existsSync(path.join(DST, f)));
   if (missingOwn.length) die('执行器里缺这些"自己的文件"（不能被覆盖的），先找回再同步：\n   ' + missingOwn.join('、'));
+
+  /* 0.5) 主本旧于执行器＝拦下来，且先把要被盖的那份留一手（tmp/ 不进仓库） */
+  const rows = driftRows();
+  if (rows.length) {
+    const bakDir = path.join(ROOT, 'tmp', 'sync-backup');
+    fs.mkdirSync(bakDir, { recursive: true });
+    const dumpLines = [];
+    for (const [f, lost] of rows) {
+      fs.copyFileSync(path.join(DST, f), path.join(bakDir, `${f}.${STAMP}`));
+      say(`  ⚠ ${f}：执行器里有 ${lost.length} 个定义主本没有——同步会把它们抹掉（例：${lost.slice(0, 8).join('、')}${lost.length > 8 ? ' …' : ''}）`);
+      dumpLines.push(`${f}（执行器有·主本没有 ${lost.length} 个）\n` + lost.join('\n'));
+    }
+    const dump = path.join(bakDir, `drift-${STAMP}.txt`);
+    fs.writeFileSync(dump, dumpLines.join('\n\n') + '\n', 'utf8');
+    say('  已留底：tmp/sync-backup/ · 全名单：' + path.relative(ROOT, dump));
+    if (process.env.SYNC_ACK !== '1') {
+      die('主本比执行器旧，这次同步会吞掉执行器独有的东西。\n'
+        + '   确认拿主本盖过去：SYNC_ACK=1 node sync-executor.js\n'
+        + '   拿不准就先把执行器／网页版里新长的东西搬回 extension/，再跑同步；\n'
+        + '   回滚：copy tmp/sync-backup/<文件>.<本次时间戳> 回 executor/ 即可');
+    }
+    say('  （SYNC_ACK=1 已给——照旧同步，被盖的那几份留底在 tmp/sync-backup/）');
+  }
 
   /* 1) 搬单文件 */
   for (const f of FILES) {

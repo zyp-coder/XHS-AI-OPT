@@ -374,18 +374,26 @@
     const note = notes.find((n) => n && String(n.id) === id);
     if (!note) return { ok: false, error: '这篇不在档案里了' };
     if (note.status === '草稿') return { ok: false, error: '「' + (note.title || '这篇') + '」还是草稿——先去档案定稿' };
+    /* 📝 长文（2026-11-27 老板改版）：走小红书长文模式——这篇没有素材要交，要贴的就是那篇长文稿 */
+    const isLongForm = String(note.form || '') === '长文';
+    if (isLongForm && !String(note.longform || '').trim()) {
+      return { ok: false, error: '这篇还没出一版长文——去「✏️ 编辑 · 改稿出长文」那一屏先整出来' };
+    }
     const meta = (bag.np_pub_files || {})[id];
-    const isLong = String((meta && meta.out) || '') === 'long' && String((meta && meta.kind) || '') !== 'video';
-    const n = meta ? (isLong
+    const isLong = !isLongForm && String((meta && meta.out) || '') === 'long' && String((meta && meta.kind) || '') !== 'video';
+    const n = isLongForm ? 0 : (meta ? (isLong
       ? Math.max(Number(meta.longN) || 0, Number(meta.longNeed) || 0, 1)
-      : Math.max(Number(meta.n) || 0, Number(meta.need) || 0, 1)) : 0;
-    if (!n) return { ok: false, error: '还缺料——点行里的「📁 交文件」把图/片交进来，再发' };
-    let packed;
-    try { packed = await idbStaged(id, n, isLong ? 'publong:' : FILE_PREFIX); } catch (_) { packed = []; }
-    if (!packed.length) return { ok: false, error: '备料在浏览器里找不到了——重新交一次文件再发' };
-    const files = await orderFilesFor(id, packed, isLong ? 'publong:' : FILE_PREFIX);   // 素材没托管上就现托管一次（不拿大文件硬塞工单）
-    if (!files) return { ok: false, error: '这条片太大了，素材还没托管到服务器——等十几秒再点一次发布' };
-    if (!files.length) return { ok: false, error: '素材读不出来——重新交一次文件再发' };
+      : Math.max(Number(meta.n) || 0, Number(meta.need) || 0, 1)) : 0);
+    let files = [];
+    if (!isLongForm) {
+      if (!n) return { ok: false, error: '还缺料——点行里的「📁 交文件」把图/片交进来，再发' };
+      let packed;
+      try { packed = await idbStaged(id, n, isLong ? 'publong:' : FILE_PREFIX); } catch (_) { packed = []; }
+      if (!packed.length) return { ok: false, error: '备料在浏览器里找不到了——重新交一次文件再发' };
+      files = await orderFilesFor(id, packed, isLong ? 'publong:' : FILE_PREFIX);   // 素材没托管上就现托管一次（不拿大文件硬塞工单）
+      if (!files) return { ok: false, error: '这条片太大了，素材还没托管到服务器——等十几秒再点一次发布' };
+      if (!files.length) return { ok: false, error: '素材读不出来——重新交一次文件再发' };
+    }
     const explicit = String((data && data.platform) || '');   // 🔁 重试只补点名的这一家（不受总开关/已发账影响）
     const want = Array.isArray(data && data.platforms) ? data.platforms.map((x) => String(x || '')).filter(Boolean) : [];   // 🚀 发布小窗勾中的家
     let sel;
@@ -425,9 +433,15 @@
       .map((t) => String(t || '').replace(/^#+/, '').replace(/[\s#]/g, '').trim())
       .filter(Boolean).slice(0, 8);
     const tagOut = keepTags.map((t) => '#' + t);
-    const fallback = { title: note.title || '', body: note.draft || '', tags: tagOut };
+    /* 长文这篇直接贴原稿（2026-11-27 改版）：那篇长文稿就是要整篇进长文模式，不套旧的图文适配稿 */
+    const fallback = {
+      title: note.title || '',
+      body: isLongForm ? (String(note.longform || '').trim() || String(note.draft || '').trim()) : String(note.draft || ''),
+      tags: tagOut,
+    };
     const platforms = sel.map((p) => {
-      const one = (note.pub && note.pub.adapted && note.pub.adapted[p]) || fallback;
+      const one = (isLongForm || !(note.pub && note.pub.adapted && note.pub.adapted[p]))
+        ? fallback : note.pub.adapted[p];
       return { platform: p, adapted: keepTags.length ? Object.assign({}, one, { tags: tagOut }) : one };
     });
     let j;

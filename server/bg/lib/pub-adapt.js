@@ -605,8 +605,10 @@ const NPA_COPY_TEXT = async function (text) {
   } catch (e) { return false; }
 };
 
-/** 📝 小红书「长文模式」一趟（2026-10-19 长文·B 档）：先把整篇复制好，再尽力点「写长文」入口把标题正文话题填进去。
- *  ⚠️ 长文入口的真机结构没实锤过——所以只备料、不自动点发布；background 拿到结果会把页面留着交到人手上。
+/** 📝 小红书「长文模式」一趟（2026-10-19 长文·B 档，2026-11-27 老板改版）：
+ *  先把整篇复制好，再点发布页顶部的「写长文」入口，把标题、正文（分段照排）、话题依次填进去。
+ *  ✅ 长文模式本来就是直接贴长文发的，不要封面、不要配图——填完由 background 接 NPA_XHS_SEND 自己点发布
+ *  （mode＋filled 两个旗都真才点，没进对编辑页绝不盲点；点之前抓一张屏留底）。
  *  返回 {ok, copied, mode, filled, warn}：copied＝整篇进剪贴板了；mode＝点到写长文入口了；filled＝标题+正文都落上了。 */
 const NPA_XHS_LONG = function (args) {
   const { title, body, tags } = args;

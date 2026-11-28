@@ -1389,7 +1389,9 @@ async function runNotePublish(p) {
   }
 
   const filesIn = Array.isArray(p.files) ? p.files : [];
-  if (!filesIn.length) throw new Error('命令里没带素材（图/片）——发布链没料可交');
+  /* 📝 长文（2026-11-27 老板改版）：走小红书长文模式，本来就没有素材要交——命令里没料也算合格 */
+  const isLongForm = String(note.form || '') === '长文';
+  if (!isLongForm && !filesIn.length) throw new Error('命令里没带素材（图/片）——发布链没料可交');
   const sched = !!(p && p.sched);   // 排期单：服务器到点自动下的（与手点同一条链，规矩稍全）
   const hold = !!(p && p.hold);     // 这档是「备好等人点」：填好停在发布按钮前，人来点
   const names = targets.map((t) => npPlatName(t.platform));
@@ -1485,17 +1487,25 @@ async function runNotePublish(p) {
     if (txt && (now - progAt > 4000 || pct >= 100)) { progAt = now; report(txt).catch(() => {}); }
   };
 
-  await setActivity('取素材…');
-  await report(`📮 收到发笔记命令（${names.join('＋')}${sched ? '·排期到点' : ''}）：先看本机有没有素材…`);
-  const files = await fetchCommandFiles(filesIn, { noteId: id, onProg: matProg });
-  if (!files.length) throw new Error('素材取空了——服务器没给到料');
+  let files = [];
+  if (isLongForm) {
+    /* 📝 长文（2026-11-27 老板改版）：走小红书长文模式——取料、摆料整段跳过，稿子直接贴 */
+    await setActivity('长文不用素材：开页面');
+    await report(`📮 收到发笔记命令（${names.join('＋')}${sched ? '·排期到点' : ''}）：这篇走小红书长文模式，不用素材`);
+  } else {
+    await setActivity('取素材…');
+    await report(`📮 收到发笔记命令（${names.join('＋')}${sched ? '·排期到点' : ''}）：先看本机有没有素材…`);
+    files = await fetchCommandFiles(filesIn, { noteId: id, onProg: matProg });
+    if (!files.length) throw new Error('素材取空了——服务器没给到料');
 
-  await setActivity('摆素材…');
-  await stageFiles(id, files);
-  /* 存进本机仓：下次发同一篇（重发 / 没发成补发）直接用，不再取一遍 */
-  try { await libSave(id, files, files[0] && files[0].blob ? 'local' : 'inline'); } catch (_) {}
+    await setActivity('摆素材…');
+    await stageFiles(id, files);
+    /* 存进本机仓：下次发同一篇（重发 / 没发成补发）直接用，不再取一遍 */
+    try { await libSave(id, files, files[0] && files[0].blob ? 'local' : 'inline'); } catch (_) {}
+  }
   const bytesGot = files.reduce((n, f) => n + ((f.blob && f.blob.size) || (Number(f.size) || 0) || 0), 0);
-  await report('✅ 素材到手（' + MB(bytesGot || totalWant) + 'MB）——开始准备发' + names.join('＋')).catch(() => {});
+  await report(isLongForm ? '✅ 页面准备就绪——开始发' + names.join('＋')
+    : '✅ 素材到手（' + MB(bytesGot || totalWant) + 'MB）——开始准备发' + names.join('＋')).catch(() => {});
 
   const form = String(note.form || '图文');
   const fallbackAdapt = { title: note.title || '', body: note.draft || '', tags: [] };

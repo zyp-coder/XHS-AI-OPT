@@ -257,7 +257,8 @@ export function createExecSched(ctx) {
     const pause = platformPauseOf ? platformPauseOf(acc) : {};
     let dirty = false;
 
-    /* 工作台「等您接手」里这两类自动收：long＝长文发出去了 / 改回草稿；noimg＝图补齐了
+    /* 工作台「等您接手」里这两类自动收：long＝旧版「长文·等你点发布」留下的条（2026-11-27 起长文自己发，
+       不再新增；老条等这篇真发出去 / 改回草稿就收掉）；noimg＝图补齐了
        （镜像内核 _npPubStuckSyncFails；清单就是包里这份 np_pub_stuck，网页工作台读的也是它） */
     if (Array.isArray(bag.np_pub_stuck) && bag.np_pub_stuck.length) {
       const keep = bag.np_pub_stuck.filter((x) => {
@@ -285,18 +286,16 @@ export function createExecSched(ctx) {
       const e = led[key];
       if (e && (e.state === 'done' || e.state === 'sent')) continue;   // 今天已成定论 / 还在飞
       if (e && e.state === 'retry' && (now - (e.at || 0)) < NP_RETRY_MIN * 60000) continue;   // 试败了：歇 5 分钟
-      if (e && e.state === 'long') continue;   // 长文今天已经提醒过了（工作台那条还在就够）
 
-      /* 📝 长文：执行器开不了长文模式——到这步不派单，只把「等你点发布」记进工作台 */
-      if (String(note.form || '') === '长文') {
-        if (!Array.isArray(bag.np_pub_stuck)) bag.np_pub_stuck = [];
-        const stuckArr = bag.np_pub_stuck;
-        if (!stuckArr.some((x) => x && x.k === 'long' && String(x.id) === String(r.id))) {
-          stuckArr.push({ k: 'long', id: String(r.id), p: 'xhs', at: now });
+      /* 📝 长文（2026-11-27 老板改版）：走小红书长文模式，机器自己贴自己点——照常派单，
+         不再记「等你点发布」。稿子还没出一版的先不派（长文没料可交，缺的就是稿）。 */
+      const isLongForm = String(note.form || '') === '长文';
+      if (isLongForm && !String(note.longform || '').trim()) {
+        if (!(e && e.state === 'noform')) {
+          report(acc.id, `📝 「${note.title || r.id}」到点了——这篇还没出一版长文，去「✏️ 编辑 · 改稿出长文」整出来再发`);
+          did.push(`[${acc.name}] 长文没稿：${note.title || r.id}`);
         }
-        report(acc.id, `📝 「${note.title || r.id}」到点了——长文机器发不了，去「📒 笔记档案」这一篇行尾点「🚀 发布」`);
-        led[key] = { state: 'long', attempts: 0, at: now, why: '长文等你点发布' };
-        did.push(`[${acc.name}] 📝 长文到点：${note.title || r.id}（等你点发布）`);
+        led[key] = { state: 'noform', attempts: 0, at: now, why: '长文稿还没出' };
         dirty = true;
         continue;
       }
@@ -305,7 +304,7 @@ export function createExecSched(ctx) {
          视频篇的片子是页面开着录的——到点还没录出来就不硬发，挂进工作台「等您接手」 */
       const files = Array.isArray(srvFiles[r.id]) ? srvFiles[r.id].filter((f) => f && f.id) : [];
       const isVid = npPubIsVideoForm(note.form || '图文');
-      if (!files.length) {
+      if (!isLongForm && !files.length) {
         if (!(e && e.state === 'nofile')) {
           const kk = isVid ? 'nofilm' : 'noimg';
           if (!Array.isArray(bag.np_pub_stuck)) bag.np_pub_stuck = [];
@@ -322,7 +321,12 @@ export function createExecSched(ctx) {
         continue;
       }
 
-      const adapted = { title: note.title || '', body: note.draft || '', tags: [] };
+      /* 长文这篇要贴的是那篇长文稿，不是图文 draft（2026-11-27 改版：长文模式直接吃整篇） */
+      const adapted = {
+        title: note.title || '',
+        body: isLongForm ? (String(note.longform || '').trim() || String(note.draft || '').trim()) : String(note.draft || ''),
+        tags: [],
+      };
       /* 这次发哪几家：每篇选好的（没记过＝按形式全发）∩ 本轮两家 ∩ 总开关，再刨掉已经发成的家
          （部分成功＝只补没成的那家，不重复打扰已发出去的那家） */
       const can = npPubPlatsFor(note.form || '图文', platsAllowedFor(acc, store));
@@ -343,7 +347,8 @@ export function createExecSched(ctx) {
       const platforms = (chCap ? baseOk.filter((p) => p !== 'channels') : baseOk)
         .map((p) => ({
           platform: p,
-          adapted: (note.pub && note.pub.adapted && note.pub.adapted[p]) || adapted,
+          /* 长文不套旧适配稿（那是为图文框压过的版本）——整篇长文照贴 */
+          adapted: (!isLongForm && note.pub && note.pub.adapted && note.pub.adapted[p]) || adapted,
         }));
       if (!platforms.length) {
         /* 只剩视频号、而它今天已经发过一条：记一笔，今天不再试 */

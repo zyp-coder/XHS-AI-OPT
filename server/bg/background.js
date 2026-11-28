@@ -771,6 +771,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // ── 📅 发布队列（到点执行 / ▶ 现在发 / 🔁 重试；受 notePublish 版本闸门控制）──
     npPubRun: (data) => requireNotePublish(() => npPubRunBg(data || {})),
     npPubRetry: (data) => requireNotePublish(() => npPubRetryBg(data || {})),
+    /* 📸 长文点发布前那张留底：回执里只存 key，图本体在扩展本地（case 库），工作台按篇 id 现取现看 */
+    npPubShot: (data) => requireNotePublish(() => _npPubBgShotGet(data && data.noteId)),
     npPubRearm: async () => { await _npPubBgRearm(); return { ok: true }; },
     /* 🗓 笔记规划备稿：auto＝页面打开时顺手补（当天备过就跳过，失败也记一天，别反复烧 AI）；
        不带 auto＝人点「🤖 现在备今天的稿」，直接跑一次 */
@@ -7009,7 +7011,8 @@ async function _npPubStuckSyncFails() {
     const arr0 = await _npPubStuckRead();
     const byId = await _npPubBgNotes();
     const filesNow = await _npPubBgGet(NP_PUB_BG_KEYS.FILES, {});
-    /* long＝「长文到点·等你点发布」：发出去 / 改回草稿就收；
+    /* long＝旧版「长文到点·等你点发布」留下的条（2026-11-27 起长文自己发，不再新增）：
+       老条还在人清单里，发出去 / 改回草稿就自动收掉；
        noimg / nofilm＝「料到点没齐·去补图/录片」：料补进待发区 / 篇发了改草稿了就收 */
     const stillPending = (x) => {
       const n = byId[String(x.id)];
@@ -7687,6 +7690,40 @@ async function _npPubBgCaseGet(key) {
     rq.onerror = () => { try { db.close(); } catch (_) {} reject(rq.error); };
   });
 }
+async function _npPubBgCasePut(rec) {
+  const db = await _npPubBgCaseDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(NP_PUB_BG_CASE_STORE, 'readwrite');
+    tx.objectStore(NP_PUB_BG_CASE_STORE).put(rec);
+    tx.oncomplete = () => { try { db.close(); } catch (_) {} resolve(true); };
+    tx.onerror = () => { try { db.close(); } catch (_) {} reject(tx.error); };
+  });
+}
+/** 📸 机器自己点发布之前抓一张屏留底（2026-11-27 老板定：长文改成自动发，发出去的那一眼得有底片）。
+ *  抓不到不影响发布（返回 ''）；每篇只留最近一张，存代发区 case 库 key='shot:<篇id>'。 */
+async function _npPubBgShot(tab, noteId, tag) {
+  try {
+    const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+    if (!dataUrl) return '';
+    const bin = atob(String(dataUrl).split(',')[1] || '');
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    await _npPubBgCasePut({ key: 'shot:' + String(noteId || 'x'), blob: new Blob([u8], { type: 'image/png' }), at: Date.now(), tag: String(tag || '') });
+    return 'shot:' + String(noteId || 'x');
+  } catch (_) { return ''; }
+}
+/** 留底 → dataURL（工作台「📸」按钮用；没存过给空） */
+async function _npPubBgShotGet(noteId) {
+  try {
+    const rec = await _npPubBgCaseGet('shot:' + String(noteId || ''));
+    const blob = rec && rec.blob;
+    if (!blob) return { ok: false, msg: '这一篇没有留底' };
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    return { ok: true, at: Number(rec.at) || 0, dataUrl: 'data:' + (blob.type || 'image/png') + ';base64,' + _npPubBgB64(buf) };
+  } catch (e) {
+    return { ok: false, msg: String((e && e.message) || e).slice(0, 160) };
+  }
+}
 /** 代发区备料 → [{key:'pub:<id>:<i>|<文件名>', blob}]（发布台选长图时读 publong:） */
 async function _npPubBgPackFiles(id) {
   const m = await _npPubBgGet(NP_PUB_BG_KEYS.FILES, {});
@@ -7772,9 +7809,11 @@ async function _npPubBgWaitTab(tabId, ms) {
   return false;
 }
 
-/** 📝 长文一趟（B 档·2026-10-19）：打开发布页 → 尽力备好这篇（小红书点「写长文」填字、抖音复制正文）→ 留页交到人手上点发布。
- *  ⚠️ 长文入口真机结构没实锤，所以无论 hold/auto 都停在待接手——不发、不关标签（等您接手清单里能看到）。
- *  返回 {pending:true, long, filled, copied, msg}：deliver 会把标签留着（keep=true），tabExtra 带 tabId/windowId 供「去处理」切过去。 */
+/** 📝 长文一趟（2026-11-27 老板改版：长文模式本来就是直接贴长文发的，不要封面）：
+ *  打开发布页 → 点「写长文」把标题/正文/话题填进去 → 填实了就自己点发布，跟图文那条一样回读链接。
+ *  不盲点三道判据：mode（真进过长文编辑页）＋ filled（标题正文都落上）＋ dry 探到「发布」可点；
+ *  点之前抓一张屏留底（工作台回执上「📸 留底」能看）。任一环不确实 → 回 pending，标签留着交到人手上。
+ *  抖音那侧没有等价的长文编辑器，照旧只备料不代点。 */
 async function _npPubBgRunLong(tab, ver, pid, o) {
   const g = o || {};
   const step = g.onStep || null;
@@ -7782,10 +7821,32 @@ async function _npPubBgRunLong(tab, ver, pid, o) {
   const fn = pid === 'douyin' ? NPA_DY_LONG : NPA_XHS_LONG;
   const r = await _npPubBgExec(tab.id, fn, { title: ver.title || '', body: ver.body || '', tags: ver.tags || [] }, { world: 'MAIN', timeout: 90000 }).catch(() => null);
   const warn = (r && r.warn) || [];
-  const msg = pid === 'douyin'
-    ? ((r && r.copied) ? '抖音文字模式：正文已复制好，请在打开的页面点发布' : '抖音文字模式：请手动复制正文发布')
-    : ((r && r.filled) ? '长文已填好，请在打开的页面点发布' : ('长文入口没填上' + (warn[0] ? '（' + warn[0] + '）' : '') + '——整篇已复制，请手动粘贴发布'));
-  return { pending: true, long: true, filled: !!(r && r.filled), copied: !!(r && r.copied), msg: msg };
+  const copied = !!(r && r.copied);
+  if (pid === 'douyin') {
+    return { pending: true, long: true, filled: !!(r && r.filled), copied: copied, msg: copied
+      ? '抖音文字模式：正文已复制好，请在打开的页面点发布' : '抖音文字模式：请手动复制正文发布' };
+  }
+  if (!r || !r.filled || !r.mode) {
+    return { pending: true, long: true, filled: !!(r && r.filled), copied: copied,
+      msg: '长文入口没填实' + (warn[0] ? '（' + warn[0] + '）' : '') + '——整篇已复制，请在打开的页面手动发' };
+  }
+  const snap = await _npPubBgShot(tab, g.noteId, '长文·点发布前');
+  if (step) await step('send');
+  const dry = await _npPubBgExec(tab.id, NPA_XHS_SEND, { dry: true }, { world: 'MAIN', timeout: 30000 }).catch(() => null);
+  if (!dry || !dry.ok) {
+    return { pending: true, long: true, filled: true, copied: copied, snap: snap, warn: warn,
+      msg: '长文已经填好，但发布按钮没探到（' + ((dry && dry.msg) || '未知') + '）——请在打开的页面点发布' };
+  }
+  if (g.watch) return { pending: true, long: true, filled: true, copied: copied, snap: snap, warn: warn, msg: '长文填好了，按您设的「过目再发」停在发布页' };
+  /* 超时放宽到 420s：与图文那条同一颗钮、同一套节拍（整页下限＋等按钮亮＋观察） */
+  const sent = await _npPubBgExec(tab.id, NPA_XHS_SEND, { dry: false }, { world: 'MAIN', timeout: 420000 }).catch(() => null);
+  if (sent && sent.ok) return { ok: true, url: sent.url || '', long: true, filled: true, snap: snap, warn: warn };
+  if (sent && sent.needVerify) return { ok: false, needVerify: true, long: true, filled: true, snap: snap, msg: sent.msg || '' };
+  const st = (sent && sent.state) || null;
+  const extra = [];
+  if (st && st.hint) extra.push('页面提示：' + String(st.hint).slice(0, 160));
+  if (st && st.url) extra.push('页面 ' + String(st.url).slice(0, 120));
+  return { ok: false, long: true, filled: true, snap: snap, msg: '长文发布没成：' + ((sent && sent.msg) || '未知') + (extra.length ? '（' + extra.join('；') + '）' : '') };
 }
 
 /** 传素材那一步的长等待：页面函数最多等 8 分钟，这里每 3 秒报一次「已等几分几秒」＋页面实况
@@ -7938,10 +7999,10 @@ async function _npPubBgChGate(tabId) {
   }
   return { ok: true };
 }
-/** 📝 长文两种发法（2026-11-19 老板定）：longPub='img'＝封面＋整段正文按图文发（机器能自己发）；
- *  其余（含老档没这一格）＝按小红书长文模式发——机器发不了，停在发布按钮前等人点。 */
+/** 📝 长文只有一种发法（2026-11-27 老板定：小红书「长文模式」本来就是直接贴长文发的）——
+ *  封面那套（longPub='img'）整个拆了：form==='长文' 就走长文这条，填好自己点发布，填不上才退回等人接手。 */
 function _npPubBgLongText(note) {
-  return String((note && note.form) || '') === '长文' && String((note && note.longPub) || '') !== 'img';
+  return String((note && note.form) || '') === '长文';
 }
 async function _npPubBgDeliver(note, pid, adapted, opts) {
   const o = opts || {};
@@ -7980,7 +8041,8 @@ async function _npPubBgDeliver(note, pid, adapted, opts) {
     const probe = await _npPubBgExec(tab.id, NPA_PROBE, { pid: pid }).catch(() => null);
     if (probe && probe.login) return { needLogin: true };
     const watch = !!o.watch;
-    const runOpts = { onStep: o.onStep };
+    /* 📸 noteId 带给长文那一发：点发布前抓的屏按篇存（shot:<篇id>）；watch 一并下去，长文也认「过目再发」 */
+    const runOpts = { onStep: o.onStep, noteId: String(note.id || ''), watch: watch };
     let res = null;
     if (isLong) res = await _npPubBgRunLong(tab, adapted, pid, runOpts);
     else if (pid === 'xhs') res = await _npPubBgRunXhs(tab, adapted, packed, isVideo, watch, runOpts);
@@ -8134,6 +8196,7 @@ async function _npPubRunOne(note, slotKey, opts) {
       else if (oc.needVerify) entry[pid] = { ok: false, needVerify: true, msg: oc.msg || '' };
       else if (oc.skip) entry[pid] = { skip: true, msg: oc.msg || '' };
       else entry[pid] = { ok: false, scan: oc.scan || null, audit: (oc.audit && oc.audit.length) ? oc.audit : null, msg: oc.msg || '' };
+      if (oc.snap && entry[pid]) entry[pid].snap = oc.snap;   // 📸 长文点发布前那张留底的 key：回执带上，工作台才调得出来
       if (!oc.ok) allOk = false;
     });
     await _npPubBgReceipt(id, entry, !!o.patchReceipt);
@@ -8203,7 +8266,7 @@ async function _npPubBgTick() {
   try { wall = await AccountGuard.blockAllReason(now); } catch (_) {}
   const defers = (await AccountGuard.pub.defers()) || {};
   const todayStr = _npPubBgDateStr(new Date(now));
-  const todo = [], blockedDue = [], longDue = [], noFileDue = [], expired = [];
+  const todo = [], blockedDue = [], noFileDue = [], expired = [];
   for (const r of st.rows) {
     if (_npPubEffDue(r, defers) > now) continue;                      // 🛡 有效到期＝max(位子到点, 顺延.to)
     const n = st.notesById[r.id];
@@ -8216,10 +8279,10 @@ async function _npPubBgTick() {
       if (files && files[String(r.id)]) expired.push({ r: r, p: _npPubBgPlatsFor(n.form)[0] || 'xhs' });
       continue;
     }
-    /* 📝 长文按长文发：到点机器发不了（发不出去长文模式）——挂一条「等你点发布」，不试、不重试、不占额度；
-       选了「按图文发」的长文（带封面）不在这儿拦，往下走正常那趟 */
-    if (_npPubBgLongText(n)) { longDue.push(r); continue; }
-    if (!(files && files[String(r.id)])) { noFileDue.push(r); continue; }   // 缺料：补完到点自动接着发（不记「试够」）
+    /* 📝 长文（2026-11-27 老板改版）：走小红书长文模式，机器自己发——不再挂「等你点发布」，
+       也不占「缺料」那条（长文本来就没有素材要备），跟图文一样进正常 todo */
+    const isLongRow = _npPubBgLongText(n);
+    if (!isLongRow && !(files && files[String(r.id)])) { noFileDue.push(r); continue; }   // 缺料：补完到点自动接着发（不记「试够」）
     const rec = st.ran[r.lineKey];
     const sameDay = !!(rec && rec.d === r.dateStr);
     if (sameDay && Number(rec.n) >= NP_PUB_BG_MAX_TRIES) continue;    // 今天自动试够了，等手动 ▶
@@ -8234,7 +8297,6 @@ async function _npPubBgTick() {
       await AccountGuard.pub.deferMany(entries, st.rows.map(r => r.lineKey));
     } catch (_) {}
   }
-  for (const r of longDue) await _npPubStuckAdd('long', r.id, 'xhs');   // 同一篇只留一条（StuckAdd 去重）
   /* ⏰ 过午夜作废：那天的料后来才齐也不补发——挂一条让人自己决定（真发了 / 改回草稿就自动收） */
   for (const x of expired) await _npPubStuckAdd('missed', x.r.id, x.p);
   /* 料到点没齐：挂一条「去档案补图 / 录片」，一天只挂一回（记在 np_pub_ran 的 miss 上，点了收掉不会再冒） */
@@ -9713,7 +9775,14 @@ async function reviseNoteBg(data) {
   if (!config.ai.apiKey && !config.ai.fallbackApiKey) throw new Error('未配置 AI，请先到设置页填写 API Key');
   const content = String((data && data.content) || '').trim();
   if (!content) throw new Error('还没有正文可改');
-  const ask = String((data && data.ask) || '').trim();
+  /* 📝 长文线的改稿（2026-11-27 老板定：改稿那一发直接出长文，稿形必须跟图文那条分开）：
+     前端把这一篇的产出形态带下来（kOut==='text'／老档 dOut==='long'／dir==='l'），命中就换 reviseLong 那一档；
+     这一档没填修改要求也放行——空着问就是一句「按长文重写一遍」。 */
+  const isLongRv = String((data && data.kOut) || '') === 'text'
+    || String((data && data.dOut) || '') === 'long'
+    || String((data && data.dir) || '') === 'l';
+  const ask = String((data && data.ask) || '').trim()
+    || (isLongRv ? '把这篇按长文模式重写一遍：照原稿扩写讲透，别改短、别退回图文那种一段流' : '');
   // 🎯 单条标题重写（改稿页每条标题的「🔁 换一个」）：只换这一条，正文与其余候选一个字不动
   const onlyTitle = String((data && data.onlyTitle) || '').trim();
   const existTitles = (Array.isArray(data && data.titles) ? data.titles : []).map(t => String(t).trim()).filter(Boolean);
@@ -9726,15 +9795,19 @@ async function reviseNoteBg(data) {
     .map(p => String((p && (p.name || p.who)) || '').trim()).filter(Boolean);
   const tags = (Array.isArray(data && data.tags) ? data.tags : []).map(t => String(t).trim()).filter(Boolean);
   const pid = await _npPlatformOf(config, data);
-  const pr = Platforms.rulesOf(pid, 'revise') || {};
+  const pr = (isLongRv && Platforms.rulesOf(pid, 'reviseLong')) || Platforms.rulesOf(pid, 'revise') || {};
   // ★ 改稿也要守住这一篇：不带节拍，AI 一改就退回通用结构
   const planItemRv = (data && data.planItem && typeof data.planItem === 'object') ? data.planItem : null;
-  const typeScriptRv = planItemRv
+  const typeScriptRvRaw = planItemRv
     ? NotePlan.describeTypeScript(planItemRv.type, planItemRv.kind, {
       custom: config.noteStyle,
       words: String((data && data.noteStyle && data.noteStyle.words) || ''),
     })
     : '';
+  // 长文这一发不吃字数档（账号那档管的是图文 500~800 字），只把「· 字数：」那一行摘掉，节拍照守
+  const typeScriptRv = isLongRv
+    ? String(typeScriptRvRaw || '').split('\n').filter((ln) => !String(ln).startsWith('· 字数：')).join('\n')
+    : typeScriptRvRaw;
   // 📅 长期栏目：改稿也不许把这一篇改成别的栏目那一类
   const colRv = String((planItemRv && planItemRv.col) || '').trim();
   const colDayRv = colRv ? Number(planItemRv.day) || 0 : 0;
@@ -9773,9 +9846,13 @@ async function reviseNoteBg(data) {
       '4) ' + ctaLineRv + '；',
       '5) 不承诺效果、不报数字化成效、不做保证性表述。',
     ].join('\n') : [
-      '1) 只输出改好的正文——不要标题列表、不要解释、不要代码块；段落之间用 \\n 分隔；',
+      isLongRv
+        ? '1) 只输出改好的【长文正文】——不要标题列表、不要解释、不许 markdown（# 号、星号、代码块都不许出现）；小标题单独占一行，列点用「1. 」「· 」这种纯文本符号，段落之间用 \\n 分隔；'
+        : '1) 只输出改好的正文——不要标题列表、不要解释、不要代码块；段落之间用 \\n 分隔；',
       '2) 原有的事实、人设口吻都要保住，别丢掉原文讲对的东西，也别编造原文没有的数字或承诺；',
-      '3) 口语化、分段清晰，读起来像真人分享；',
+      isLongRv
+        ? '3) 这一篇是长文，不是图文：改完不许变短、不许压回一段流的短文；讲透靠这三样——原理与因果、读者能自己上手的判断标准、多数人会踩的误区；'
+        : '3) 口语化、分段清晰，读起来像真人分享；',
       '4) ' + ctaLineRv + '；',
       '5) 不承诺效果、不报数字化成效、不做保证性表述。',
     ].join('\n')),
@@ -9784,7 +9861,7 @@ async function reviseNoteBg(data) {
     (typeScriptRv ? '★ 改稿只按用户这次的要求动——上面这一类的节拍一条都不许省、顺序不许颠倒，戒条原样守住，别趁改稿退回通用结构。' : ''),
     (colRv ? '★ 这一篇是本账号长期栏目「' + colRv + '」的' + (colDayRv ? '（每周' + NotePlan.columnDayName(colDayRv) + '发）' : '') +
       '——改稿也只能在这个栏目的定位里改，别改成别的栏目那一类。' : ''),
-    (pr.lines && pr.lines[0]) || '',
+    (pr.lines || []).join('\n'),
     onlyTitle ? '输出严格 JSON：{"title":"新的那一条标题"}——只这一条，不要正文、不要 tags、不要其余标题、不要解释。'
       : onlySent ? '输出严格 JSON：{"sentence":"改后的那一句"}——只这一句，不要引号，不要前后带别的句子，不要输出 content / tags / titles。'
       : ('输出严格 JSON：{"content":"改后的正文，可用\\n分段"}；若这次修改也要动标签，加 "tags":["标签1",...]（' + (pr.tagHint || '') + '）；'
@@ -10254,23 +10331,22 @@ async function genNoteLongformBg(data) {
   const lineD = lineRaw;
   const pid = await _npPlatformOf(config, data);
   const pl = Platforms.rulesOf(pid, lineD ? 'longformD' : 'longform') || Platforms.rulesOf(pid, 'longform') || {};
-  const words = String((data && data.noteStyle && data.noteStyle.words) || '').trim();
   const tone = lineD
     ? '这一篇是【引流长文】：作者是干这行的本人，写给正在挑、正在比的人看——不是科普条目。'
-    : '这一篇是【知识长文】：把一条门道讲透，客观、成段解释，第一人称尽量弱。';
+    : '这一篇是【知识长文】：把一条门道讲透，客观、有层次，第一人称尽量弱。';
   const system = [
     (pl.role || '你是长文撰稿人。') + (pl.head || ''),
     tone,
     '硬要求：',
-    '1) 只输出长文正文——不要解释、不要 markdown（不许出现 # 号、星号、代码块）；小标题（若有）单独占一行，段与段之间空一行；',
-    '2) 忠于原稿的事实，别新增原稿没有的数字、案例或承诺；在原稿太薄时可补常识性解释，但不编新的事实；',
+    '1) 只输出长文正文——不要解释、不要 markdown（不许出现 # 号、星号、代码块）；小标题单独占一行，列点用「1. 」「· 」这样的纯文本符号，段与段之间空一行；',
+    '2) 忠于原稿的事实：不许新增原稿没有的数字、案例、承诺。但原稿讲得薄的地方必须补上常识性解释——为什么、怎么判断、容易错在哪（这是这篇长文的主要活，不是可选项）；',
     lineD ? '3) 开头那一段就是钩子：拿一件具体的小事、或顾客真问过的一句话起笔，两三句内说到这篇要讲什么，别绕到第三条才进正题；'
           : '3) 开头第一段先把这篇讲什么、读者能带走什么说清（2~3 句），别用悬空的故事钩子；',
     '4) 不承诺效果、不报数字化成效、不做保证性表述；结尾把内容讲完就收住——不写看主页 / 私信我 / 评论区聊，也不带链接、二维码、电话；',
     prev ? '5) 旁边已经有一版长文（人可能改过几处）：新写的这篇措辞尽量沿用它的说法，事实仍以原稿为准；' : '',
     (pl.lines || []).join('\n'),
     (Platforms.complianceOf(pid) || []).join('\n'),
-    words ? '★ 这篇的字数口径（账号/这一篇的字数档）：' + words + '——跟上面条数打架时以这条为准。' : ''
+    /* 账号那个「字数档」只管图文那一篇写多长，钳不到长文这一发（2026-11-27 老板定：长文不设字数限制） */
   ].filter(Boolean).join('\n');
   const user = [
     title ? '【原标题】' + title : '',
@@ -10279,7 +10355,8 @@ async function genNoteLongformBg(data) {
     people.length ? '【面向人群】' + people.join('、') : '',
     persona ? '【账号人设】' + persona : '',
   ].filter(Boolean).join('\n\n---\n\n');
-  const raw = await _chatAiRetry(config, system, user, 4096, _npStreamProgress('notelongform'));
+  /* 长文这一发按 8192 起步（_chatAiRetry 里还会往 16384 兜）——一篇讲透的长文不该被输出长度截掉 */
+  const raw = await _chatAiRetry(config, system, user, 8192, _npStreamProgress('notelongform'));
   const out = String(raw || '')
     .replace(/```[a-zA-Z]*\n?/g, '')
     .replace(/^\s*(改好的?)?(长文|长文稿|正文)\s*[：:]\s*/, '')

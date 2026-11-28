@@ -10,8 +10,8 @@
   和公网版（web/guide.html）的两点不同：
     ① 扩展装在哪就在哪跑——没有「执行器 / 扩展功能」这套话术，模块三整块不要，
        「要执行器」小标全撤；
-    ② 出口＝公网页（http://8.138.233.252/，2026-11-09 起客户入口就是网页）；
-       从本机大窗顶栏回看的（?from=bar）出口只回本机大窗。
+    ② 出口＝回工作台并把人送到「账号规划 · 问卷」（popup.html?mode=big&openQuiz=1&tabId=…）；
+       从工作台顶栏回看的（?from=bar）出口只回工作台。
   前置分流在 popup.js extPreGate：老产品（问卷四步已生成）直接进系统、不弹这页；
   「看过」按产品记 localStorage 'xhs_guide_seen:<产品id>'（guide.js 里写），换产品重新弹。
   ============================================================ -->
@@ -97,13 +97,13 @@
   <div class="top">
     <h1>新手引导</h1><span class="ver">3 分钟看完</span>
     <div class="top-right">
-      <a class="gobig" id="gdExit" href="http://8.138.233.252/">下一步：去网页开始 →</a>
+      <a class="gobig" id="gdExit" href="popup.html?mode=big&openQuiz=1">下一步：填写信息 →</a>
     </div>
   </div>
 
   <div class="gd-hero">
     <h2>这是干啥的</h2>
-    <p>我是小来，一个帮你在小红书上<b>写稿、出图、发笔记、接顾客</b>的助手。平时都在网页上用；这台电脑上装的是执行器，真发、真回复在你自己的浏览器里跑。按「界面 → 功能」两块讲清楚。</p>
+    <p>我是小来，一个帮你在小红书上<b>写稿、出图、发笔记、接顾客</b>的助手。装在你浏览器里，下面讲的东西全部就在你这台电脑上跑。按「界面 → 功能」两块讲清楚。</p>
   </div>
 
   <!-- ── 模块一：工作台五块（顺序＝发笔记/获客/AI客服/账号规划/设置） ── -->
@@ -306,7 +306,7 @@
 
   <div class="card">
     <div class="actions">
-      <a class="btn primary" id="gdExitBottom" href="http://8.138.233.252/">下一步：去网页开始（登录 / 领号）→</a>
+      <a class="btn primary" id="gdExitBottom" href="popup.html?mode=big&openQuiz=1">下一步：填写信息（进问卷）→</a>
     </div>
     <div class="foot"><b>提一句</b>：新用户第一步就填「账号规划 · 问卷」——AI 把人设 / 产品卖点 / 知识库 / 内容规划一次生成好，之后写稿、接话都照这套底子来。</div>
   </div>

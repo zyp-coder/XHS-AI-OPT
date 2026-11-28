@@ -1,4 +1,4 @@
-/* B档·按需加载：🧭 诊断&配置：6 个节点（基础配置[产品名称+账号类型+昵称/同城]→问卷→人设[含说话
+/* B档·按需加载：🧭 诊断&配置：6 个节点（基础配置[产品名称+账号类型+抓主页+昵称/同城]→问卷→人设[含说话
    从 popup.js 拆出来，popup.html 末尾的加载器在你点开这一页时才下载。 */
 var DIAG_UNIFIED_QUESTIONS = DIAG_QUIZ.map(function (x) { return x.q; });
 // 把已存答案拆成「命中选项的」与「剩下的原文」——原样往返，用户自己在补充里打了分号也不会丢
@@ -109,7 +109,7 @@ function _diagBaseSavedAtOf(cfg) {
   const p = c.product || {};
   if ((Array.isArray(p.names) && p.names.length) || (p.name && p.name !== '我的产品')) return 1;
   if ((c.myAccountNames || []).length) return 1;
-  if (c.myCity && (c.myCity.city || c.myCity.ipLocation || c.myCity.district || c.myCity.poi)) return 1;
+  if (c.myCity && (c.myCity.city || c.myCity.ipLocation)) return 1;
   if (c.diagnosis && String(c.diagnosis.accountType || '').trim()) return 1;
   return 0;
 }
@@ -162,7 +162,7 @@ function diagGo(n, restoreView) {
   if (typeof draw === 'function') draw(body);
 }
 
-/* ── 基础配置（产品名称 + 账号类型 + 昵称 + 同城：账号与产品的基本盘）
+/* ── 基础配置（产品名称 + 账号类型 + 昵称 + 同城 + 抓主页：账号与产品的基本盘）
       推广目标 & 评论区承接 2026-09-25 搬去「获客 → 任务配置 → 🎯 推广目标」（词池 / 盯人之后第三个 tab） ── */
 function diagStepBase(body) {
   if (!body) return;
@@ -192,15 +192,14 @@ function diagStepBase(body) {
         return '<button type="button" class="diag-acct-chip" data-v="' + _dEsc(ty) + '">' + _dEsc(ty) + '</button>';
       }).join('') + '</div>' +
       '<input id="diagAcctCustom" type="text" placeholder="其他类型可自填，留空由 AI 判断" style="width:100%;box-sizing:border-box;"></div>' +
-      '<div class="diag-s1-sec"><div class="diag-s1-h">📍 城市 / 区 / 门店 <span class="qhelp" tabindex="0" data-tip="这里只记事实：你在哪个城市、哪个区、门店叫什么。评论里怎么用同城（不筛 / 优先 / 全收）在「获客 → 配置 → 玩法配置」里按玩法单独选。城市是比对的基准，留空＝判断不了同城。">?</span></div>' +
+      '<div class="diag-s1-sec"><div class="diag-s1-h">📍 城市 <span class="qhelp" tabindex="0" data-tip="这里只记事实：你在哪个城市（抓主页会自动读下来，也可以手填）。评论里怎么用同城（不筛 / 优先 / 全收）在「获客 → 配置 → 玩法配置」里按玩法单独选；留空＝判断不了同城。">?</span></div>' +
       '<div style="display:flex;gap:6px;align-items:center;">' +
-      '<input id="diagCityInp" style="flex:1;box-sizing:border-box;" placeholder="城市，如：成都"></div>' +
-      '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;">' +
-      '<input id="diagDistrictInp" style="flex:1;box-sizing:border-box;" placeholder="区/县，如：高新区">' +
-      '<input id="diagPoiInp" style="flex:1;box-sizing:border-box;" placeholder="门店名（可不填）"></div>' +
+      '<input id="diagCityInp" style="flex:1;box-sizing:border-box;" placeholder="城市或省份，如：深圳"></div>' +
       '<div id="diagCityHint" class="diag-s1-tip"></div></div>' +
-      ''
+      '<div class="diag-s1-sec"><div class="diag-s1-h">抓主页 <span class="qhelp" tabindex="0" data-tip="会把昵称、简介、发过的笔记标题和同城城市一起读下来；需已在小红书网页版登录">?</span></div>' +
+      '<div id="diagS1Profile"></div></div>'
     );
+  diagRenderProfile(document.getElementById('diagS1Profile'));
   const chips = document.getElementById('diagAcctChips');
   if (chips) chips.querySelectorAll('.diag-acct-chip').forEach(function (b) {
     b.onclick = function () {
@@ -799,18 +798,13 @@ async function diagCityPaint() {
   const shown = mc.city || mc.ipLocation || '';
   inp.value = shown;
   inp.dataset.init = shown;   // 保存时拿它判「用户动过没」：没动过就保留抓主页记下的 source
-  const dInp = document.getElementById('diagDistrictInp');
-  const pInp = document.getElementById('diagPoiInp');
-  if (dInp) { dInp.value = String(mc.district || ''); dInp.dataset.init = dInp.value; }
-  if (pInp) { pInp.value = String(mc.poi || ''); pInp.dataset.init = pInp.value; }
   const hint = document.getElementById('diagCityHint'); if (!hint) return;
   const src = mc.source === 'manual' ? '你手填的' : (mc.updatedAt ? '从主页读到的' : '');
-  const locNow = [mc.city, mc.district, mc.poi].filter(Boolean).join(' · ');
-  hint.textContent = (src ? '当前：' + (locNow || '-') + '（' + src + '）' : '还没记录定位——填城市和区，正文与发布定位都用它') +
+  hint.textContent = (src ? '当前：' + (mc.city || '-') + '（' + src + '）' : '还没记录城市——可手填，或点下方「抓取我的主页」读一次') +
     (mc.ipLocation ? ' · 主页 IP 属地：' + mc.ipLocation : '') +
-    (!inp.value ? '' : ' · 城市留空＝不做同城判断');
+    (!inp.value ? ' · 留空＝不做同城判断' : '');
 }
-/* 一次保存整页：产品名称 + 账号类型 + 昵称 + 城市（评论里的同城用法在玩法配置） */
+/* 一次保存整页：产品名称 + 账号类型 + 昵称 + 城市（同城怎么筛在 玩法配置） */
 async function diagBaseSave() {
   const btn = document.getElementById('diagS1Save');
   if (!btn || _diagState.busy) return;
@@ -822,25 +816,16 @@ async function diagBaseSave() {
     _diagProdSetNames(cfg, ((document.getElementById('diagProdName') || {}).value || ''));
     cfg.myAccountNames = String(((document.getElementById('diagAccountNames') || {}).value || ''))
       .split(/[\n,，;；]/).map(function (s) { return s.trim(); }).filter(Boolean);
-    // 城市 / 区 / 门店：任一格手填改动过才写（没动过就保留抓主页记下的 auto 值和 IP 属地）
+    // 城市：只有手填改动过才写（没动过就保留抓主页记下的 auto 值和 IP 属地）
     let cityNote = '';
     const cityInp = document.getElementById('diagCityInp');
-    const dInp = document.getElementById('diagDistrictInp');
-    const pInp = document.getElementById('diagPoiInp');
     if (cityInp) {
       const val = String(cityInp.value || '').trim();
-      const dVal = dInp ? String(dInp.value || '').trim() : '';
-      const pVal = pInp ? String(pInp.value || '').trim() : '';
-      const changed = val !== String(cityInp.dataset.init || '')
-        || (dInp && dVal !== String(dInp.dataset.init || ''))
-        || (pInp && pVal !== String(pInp.dataset.init || ''));
-      if (changed) {
+      if (val !== String(cityInp.dataset.init || '')) {
         const old = (cfg.myCity && typeof cfg.myCity === 'object') ? cfg.myCity : {};
-        cfg.myCity = { city: val, district: dVal, poi: pVal, ipLocation: old.ipLocation || '', source: 'manual', updatedAt: Date.now() };
+        cfg.myCity = { city: val, ipLocation: old.ipLocation || '', source: 'manual', updatedAt: Date.now() };
         cityInp.dataset.init = val;
-        if (dInp) dInp.dataset.init = dVal;
-        if (pInp) pInp.dataset.init = pVal;
-        cityNote = val ? ('发布定位记为「' + [val, dVal, pVal].filter(Boolean).join(' · ') + '」') : '同城城市已清空（不再做同城判断）';
+        cityNote = val ? ('同城城市记为你手填的「' + val + '」') : '同城城市已清空（不再做同城判断）';
       }
     }
     cfg.baseSavedAt = Date.now();
@@ -1112,7 +1097,7 @@ function _diagRefreshQuizStatus() {
   document.querySelectorAll('.diagQuiz_chip').forEach(function (el) { el.disabled = busy; el.style.opacity = busy ? '.5' : ''; el.style.pointerEvents = busy ? 'none' : ''; });
   _diagPaintNav();
 }
-/* ── 问卷（唯一生成口；随时可填） ── */
+/* ── 问卷（唯一生成口；不依赖抓主页，随时可填） ── */
 function diagStepQuiz(body) {
   if (!body) return;
   body.innerHTML = _diagCard(
@@ -2612,7 +2597,7 @@ function _diagBkDigest(b) {
   const points = (b.product && Array.isArray(b.product.sellPoints)) ? b.product.sellPoints.length : 0;
   const kb = Array.isArray(b.knowledgeBase) ? b.knowledgeBase.length : 0;
   return '问卷 ' + answers + ' 题、人设' + ((b.persona && b.persona.text) ? '已生成' : '未生成') + '、卖点 ' + points + ' 条、知识库 ' + kb +
-    ' 条、排产表' + (b.notePlan ? '已生成' : '未生成');
+    ' 条、规划' + (b.notePlan ? '已生成' : '未生成') + '、评估报告' + (b.deepReport ? '已生成' : '未生成');
 }
 function _diagBkAny(b) {
   const acc = b.account || {};

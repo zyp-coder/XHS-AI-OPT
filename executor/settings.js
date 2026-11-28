@@ -8,48 +8,6 @@
 if (/[?&]embed=1/.test(location.search)) document.documentElement.dataset.embed = '1';
 // 内嵌时禁用本页的「切换租户」：切换只在弹窗顶栏那个下拉框里做（避免两处入口各切一半）
 
-/* ── 执行器：配置只读 ──
- * 客户机的配置只有一个真源：公网。本机这份只是缓存，每个动作开跑前会整份刷新。
- * 所以在这一页（客户唯一能碰到的配置界面）挡住所有配置写回，并关掉整机备份导入/导出；
- * 要改产品、人设、知识库、获客设置，去公网网页改。 */
-const _EXEC_RO = (() => { try { return /执行器/.test(chrome.runtime.getManifest().name); } catch (_) { return false; } })();
-const _EXEC_RO_KEYS = new Set([
-  'config', 'knowledge_base', 'script_library', 'note_plan', 'note_columns',
-  'delay_config', 'account_guard', 'ui_theme', 'drain_scan_cfg', 'auto_water_config', 'daily_browse_config',
-]);
-const _EXEC_RO_MSG = '执行器上的配置是只读的：请到公网网页改；下一次动作前会自动刷新';
-if (_EXEC_RO) {
-  const _origSet = chrome.storage.local.set.bind(chrome.storage.local);
-  chrome.storage.local.set = function (items, cb) {
-    const hit = Object.keys(items || {}).filter((k) => _EXEC_RO_KEYS.has(k));
-    if (hit.length) {
-      if (typeof cb === 'function') { setTimeout(cb, 0); return; }
-      return Promise.reject(new Error(_EXEC_RO_MSG));
-    }
-    return typeof cb === 'function' ? _origSet(items, cb) : _origSet(items);
-  };
-  const _origSend = chrome.runtime.sendMessage.bind(chrome.runtime);
-  chrome.runtime.sendMessage = function (msg, ...rest) {
-    const a = String((msg && msg.action) || '');
-    if (/^(saveAiCsConfig|importAiCsConfig|updateConfig|setPersona|clearPersona)$/.test(a)) {
-      const reply = { ok: false, error: _EXEC_RO_MSG };
-      const cb = rest.find((x) => typeof x === 'function');
-      if (cb) { setTimeout(() => cb(reply), 0); return; }
-      return Promise.resolve(reply);
-    }
-    return _origSend(msg, ...rest);
-  };
-  window.addEventListener('DOMContentLoaded', () => {
-    const main = document.querySelector('.main') || document.body;
-    if (!main || document.getElementById('execReadonlyBanner')) return;
-    const b = document.createElement('div');
-    b.id = 'execReadonlyBanner';
-    b.textContent = '🔒 执行器上的配置是只读的：这里只显示状态。要改产品、人设、知识库、获客设置，请到公网网页改——每次动作前会自动把最新配置拉过来。';
-    b.style.cssText = 'margin:0 0 12px;padding:10px 12px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;border-radius:8px;font-size:12.5px;line-height:1.7;';
-    main.insertBefore(b, main.firstChild);
-  });
-}
-
 // 本会话内是否已完成账号绑定验证（成功即置位，防止验证后仍判断为未验证）
 let _accountVerifiedInSession = false;
 
@@ -391,15 +349,15 @@ document.getElementById('clearLogsBtn')?.addEventListener('click', async () => {
 // 上限存 note_trend_config（与 popup 侧 lib/note-trend.js 共用同一 key 与默认值）；排序/类型归「任务配置·关键词池」，
 // 搜索页不再勾「未看过」筛选（去重靠笔记池的冷却/复核）
 // ══════════════════════════════════════════════════════════════
-const NT_DEFAULT_CONFIG = { maxPerRound: 0, maxPerNote: 2, cooldownHours: 24, checkedHours: 2, scanIntervalMin: 10 };
+const NT_DEFAULT_CONFIG = { maxPerRound: 20, maxPerNote: 2, cooldownHours: 24, checkedHours: 2, scanIntervalMin: 10 };
 const NT_EL_IDS = { maxPerRound: 'ntMaxPerRound', maxPerNote: 'ntMaxPerNote', cooldownHours: 'ntCooldownHours', checkedHours: 'ntCheckedHours', scanIntervalMin: 'ntScanIntervalMin' };
-// 「每轮最多处理」现在住在「⚙️ 高级配置」弹窗里：主页面那行「每轮处理」在弹窗关着时读这份缓存
+// 「每轮最多处理」住在「⚙️ 高级配置 → 灌水频率与去重」：弹窗关着时读不到输入框，用 loadWaterFreq 缓存的那份
 let _ntRoundCache = NT_DEFAULT_CONFIG.maxPerRound;
 
 async function loadWaterFreq() {
   try {
     const cfg = Object.assign({}, NT_DEFAULT_CONFIG, (await getStorage('note_trend_config')) || {});
-    _ntRoundCache = Math.max(0, parseInt(cfg.maxPerRound, 10) || 0);   // 挡位卡上的「每轮处理 xx 篇」用
+    _ntRoundCache = Math.max(0, parseInt(cfg.maxPerRound, 10) || 0);   // 挡位卡上的「预计灌完」用
     Object.entries(NT_EL_IDS).forEach(([k, id]) => {
       const el = document.getElementById(id);
       if (el) el.value = cfg[k];
@@ -422,10 +380,10 @@ const DELAY_DEFAULT = { browseDwell: {min:0,max:0}, typingCharDelay: {min:0,max:
 const DELAY_KEYS = Object.keys(DELAY_DEFAULT);
 
 // ═══ 拟人化挡位（0~5）：表在 lib/delay-presets.js（与弹窗顶部选择器同一张） ═══
-// 2026-11-18 起用六颗档位按钮，点哪档就是哪档；#delayPreset 滑块留着当状态真源（别的代码还读它），只是不显示
+// 挡位刻度（0 极速·裸跑 … 5 极致从容）由表渲染，别再手写一份
 function renderDelayTicks() {
-  const row = document.getElementById('delayGearRow'); if (!row) return;
-  row.innerHTML = DELAY_PRESETS.map(p => `<button type="button" class="gear" data-lvl="${p.level}" role="radio" aria-checked="false"><span class="g-num">${p.level}</span><span class="g-name">${p.short}</span></button>`).join('');
+  const row = document.getElementById('delayTickRow'); if (!row) return;
+  row.innerHTML = DELAY_PRESETS.map(p => `<span>${p.level} ${p.short}</span>`).join('');
 }
 
 function _delayVal(k) {
@@ -588,16 +546,9 @@ function renderPreset(level, cfg) {
   const descEl = document.getElementById('delayPresetDesc');
   const estEl = document.getElementById('delayPresetEst');
   if (slider) slider.value = level;
-  document.querySelectorAll('#delayGearRow .gear').forEach(b => {
-    const on = Number(b.dataset.lvl) === p.level;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-checked', on ? 'true' : 'false');
-  });
   if (nameEl) nameEl.textContent = '挡位 ' + p.level + ' · ' + p.name;
   if (descEl) descEl.textContent = '每日建议 ' + p.daily + ' 篇 ｜ ' + p.desc;
   const roundVal = _roundPerValue();
-  const roundEl = document.getElementById('delayPresetRound');
-  if (roundEl) roundEl.textContent = (roundVal <= 0 ? '不限（以每日上限为准）' : '≤ ' + roundVal + ' 篇');
   if (estEl) estEl.textContent = (roundVal > 0 ? _fmtMin(_estimateRoundSec(cfg || _presetCfgFromInputs(), roundVal)) : '每轮不限，无法预估');
 }
 async function presetOnLoad() {
@@ -608,28 +559,21 @@ async function presetOnLoad() {
   if (!_presetLevelFromTable(level)) level = 2;
   renderPreset(level, saved);
 }
-async function applyPresetLevel(lvl) {
+document.getElementById('delayPreset')?.addEventListener('input', async (e) => {
+  const lvl = Number(e.target.value);
   const p = DELAY_PRESETS.find(x => x.level === lvl);
   if (!p) return;
   fillDelayInputs(p.cfg);
   renderPreset(lvl, p.cfg);
-  // 点完即生效：与弹窗顶部那个挡位选择器写同一份真源（delay_preset + delay_config），不必再点保存
+  // 拖完即生效：与弹窗顶部那个挡位选择器写同一份真源（delay_preset + delay_config），不必再点保存
   await setStorage('delay_preset', lvl);
   await setStorage('delay_config', p.cfg);
   showMsg('delaySaveMsg', '✅ 已套用 挡位' + lvl + '（' + p.name + '），已生效', 'ok');
-}
-document.getElementById('delayGearRow')?.addEventListener('click', (e) => {
-  const b = e.target.closest('.gear'); if (!b) return;
-  applyPresetLevel(Number(b.dataset.lvl));
-});
-document.getElementById('delayPreset')?.addEventListener('input', (e) => {
-  applyPresetLevel(Number(e.target.value));
 });
 // 每轮篇数在「⚙️ 高级配置 → 灌水频率与去重」里改：换值后挡位卡上的预计时间跟着重算
 document.getElementById(DELAY_PRESET_ROUND_ID)?.addEventListener('input', () => {
   renderPreset(_presetLevel(), _presetCfgFromInputs());
 });
-
 // ══════════════════════════════════════════════════════════════
 // 初始化
 // ══════════════════════════════════════════════════════════════
