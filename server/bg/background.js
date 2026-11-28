@@ -2631,11 +2631,25 @@ function _hookPickForComment(config, seed, ctx) {
     return says[v % says.length];
   }
   if (kind === 'case') {
-    const says = [
-      '哎，我这边带过情况差不多的孩子，后来愿意自己来了，想听可以问我',
-      '这种情况我这边遇到过，后来孩子肯自己试了，想看怎么弄的可以问我',
-      '我们馆也接过类似的，后来能自己上场了，想了解可以找我'
-    ];
+    /* 老板 11-21 在钩子页填过真案例（名字＋情况＋结果），以前那三句万能话把它整个盖掉了。
+       还得按帖子文字挑最贴的一条：讲跳绳却念「走路稳一些」，一眼就是套的。 */
+    const word = String(ctx || '');
+    const hit = (x) => {
+      const n = String(x.name || '').replace(/\s/g, '');
+      const w = String(x.situation || '').replace(/\s/g, '');
+      let sc = 0, si = 0;
+      for (let i = 0; i + 1 < n.length; i++) if (word.indexOf(n.slice(i, i + 2)) >= 0) sc++;
+      for (let i = 0; i + 1 < w.length; i++) if (word.indexOf(w.slice(i, i + 2)) >= 0) si++;
+      return sc * 3 + si >= 3 ? sc * 3 + si : 0;
+    };
+    let pick = it, best = 0;
+    arr.forEach((x) => { const sc = hit(x); if (sc > best) { best = sc; pick = x; } });
+    const nm = String(pick.name || '').trim();
+    const rs = String(pick.result || '').trim();
+    if (!nm) return '';
+    const one = '之前带过一个娃，' + nm + '，' + rs + '。你家这个情况可以问我。';
+    const says = rs ? (best ? [one, '这种情况我带过，' + rs + '。想知道怎么弄的可以问我。'] : [one])
+                    : ['我这边带过' + nm + '的孩子，想怎么弄的可以问我。'];
     return says[v % says.length];
   }
   /* 政策名里可能带金额，只按品类说，绝不把名字整段念出去 */
@@ -2649,7 +2663,9 @@ function _ensureHookLine(config, copy, seed, ctx) {
   if (!t || _hookHasInText(config, t)) return t;
   const add = _hookPickForComment(config, seed, ctx + ' ' + t);
   if (!add) return t;
-  return t.replace(/[。！!，,；;\s]+$/, '') + '。' + add;
+  /* 上一句以问号收尾时别再补句号：「你家几岁啦？。哎，我这边…」是这么来的 */
+  const base = t.replace(/[。！!，,；;、\s～~]+$/, '');
+  return base + (/[？?]$/.test(base) ? '' : '。') + add;
 }
 /* 生成后兜底：AI 漏出来的具体金额换成模糊价（只用于评论 / 通知回访） */
 function _fuzzyHookText(config, text) {
