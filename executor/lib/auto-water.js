@@ -659,7 +659,7 @@ const AutoWater = {
             pageErr++;
             continue;
           }
-          this._pubLog('🏙 「' + wantKw + '」同城筛选已点上' + (rr.changed ? '，列表换了一批' : '')
+          this._pubLog('🏙 「' + wantKw + '」同城筛选已点上' + (rr.already ? '（面板里本来就勾着同城，没重筛）' : (rr.changed ? '，列表换了一批' : ''))
             + (rr.unseen === 'on' ? '，已勾「未看过」' : (rr.unseen === 'missing' ? '；页面上没找到「未看过」这一项' : (rr.unseen === 'unclear' ? '；「未看过」点了但看不出勾上没有' : ''))));
           await this._sleep(800);
         }
@@ -969,8 +969,9 @@ const AutoWater = {
       let sr = null;
       /* 2026-11-24 病根：页面那头点排序最坏要 21 秒（等筛选条 8s + 三轮点法 ~7s + 等列表换批 6s），
          原先只等 10 秒——页面还在正常点，宿主先判超时，接着刷新把刚换好的名单冲掉。
-         当天日志：排序超时重试 5 次、最终没点上 5 次，全是被这 10 秒掐出来的假失败。 */
-      try { sr = await this._send(tabId, { action: 'applySearchFilter', sortKey }, 24000); }
+         当天日志：排序超时重试 5 次、最终没点上 5 次，全是被这 10 秒掐出来的假失败。
+         2026-11-29 同一条病又犯（6 次「页面上没点到「评论最多」」）：后台页定时器被压慢，这条也跟着放宽到 32 秒。 */
+      try { sr = await this._send(tabId, { action: 'applySearchFilter', sortKey }, 32000); }
       catch (fe) { sr = { ok: false, reason: (fe && fe.message) || String(fe) }; }
       return sr || { ok: false, reason: '页面没回话' };
     };
@@ -979,6 +980,7 @@ const AutoWater = {
     if (!fast && !sr.ok) {
       this._pubLog('🔁 「' + (wantKw || '') + '」：排序第 2 次重试（上次：' + String(sr.reason || '页面没回话').slice(0, 40) + '）');
       await this._sleep(1200);
+      try { const _tb = await chrome.tabs.get(tabId); if (_tb && _tb.id) await this._frontXhsTab(_tb); } catch (_) {}
       if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
       if (!(await this._tabAlive(tabId))) {
         try { await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }); } catch (_) {}
@@ -1016,10 +1018,11 @@ const AutoWater = {
     const once = async () => {
       if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
       let rr = null;
-      /* 页面侧最慢是两轮各 6 秒等列表（同城＋「不限→同城」兜底），再加开面板、勾「未看过」；
-         2026-11-24 按 content.js 分步计时重算＝最坏约 27 秒，原先 25 秒正好卡在边界上，
-         当天 6 次「内容脚本响应超时（applySearchFilter）」就是这么来的。放宽到 32 秒。 */
-      try { rr = await this._send(tabId, { action: 'applySearchFilter', region: 'same' }, 32000); }
+      /* 页面侧最坏：开面板 1.5s + 点同城 ~3s + 等换批 4s + 「不限→同城」兜底 ~7s + 勾未看过 1s ≈ 16 秒；
+         标签页在后台时老写法（定时器数拍子）要吃 2~3 倍，所以留到 45 秒
+         （2026-11-29：公网 21 次「内容脚本响应超时（applySearchFilter）」全是 32 秒卡在边界上撞的）。
+         同一趟里的等待已改成 MutationObserver 驱动，后台页也不再有被压慢的定时器。 */
+      try { rr = await this._send(tabId, { action: 'applySearchFilter', region: 'same' }, 45000); }
       catch (fe) { rr = { ok: false, reason: (fe && fe.message) || String(fe) }; }
       return rr || { ok: false, reason: '页面没回话' };
     };
@@ -1028,6 +1031,8 @@ const AutoWater = {
     if (!fast && !rr.ok) {
       this._pubLog('🔁 「' + (wantKw || '') + '」：同城筛选第 2 次重试（上次：' + String(rr.reason || '页面没回话').slice(0, 40) + '）');
       await this._sleep(1000);
+      /* 上一趟没成，很可能就是它被丢在后台标签页里跑的：重试前先顶回前台（2026-11-25 实锤那条病） */
+      try { const _tb = await chrome.tabs.get(tabId); if (_tb && _tb.id) await this._frontXhsTab(_tb); } catch (_) {}
       if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
       if (!(await this._tabAlive(tabId))) {
         try { await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }); } catch (_) {}

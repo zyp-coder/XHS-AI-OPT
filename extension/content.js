@@ -5016,14 +5016,39 @@ async function sendDmOnProfile(userLink, text) {
       return st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) > 0.05;
     } catch (_) { return false; }
   }
+  /* 页面侧的「等」一律改成看 DOM 变化，别用 setTimeout 数拍子：
+     标签页不在前台时浏览器把定时器压成 1 秒一次，同一套等待能从 2 秒爬到 20 秒以上（2026-11-29 实锤）。 */
+  function _xfsWaitFor(fn, ms) {
+    return new Promise((resolve) => {
+      let done = false, mo = null, pm = null;
+      const hit = () => { try { return !!fn(); } catch (_) { return false; } };
+      const finish = (v) => {
+        if (done) return;
+        done = true;
+        try { if (mo) mo.disconnect(); } catch (_) {}
+        try { if (pm) clearInterval(pm); } catch (_) {}
+        resolve(v);
+      };
+      if (hit()) { finish(true); return; }
+      try {
+        if (typeof MutationObserver === 'function') {
+          mo = new MutationObserver(() => { if (hit()) finish(true); });
+          mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        }
+      } catch (_) { mo = null; }
+      try { pm = setInterval(() => { if (hit()) finish(true); }, 300); } catch (_) {}
+      setTimeout(() => finish(false), ms || 3000);
+    });
+  }
   async function _xfsOpenPanel() {
     if (_xhsRegionOptions().length >= 2) return true;   // 面板已经开着（三项同现），再点会把它关掉
     const els = _xfsExactEls('筛选');
     const btn = els.find(_xhsNodeVisible) || els[0];
     if (!btn) return false;
     try { btn.click(); } catch (_) {}
-    await new Promise(r => setTimeout(r, 500));
-    return _xhsRegionOptions().length > 0;
+    /* 原先只睡 500ms 没看见就判「面板没打开」，慢半拍被误判成坏（2026-11-29 公网 6 次）；
+       改成选项一出现就走，最多给 1.5 秒。 */
+    return await _xfsWaitFor(() => _xhsRegionOptions().length > 0, 1500);
   }
   async function _xfsClickRegion(label, tries) {
     for (let i = 0; i < (tries || 8); i++) {
@@ -5114,48 +5139,58 @@ async function sendDmOnProfile(userLink, text) {
     return { ok: true, href: location.href, keyword: kw, sig: _xhsSig(), searching: /\/search_result/.test(location.pathname) };
   }
   async function applySearchRegion(region) {
-    const out = { ok: false, applied: [], changed: false, options: [], reason: '' };
+    const out = { ok: false, applied: [], changed: false, options: [], reason: '', ms: 0 };
+    const _t0 = Date.now();
     try {
       const label = _XHS_REGION_LABEL[region];
       if (!label) { out.reason = '未知同城档：' + region; return out; }
       const beforeUrl = String(location.href);
       let before = _xhsSig();
-      if (!(await _xfsOpenPanel())) { out.reason = '没找到「筛选」按钮或面板没打开'; return out; }
-      await new Promise(r => setTimeout(r, 500));
+      if (!(await _xfsOpenPanel())) { out.reason = '没找到「筛选」按钮或面板没打开（' + (Date.now() - _t0) + 'ms）'; return out; }
       out.options = _xhsRegionOptions();
+      /* ★ 面板里这一档已经是选中态 = 上一趟（多半就是刚超时那趟）其实点上了，别再点一遍重等。
+         2026-11-29 那 21 次超时的真相是「页面点成了、回话被 32 秒掐掉」，重试又从头烧 20~60 秒，
+         一轮 240 秒就是这么烧光的；认现成状态后重试 1 秒就过。 */
+      if (before && _xhsRegionMarked(label)) {
+        out.applied.push('region:' + region);
+        out.changed = true; out.already = true; out.ok = true;
+        const un0 = await _xfsClickUnseen();
+        out.unseen = un0.found ? (un0.marked ? 'on' : 'unclear') : 'missing';
+        out.ms = Date.now() - _t0;
+        return out;
+      }
       if (!(await _xfsClickRegion(label, 8))) {
         out.reason = '筛选面板里没找到「' + label + '」'
           + (out.options.length ? '（看到：' + out.options.join(' / ') + '）' : '（没看到不限/同城/附近）');
         return out;
       }
       out.applied.push('region:' + region);
-      const waitChange = async (ms) => {
-        const until = Date.now() + ms;
-        while (Date.now() < until) {
-          await new Promise(r => setTimeout(r, 400));
-          if (String(location.href) !== beforeUrl) return true;
-          if (_xhsSig() !== before) return true;
-          if (_xhsRegionMarked(label)) return true;
-        }
-        return false;
-      };
-      out.changed = await waitChange(6000);
+      const waitChange = (ms) => _xfsWaitFor(() => String(location.href) !== beforeUrl
+        || _xhsSig() !== before || _xhsRegionMarked(label), ms);
+      out.changed = await waitChange(4000);
       if (!out.changed && out.options.indexOf('不限') >= 0) {
-        // 这一搜之前已经是同城：先切回「不限」再点回「同城」，让列表真的重筛一次
         await _xfsOpenPanel();
-        await new Promise(r => setTimeout(r, 400));
-        await _xfsClickRegion('不限', 6);
-        await new Promise(r => setTimeout(r, 1200));
-        before = _xhsSig();
-        await _xfsOpenPanel();
-        await new Promise(r => setTimeout(r, 400));
-        if (await _xfsClickRegion(label, 6)) out.changed = await waitChange(6000);
+        await _xfsWaitFor(() => _xhsRegionOptions().length > 0, 800);
+        /* 点完同城面板会收起，列表又看不出换批（同城笔记少时这一屏本来就重合）——重开面板看一眼：
+           已勾着就说明筛上了，别再走一遍「不限→同城」白烧十几秒（2026-11-29 那 12 次就这么把整行判死）。 */
+        if (_xhsRegionMarked(label)) { out.changed = true; out.already = true; }
+        else {
+          // 真没点上：先切回「不限」再点回「同城」，让列表真的重筛一次
+          await _xfsClickRegion('不限', 6);
+          await new Promise(r => setTimeout(r, 1200));
+          before = _xhsSig();
+          await _xfsOpenPanel();
+          await _xfsWaitFor(() => _xhsRegionOptions().length > 0, 800);
+          if (await _xfsClickRegion(label, 6)) out.changed = await waitChange(4000);
+        }
       }
       /* 同城玩法顺带勾「未看过」：只看还没刷过的笔记 */
       const un = await _xfsClickUnseen();
       out.unseen = un.found ? (un.marked ? 'on' : 'unclear') : 'missing';
+      if (!out.changed && _xhsRegionMarked(label)) { out.changed = true; out.already = true; }
       out.ok = out.changed;
-      if (!out.ok) out.reason = '点了「' + label + '」但列表没变（筛选可能没生效）';
+      out.ms = Date.now() - _t0;
+      if (!out.ok) out.reason = '点了「' + label + '」但列表没变（筛选可能没生效，这趟花了 ' + out.ms + 'ms）';
     } catch (e) {
       out.reason = (e && e.message) || String(e);
     }
