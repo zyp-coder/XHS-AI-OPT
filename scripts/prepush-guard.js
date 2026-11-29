@@ -5,6 +5,7 @@
  *   2026-11-28 就从本机推了一份「没有材料包」的 web/popup.js，把线上那份带 npPackSlots* 整套功能的盖掉了 25 分钟。
  *   纯看 md5／行数差不报警（本来就该有差异），这里改看「定义」：现网某文件里定义过的函数／常量／DOM id／CSS 类，
  *   本机这份一个字都没提到 —— 那就不是改动，是把人家的东西弄丢了，拦下。
+ *   另一种更阴的：本机还在调用、定义却只剩现网有（＝推上去当场 ReferenceError），字符串法看不见它，11-30 补成第二道「断链」检查。
  *
  * 用法（项目根目录）：
  *   node scripts/prepush-guard.js web/popup.js server/dev-server.mjs      # 推之前跑，非 0  exit 就是拦下
@@ -15,6 +16,9 @@
  *
  * 对码账本 .deploy-baseline.json（本机状态，不入库）：记着「上次从本机推上去的那份码」。
  *   现网码 ≠ 账本码 ⇒ 这文件被别人推过／线上动过，先对齐再推。
+ *
+ * 顺带一道版本闸体检：现网「要求的执行器版本」必须 == 母版里客户装完会上报的版本，
+ *   差一版服务器一台都不派活（只推 executor.version 不推母版＝全服停摆），不齐就拦下。
  */
 'use strict';
 
@@ -54,6 +58,18 @@ function lostDefs(remoteText, localText) {
   }
   return lost.sort();
 }
+/** 断链：现网有定义、本机还在调用、可本机这份已经没有定义了——`lostDefs` 看不见这种（名字字符串明明在，只是立不起来了），
+ *  推上去却是当场 ReferenceError。11-30 并底 popup.js 时撞见的就是它的反面（主本有 paintLoginAlert 的调用、没有定义）。 */
+function brokenLinks(remoteText, localText) {
+  const rDefs = defsOf(remoteText), lDefs = defsOf(localText);
+  const out = [];
+  for (const name of rDefs) {
+    if (lDefs.has(name)) continue;
+    const called = new RegExp('(^|[^\\w$.])' + name.replace(/\$/g, '\\$') + '\\s*\\(').test(localText);
+    if (called) out.push(name);
+  }
+  return out.sort();
+}
 /** 只在本机有、现网没有的行数（给个「这次改了多少」的量感，不参与拦截） */
 function onlyLineCount(aText, bText) {
   const key = (t) => {
@@ -90,6 +106,55 @@ function remoteMd5(host, p) {
 }
 function remoteText(host, p) {
   return cp.execSync(`ssh ${host} ${JSON.stringify(`cat ${p} 2>/dev/null`)}`, { maxBuffer: 1 << 28, encoding: 'buffer' }).toString('utf8');
+}
+
+/** 版本四件：公网拿 req 当「该是哪版」，客户装的是 pack 里那份 manifest 报上来的版本，差一版＝一台都不派活。
+ *  2026-11-28 只把 executor.version 推到 1.9.7、母版还停在 1.9.4 → 齐美生活连拒 80 次、3 天零获客。
+ *  meta（_proto.json）只是母版标签，对不上只提示；真正会停摆的是 req ≠ pack。 */
+const VER_FILES = {
+  req: 'web/download/executor.version',
+  meta: 'web/download/_proto.json',
+  pack: 'web/download/_proto/manifest.json',
+  src: 'executor/manifest.json',
+};
+function jsonVer(txt) { try { return String(JSON.parse(txt).version || '').trim() || null; } catch (_) { return null; } }
+function readLocalVer(rel) {
+  try {
+    const t = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    return rel.endsWith('.version') ? (t.trim() || null) : jsonVer(t);
+  } catch (_) { return null; }
+}
+function readRemoteVer(host, app, rel) {
+  try {
+    const t = remoteText(host, path.posix.join(app, rel));
+    return rel.endsWith('.version') ? (t.trim() || null) : jsonVer(t);
+  } catch (_) { return null; }
+}
+/** @returns {{stop:boolean, note:string}} stop=true 表示现网已处在全服停摆状态 */
+function checkVerCoherence(opts) {
+  const rReq = readRemoteVer(opts.host, opts.app, VER_FILES.req);
+  const rPack = readRemoteVer(opts.host, opts.app, VER_FILES.pack);
+  const rMeta = readRemoteVer(opts.host, opts.app, VER_FILES.meta);
+  const lSrc = readLocalVer(VER_FILES.src);
+  const lReq = readLocalVer(VER_FILES.req);
+  const lPack = readLocalVer(VER_FILES.pack);
+  const lMeta = readLocalVer(VER_FILES.meta);
+  console.log(`\n版本四件（公网要求 / 母版里客户会报的 / 母版标签 / 源头 manifest）`);
+  console.log(`  现网：要求 ${rReq || '—'}｜包内 ${rPack || '—'}｜标签 ${rMeta || '—'}`);
+  console.log(`  本机：要求 ${lReq || '—'}｜包内 ${lPack || '—'}｜标签 ${lMeta || '—'}｜源头 ${lSrc || '—'}`);
+  if (rReq && rPack && rReq !== rPack) {
+    console.log(`  ⛔ 现网要求 v${rReq}，但客户从公网下到的包是 v${rPack}——装完也派不到活（版本闸只认相等）。`);
+    console.log(`      收法：本机 node executor/pack.js 重打，然后把 executor.version 和 web/download/_proto/ 整套一起推（别只推一件）。`);
+    return { stop: true, note: '现网版本要求与可下载的包不是同一版' };
+  }
+  if (rMeta && rPack && rMeta !== rPack) {
+    console.log(`  ⚠ 现网母版标签 v${rMeta} ≠ 包内实际 v${rPack}（只是说明书贴错，不影响派活；但别照标签去改 executor.version）。`);
+  }
+  if (lSrc && lPack && lSrc !== lPack) {
+    console.log(`  ⚠ 本机源头 manifest v${lSrc} 和母版里的 v${lPack} 不同一版——推之前先 node executor/pack.js，否则推上去的包和要求的版本又会错开。`);
+  }
+  console.log(`  ✔ 现网要求 == 包内版本（v${rPack || rReq || '—'}），派活不会卡版本闸`);
+  return { stop: false, note: '' };
 }
 
 function parseArgs(argv) {
@@ -148,21 +213,35 @@ function main() {
 
     const rT = remoteText(opts.host, remoteP);
     const lost = lostDefs(rT, lT);
+    const broken = brokenLinks(rT, lT);
     const mine = onlyLineCount(lT, rT);
     const churn = onlyLineCount(rT, lT);
     const driftNote = rec && rec !== rM ? ` 〔账本记的是 ${short(rec)}——现网这文件被别人推过/线上动过〕` : (rec ? '' : ' 〔没账本，第一次比〕');
     const head = `  ${rel}：现网 ${short(rM)}（${(rT.length / 1024).toFixed(0)}KB）· 本机 ${short(lM)}（${(lT.length / 1024).toFixed(0)}KB）· 本机改/增 ${mine} 行、现网独有 ${churn} 行${driftNote}`;
 
-    if (!lost.length) { console.log(head + '\n     ✔ 现网定义的名字本机都还在——可以推'); continue; }
-    blocked++;
-    console.log(head + `\n     ⛔ 现网有 ${lost.length} 个定义在本机不存在（推上去=把这些功能弄没）：`);
-    console.log('        ' + lost.slice(0, 16).join('、') + (lost.length > 16 ? ` … 另 ${lost.length - 16} 个` : ''));
-    console.log('        收法：以现网那份为底把你这两处重贴一遍（scp 下来改完再推），或确认是有意删除就 FORCE=1 强推');
+    console.log(head);
+    if (broken.length || lost.length) blocked++;
+    if (broken.length) {
+      console.log(`     ⛔ 本机在调用、现网有定义、可本机这份没定义了（断链 ${broken.length} 个，推上去这些调用当场炸）：`);
+      console.log('        ' + broken.slice(0, 16).join('、') + (broken.length > 16 ? ` … 另 ${broken.length - 16} 个` : ''));
+      console.log('        收法：把定义一起搬回本机（不能只留调用）；确认这些调用本来就该删干净，才 FORCE=1');
+    }
+    if (lost.length) {
+      console.log(`     ⛔ 现网有 ${lost.length} 个定义在本机不存在（推上去=把这些功能弄没）：`);
+      console.log('        ' + lost.slice(0, 16).join('、') + (lost.length > 16 ? ` … 另 ${lost.length - 16} 个` : ''));
+      console.log('        收法：以现网那份为底把你这两处重贴一遍（scp 下来改完再推），或确认是有意删除就 FORCE=1 强推');
+    }
+    if (!lost.length && !broken.length) console.log('     ✔ 现网定义的名字本机都还在、也没有断链——可以推');
   }
 
+  const ver = checkVerCoherence(opts);
   if (opts.mark) {
     if (marked) { writeBaseline(base); console.log(`\n账本已更新 ${marked} 件 → .deploy-baseline.json`); }
     process.exit(0);
+  }
+  if (ver.stop) {
+    if (FORCE) console.log(`\n⚠ ${ver.note}，FORCE=1 放行——自己确认这次推的就是其中一件。`);
+    else { console.log(`\n❌ 拦下：${ver.note}。先补齐版本四件再推，否则客户装完还是派不到活。\n`); process.exit(1); }
   }
   if (blocked) {
     if (FORCE) { console.log(`\n⚠ ${blocked} 件有「盖掉现网功能」的嫌疑${unknown ? `，另有 ${unknown} 件现网还没有` : ''}，FORCE=1 放行——请自己确认没吞别人的活。`); process.exit(0); }
@@ -173,4 +252,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { defsOf, lostDefs, onlyLineCount };
+module.exports = { defsOf, lostDefs, brokenLinks, onlyLineCount };
