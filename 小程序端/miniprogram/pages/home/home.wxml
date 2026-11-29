@@ -67,6 +67,14 @@
     </view>
 
     <view class="card">
+      <view class="card-title">做一条笔记</view>
+      <view class="muted small">从相册挑一条视频，手机上拆画面、服务器认段出稿，复制去发。</view>
+      <view class="btn-row">
+        <button class="btn primary" bindtap="goMaterial">导入视频，做一条</button>
+      </view>
+    </view>
+
+    <view class="card">
       <view class="card-title">发布</view>
       <view class="muted small">只发已经备好素材的笔记；真正去平台发的是你电脑上的执行器。</view>
       <view class="btn-row">

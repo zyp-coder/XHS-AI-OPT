@@ -124,6 +124,9 @@ DEMO_ADMIN_PASS=你的后台口令
 | 发布 | `POST /api/mp/publish` |
 | 开始获客 | `POST /api/mp/acquire` |
 | 停止这一趟 | `POST /api/mp/stop` |
+| 递画面（做这条） | `POST /api/mp/frames`（每批最多 4 张，末批 `final: true` 让服务器开始认段） |
+| 问认段好了没 | `POST /api/mp/job`（页面每 2.2 秒问一次，一趟的号只在内存留 30 分钟） |
+| 出这一条的稿 | `POST /api/mp/draft`（段选好后交给服务器那处写手；88 版每月 8 篇这本账在 `server/mp88.mjs`） |
 | 老板生成绑定码 | `POST /api/mp/admin/code`（后台口令，小程序不开放） |
 
 令牌走 `Authorization: Bearer <token>`，有效期 180 天；重新绑定会作废旧令牌。

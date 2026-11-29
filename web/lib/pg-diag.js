@@ -1277,7 +1277,7 @@ async function diagPersonaStatus() {
 }
 // 人设卡（结构化）：AI 从问卷提炼的字段，规划与写稿按这些字段约束，不再只靠一段正文
 function _diagPersonaCardHtml(card) {
-  const rows = [['identity', '身份'], ['proof', '凭据'], ['story', '来路'], ['stance', '立场'], ['catchphrase', '口头禅'], ['taboo', '雷区'], ['address', '称呼']];
+  const rows = [['identity', '身份'], ['proof', '凭据'], ['story', '来路'], ['stance', '立场'], ['catchphrase', '口头禅'], ['taboo', '雷区'], ['address', '称呼'], ['selfRef', '自指说法'], ['nearby', '就近说法'], ['trial', '先试一次叫法'], ['homeTry', '在家先试动作']];
   const items = rows.filter(function (r) { return String((card || {})[r[0]] || '').trim(); });
   if (!items.length) return '';
   return '<div style="margin:8px 0;padding:8px 10px;background:#f8fafd;border:1px solid #e5e8ee;border-radius:8px;font-size:12px;line-height:1.8;">' +

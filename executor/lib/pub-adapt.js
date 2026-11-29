@@ -467,6 +467,7 @@ const NPA_XHS_FILL = function (args) {
     };
     beacon('tags', { n: (tags || []).length, tag: 0 });
     const tagFail = [];
+    let tagsOk = 0;
     const tagList = (tags || []).map(x => String(x).replace(/^#/, '').trim()).filter(Boolean);
     /* 话题是填字里最磨时间的一段：下拉不出来时每个要删掉重打一遍，7 个就能把注入拖过超时线。
        给这一段总预算 20 秒，超了剩下的按纯文字补进正文——照样带上，只是没有芯片。 */
@@ -480,6 +481,7 @@ const NPA_XHS_FILL = function (args) {
         const rest = tagList.slice(ti);
         put(' ' + rest.map(w => '#' + w).join(' '));
         warn.push('话题到时限了·剩下 ' + rest.length + ' 个按纯文字带上（' + rest.join('、') + '）');
+        rest.forEach((w) => tagFail.push(w));
         break;
       }
       if (firstTag) { document.execCommand('insertParagraph'); document.execCommand('insertParagraph'); firstTag = false; }
@@ -498,12 +500,18 @@ const NPA_XHS_FILL = function (args) {
           put('#' + word);   // 没有「话题」按钮：按纯文字留着
         }
       }
-      if (item) { await humanClick(item); await sleep(450); }
+      if (item) { await humanClick(item); await sleep(450); tagsOk++; }
       else { put(' '); tagFail.push(word); }
     }
-    if (tagFail.length) warn.push('话题没落上（留成文字了）：' + tagFail.join('、'));
+    /* 🏷 回执口径（2026-11-28 老板要「发出去的稿面上看得见井号」）：报几个成芯片、几个只留成纯文字——
+       纯文字那也是带上了，别写成「没落上」让人以为整批丢了。 */
+    if (tagList.length) {
+      warn.push(tagFail.length
+        ? ('话题 ' + tagList.length + ' 个：芯片落上 ' + tagsOk + ' 个、纯文字带上 ' + tagFail.length + ' 个（' + tagFail.join('、') + '）')
+        : ('话题 ' + tagList.length + ' 个全成芯片了'));
+    }
     beacon('done');
-    return { ok: true, warn: warn, tagsFail: tagFail };
+    return { ok: true, warn: warn, tagsFail: tagFail, tagsOk: tagsOk, tagsN: tagList.length };
   })();
 };
 
@@ -587,51 +595,60 @@ const NPA_XHS_PLACE = function (args) {
   })();
 };
 
-/** 复制到剪贴板（clipboard API 优先，被拒就退 execCommand 选中临时框那条老路）——注入函数内部自带一份 */
-const NPA_COPY_TEXT = async function (text) {
-  const s = String(text || '');
-  if (!s) return false;
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(s); return true; }
-  } catch (e) {}
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = s; ta.setAttribute('readonly', '');
-    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
-    document.body.appendChild(ta); ta.focus(); ta.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
-    return !!ok;
-  } catch (e) { return false; }
-};
+/** 复制到剪贴板这件事没有公共函数：clipboard API 优先、被拒退 execCommand 临时框，两处逻辑各自内联在
+ *  注入函数里——executeScript 只搬那一个函数的源码进页面，公共名字在页面里是空的（11-28 长文就是这么炸的）。 */
 
-/** 📝 小红书「长文模式」一趟（2026-10-19 长文·B 档，2026-11-27 老板改版）：
- *  先把整篇复制好，再点发布页顶部的「写长文」入口，把标题、正文（分段照排）、话题依次填进去。
- *  ✅ 长文模式本来就是直接贴长文发的，不要封面、不要配图——所以正文不再为塞进图文框而砍到 1000 字。
- *  填完之后由 background 接 NPA_XHS_SEND 自己点发布（mode+filled 两个旗都真才点，没进对编辑页绝不盲点）。
- *  返回 {ok, copied, mode, filled, warn}：copied＝整篇进剪贴板了；mode＝点到写长文入口了；filled＝标题+正文都落上了。 */
+/** 📝 小红书「长文模式」一趟（2026-11-28 照公网实测页重写，五段路）：
+ *    ①发布页顶页签 div.creator-tab「写长文」→ 进的是**长文首页**（新的创作／导入链接／长文合集／草稿箱），不是编辑页；
+ *    ②点「新的创作」才进编辑页——标题是 textarea[placeholder=输入标题]（上限 64），
+ *      正文是 div.tiptap.ProseMirror（空着只有 40px 高，别拿高度当门槛），粘 text/plain 会自动按行切 <p>；
+ *    ③编辑页页脚只有 暂存离开／一键排版，**没有发布钮**——必须点「一键排版」（标题空着会被拦「请输入标题」），
+ *      面板里 19 套模板默认选中一个，正文按约 330 字/张切成卡片（71 字实测共 2 张，编辑器硬上限 10000 字），底部出现「下一步」；
+ *    ④「下一步」到发布信息页 .publish-page-content，提交钮是 <xhs-publish-btn submit-text=发布>（壳在 closed shadow 里，
+ *      由 pub-shadow-hook 开壳后交给 NPA_XHS_SEND 点，与图文同一颗钮）。
+ *    ⑤**这屏的「正文描述」是空框**（长文正文只变成卡片图，没带进描述，上限 1000 字），标题倒是自动带过来了——
+ *      照老板 11-28 口径正常填文章内容、话题沿用图文那条实测机制（打 '#词' 开下拉 → 点条目，落不上留纯文字并记回执）。
+ *  ✅ 不要封面、不要配图、不为塞图文框砍字数（老板 11-27 定的长文·B 档）。
+ *  ⚠️ 话题别在②的编辑器里打：那儿打「#」不弹话题，只会在卡片图上留一串裸井号（11-28 实测）——要话题就在⑤打。
+ *  ⚠️ 点完下一步会弹一句 d-toast「笔记图片生成中，请稍后...」，但同一刻卡片图已在预览区、钮也没禁用，
+ *     隐藏窗口里那枚 toast 的自动消失定时器还会被掐掉不走——所以拿「预览图张数＋submit-disabled」当闸，别拿这句文案当闸。
+ *  返回 {ok, copied, mode, filled, info, warn, boxes, chars, paras, descChars, tagsOk, tagFail, imgs}：
+ *  mode＝进到编辑页了；filled＝标题＋正文落上了；info＝走到发布信息页、看见那颗钮了。 */
 const NPA_XHS_LONG = function (args) {
   const { title, body, tags } = args;
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.x >= 0 && r.y >= 0; };
-  /* 小红书标题硬上限 20 字（长文模式同限）：超了页面拦「标题最多输入20字哦~」 */
-  const clip20 = (s) => {
+  /* 长文标题框 maxlength=64（图文那个 20 字硬剪是另一条线，别套过来把长标题剪残）：超了才按句读收一刀 */
+  const clipTitle = (s) => {
     const str = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-    if (str.length <= 20) return str;
+    if (str.length <= 64) return str;
     let units;
     try { units = [...new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(str)].map(x => x.segment); }
     catch (_) { units = Array.from(str); }
     let out = '', cut = 0;
     for (const u of units) {
-      if ((out + u).length > 20) break;
+      if ((out + u).length > 64) break;
       out += u;
       if (/[。！？；：，、…—|·\s”’」』）】]/.test(u)) cut = out.length;
     }
-    if (cut < 10) cut = out.length;
-    let head = out.slice(0, cut).replace(/[\s，、：；…—|·]+$/, '').trim();
-    const o = (head.match(/[“‘「『]/g) || []).length, c = (head.match(/[”’」』]/g) || []).length;
-    if (o > c) head = head.replace(/^[“‘「『]\s*/, '');
-    return head || out;
+    if (cut < 20) cut = out.length;
+    return out.slice(0, cut).replace(/[\s，、：；…—|·]+$/, '').trim() || out;
+  };
+  /* 发布信息页那格「正文描述」上限 1000 字（实测打字即计数）：长文动辄两三千字，超了按整句收一刀，别在句子中间断 */
+  const clipBody = (s, limit) => {
+    const str = String(s == null ? '' : s).replace(/\r/g, '').trim();
+    if (str.length <= limit) return str;
+    let units;
+    try { units = [...new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(str)].map(x => x.segment); }
+    catch (_) { units = Array.from(str); }
+    let out = '', cut = 0;
+    for (const u of units) {
+      if ((out + u).length > limit) break;
+      out += u;
+      if (/[。！？；…—\n”’」』）】]/.test(u)) cut = out.length;
+    }
+    if (cut < limit * 0.5) cut = out.length;
+    return out.slice(0, cut).replace(/\s+$/, '');
   };
   const humanClick = async (el) => {
     const r = el.getBoundingClientRect();
@@ -662,72 +679,333 @@ const NPA_XHS_LONG = function (args) {
     el.dispatchEvent(ev(MouseEvent, 'click', tx, ty, { button: 0, buttons: 0, detail: 1 }));
     window.__npaMouse = { x: tx, y: ty };
   };
+  /* 兜底：粘不进去就逐行敲（清场同 pasteBody，只圈编辑器自己） */
   const putLines = (ed, text) => {
     ed.focus();
-    try { document.execCommand('selectAll'); document.execCommand('delete'); } catch (e) {}
-    const lines = String(text || '').split('\n');
+    try {
+      const rg = document.createRange();
+      rg.selectNodeContents(ed);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(rg);
+      document.execCommand('delete');
+    } catch (e) {}
+    const lines = String(text || '').split('\n').filter(s => s.trim());
     for (let i = 0; i < lines.length; i++) {
       if (i) document.execCommand('insertParagraph');
       document.execCommand('insertText', false, lines[i]);
     }
   };
-  return (async () => {
-    const warn = [];
-    const tagTxt = (tags || []).map(t => '#' + String(t).replace(/^#/, '')).join(' ');
-    const full = [String(title || '').trim(), String(body || '').trim(), tagTxt].filter(Boolean).join('\n\n');
-    const copied = await NPA_COPY_TEXT(full);   // 先备一份整篇进剪贴板，入口没摸准也不慌
-    /* 找「写长文 / 长文模式」入口（发布页顶部那排切页签里的一个） */
-    const cands = [...document.querySelectorAll('a,button,[role="button"],div,span')].filter(e => vis(e));
-    const entry = cands.find(e => { const t = (e.innerText || '').trim(); return t && t.length <= 8 && /写长文|长文模式|长文/.test(t); });
-    let mode = false;
-    if (entry) {
-      await humanClick(entry);
-      await sleep(2000 + Math.random() * 1500);   // 进长文编辑页要等它渲染
-      mode = true;
-    } else warn.push('没找到「写长文」入口（已把整篇复制好，请手点入口再粘贴）');
-    /* 标题 */
-    let filled = false;
-    const ti = [...document.querySelectorAll('input')].find(i => /标题/.test(i.placeholder || '') && vis(i));
-    let ed = null;
-    if (ti) {
-      await humanClick(ti); await sleep(400 + Math.random() * 700);
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-      setter.call(ti, clip20(title));
-      ti.dispatchEvent(new Event('input', { bubbles: true }));
-      ti.dispatchEvent(new Event('change', { bubbles: true }));
-    } else warn.push('标题框没找到');
-    /* 正文编辑器（长文编辑器也是 contenteditable / tiptap） */
+  /* 剪贴板：注入函数必须自包含——NPA_COPY_TEXT 长在后台，executeScript 只把这一个函数搬进页面，
+     页面里没有那个名字，11-27 那趟就是第一行 ReferenceError 整段没跑完（回执只留了句「没填实」）。 */
+  const copyText = async (text) => {
+    const s = String(text || '');
+    if (!s) return false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(s); return true; }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = s; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!ok;
+    } catch (e) { return false; }
+  };
+  /* 页签找法照 NPA_XHS_TAB（图文那条实测能用）：文本精确相等、子节点≤2、可见、取最小框 */
+  const findTab = (want) => {
+    const cands = [...document.querySelectorAll('div,span,button,a')].filter((e) => {
+      if ((e.innerText || '').trim() !== want) return false;
+      if (e.children.length > 2) return false;
+      return vis(e);
+    });
+    if (!cands.length) return null;
+    cands.sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width);
+    return cands[0];
+  };
+  /* 长文编辑页的标题是 textarea（图文那条才是 input），只认 input 就永远找不到——11-28 卡死在这儿 */
+  const findTitle = () => [...document.querySelectorAll('input,textarea')].find(e => /标题/.test(e.placeholder || '') && vis(e));
+  /* 正文框空着时只有 40px 高（塞了字才长起来），拿高度当门槛会把空编辑器判成「没找到」；只按宽度认 */
+  const findBody = () => {
     const eds = [...document.querySelectorAll('.tiptap.ProseMirror, [contenteditable="true"]')].filter(e => {
       if (!vis(e)) return false;
-      const r = e.getBoundingClientRect();
-      return r.width > 200 && r.height > 40;
+      return e.getBoundingClientRect().width > 200;
     });
     eds.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width);
-    ed = eds[0];
+    return eds[0] || null;
+  };
+  /* 页面上按精确文字找可点的东西（新的创作／一键排版／下一步）：子节点≤2、可见、取最小框，避开轮盘里那份离屏克隆 */
+  const findBtn = (want) => {
+    const cands = [...document.querySelectorAll('button,div,span,a')].filter((e) => {
+      if ((e.innerText || '').trim() !== want) return false;
+      if (e.children.length > 2) return false;
+      return vis(e);
+    });
+    if (!cands.length) return null;
+    cands.sort((a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width);
+    return cands[0];
+  };
+  const putVal = (el, v) => {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    try { Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); }
+    catch (e) { try { el.value = v; } catch (e2) { return false; } }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  };
+  /* 光标挪到编辑器末尾（话题要在正文尾巴上接着打） */
+  const caretEnd = (ed) => {
+    try {
+      const rg = document.createRange();
+      rg.selectNodeContents(ed);
+      rg.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(rg);
+    } catch (e) {}
+  };
+  /* 整篇粘进 tiptap：实测一页 ClipboardEvent('paste', text/plain) 就把每一行切成一个 <p>，比逐行 execCommand 稳。
+     清场只能用 Range 圈编辑器自己——document.execCommand('selectAll') 在窗口失焦时会把整篇文档选上，
+     紧接着的 paste 就被 ProseMirror 丢掉（11-28 空跑那趟 paras=0、页面吐「请填入你的正文」就是这么来的）。
+     删完必须再 focus 一次：11-28 实测「框里原本有几十段、清完直接贴」会整贴丢（清场把焦点弄丢了），重新聚焦后同一份内容就吃进去了。 */
+  const pasteBody = (ed, text) => {
+    ed.focus();
+    try {
+      const rg = document.createRange();
+      rg.selectNodeContents(ed);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(rg);
+      document.execCommand('delete');
+    } catch (e) {}
+    try {
+      ed.focus();
+      caretEnd(ed);
+      const dt = new DataTransfer();
+      dt.setData('text/plain', String(text || ''));
+      ed.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }));
+      return true;
+    } catch (e) { return false; }
+  };
+  return (async () => {
+    const warn = [];
+    /* 整篇先备一份进剪贴板（入口没摸准时人接手直接粘）。不带 #话题——长文正文里打井号不弹话题，
+       只会把一串裸「#词」印进排版卡片图上（11-28 实测），要话题走发布信息页那颗「话题」钮。 */
+    const full = [String(title || '').trim(), String(body || '').trim()].filter(Boolean).join('\n\n');
+    const copied = await copyText(full);
+    /* 进页安顿（与图文那条同节拍）：先停 2~6 秒、随便晃几步鼠标，别一开页就动手 */
+    if (!window.__npaMouse) window.__npaMouse = { x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight };
+    const settleUntil = Date.now() + 2000 + Math.random() * 4000;
+    while (Date.now() < settleUntil) {
+      const m = window.__npaMouse;
+      m.x = Math.max(2, Math.min(window.innerWidth - 2, m.x + (Math.random() * 260 - 130)));
+      m.y = Math.max(2, Math.min(window.innerHeight - 2, m.y + (Math.random() * 220 - 110)));
+      const under = document.elementFromPoint(m.x, m.y);
+      if (under) {
+        const bs = { bubbles: true, cancelable: true, composed: true, view: window };
+        under.dispatchEvent(new PointerEvent('pointermove', Object.assign({ clientX: m.x, clientY: m.y, pointerId: 1, pointerType: 'mouse', isPrimary: true, width: 1, height: 1 }, bs)));
+        under.dispatchEvent(new MouseEvent('mousemove', Object.assign({ clientX: m.x, clientY: m.y }, bs)));
+      }
+      await sleep(180 + Math.random() * 420);
+    }
+    /* ① 顶页签那排＝上传视频 / 上传图文 / 写长文 / 发博客，长文这篇挑「写长文」 */
+    let mode = false, info = false, filled = false;
+    const boxes = { tab: false, home: false, newcreate: false, title: false, body: false, tpl: false, next: false, pub: false, desc: false, imgs: false };
+    const entry = findTab('写长文');
+    boxes.tab = !!entry;
+    if (!entry) {
+      warn.push('页面上没有「写长文」这一页签（整篇已复制好，请手点入口再粘贴）');
+      return { ok: true, copied, mode, filled, info, warn, page: String(location.href).slice(0, 90), boxes };
+    }
+    await humanClick(entry);
+    /* ② 点完先到的是「长文首页」（实测：新的创作／导入链接／长文合集），不是编辑页——
+       先等这一页露出来；有的版本直接落编辑页，那就跳过点「新的创作」这步 */
+    for (let i = 0; i < 12 && !boxes.home && !mode; i++) {
+      await sleep(700 + Math.random() * 500);
+      boxes.home = !!findBtn('新的创作');
+      mode = !!(findTitle() && findBody());
+    }
+    if (boxes.home && !mode) {
+      const nc = findBtn('新的创作');
+      boxes.newcreate = !!nc;
+      if (nc) {
+        await humanClick(nc);
+        for (let i = 0; i < 14 && !mode; i++) { await sleep(700 + Math.random() * 500); mode = !!(findTitle() && findBody()); }
+      }
+    }
+    if (!mode) warn.push(boxes.home ? '点了「新的创作」还没进编辑页（标题框/正文框没出现）' : '「写长文」点下去没见到长文首页（「新的创作」没出现）');
+    /* ③ 标题（textarea，64 字内）＋正文（tiptap 粘 text/plain 自动分行） */
+    const ti = findTitle();
+    boxes.title = !!ti;
+    if (ti) {
+      await humanClick(ti); await sleep(400 + Math.random() * 700);
+      putVal(ti, clipTitle(title));
+      await sleep(300 + Math.random() * 400);
+    } else warn.push('标题框没找到');
+    const ed = findBody();
+    boxes.body = !!ed;
+    let paras = 0;
     if (ed) {
       await humanClick(ed); await sleep(500 + Math.random() * 800);
-      putLines(ed, body);
-      await sleep(400 + Math.random() * 700);
-      /* 话题（长文底部也能带标签；拉不到就当纯文本留着，别硬塞） */
-      for (const tg of (tags || [])) {
-        ed.focus();
-        document.execCommand('insertParagraph');
-        document.execCommand('insertText', false, '#' + String(tg).replace(/^#/, ''));
-        let item = null;
-        for (let i = 0; i < 10 && !item; i++) {
-          await sleep(150);
-          const boxes = [...document.querySelectorAll('.tippy-box')].filter(b => vis(b) && b.querySelector('.item'));
-          if (boxes.length) {
-            const its = [...boxes[0].querySelectorAll('.item')];
-            const want = String(tg).replace(/^#/, '');
-            item = its.find(it => ((it.querySelector('.name') || {}).innerText || '').replace(/^#/, '') === want) || its[0];
+      pasteBody(ed, body);
+      for (let i = 0; i < 10 && !paras; i++) { await sleep(400 + Math.random() * 400); paras = ed.querySelectorAll('p').length; }
+      /* 贴空了就重来一遍（11-28 实测：清完场那一瞬编辑器丢焦点，同一份内容再贴一次就吃进去了） */
+      for (let k = 0; k < 2 && !paras; k++) {
+        await humanClick(ed); await sleep(300 + Math.random() * 400);
+        pasteBody(ed, body);
+        for (let i = 0; i < 10 && !paras; i++) { await sleep(400 + Math.random() * 400); paras = ed.querySelectorAll('p').length; }
+        if (!paras) {
+          putLines(ed, body);
+          await sleep(700 + Math.random() * 500);
+          paras = ed.querySelectorAll('p').length;
+          warn.push('粘贴两回没吃进去，改用逐行敲（敲完 ' + paras + ' 段）');
+        }
+      }
+    } else warn.push('正文编辑器没找到（整篇已在剪贴板）');
+    filled = !!(ti && ed && paras && String(ti.value || '').trim());
+    /* ④ 编辑页页脚只有 暂存离开／一键排版，没有发布钮——发布必须走「一键排版 → 下一步」到发布信息页；
+       标题空着时一键排版会被拦一句「请输入标题」，所以这一步排在填完之后 */
+    if (filled) {
+      const yb = findBtn('一键排版');
+      boxes.tpl = !!yb;
+      if (yb) {
+        await humanClick(yb);
+        for (let i = 0; i < 12 && !boxes.next; i++) { await sleep(700 + Math.random() * 500); boxes.next = !!findBtn('下一步'); }
+      }
+      if (!boxes.next) warn.push('点了「一键排版」没出排版面板（「下一步」没出现）');
+      else {
+        await humanClick(findBtn('下一步'));
+        /* 到发布信息页的凭据就是那颗 <xhs-publish-btn>（真按钮在它的 shadow 里，图文那条已跑通同一颗） */
+        for (let i = 0; i < 14 && !boxes.pub; i++) { await sleep(700 + Math.random() * 500); boxes.pub = !!document.querySelector('xhs-publish-btn'); }
+        info = boxes.pub;
+        if (!boxes.pub) warn.push('点了「下一步」没到发布信息页（没看见「发布」那颗钮）');
+      }
+    }
+    /* ⑤ 发布信息页：标题是从编辑页带过来的（不动它），「正文描述」这屏是空框——长文正文只变成了卡片图。
+       照老板 11-28 口径正常填文章内容（上限 1000 字、超了按整句收），话题沿用图文那条实测机制打在描述尾巴上。 */
+    let descChars = 0, tagsOk = 0, imgs = 0;
+    const tagFail = [];
+    const tagList = (tags || []).map(x => String(x).replace(/^#/, '').trim()).filter(Boolean);
+    const dEd = info ? findBody() : null;
+    if (info) {
+      boxes.desc = !!dEd;
+      const reserve = tagList.reduce((a, w) => a + w.length + 3, 0) + 24;
+      const clip = clipBody(body, Math.max(240, 1000 - reserve));
+      if (dEd) {
+        await humanClick(dEd); await sleep(400 + Math.random() * 600);
+        pasteBody(dEd, clip);
+        for (let i = 0; i < 10 && !descChars; i++) { await sleep(350 + Math.random() * 350); descChars = String(dEd.innerText || '').trim().length; }
+        for (let k = 0; k < 2 && !descChars; k++) {
+          await humanClick(dEd); await sleep(300 + Math.random() * 400);
+          pasteBody(dEd, clip);
+          for (let i = 0; i < 10 && !descChars; i++) { await sleep(350 + Math.random() * 350); descChars = String(dEd.innerText || '').trim().length; }
+          if (!descChars) {
+            putLines(dEd, clip);
+            await sleep(700 + Math.random() * 500);
+            descChars = String(dEd.innerText || '').trim().length;
+            warn.push('描述框粘贴没吃进去，改用逐行敲（敲完 ' + descChars + ' 字）');
           }
         }
-        if (item) { await humanClick(item); await sleep(250); } else { document.execCommand('insertText', false, ' '); }
+        if (!descChars) warn.push('正文描述没填上（长文照发，只是这条笔记没有文字说明）');
+      } else warn.push('发布信息页的正文描述框没找到（长文照发，只是没有文字说明与话题）');
+      /* 话题（与图文同一套）：打 '#词' 开下拉 → 点条目；下拉没开就点工具栏「话题」重来；
+         这段最磨时间，总预算 20s，超了剩下的按纯文字带上并在回执里说清。 */
+      if (dEd && tagList.length) {
+        const norm = (s) => String(s || '').replace(/^[#＃]/, '').replace(/[\s‘'’]/g, '').trim().toLowerCase();
+        const wrap = () => [...document.querySelectorAll('.tippy-box, .tippy-content, [class*="popover"], [class*="dropdown"], [class*="suggest"], [class*="mention"], [role="listbox"]')].filter(vis);
+        const pickItem = (want) => {
+          let firstAny = null;
+          for (const box of wrap()) {
+            let its = [];
+            try { its = [...box.querySelectorAll('.item, li, [class*="item"], [class*="option"], [role="option"]')]; } catch (e) { continue; }
+            its = its.filter(it => vis(it) && String(it.innerText || it.textContent || '').trim());
+            if (!its.length) continue;
+            const hit = its.find(it => norm(it.innerText || it.textContent) === norm(want));
+            if (hit) return hit;
+            if (!firstAny) firstAny = its[0];
+          }
+          return firstAny;
+        };
+        const backspace = (n) => {
+          try {
+            const sel = window.getSelection();
+            if (!sel || !sel.rangeCount) return;
+            const r = sel.getRangeAt(0);
+            if (r.startContainer.nodeType !== 3) return;
+            r.setStart(r.startContainer, Math.max(0, r.startOffset - n));
+            sel.removeAllRanges();
+            sel.addRange(r);
+            document.execCommand('delete');
+          } catch (e) {}
+        };
+        const callTopicBtn = async () => {
+          const btn = [...document.querySelectorAll('button, [role="button"], [class*="btn"], span, div')].find(e => {
+            const t = String(e.innerText || e.textContent || '').trim();
+            return /^[#＃]?\s*话题\s*$/.test(t) && e.children.length <= 3 && vis(e);
+          });
+          if (!btn) return false;
+          await humanClick(btn);
+          await sleep(600);
+          return true;
+        };
+        const put = (t) => { dEd.focus(); caretEnd(dEd); document.execCommand('insertText', false, t); };
+        const tagT0 = Date.now();
+        let firstTag = true;
+        for (let k = 0; k < tagList.length; k++) {
+          const word = tagList[k];
+          if (Date.now() - tagT0 > 20000) {
+            const rest = tagList.slice(k);
+            put(' ' + rest.map(w => '#' + w).join(' '));
+            warn.push('话题到时限了·剩下 ' + rest.length + ' 个按纯文字带上（' + rest.join('、') + '）');
+            rest.forEach((w) => tagFail.push(w));
+            break;
+          }
+          dEd.focus();
+          if (firstTag) { caretEnd(dEd); document.execCommand('insertParagraph'); document.execCommand('insertParagraph'); firstTag = false; }
+          else put(' ');
+          put('#' + word);
+          let item = null;
+          for (let i = 0; i < 30 && !item; i++) { await sleep(150); item = pickItem(word); if (Date.now() - tagT0 > 20000) break; }
+          if (!item && Date.now() - tagT0 <= 20000) {
+            backspace(word.length + 1);
+            await sleep(250);
+            if (await callTopicBtn()) {
+              put(word);
+              for (let i = 0; i < 20 && !item; i++) { await sleep(150); item = pickItem(word); if (Date.now() - tagT0 > 20000) break; }
+            } else put('#' + word);
+          }
+          if (item) { await humanClick(item); await sleep(450); tagsOk++; }
+          else { put(' '); tagFail.push(word); }
+        }
+        if (tagList.length) {
+          warn.push(tagFail.length
+            ? ('话题 ' + tagList.length + ' 个：芯片落上 ' + tagsOk + ' 个、纯文字带上 ' + tagFail.length + ' 个（' + tagFail.join('、') + '）')
+            : ('话题 ' + tagList.length + ' 个全成芯片了'));
+        }
+        descChars = String(dEd.innerText || '').trim().length;
       }
-      filled = !!(ti && ed);
-    } else warn.push('正文编辑器没找到（整篇已在剪贴板）');
-    return { ok: true, copied: copied, mode: mode, filled: filled, warn: warn };
+      /* 图片闸：数预览区那几张卡片图 + 那颗钮没禁用没转圈。别拿「笔记图片生成中」那句 toast 文案当门槛——
+         它是 d-toast，图已经在预览区了它还可能赖着不走（11-28 实测），拿它当闸会把发不出去说成还在生成。 */
+      const countImgs = () => [...document.querySelectorAll('img')].filter((e) => {
+        const c = String(e.className || '');
+        const r = e.getBoundingClientRect();
+        return /previ?ew|preivew/i.test(c) && r.width > 40 && r.height > 40;
+      }).length;
+      for (let i = 0; i < 20 && !imgs; i++) { imgs = countImgs(); if (!imgs) await sleep(600 + Math.random() * 400); }
+      boxes.imgs = !!imgs;
+      if (!imgs) warn.push('没数到预览卡片图（可能还在生成），点发布前扫一眼');
+    }
+    return {
+      ok: true, copied: copied, mode: mode, filled: filled, info: info, warn: warn,
+      /* 出问题时回执里能看见当时站在哪一步、哪一页——别只留一句「没填实」让人猜 */
+      page: String(location.href).slice(0, 90),
+      chars: ed ? String(ed.innerText || '').trim().length : 0,
+      paras: paras,
+      descChars: descChars, tagsOk: tagsOk, tagFail: tagFail, tagsN: tagList.length, imgs: imgs,
+      boxes: boxes,
+    };
   })();
 };
 
@@ -735,10 +1013,27 @@ const NPA_XHS_LONG = function (args) {
  *  返回 {ok, copied, warn}。 */
 const NPA_DY_LONG = function (args) {
   const { title, body, tags } = args;
+  /* 同样自包含：这段也是整份搬进页面跑的，引用不到后台那份 NPA_COPY_TEXT */
+  const copyText = async (text) => {
+    const s = String(text || '');
+    if (!s) return false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(s); return true; }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = s; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!ok;
+    } catch (e) { return false; }
+  };
   return (async () => {
     const tagTxt = (tags || []).map(t => '#' + String(t).replace(/^#/, '')).join(' ');
     const full = [String(title || '').trim(), String(body || '').trim(), tagTxt].filter(Boolean).join('\n\n');
-    const copied = await NPA_COPY_TEXT(full);
+    const copied = await copyText(full);
     return { ok: true, copied: copied, warn: copied ? [] : ['剪贴板没写进去，请手动从档案复制正文'] };
   })();
 };
@@ -1356,6 +1651,9 @@ const NPA_DY_FILL = function (args) {
       setCaretEnd();   // 替换后光标会落在开头，话题要打在正文末尾，显式挪过去
       return true;
     };
+    /* 🏷 话题回执（2026-11-28 与小红书那套统一口径）：几个点成芯片、几个只留成纯文字 */
+    let tagsChip = 0;
+    const tagPlain = [];
     const typeTags = async () => {
       for (const tg of (tags || [])) {
         const word = String(tg).replace(/^#/, '');
@@ -1364,7 +1662,7 @@ const NPA_DY_FILL = function (args) {
           const t = (e.innerText || '').trim();
           return /^#?\s*添加话题$/.test(t) && e.children.length <= 3 && vis(e);
         });
-        if (!btn) { warn.push('话题「' + tg + '」没找到「#添加话题」按钮，按纯文本留着了'); continue; }
+        if (!btn) { tagPlain.push(word); continue; }
         await humanClick(btn);
         /* ② 等下拉条目冒头 */
         let names = [];
@@ -1373,7 +1671,7 @@ const NPA_DY_FILL = function (args) {
           names = [...document.querySelectorAll('[class*="tag-hash-view-name"]')].filter(vis);
           if (names.length) break;
         }
-        if (!names.length) { warn.push('话题「' + tg + '」下拉没出来，按纯文本留着了'); continue; }
+        if (!names.length) { tagPlain.push(word); continue; }
         /* ③ 打字筛建议（会话激活时输入会进模型；建议列表实测跟着筛） */
         document.execCommand('insertText', false, word);
         /* ④ 等匹配条目：先精确、后包含（包含路多等 1.4s 让列表先筛完） */
@@ -1384,10 +1682,11 @@ const NPA_DY_FILL = function (args) {
           hit = spans.find(e => e.textContent.trim() === word) || null;
           if (!hit && i >= 7) hit = spans.find(e => e.textContent.includes(word)) || null;
         }
-        if (!hit) { warn.push('话题「' + tg + '」下拉里没有，按纯文本留着了'); continue; }
+        if (!hit) { tagPlain.push(word); continue; }
         /* ⑤ 点中 → 芯片落位（data-mention） */
         await clickAtCenter(hit);
         await sleep(900);
+        tagsChip++;
       }
     };
     const squeeze = (s) => String(s || '').replace(/[\s\u200b]/g, '');
@@ -1431,7 +1730,12 @@ const NPA_DY_FILL = function (args) {
       if (!repaired) return { ok: false, msg: '描述被页面反复盖回去：' + v.fin.slice(0, 40), warn };
     }
     if (!v.tags) warn.push('话题没在描述里对上，回头过目时看一眼');
-    return { ok: true, warn: warn };
+    if ((tags || []).length) {
+      warn.push(tagPlain.length
+        ? ('话题 ' + tags.length + ' 个：芯片落上 ' + tagsChip + ' 个、纯文字带上 ' + tagPlain.length + ' 个（' + tagPlain.join('、') + '）')
+        : ('话题 ' + tags.length + ' 个全成芯片了'));
+    }
+    return { ok: true, warn: warn, tagsOk: tagsChip, tagFail: tagPlain, tagsN: (tags || []).length };
   })();
 };
 
@@ -1748,11 +2052,23 @@ const NPA_CH_FILL = function (args) {
       put(lines[i]);
     }
     await sleep(200);
-    /* 话题：这边打字就自动转芯片 */
+    /* 话题：这边打字就自动转芯片。每打一个回头核一眼字在不在框里——没落上得记进 tagFail，
+       回执要说数（光打不看＝悄悄少发几个话题，11-28 老板查的就是这个）。
+       ⚠️ 这句数话留到 return 前才压进 warn：warn 一有字，下面就要把标题重复塞进描述开头。 */
+    const tagFail = [];
+    let tagLine = '';
     for (const tg of (tags || [])) {
+      const word = String(tg).replace(/^#/, '');
       put(' ');
-      put('#' + String(tg).replace(/^#/, '') + ' ');
+      put('#' + word + ' ');
       await sleep(250);
+      if (String(ed.innerText || '').indexOf('#' + word) < 0) tagFail.push(word);
+    }
+    if ((tags || []).length) {
+      const chip = (tags.length - tagFail.length);
+      tagLine = tagFail.length
+        ? ('话题 ' + tags.length + ' 个：芯片落上 ' + chip + ' 个、纯文字带上 ' + tagFail.length + ' 个（' + tagFail.join('、') + '）')
+        : ('话题 ' + tags.length + ' 个全成芯片了');
     }
     /* 短标题（有就填，没有不勉强）。这格校验会拦「特殊字符」（·—| 等中英标点都能触发
        「标题包含特殊字符」提示），只留汉字/字母/数字，其余符号换空格——免整单被卡。 */
@@ -1774,7 +2090,8 @@ const NPA_CH_FILL = function (args) {
       if (sel) { const rng = doc.createRange(); rng.selectNodeContents(ed); rng.collapse(true); sel.removeAllRanges(); sel.addRange(rng); }
       put(String(title) + '\n');
     }
-    return { ok: true, warn: warn };
+    if (tagLine) warn.push(tagLine);
+    return { ok: true, warn: warn, tagsOk: ((tags || []).length - tagFail.length), tagFail: tagFail, tagsN: (tags || []).length };
   })();
 };
 

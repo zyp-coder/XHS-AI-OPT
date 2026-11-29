@@ -1,28 +1,28 @@
-/* 全场景截流 · 扩展自带「队列配置 + 笔记监控列表」工具
- *
- * 同时被 background 与 popup 使用：
- *  - background.js importScripts：提供 SCENARIO_DRAIN 话术库 + handleDrainComment（调 AI）
- *  - popup <script>：获客分组下渲染——
- *      · renderDrainPlan(container)           「🗂 获客规划」：去哪儿找（词 · 排班 · 盯号 · 同城搜索）｜怎么评（笔记类型表 · 场景卡）
- *      · renderDrainQueue(container)          「📜 队列」：今天跑什么、跑到哪（清单由 renderBenchQueueBar 画）
- *      · renderScenarioDrain(container)       「📋 笔记列表」：笔记监控列表（顶栏带 🔁 补开未打开）
- *
- * 任务配置原来是个独立二级页，2026-10-24 并进配置表；2026-11-12 配置那半边搬到「获客规划」页。
- *
- * 模型：一个关键词 × 不同搜索筛选条件 → 不同类型的笔记 → 各自不同的评论/维护方式
- *   1. 最新笔记(latest)：筛选「评论最多」。定时看点赞涨没涨，涨了就赶去评论（抢前排）。
- *   2. 搜索TOP笔记(top)：筛选「点赞最多/评论最多/收藏最多」。走活水机制——
- *      看自己的评论还在不在前排、有多少赞，定期维护。
- *   3. 同城本业(local)：本行关键词 + 同城筛选，筛选「评论最多」。同城人的笔记下留判断型短评；同行/卖课的
- *      帖子只收人、不留言（原「竞对」2026-11-02 并进这一路）。
- *   4. 求助笔记(pain)：特殊关键词（求推荐/听劝…）。走活水机制。
- *   5. 同城异业(cross)：别家行业关键词 + 同城筛选，从别家评论区找本地人。
- *   （高V狙击 highv 不走词：它盯着**人**——在「👤 盯的账号」里挂头部博主主页，跑的是他自己的笔记）
- *
- * 笔记进本地监控列表(drain_notes 存在 chrome.storage.local)，
- * 每行按类型判据打状态标签（数据列＝点赞/评论/二级评论）；行上只有一个动作「打开」——
- * 点了就跳「🎯 获客 · 工作台」在那边打开，评论、生成、发送、转获客都在工作台里做。
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 const SCENARIO_DRAIN = [
   {
@@ -196,17 +196,35 @@ B 避雷帖
 
 const DRAIN_KEY = 'drain_notes';
 const DRAIN_SCAN_KEY = 'drain_scan_cfg';
-/* 🎯求助笔记的搜法＝「关键词 + 下面这个词」，一个词一搜。
-   这套词内置、不给用户配（2026-09-25）：自己配也配不出更好的，少一个要维护的输入框。 */
+/* 11-29：网页版这份一直在调这个函数却没带定义（一走到出口闸就 ReferenceError）——从云端后台副本搬齐 */
+const DRAIN_META_PHRASE = /(评论(?:的)?必要|值得评论|适合评论|没必要评论|不用评论|无需评论|不需要评论|没有可评论|没什么可评|无可评|不值得评|不适合评|不评了|(这条|这篇|本条|这则)[^。！？!?\n]{0,8}(不评|跳过)|跳过(?:这条|这篇|这则|本条)?)/;
+function drainLooksMetaText(raw) {
+  const s = String(raw || '').trim()
+    .replace(/^(?:```(?:json|text)?|"""|''')/, '').replace(/(?:```|"""|''')$/, '')
+    .replace(/^[\s"'“”「」【】]+|[\s"'“”「」【】]+$/g, '').trim();
+  if (!s) return true;
+  if (/^[[{]/.test(s) || /"(?:note_types|main_type|verdict|reason|comment|text)"\s*:/.test(s)) return true;   // 11-26 真事：整包判型 JSON 被当评论存进 7 天史，害下一篇判「太像」白丢位置
+  const first = (s.split(/[。！？!?\n]/)[0] || '').trim();
+  if (/^(跳过|skip|不评论|不适合评论|不值得评论|没必要评论|无需评论|不用评论)[。.!！?？\s]*$/i.test(first)) return true;
+  if (/^(分析|结论|判断|说明|复盘)\s*[:：]/.test(first)) return true;
+  if (/^(这篇|本条|这则|这个笔记|本文|该笔记)[^。！？!?\n]{0,12}(笔记|内容|帖子|文章)[^。！？!?\n]{0,24}(没|不|无|评论|必要|值得|适合|跳过)/.test(first)) return true;
+  if (DRAIN_META_PHRASE.test(s)) return true;
+  if (/^(the note|this note|analysis|conclusion|skip)\b/i.test(first)) return true;
+  if (/no need to comment|not (?:worth|suitable for) comment/i.test(s)) return true;
+  return false;
+}
+
+
+
 const DRAIN_PAIN_WORDS = ['求推荐', '听劝', '怎么办', '求建议'];
-/* 2026-11-17 老板定：一个词不拆这么多行。
-   false＝TOP 只搜「评论最多」一遍、咨询帖（词+求助词）整类先不跑；
-   要恢复旧口径（TOP 三排序、咨询帖四行），把这里改成 true 即可，别处不用动。 */
+
+
+
 const DRAIN_SPLIT_PASSES = false;
 const DRAIN_PB_HIDDEN = DRAIN_SPLIT_PASSES ? [] : ['pain'];
-// 旧 6 类型 → 新 4 类型的迁移映射（topic 并进 top：都是搜索流高热笔记，并入后由活水维护）
+
 const DRAIN_LEGACY = { burst: 'latest', evergreen: 'top', city: 'local', topic: 'top' };
-// 关键词 × 筛选 派生表：一个关键词能派生出哪些类型的来源
+
 const DRAIN_TYPE_META = [
   { scenario: 'top', tip: '关键词 + 点赞/评论/收藏最多（TOP搜索）' },
   { scenario: 'pain', tip: '关键词 + 求助词/避雷词（咨询帖）', painWords: true },
@@ -214,13 +232,13 @@ const DRAIN_TYPE_META = [
   { scenario: 'local', tip: '关键词 + 同城筛选 + 未看过 + 评论最多（同城本业）', needCity: true },
   { scenario: 'cross', tip: '关键词 + 同城筛选 + 未看过 + 评论最多（同城异业：从别家行业评论区找本地人）', needCity: true },
 ];
-/* ── 各类型的「跑法」总表（商机发现 + 评论生成 的唯一真源，机器人/列表/生成按钮都读它）──
- * send: 'note'  = 只对笔记本身发一条一级评论
- *       'both'  = 既对笔记发一级评论，也回复评论区里搭话/求助的人（2026-11-04 老板定：六个玩法全走这条）
- *       'none'  = 一个字都不评论（埋伏：只把人拉进获客清单去私信）—— 现在只有同行/竞对走这条
- * find: 'commenters' = 扫评论区找商机人（拉进获客清单）；'none' = 不扫，只发自己那条评论
- * keep: '活水' 口径——发完之后靠回看（我的评论还在不在前排/多少赞）来维护，掉榜就补
- */
+
+
+
+
+
+
+
 const DRAIN_PLAYBOOK = {
   latest: { name: '本地泛搜索', icon: '🧭', send: 'both', find: 'commenters', keep: '抢前排',
     tip: '本地泛搜索：同城筛选＋未看过＋场景宽词搜评论最多，对笔记发一条本地人短评，同时回评论区里搭话的人，顺手把有商机的收进获客清单' },
@@ -240,7 +258,7 @@ const DRAIN_PLAYBOOK = {
 function drainPlaybookOf(id) {
   return DRAIN_PLAYBOOK[drainScenarioId(id)] || DRAIN_PLAYBOOK.latest;
 }
-/* 跑法的一句话展示（列表里那行小字） */
+ 
 function drainPlaybookLabel(id) {
   const pb = drainPlaybookOf(id);
   const sendTxt = { note: '评笔记', both: '评笔记+回评论者', none: '只蹲人不评论' }[pb.send] || pb.send;
@@ -248,65 +266,65 @@ function drainPlaybookLabel(id) {
 }
 const DRAIN_SORT_LABEL = { latest: '最新', likes: '点赞最多', comments: '评论最多', collects: '收藏最多' };
 const DRAIN_DEFAULT_TYPES = { latest: true, top: true, local: true, pain: true, cross: true };
-// TOP 的排序（2026-09-25 起不给用户勾）：拆行开着＝三种全要；默认只搜「评论最多」
+
 const DRAIN_DEFAULT_TOP_SORTS = DRAIN_SPLIT_PASSES ? ['likes', 'comments', 'collects'] : ['comments'];
 const DRAIN_MODE_HOURS_DEFAULT = 6;
-/* 每类的「节奏」：整列设一次，不挂在单个词上（配置页表头那行）
-   最新盯新帖要每轮跑；TOP/本地/求助是活水维护，隔几小时够用 */
+
+
 const DRAIN_TYPE_RUN_DEFAULT = {
   latest: { mode: 'each' },
   top: { mode: 'interval', hours: DRAIN_MODE_HOURS_DEFAULT },
   local: { mode: 'interval', hours: DRAIN_MODE_HOURS_DEFAULT },
   pain: { mode: 'interval', hours: DRAIN_MODE_HOURS_DEFAULT },
   cross: { mode: 'interval', hours: DRAIN_MODE_HOURS_DEFAULT },
-  // 同行：列节奏默认隔 12 小时（词默认不勾这一列——要蹲同行，单独给竞品词勾上）
+  
   rival: { mode: 'interval', hours: 12 },
 };
-/* 「👤 盯的账号」的节奏：和词池那几列各管各的——「拿竞品名去搜最新」与「进竞对主页扒」
-   是两件事，间隔可以不一样。默认都隔 12 小时。 */
+
+
 const DRAIN_ACCT_RUN_DEFAULT = {
   highv: { mode: 'interval', hours: 12 },
   rival: { mode: 'interval', hours: 12 },
 };
 const DRAIN_RUN_PRESETS = [1, 3, 6, 12, 24];
-/* 词池容量不设默认上限了：三档一律不限量（版本上限 0＝不限；要收紧时在 build.js 的 PRESETS 里给数字） */
-/* 截流评论的引导承接：扫描配置里没设、产品配置也没填时用它（站内承接，评论直导站外易触发审核） */
+ 
+ 
 const DRAIN_GUIDE_DEFAULT = '我主页/私信';
 const DRAIN_SEARCH_URL = (term) => 'https://www.xiaohongshu.com/search_result?keyword=' + encodeURIComponent(term) + '&source=web_search_result_note';
 
-/* 🌿 日常流程：队列里的一种流程项（一轮刷首页），不是「词 × 筛选」里的一格，
-   所以不进 SCENARIO_DRAIN（那份表还驱动着词池表头与笔记池的筛选下拉）。
-   但队列卡片 / 执行器 / 日志都要用同一个名字，所以让 drainScenarioDef 单独认它。 */
+
+
+
 const DRAIN_DAILY_DEF = { scenario: 'daily', label: '日常流程', icon: '🌿', tag: '泛刷一轮 · 只记自己的账' };
 
-/* 类型定义：新 id 直取，旧 id 走迁移映射，未知 id 兜底最新笔记 */
+ 
 function drainScenarioDef(id) {
   const key = DRAIN_LEGACY[id] || id;
   if (key === 'daily') return DRAIN_DAILY_DEF;
   return SCENARIO_DRAIN.find(s => s.scenario === key) || SCENARIO_DRAIN[0];
 }
 function drainScenarioId(id) { return drainScenarioDef(id).scenario; }
-/* 玩法小标：拆行关着时 TOP 只搜「评论最多」（2026-11-17），别写三种排序 */
+ 
 function drainScenarioTag(id) {
   const s = drainScenarioId(id);
   if (s === 'top' && !DRAIN_SPLIT_PASSES) return '评论最多 · 长期占位';
   return drainScenarioDef(s).tag || '';
 }
 
-/* 单个搜索动作的展示名：🧭 本地泛搜索·评论最多 / 🔥 TOP搜索·评论最多 / 📍 同城本业·评论最多 / 🎯 咨询帖 / 🧩 同城异业·评论最多 */
+ 
 function drainPassLabel(pass) {
   if (!pass) return '';
   const sc = drainScenarioDef(pass.scenario);
   return sc.icon + ' ' + sc.label + (pass.sort && pass.sort !== 'latest' && DRAIN_SORT_LABEL[pass.sort] ? '·' + DRAIN_SORT_LABEL[pass.sort] : '');
 }
-/* 一个搜索动作的身份（同一个词里唯一）：TOP 按排序分，咨询帖按求助词分，其余一类只有一搜 */
+ 
 function drainPassId(pass) {
   const sc = drainScenarioId((pass && pass.scenario) || '');
   if (sc === 'top') return 'top:' + String((pass && pass.sort) || 'likes');
   if (sc === 'pain') return 'pain:' + String((pass && pass.pw) || '');
   return sc;
 }
-/* 这一行的筛选条件（写在队列行上）：TOP＝点赞/评论/收藏最多，咨询帖＝求助词；没有就不写 */
+ 
 function drainPassFilter(pass) {
   const sc = drainScenarioId((pass && pass.scenario) || '');
   if (sc === 'top') {
@@ -314,23 +332,20 @@ function drainPassFilter(pass) {
     return DRAIN_SORT_LABEL[s] || '点赞最多';
   }
   if (sc === 'pain') return String((pass && pass.pw) || '');
-  if (pass && pass.region === 'same') {
-    const sl = DRAIN_SORT_LABEL[String((pass && pass.sort) || '')];
-    return sl ? '同城·' + sl : '同城';
-  }
+  if (pass && pass.region === 'same') return '同城' + (DRAIN_SORT_LABEL[String((pass && pass.sort) || '')] ? '·' + DRAIN_SORT_LABEL[String((pass && pass.sort) || '')] : '');
   if (sc === 'highv' || sc === 'rival') return '主页最新';
   return '';
 }
 
-/* ── 词池条目：{ k:词, on:启用, src:来源(manual/ai/topic), types:{[类型]:{mode,hours}} } ──
-   字符串形式（旧数据 / 顺手传词）也统一收成条目；types 留空 = 跟随全局派生开关 */
-/* ── 投放平台（2026-10-25）：队列配置只有一份，这一份派给哪几个平台就勾哪几个 ──
-   cfg.plats = {xhs:true, dy:false}；老数据没写 ＝ 只投小红书，跑法跟升级前一模一样。
-   平台的先后就是派单先后（这个词的小红书那趟跑完，再跑它的抖音那趟）。 */
+
+
+
+
+
 const DRAIN_PLATS = ['xhs', 'dy'];
 const DRAIN_PLAT_LABEL = { xhs: '小红书', dy: '抖音' };
-/* 抖音获客（2026-10-29 老板定）：只有「全平台版（699）」开；前三档只跑小红书。
-   界面只是灰着不给勾，真闸在服务器派活那边（没开就跳过抖音这一头） */
+
+
 function drainMultiPlatOn() {
   try {
     if (typeof editionFeatureOn === 'function') return !!editionFeatureOn('multiPlatform');
@@ -356,9 +371,9 @@ function _drainPoolEntry(k, extra) {
       on: k.on !== false,
       src: k.src || 'manual',
       batch: drainBatchName(k),
-      // 词挂在哪几个玩法上（v7 起）：没写过的新词先挂「本地泛搜索」，其余玩法在词池里自己勾
+      
       types: (k.types && typeof k.types === 'object') ? k.types : { latest: true },
-      // 老口径的「这个词哪几天跑」留着不删，只作迁移来源；现在跑哪天由玩法排班决定
+      
       days: Array.isArray(k.days) ? k.days.map(Number).filter(d => Number.isFinite(d) && d >= 0 && d <= 6) : null,
     }, extra || {});
   }
@@ -367,34 +382,34 @@ function _drainPoolEntry(k, extra) {
   return Object.assign({ k: key, on: true, src: 'manual', batch: drainBatchName(null), types: { latest: true }, days: null }, extra || {});
 }
 
-/* ── 关键词批次：词打批次标签，队列管理配「周几跑哪批」── */
+ 
 const DRAIN_DEFAULT_BATCH = '默认';
 const WK_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-/* 词条目 / 批次名 → 批次名：传字符串也认（以前只认条目，导致查排期时批次名被当成「默认」） */
+ 
 function drainBatchName(e) {
   const n = (typeof e === 'string') ? e : (e && e.batch);
   return String(n || DRAIN_DEFAULT_BATCH).trim() || DRAIN_DEFAULT_BATCH;
 }
-/* 某批今天该不该跑：cfg.batchPlan[批次名] = [星期index(0=周日…6=周六)]；没排期＝每天跑 */
+ 
 function drainBatchOnToday(batchName, cfg, now) {
   const days = (((cfg || {}).batchPlan) || {})[drainBatchName(batchName)];
   if (!Array.isArray(days) || !days.length) return true;
   return days.indexOf(new Date(now || Date.now()).getDay()) >= 0;
 }
-/* ── 玩法排班（2026-11-02 老板定）：排班从「每个词勾周几」搬到「每个玩法勾周几＋每天挑几个词」──
-   pbPlan[玩法] = { days:[0..6], perDay:N, store:'none'|'identity'|'store' }
-   days=[] ＝这个玩法不跑；没写过＝用默认（见 DRAIN_PB_DEFAULT）。
-   一个词属于多个玩法时，各玩法的排班各算各的；同词同玩法同平台只跑一次。
-   当日二改：老板发现「同城本业」和「同行/竞对」搜的是同一件事（城市＋本行），合成 6 个玩法。
-   系统内部仍认 'rival'：已装客户机和没跑完的旧任务照跑，不再出现在排班/词池里。
-   2026-11-03 老板定展示顺序：大V 打头，其次 TOP → 咨询帖 → 本地泛搜 → 同城本业 → 同城异业。 */
+
+
+
+
+
+
+
 const DRAIN_PB_ORDER = ['highv', 'top', 'pain', 'latest', 'local', 'cross'];
-/* 走词的玩法（大V 只盯人、不出词） */
+ 
 const DRAIN_PB_WORD = ['top', 'pain', 'latest', 'local', 'cross'];
-/* 界面上露出来的玩法：咨询帖整类先藏（DRAIN_PB_HIDDEN），配置里的勾和词都不动 */
+ 
 const DRAIN_PB_WORD_VISIBLE = DRAIN_PB_WORD.filter(s => DRAIN_PB_HIDDEN.indexOf(s) < 0);
 const DRAIN_PB_ORDER_VISIBLE = DRAIN_PB_ORDER.filter(s => DRAIN_PB_HIDDEN.indexOf(s) < 0);
-/* 玩法图标的底色（关键词表左边那颗小方块） */
+ 
 const DRAIN_PB_ICON_STYLE = {
   latest: 'background:#e6f5f3;color:#0a7067;',
   top: 'background:#fdeef4;color:#be185d;',
@@ -404,10 +419,10 @@ const DRAIN_PB_ICON_STYLE = {
   rival: 'background:#eef2f6;color:#475569;',
   highv: 'background:#e6f6fa;color:#0e7490;',
 };
-/* 一个玩法一行 = 这一趟评论策略的唯一定义（2026-11-09）：周几 / 每天几个词 / 评论动作 / 引导 / 提店 / 开口 /
-   同城。别处（账号资料、推广目标、全局同城、行业包）一律不再给这几件事说话。
-   store 四档（2026-11-09 老板定）：不提 / 只提身份 / 讲案例 / 可报店名。
-   报价、联系方式、站外链接四档都不许写；「可报店名」只给咨询帖这种放心写的玩法。 */
+
+
+
+
 const DRAIN_PB_DEFAULT = {
   latest: { days: [1, 3, 5], perDay: 3, store: 'identity' },
   top: { days: [1, 2, 3, 4, 5, 6, 0], perDay: 3, store: 'case' },
@@ -418,19 +433,19 @@ const DRAIN_PB_DEFAULT = {
   highv: { days: [2, 4], perDay: 1, store: 'case' },
 };
 const DRAIN_PB_STORE = { none: '不提', identity: '只提身份', case: '讲案例', store: '可报店名' };
-/* 上一版（v9）的默认值：迁移到 v10 时只动「还是这几个默认值」的号，自己调过的不动 */
+ 
 const DRAIN_PB_STORE_V9 = { latest: 'identity', top: 'none', local: 'store', pain: 'store', cross: 'identity', highv: 'identity' };
-/* 同城口径 2026-11-18 定：一律「优先」（同省排前面），页面不再给选 */
+ 
 const DRAIN_PB_CITY_MODE = 'priority';
-/* 评论策略：mode=这篇笔记做几件事 / guide=想让对方下一步做什么 / entry=怎么开口 / collect=收不收人。
-   条数限制已全部撤掉（2026-11-09 老板定：找到就回）。 */
+
+
 const DRAIN_PB_MODE = { note: '只评笔记', both: '评笔记＋回评论区', reply: '只回评论区', people: '只收人' };
 const DRAIN_PB_GUIDE = { none: '不引导', ask: '收尾问一句', dm: '私信我', home: '看主页', visit: '到店' };
 const DRAIN_PB_ENTRY = { follow: '顺着他说', judge: '给一条判断', ask: '反问一句', story: '补一条经验', light: '轻接一句' };
-/* 六个玩法＋老 rival 的默认值：没配过的号读出来跟现在一样（rival 本来就是只收人） */
+ 
 const DRAIN_PB_MODE_DEFAULT = { rival: 'people' };
-/* TOP 只给两种评论动作：老板定 TOP 无论如何都要先在主笔记下评一条（丧事/纠纷仍由 AI 跳过）。
-   旧配置里的「只回评论区 / 只收人」在归一化时按「评笔记＋回评论区」跑。 */
+
+
 function drainPbModeOptions(scenario) {
   return drainScenarioId(scenario) === 'top'
     ? { note: DRAIN_PB_MODE.note, both: DRAIN_PB_MODE.both }
@@ -442,7 +457,7 @@ const DRAIN_PB_ENTRY_DEFAULT = { top: 'light', pain: 'judge', local: 'judge' };
    一项配置只留一个家：这四件事只在类型表里说，渠道（玩法）那边不再各存一份。
    mode 三档：rate＝评（动作按 act 走）；silent＝不评·只收人；block＝完全不碰（不评也不收）。 */
 /* 2026-11-18 老板定顺序：大V → 求助 → 普通 → 同城异业 → 同城本业 → 广告 → 悲伤 */
-const DRAIN_NOTE_TYPE_ORDER = ['bigv', 'help', 'normal', 'localcross', 'localbiz', 'ad', 'sad'];
+const DRAIN_NOTE_TYPE_ORDER = ['bigv', 'help', 'normal', 'localcross', 'localbiz', 'ad', 'selfsell', 'sad'];
 const DRAIN_NOTE_TYPE_DEF = {
   bigv:       { icon: '👑', name: '大V帖',       mode: 'rate',   act: 'both', store: 'case',     collect: true,
                 judge: '盯的账号名单里的头部博主；笔记本身有热度和评论量', why: '可说自己干这行、讲做过的案例；不报店名、不提产品' },
@@ -452,19 +467,21 @@ const DRAIN_NOTE_TYPE_DEF = {
                 judge: '同城、本行的笔记，人在挑在比、问哪家好', why: '不留言，只把评论区里露出需求的人收进清单' },
   localcross: { icon: '🧩', name: '同城异业',     mode: 'rate',   act: 'both', store: 'case',     collect: true,
                 judge: '同城、别家行业（舞蹈 / 游泳 / 轮滑 / 画画…）的笔记', why: '讲开店的经历和真案例；不报店名、不提自己卖什么' },
-  normal:     { icon: '🔥', name: '普通帖',       mode: 'rate',   act: 'note', store: 'identity', collect: true,
-                judge: '热帖 / 日常 / 闲聊，没有明确求助，也没在挑', why: '只给一句内行判断；不报店名、不提产品' },
+  normal:     { icon: '🔥', name: '普通帖',       mode: 'rate',   act: 'both', store: 'identity', collect: true,
+                judge: '热帖 / 日常 / 闲聊，没有明确求助，也没在挑', why: '只给一句内行判断；评论区有人接话再回一句；不报店名、不提产品' },
   ad:         { icon: '🚫', name: '广告招生帖',   mode: 'silent', act: 'people', store: 'none',   collect: true, veto: true,
                 judge: '同行招生、卖课、招生简章、优惠团购；纯广告带货也算', why: '一条评论都不发；评论区里露出真实需求的人还是收进清单' },
+  selfsell:   { icon: '🧾', name: '作者自营带货', mode: 'rate',   act: 'reply',  store: 'none',   collect: true, veto: true,
+                judge: '笔记本身不像广告（晒娃、分享日常），但作者自己在往一家店引：她本人在评论区反复提同一个店名／地址，或这条笔记挂了商品／团购／门店', why: '不在笔记下面发首评（她自己就在推，最反感别人占她评论区）；评论区里问「哪家／多少钱」的人照样回、照样收' },
   sad:        { icon: '🕯', name: '悲伤纠纷帖',   mode: 'block',  act: '',       store: 'none',   collect: false, veto: true,
                 judge: '生病、事故、纠纷、投诉、维权、招聘求助', why: '一条都不碰' },
 };
 const DRAIN_NOTE_MODE = { rate: '评', silent: '不评·只收人', block: '完全不碰' };
-/* 评论动作四档＝运行时真正会做的四件事（跟老 DRAIN_PB_MODE 同一套，别另造词） */
+ 
 const DRAIN_NOTE_ACT = { note: '只评笔记', both: '评笔记＋回评论区', reply: '只回评论区', people: '只收人' };
-const DRAIN_NOTE_STORE = DRAIN_PB_STORE;                 // 不提 / 只提身份 / 讲案例 / 可报店名
+const DRAIN_NOTE_STORE = DRAIN_PB_STORE;                 
 const DRAIN_NOTE_STORE_CAP = { none: 0, identity: 1, case: 2, store: 3 };
-/* 老判帖字段（ask / solicit / opinion / daily / ad / sad）→ 新类型：老号里存着的口径还能认，不用重跑 */
+ 
 const DRAIN_NOTE_TYPE_ALIAS = { ask: 'help', solicit: 'ad', opinion: 'bigv', daily: 'normal' };
 function drainNoteTypeId(raw) {
   const s = String(raw || '').trim().toLowerCase();
@@ -472,7 +489,7 @@ function drainNoteTypeId(raw) {
   if (DRAIN_NOTE_TYPE_DEF[s]) return s;
   return DRAIN_NOTE_TYPE_ALIAS[s] || '';
 }
-/* 规整：默认值打底＋只认表里那几档；广告 / 悲伤是安全兜底，同城本业按老板口径（不评只收人），都锁死不给改 */
+ 
 function drainNoteTypesNorm(raw) {
   const o = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
   const out = {};
@@ -496,9 +513,9 @@ function drainNoteTypesNorm(raw) {
   return out;
 }
 function drainNoteTypesFor(cfg) { return drainNoteTypesNorm((cfg || {}).noteTypes); }
-/* 一张帖判出来的类型 → 这篇实际怎么跑：多类型取最严提店，动作 / 收人跟主类型；
-   广告（静默）只收人，悲伤（完全不碰）不评也不收；同城本业只在没有别的可评类型时才「不评只收人」。
-   类型为空＝按渠道老口径跑（返回 null）。 */
+
+
+
 function drainNoteTypePlan(cfg, ids) {
   const types = drainNoteTypesFor(cfg);
   const list = (Array.isArray(ids) ? ids : [ids]).map(drainNoteTypeId)
@@ -507,8 +524,8 @@ function drainNoteTypePlan(cfg, ids) {
   const evals = list.map(id => Object.assign({ id: id }, types[id] || {}));
   const rateTypes = evals.filter(t => t.mode === 'rate');
   const blocked = evals.some(t => t.mode === 'block');
-  /* 广告（veto）是安全兜底，中了就整篇静默；同城本业这类「不评·只收人」只在没有可评类型时才算，
-     否则一篇同时是大V / 普通帖会被它拖成整篇不评 */
+  
+
   const vetoSilent = evals.some(t => t.mode === 'silent' && DRAIN_NOTE_TYPE_DEF[t.id] && DRAIN_NOTE_TYPE_DEF[t.id].veto);
   const primary = rateTypes[0] || evals[0] || null;
   const store = rateTypes.length ? rateTypes.reduce((best, t) =>
@@ -525,10 +542,16 @@ function drainNoteTypePlan(cfg, ids) {
     const st = evals.find(t => t.mode === 'silent');
     return { ids: list, mode: 'silent', act: 'people', store: 'none', collect: st ? st.collect !== false : true, mainType: st ? st.id : '' };
   }
+  /* 作者自己就在卖货（selfsell）：这条笔记的评论区是她的门面，首屏那条一露脸就被她当广告删／举报。
+     多类型时（如 ['normal','selfsell']）主类型的「评笔记」会漏出去，这里压死成只回评论区。 */
+  const ss = evals.find(t => t.id === 'selfsell');
+  if (ss) {
+    return { ids: list, mode: 'rate', act: 'reply', store: store, collect: ss.collect !== false, mainType: 'selfsell' };
+  }
   return { ids: list, mode: 'rate', act: (primary && primary.act) || 'note', store: store, collect: primary ? primary.collect !== false : true, mainType: primary ? primary.id : '' };
 }
-/* 判帖提示词里的类型菜单：怎么认＋这张表怎么跑（动作 / 提店 / 收人）都摊给 AI，
-   它判完类型就按同一张表写，不用再回来问一次 */
+
+
 function drainNoteTypeMenuText(cfg) {
   const types = drainNoteTypesFor(cfg);
   return DRAIN_NOTE_TYPE_ORDER.map(id => {
@@ -540,8 +563,8 @@ function drainNoteTypeMenuText(cfg) {
     return '- ' + id + '（' + d.name + '）：' + d.judge + '｜' + run;
   }).join('\n');
 }
-const DRAIN_WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];   // 周一到周日（显示顺序）
-/* 出词策略最长 160 字：这段要整句塞进 AI 找词的提示词，太长的提示词会被 AI 自己砍掉 */
+const DRAIN_WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];   
+ 
 function drainPbWordRuleNorm(raw) {
   return String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 160);
 }
@@ -562,10 +585,10 @@ function drainPbPlanNorm(raw, scenario) {
     who: String(o.who || '').replace(/\s+/g, ' ').trim().slice(0, 400),
     wordRule: drainPbWordRuleNorm(o.wordRule),
     mode,
-    /* 老配置里的「跟账号资料」一律落到「不引导」：账号页那句承接不再参与评论策略 */
+     
     guide: DRAIN_PB_GUIDE[o.guide] ? o.guide : 'none',
     entry: DRAIN_PB_ENTRY[o.entry] ? o.entry : (DRAIN_PB_ENTRY_DEFAULT[scenario] || 'follow'),
-    /* 只收人＝清单是唯一产出，强制开 */
+     
     collect: mode === 'people' ? true : (o.collect === false ? false : true),
   };
 }
@@ -579,20 +602,20 @@ function drainPbOnDay(cfg, scenario, now) {
   return p.days.indexOf(new Date(now || Date.now()).getDay()) >= 0;
 }
 function drainPbPerDay(cfg, scenario) { return drainPbPlan(cfg, scenario).perDay; }
-/* 今天这个玩法该挑哪几个词：按词池顺序轮着来，一天换一批，几天转完一圈；词比一周的槽多，
-   下一周接着上周停下的地方往下（2026-11-11 老板定：跨周接着轮，不再每周从头）。
-   一周槽位 slots＝排几天 × 每天几个；start＝本周之前跑过的槽 + 本周第几次 × 每天几个。
-   weekIdx 从 2026-01-05（周一）起数，按本地日期算，跨年也不跳回开头。 */
+
+
+
+
 const DRAIN_ROT_ANCHOR = [2026, 0, 5];
 function drainWeekIdx(t) {
   const d = new Date(t || Date.now());
   const noon = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
-  const dow = (noon.getDay() + 6) % 7;   // 0=周一
+  const dow = (noon.getDay() + 6) % 7;   
   const mon = new Date(noon.getFullYear(), noon.getMonth(), noon.getDate() - dow, 12);
   const an = new Date(DRAIN_ROT_ANCHOR[0], DRAIN_ROT_ANCHOR[1], DRAIN_ROT_ANCHOR[2], 12);
   return Math.round((mon - an) / 604800000);
 }
-/* 这个玩法这一圈轮不轮得完：一周几个槽、几个词、多出来几个排不上 */
+ 
 function drainPbRotStat(cfg, scenario) {
   const p = drainPbPlan(cfg, scenario);
   if (DRAIN_PB_WORD.indexOf(scenario) < 0) return null;
@@ -627,17 +650,17 @@ function drainPbWordsFor(cfg, scenario, now) {
   for (let i = 0; i < n; i++) out.push(words[(start + i) % words.length]);
   return out;
 }
-/* 一次把 6 个走词的玩法今天挑的词算出来（队列派生用，别每格都重算一遍） */
+ 
 function drainPbSelMap(cfg, now) {
   const m = {};
   DRAIN_PB_WORD.forEach(s => { m[s] = new Set(drainPbWordsFor(cfg, s, now)); });
   return m;
 }
-/* 整周预览（队列页周历用）：每个玩法每天跑哪几个词（大V 那一行看「盯的号」） */
+ 
 function drainPbWeek(cfg, baseNow) {
   const b = new Date(baseNow || Date.now());
   const base0 = new Date(b.getFullYear(), b.getMonth(), b.getDate(), 12, 0, 0, 0);
-  const dow = (base0.getDay() + 6) % 7;   // 0=周一
+  const dow = (base0.getDay() + 6) % 7;   
   const mon = new Date(base0.getFullYear(), base0.getMonth(), base0.getDate() - dow, 12, 0, 0, 0);
   const out = {};
   DRAIN_PB_ORDER.forEach(s => {
@@ -648,13 +671,13 @@ function drainPbWeek(cfg, baseNow) {
   });
   return out;
 }
-/* ── 🗣 每个玩法一份获客话术（2026-11-02 老板定；当晚改「一段话」）：存在排班配置里，跟 pbPlan 一级 ──
-   pbTalk[玩法] = { text, persona, at, v }
-   text 就三行：① 评论区怎么搭话 ② 什么话算线索 ③ 他来找你后私信怎么接。
-   persona 是生成时的人设快照：后来改了只在弹窗里轻提一句，不自动覆盖、不在行末标红。 */
+
+
+
+
 const DRAIN_TALK_V = 11;
-/* 6 个玩法的默认短话（2026-11-09 中性骨架）：只讲「什么算商机 / 怎么评 / 提不提自己」，
-   不写任何行业词。行业口径只在铺底子时从行业模板抄进这个号的话术，铺过的不再被默认盖回去。 */
+
+
 const DRAIN_TALK_DEFAULT = {
   latest: '本地说「哪家好、怎么选、有没有靠谱的」，就是商机。笔记下面留一句本地经验抢前排；评论区里回你的、跟着问的，顺着他的原话各回一句，不推销。不提店名，最多说自己是做这行的。',
   top: '评论区里认真问方法、问有没有用的人，就是商机。笔记下面只给一句内行判断，不长篇、不导流；谁在那条底下追问，就回一句他马上能试的。不报店名、不提产品；自己开店的情形、带过的人、做过的案例可以讲，只说真事。',
@@ -663,7 +686,7 @@ const DRAIN_TALK_DEFAULT = {
   cross: '别家评论区里有人在吐槽同一件难事（没人教、找不着门路、试了没用），这就是商机。笔记下面从别的角度搭一句，回复区里说同一困扰的逐个接一句本地经验。不报店名、不提自己卖什么；自己开店的经历和做过的案例可以讲，只说真事。',
   highv: '大V评论区里接话、问方法的人，就是商机。在大V笔记下面留一句「赞同＋本行视角补充」借势露脸；谁在那条底下回你、接着问，就回一句。可以说自己干这行，也能讲自己开店的情形或做过的案例；不报店名、不提产品。',
 };
-/* 上一版（v9）的默认话术：迁移时只换「那段话一字没改过」的号，老板手改过的、行业包带来的都不动 */
+ 
 const DRAIN_TALK_V9 = {
   top: '评论区里认真问方法、问有没有用的人，就是商机。笔记下面只给一句内行判断，不长篇、不导流；谁在那条底下追问，就回一句他马上能试的。不提店名，也不说自己是谁。',
   local: '对方在挑、在比较、在问哪家靠谱，就是商机。笔记下面接一句判断型短评，回复区里同问的人逐个回；同行揽客的帖子只收人、不留言。可以说自己干这行，店名等对方明确问起再报。',
@@ -671,8 +694,8 @@ const DRAIN_TALK_V9 = {
   cross: '别家评论区里有人在吐槽同一件难事（没人教、找不着门路、试了没用），这就是商机。笔记下面从别的角度搭一句，回复区里说同一困扰的逐个接一句本地经验。不提店名，最多说自己是做这行的。',
   highv: '大V评论区里接话、问方法的人，就是商机。在大V笔记下面留一句「赞同＋本行视角补充」借势露脸；谁在那条底下回你、接着问，就回一句，只说自己是干这行的。不主动报店名，往下走私信。',
 };
-/* 「捞谁·为了什么」的内置口径（2026-11-09）：原「评论目的 6 选 1」并进玩法配置的这一格。
-   只写「找什么样的人、为了什么」，不写行业词；这个号自己写了就用自己那段。 */
+
+
 const DRAIN_PB_WHO_DEFAULT = {
   latest: '在本地泛搜的笔记底下，找随口问「哪家好 / 怎么选」、还没想过去比较的本地人；先占个前排混个脸熟，别急着成交。',
   top: '在全国热帖的笔记和评论区里，找认真问方法、问有没有用的人；借热帖露一次脸，让同话题的人记住有你这么个懂行的。',
@@ -682,7 +705,7 @@ const DRAIN_PB_WHO_DEFAULT = {
   rival: '在竞对的评论区里，找露出真实需求的精准顾客；一个字都不留言，只收进清单去私信。',
   highv: '在头部博主的笔记和评论区里，找接话、追问方法的人；用「赞同＋本行视角」露脸，接住往下问的人。',
 };
-/* 这一玩法「捞谁·为了什么」：自己写过优先，没写用内置那句 */
+ 
 function drainPbWho(cfg, scenario) {
   const id = drainScenarioId(scenario);
   const own = String((drainPbPlan(cfg, id).who) || '').trim();
@@ -692,19 +715,19 @@ function drainWhoBlock(cfg, scenario) {
   const who = drainPbWho(cfg, scenario);
   return who ? '【这个玩法捞谁·为了什么】\n' + who : '';
 }
-/* ── 📦 行业口径包（2026-11-04 建，2026-11-09 收口）：只是一个模板。
-   铺底子 / 第一次读配置时把里面的文案、提店说法、不留言词表抄进这个号自己的配置（pbSeed / pbPrompt /
-   pbDm / pbHint / pbTip / pbStoreRules / pbSolicit / pbLabel），之后跑的时候只读配置，再也不读包。 */
+
+
+
 function drainPackOf(cfg) {
   const p = (cfg || {}).pbPack;
   return (p && typeof p === 'object' && !Array.isArray(p)) ? p : null;
 }
-/* 铺底子时从包抄进配置的那几句（talk / tag / desc / wordRule）；跑时和界面都只读这里 */
+ 
 function drainPbCopy(cfg, id, field) {
   const one = (((cfg || {}).pbSeed || {})[drainScenarioId(id)] || {});
   return String(one[field] || '').trim();
 }
-/* 把包抄成配置字段（只抄一次；之后改包不影响这个号）。返回是否抄了 */
+ 
 function drainSeedFromPack(cfg) {
   const pack = drainPackOf(cfg);
   if (!pack) return false;
@@ -741,27 +764,27 @@ function drainSeedFromPack(cfg) {
   cfg.pbSeedFromPack = true;
   return true;
 }
-/* 这份包是卖什么的（排班卡标题那行）；铺过就存在 pbLabel */
+ 
 function drainPackLabel(cfg) {
   return String((cfg || {}).pbLabel || '').trim();
 }
-/* 某一玩法的「跑法」一句话（列表 hover、六类怎么评） */
+ 
 function drainPbTip(id, cfg) {
   return String(((cfg || {}).pbTip || {})[drainScenarioId(id)] || '').trim()
     || (DRAIN_PLAYBOOK[drainScenarioId(id)] || {}).tip || '';
 }
-/* 「这种帖子不留言」的词表：内置那套 ＋ 铺底子时抄进来的补充词 */
+ 
 function drainSolicitWords(cfg) {
   const extra = (cfg || {}).pbSolicit;
   if (!Array.isArray(extra)) return DRAIN_SOLICIT_WORDS;
   return DRAIN_SOLICIT_WORDS.concat(extra.map(x => String(x || '').trim()).filter(Boolean));
 }
-/* 哪一行的话术编辑块是展开的（整页重绘后还留着，比如点了周几） */
+ 
 let _drainTalkOpen = null;
-/* 没挂玩法的词这次进页已经自动挂过一遍（2026-11-18）：挂失败也别整页重绘里反复重试 */
+ 
 let _drainOrphanFixTried = false;
-/* 周日历看的是本周还是下周（0＝本周，1＝下周）：只影响预览，不影响真跑 */
-/* 老 v8 的四步＋示范 → 拼成三行；只在读老数据时用 */
+ 
+ 
 function _drainTalkFromSteps(raw) {
   const st = (raw && raw.steps && typeof raw.steps === 'object') ? raw.steps : null;
   if (!st) return '';
@@ -783,7 +806,7 @@ function drainPbTalkNorm(raw) {
     v: DRAIN_TALK_V,
   };
 }
-/* 同行/竞对已并入同城本业（v9）：老 rival 话术一律读本业那份 */
+ 
 function _drainTalkKey(scenario) {
   return (String(scenario || '') === 'rival') ? 'local' : drainScenarioId(scenario);
 }
@@ -791,13 +814,13 @@ function drainPbTalkOf(cfg, scenario) {
   const t = (((cfg || {}).pbTalk) || {})[_drainTalkKey(scenario)];
   return (t && typeof t === 'object' && String(t.text || '').trim()) ? t : null;
 }
-/* 给评论 / 私信提示词当参考的一段；没有话术就返回空串 */
+ 
 function drainTalkBlock(t) {
   if (!t || !t.text) return '';
   return '【这个玩法的口吻参考（只学怎么说；提不提自己、能不能报店名，一律按这一段之外的「能提自己到哪一步」，这段里相反的话不算；找谁按「捞谁·为了什么」那格，别重复说）】\n' + String(t.text).trim().slice(0, 1200);
 }
-/* 📈 复盘采纳后补进提示词的那几句（2026-11-08）：存在这个号自己的获客配置里（cfg.pbExtra），
-   不动内置提示词、也不动行业包。_all＝整条获客线都加；玩法 id＝只加那一个玩法。 */
+
+
 function drainPbExtraBlock(cfg, scenario) {
   const ex = cfg && cfg.pbExtra;
   if (!ex || typeof ex !== 'object' || Array.isArray(ex)) return '';
@@ -806,10 +829,10 @@ function drainPbExtraBlock(cfg, scenario) {
   return [all, one].filter(Boolean).join('\n');
 }
 
-/* ── 👁 看提示词（2026-11-08）──
-   每个玩法 × 每个动作只留最近一次：拼给 AI 的 system / user 原文、AI 原话、实际发出去的字、
-   跳过原因、耗时 / 字数 / token。放这一层＝网页那台和客户机那只手同一份口径。
-   试拼只拼不调模型、不计费，也不覆盖「最近一次」。 */
+
+
+
+
 const DRAIN_PROMPT_KEY = 'drain_prompt_last';
 const DRAIN_PROMPT_ACTS = [
   { id: 'note', label: '笔记下评一句' },
@@ -827,7 +850,7 @@ function drainPromptCut(v, n) {
   const max = Math.max(1, Math.floor(Number(n) || 0));
   return s.length > max ? s.slice(0, max) + '…' : s;
 }
-/* 记「这一趟真的发出去的那份」；只有跳过、没有 prompt 的也记一笔（跳过原因要看得见） */
+ 
 async function drainPromptSave(rec) {
   if (!rec || (!rec.sys && !rec.skip)) return false;
   try {
@@ -856,7 +879,7 @@ async function drainPromptSave(rec) {
     return true;
   } catch (_) { return false; }
 }
-/* 料先收小：一篇笔记 + 前 8 条评论、每条 200 字，够复现、不撑爆存储 */
+ 
 function drainPromptMaterial(act, data) {
   const d = data || {};
   if (act === 'dm') {
@@ -893,7 +916,7 @@ function drainPromptMaterial(act, data) {
     }),
   };
 }
-/* 试拼的料：没跑过的号拿这份走一遍，只看拼装对不对 */
+ 
 function drainPromptSample(act) {
   if (act === 'dm') {
     return drainPromptMaterial('dm', {
@@ -924,7 +947,7 @@ function drainPromptSample(act) {
     ],
   });
 }
-/* 把 system 拆成来源段：只按已知的块开头切；切不出来就整段显示——不猜、不乱标 */
+ 
 const DRAIN_PROMPT_MARKS = [
   { key: '【你是谁】', label: '你是谁', tone: 'tpl' },
   { key: '【这个账号是谁】', label: '你是谁', tone: 'tpl' },
@@ -960,10 +983,10 @@ function drainPromptSegments(text) {
   return out;
 }
 
-/* ═══ 讲法八式 · 开始（离线自测按这两行标记截取，别改这两行） ═══
-   2026-11-07：重复的病根是“只讲专业判断 + 抄同一个检查点”。
-   这里只描述“怎么讲”，不写任何行业词：对象称呼、行业词、真案例、真数字，
-   一律从人设 / 知识库 / 行业包里取；库里没有就不许编。 */
+
+
+
+
 const TALK_STYLES = [
   { id: 'empathy',  name: '共情接住', w: 25, need: '情绪', fallback: '', inst: '先接住对方的情绪，再轻轻给一句做法。' },
   { id: 'case',     name: '案例带人', w: 25, need: '一个真实的人或事', fallback: '退成泛例', inst: '用一个具体的人或事带出做法，优先人设里写过的真事。' },
@@ -980,13 +1003,13 @@ function talkStyleCatalog() {
     + '\n没有对应真料就退成专业判断。\n同一批里同一种说法最多 2 条。';
 }
 
-/* ═══ 讲法八式 · 结束 ═══ */
+ 
 
-/* 这一玩法的评论策略正文（2026-11-09）：①②两条评论逐字共用；提店那句由 drainStoreRule 给，这里不重复。
-   引导只认玩法配置，老配置里的「跟账号资料」按「不引导」走。 */
+
+
 function drainStrategyRule(cfg, scenario, act) {
   const p = drainPbPlan(cfg, scenario);
-  /* act 传进来＝按「笔记类型表」判出的动作走（2026-11-12）；不传还是按渠道老口径 */
+   
   const mode = (act === 'note' || act === 'both' || act === 'reply' || act === 'people') ? act : p.mode;
   const L = [];
   if (mode === 'note') L.push('这篇笔记只做一件事：在笔记下面评一句，评论区里谁接话都不回。');
@@ -1011,7 +1034,7 @@ function drainStrategyRule(cfg, scenario, act) {
   })[p.guide] || '一句引导都不许有，讲完就收。');
   return L.join('\n');
 }
-/* 引导那句：只由玩法这一列生成，账号资料里那句承接不再参与评论 */
+ 
 function drainGuideByPlan(cfg, scenario) {
   const p = drainPbPlan(cfg, scenario);
   return ({
@@ -1022,9 +1045,9 @@ function drainGuideByPlan(cfg, scenario) {
     visit: '评论里不提门店和地址；只有对方私信追问时，才说可以来店里。',
   })[p.guide] || '这次不引导：讲完就收，别让人私信、别让人看主页、也别说到店。';
 }
-/* 同一篇笔记两步共用一段评论策略（2026-11-04）：「在笔记下面评一句」走 drainComment、本来就带这个玩法的
-   提店口径和话术；「回评论区那句」走商机挖掘那条提示词，它不知道自己是哪个玩法捞出来的，
-   这里按这一趟的玩法把同一段补进去。手动扫描（没有玩法）返回空串＝维持原样。 */
+
+
+
 async function drainReplyStrategyBlock(scenario, opt) {
   const id = String(scenario || '');
   if (!id || id === 'daily' || typeof drainGetScanCfg !== 'function') return '';
@@ -1032,21 +1055,21 @@ async function drainReplyStrategyBlock(scenario, opt) {
   try { cfg = await drainGetScanCfg(); } catch (_) { return ''; }
   const o = opt || {};
   const _pl = drainPbPlan(cfg, id);
-  /* 没设城市＝判断不了同城，只能不提自己（这是事实前提，不是另一个策略来源） */
+   
   const store = o.noCity ? 'none' : _pl.store;
   const talk = drainTalkBlock(drainPbTalkOf(cfg, id));
   let block = '\n\n【这一趟怎么做（跟「在笔记下面评一句」共用）】\n'
     + drainStrategyRule(cfg, id) + '\n'
     + (talk || '（这个玩法还没写话术：按人设自然接话）');
   block += '\n\n' + drainStoreRule(store, cfg, { guide: _pl.guide });
-  /* 📈 复盘里采纳过的规矩：只当话术参考，追加在最后 */
+   
   const pbExtra = drainPbExtraBlock(cfg, id);
   if (pbExtra) block += '\n\n【这个号复盘后补的话术参考（策略请去玩法配置改）】\n' + pbExtra;
   return block;
 }
 
-/* 给 AI 写这份话术的一句话玩法说明（2026-11-02）：按玩法换角度，六套共用、不写行业词。
-   2026-11-09：行业口径只来自铺底子时抄进来的 cfg.pbHint，不再读包。 */
+
+
 function drainPbTalkHint(id, cfg) {
   const own = String(((cfg || {}).pbHint || {})[drainScenarioId(id)] || '').trim();
   if (own) return own;
@@ -1061,13 +1084,13 @@ function drainPbTalkHint(id, cfg) {
   }[drainScenarioId(id)] || '';
 }
 
-/* 今天跑不跑这个词：所属玩法里，有任意一个今天轮到它 */
+ 
 function drainWordOnDay(entry, cfg, now) {
   const sel = drainPbSelMap(cfg, now);
   return DRAIN_PB_WORD.some(s => sel[s] && sel[s].has(entry && entry.k));
 }
-/* 配置指纹（2026-10-29；2026-11-04 改成「对不上就重排今天」）：锁定今天这份清单时一起记下，
-   之后配置一改，今天这份当场按新配置重排（跑完的不重跑）。只进指纹的东西＝会影响跑哪些格：平台、城市、词/勾/周几、盯的账号、整列节奏 */
+
+
 function drainCfgSig(cfgIn) {
   const cfg = _drainNormalizeScanCfg(cfgIn || {});
   const kw = (cfg.keywords || []).map(e => [
@@ -1076,14 +1099,14 @@ function drainCfgSig(cfgIn) {
     DRAIN_TYPE_META.map(m => drainTypeMode(e, m.scenario, cfg).mode).join(','),
   ].join('~')).join('|');
   const ac = (cfg.accounts || []).map(a => [a.k, a.on !== false ? '1' : '0', a.scenario || ''].join('~')).join('|');
-  // 玩法排班（周几 / 每天挑几个 / 提店口径）一改，今天这份清单就该提示「明天按新的排」
+  
   const pb = DRAIN_PB_ORDER.map(s => {
     const p = drainPbPlan(cfg, s);
     return s + ':' + (p.days.length ? p.days.join('-') : '不跑') + ':' + p.perDay + ':' + p.store;
   }).join('|');
   return [drainCfgPlats(cfg).join(','), String(cfg.city || '').trim(), kw, ac, pb].join('#');
 }
-/* 词池里出现过的批次名（含默认），保持录入顺序去重；cfg.batches 是用户显式建过的批次 */
+ 
 function drainBatchesOf(pool, cfg) {
   const out = [DRAIN_DEFAULT_BATCH];
   ((cfg && cfg.batches) || []).forEach(n => {
@@ -1097,15 +1120,30 @@ function drainBatchesOf(pool, cfg) {
   return out;
 }
 
-/* ── 盯的账号（👤）：{ k:主页链接, name:昵称, on:启用, scenario:'highv'|'rival' } ──
-   盯人走主页：进他的个人主页扒最近的笔记，不是拿名字去搜（搜名字会漏会串）。 */
+/* ── 盯的账号（👤）：{ k:主页链接, name:昵称, on:启用, scenario:'highv'|'rival'|'selfsell', auto:'manual'|'ai', why:依据 } ──
+   盯人走主页：进他的个人主页扒最近的笔记，不是拿名字去搜（搜名字会漏会串）。
+   2026-11-28 加第三档 selfsell：作者自己就在卖货的人——名单只用来「拦住不评她」，
+   不排进队列、不进她主页（她已把咱屏蔽了，进一次白烧一步），所以叫「只拦不盯」。 */
+const DRAIN_WATCH_SCENARIOS = {
+  highv: { icon: '👑', name: '借势', tip: '在他笔记下发一条露脸热评借流量，顺带扫评论区' },
+  rival: { icon: '🕵️', name: '蹲人', tip: '只扫评论区把有商机的人收进获客清单去私信，绝不评论' },
+  selfsell: { icon: '🧾', name: '只拦不盯', tip: '她自己就在推东西：不在她笔记下露面，只回评论区里问「哪家／多少钱」的人；也不再进她主页' },
+  blocked: { icon: '⛔', name: '屏蔽咱了', tip: '这篇打不开（她把咱屏蔽了／笔记删了）：不再进她主页、她的笔记一概不碰' },
+};
+function _drainWatchScenario(raw) {
+  const s = String(raw || '').trim();
+  return (s === 'rival' || s === 'selfsell' || s === 'blocked') ? s : 'highv';
+}
 function _drainAcctEntry(a) {
   if (!a) return null;
-  if (typeof a === 'string') { const k = a.trim(); return k ? { k, name: '', on: true, scenario: 'highv' } : null; }
+  if (typeof a === 'string') { const k = a.trim(); return k ? { k, name: '', on: true, scenario: 'highv', auto: 'manual' } : null; }
   const k = String(a.k || a.url || a.term || '').trim();
   if (!k) return null;
-  const sc = drainScenarioId(a.scenario || 'highv');
-  const e = { k, name: String(a.name || '').trim(), on: a.on !== false, scenario: sc === 'rival' ? 'rival' : 'highv' };
+  const e = { k, name: String(a.name || '').trim(), on: a.on !== false, scenario: _drainWatchScenario(a.scenario) };
+  // 来路：ai＝系统认出来的（必须带原话依据），manual＝老板自己加的。两种都能一键删
+  e.auto = String(a.auto || '').trim() === 'ai' ? 'ai' : 'manual';
+  const why = String(a.why || '').replace(/\s+/g, ' ').trim();
+  if (why) e.why = why.slice(0, 200);
   // 这个号单独设的节奏（小时）：不写＝跟随整列 acctRun
   const h = Number(a.hours) || 0;
   if (h > 0) e.hours = h;
@@ -1115,14 +1153,50 @@ function drainAccountLabel(ac) {
   if (!ac) return '';
   return ac.name || _drainProfileId(ac.k) || ac.k;
 }
+/* 名单里这一档是不是「只拦不盯」：不进她主页、不排队列，只在认上人的那一次改口径 */
+function drainWatchNoVisit(scenario) {
+  const s = _drainWatchScenario(scenario);
+  return s === 'selfsell' || s === 'blocked';
+}
+/* 🤖 系统认出来的「别再碰她」作者，自动进名单（2026-11-28 老板定：AI 可以自动加，但只认硬依据）。
+   两道硬杠：① 必须有可引用的依据（她自己的原话／这条挂的商品团购门店），光「看着像同行」不进这里；
+   ② 只允许进「只拦不盯」那两档，不会替老板去盯一个新号。
+   本机这份先顶住（同作者下面还有笔记时不用再判一次），同时递公网——公网那本才是真源，
+   老板在他看的那页能看见「拦了谁、凭什么」，一行就能删。 */
+async function drainAutoWatchAdd(scenario, o) {
+  o = o || {};
+  const sc = _drainWatchScenario(scenario);
+  if (!drainWatchNoVisit(sc)) return { ok: false, reason: '只允许自动记「只拦不盯」这类' };
+  const uid = String(o.uid || '').trim();
+  const name = String(o.name || '').trim();
+  const why = String(o.why || '').replace(/\s+/g, ' ').trim();
+  if (!uid && !name) return { ok: false, reason: '没读到作者身份，先不记' };
+  if (!why) return { ok: false, reason: '没有可引用的原话/挂载依据，不自动进名单' };
+  const k = uid ? ('https://www.xiaohongshu.com/user/profile/' + uid) : ('name:' + name);
+  let cfg = null;
+  try { cfg = await drainGetScanCfg(); } catch (_) { return { ok: false, reason: '读不到获客配置' }; }
+  const list = Array.isArray((cfg || {}).accounts) ? cfg.accounts.slice() : [];
+  const pid = _drainProfileId(k);
+  const dup = list.some(a => a && ((pid && _drainProfileId(a.k) === pid) || (!pid && name && String(a.name || '') === name)));
+  if (dup) return { ok: true, dup: true };
+  const entry = _drainAcctEntry({ k, name, on: true, scenario: sc, auto: 'ai', why });
+  if (!entry) return { ok: false, reason: '名单条目没建起来' };
+  try { await drainSaveScanCfg(Object.assign({}, cfg, { accounts: list.concat([entry]) })); } catch (_) {}
+  try {
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+      Promise.resolve(chrome.runtime.sendMessage({ type: 'ex.watchadd', entry })).catch(() => {});
+    }
+  } catch (_) {}
+  return { ok: true, entry };
+}
 /* 主页链接的稳定指纹：/user/profile/<id>。同一博主的 xsec_token 会变，
    身份/去重都认这个 id，别拿整条 URL 当身份（URL 本身要留着，带 token 才打得开） */
 function _drainProfileId(u) {
   const m = String(u || '').match(/\/user\/profile\/([^/?#]+)/);
   return m ? m[1] : '';
 }
-/* 作者是不是「👤 盯的账号」里的号：只认名单；先按主页 ID 对，读不到 ID 才按昵称精确对。
-   认不出来就返回 null——不拿「看起来像」的线索自动绑定。 */
+
+
 function drainMatchWatchAccount(cfg, authorUid, authorName) {
   const uid = String(authorUid || '').trim();
   const norm = (s) => String(s || '').replace(/[\s@·.。，,]/g, '').toLowerCase();
@@ -1131,19 +1205,19 @@ function drainMatchWatchAccount(cfg, authorUid, authorName) {
   if (uid) {
     for (const a of list) {
       const id = _drainProfileId(a.k);
-      if (id && id === uid) return { scenario: a.scenario === 'rival' ? 'rival' : 'highv', label: drainAccountLabel(a), account: a, by: 'id' };
+      if (id && id === uid) return { scenario: _drainWatchScenario(a.scenario), label: drainAccountLabel(a), account: a, by: 'id' };
     }
     return null;
   }
   if (!name) return null;
   for (const a of list) {
-    if (a.name && norm(a.name) === name) return { scenario: a.scenario === 'rival' ? 'rival' : 'highv', label: drainAccountLabel(a), account: a, by: 'name' };
+    if (a.name && norm(a.name) === name) return { scenario: _drainWatchScenario(a.scenario), label: drainAccountLabel(a), account: a, by: 'name' };
   }
   return null;
 }
-/* 这一篇最终做什么：评笔记 / 回评论 / 只收人 / 跳过。
-   玩法配置的评论动作是上限；笔记结论（这篇有没有话题）只能在上限内收窄，不能越权。
-   返回 { action, text, reason }，action ∈ grab|comment|reply|collect|skip */
+
+
+
 function drainDecideNote(o) {
   o = o || {};
   if (o.forceAction) return { action: o.forceAction, text: o.forceText || o.forceAction, reason: o.forceReason || '' };
@@ -1154,31 +1228,32 @@ function drainDecideNote(o) {
   const collect = o.collect !== false;
   const allowNote = !mode || mode === 'note' || mode === 'both';
   const allowReply = !mode || mode === 'both' || mode === 'reply';
-  // ① 竞对：整篇只蹲人，不评论
+  
   if (matched === 'rival') {
     if (hasProsp && collect) return { action: 'collect', text: '只蹲人：不评论，把评论区的人收进清单', reason: '竞对笔记' };
     return { action: 'skip', text: '只蹲人：这篇没有可收的人', reason: '竞对笔记' };
   }
-  // ② AI 硬拦：招聘/纯广告/纠纷/悲伤/纯带货 → 整篇跳过，不露面也不收人
+  
   if (v === 'blocked' || o.typeMode === 'block') return { action: 'skip', text: '跳过：这类帖完全不碰', reason: o.blockReason || '悲伤 / 纠纷：不评也不收' };
-  // ②' 笔记类型表判成「不评·只收人」（广告招生）：一条不留言，评论区里的人照收
+  
   if (o.typeMode === 'silent') {
-    if (collect && hasProsp) return { action: 'collect', text: '只收人：不留言，把评论区的人收进清单', reason: '广告招生帖 · 只收人' };
-    return { action: 'skip', text: '跳过：广告招生帖不留言', reason: '广告招生帖 · 这一篇没有可收的人' };
+    const tName = (DRAIN_NOTE_TYPE_DEF[o.typeId] || {}).name || '这类帖';
+    if (collect && hasProsp) return { action: 'collect', text: '只收人：不留言，把评论区的人收进清单', reason: tName + ' · 只收人' };
+    return { action: 'skip', text: '跳过：' + tName + '不留言', reason: tName + ' · 这一篇没有可收的人' };
   }
-  // ②'' 没话题的普通笔记：整篇跳过——不评，也不收评论区的人
+  
   if (v === 'ignore' || o.typeMode === 'ignore') {
     return { action: 'skip', text: '跳过：这篇没话题，不评也不收人', reason: '普通日常帖，没有能接着聊的话头' };
   }
-  // ③ AI 没回来：判不出有没有话题 → 不在笔记下评论（评论区的人照收）
+  
   if (o.fallback) {
     if (allowReply && hasProsp) return { action: 'reply', text: '只回评论区', reason: '这篇没判出有没有话题，不评笔记，评论区的人照回' };
     if (collect && hasProsp) return { action: 'collect', text: '只收人', reason: '这篇没判出有没有话题，不评笔记，只收人' };
     return { action: 'skip', text: '跳过', reason: '这篇没判出有没有话题，也没有可做的事' };
   }
-  // ④ 大V：整篇按大V跑法；只回在你那条评论下接话的人（由上层筛人）
+  
   if (matched === 'highv') {
-    // 评不评笔记，跟接我话的人回不回是两件事：不评笔记时，有人接着聊照样回
+    
     if (allowNote) {
       if (v === 'grab') return { action: 'grab', text: '抢第一条（大V写法）', reason: '有话题 · 前排还没定调' };
       if (v === 'worth') return { action: 'comment', text: '评一句（大V写法）', reason: '有话题，值得补一句' };
@@ -1186,33 +1261,34 @@ function drainDecideNote(o) {
     if (allowReply && hasProsp) return { action: 'reply', text: '不评笔记，只回接我话的人', reason: allowNote ? '这篇没得接，但有人接着聊' : '玩法配的是「不评笔记」' };
     return { action: 'skip', text: '跳过：大V这篇没得接', reason: 'AI 判定没有话头' };
   }
-  // ⑤ 普通笔记：先看这篇有没有话题，再按玩法上限落到动作
+  
   if (v === 'grab' && allowNote) return { action: 'grab', text: '抢第一条', reason: '有话题 · 前排还没定调' };
   if (v === 'worth' && allowNote) return { action: 'comment', text: '在笔记下评一句', reason: '有话题，值得补一句' };
   if (allowReply && hasProsp) return { action: 'reply', text: '只回评论区', reason: '笔记不评，评论区有人' };
   if (collect && hasProsp) return { action: 'collect', text: '只收人', reason: '不评论，收进清单' };
   return { action: 'skip', text: '跳过', reason: '这篇没有可做的事' };
 }
-/* 盯的账号到没到点：只看行级开关 + 这一列自己的节奏（不受词池那套「格」约束，
-   也不共用词池的 typeRun——「拿竞品名去搜」和「进他主页扒」是两件事） */
+
+
 function drainAccountState(ac, cfg, now) {
   now = now || Date.now();
   const off = { mode: 'off', due: false, lastAt: 0, nextAt: 0, hours: 0 };
   if (!ac || !ac.k || ac.on === false) return off;
+  if (drainWatchNoVisit(ac.scenario)) return Object.assign({}, off, { noVisit: true });
   const g = (((cfg || {}).acctRun) || {})[ac.scenario] || DRAIN_ACCT_RUN_DEFAULT[ac.scenario];
   let m = _drainRunNorm(g);
-  // 这个号自己设了小时数 → 以它为准（弹窗里「跟随整列 / 每 N 小时」那一项）
+  
   if (m.mode !== 'off' && Number(ac.hours) > 0) m = { mode: 'interval', hours: Math.max(1, Number(ac.hours)) };
   if (m.mode === 'off') return off;
   const lastAt = Number(((((cfg || {}).kwRuns) || {})[ac.k] || {})[ac.scenario]) || 0;
   if (m.mode === 'each') return { mode: 'each', due: true, lastAt, nextAt: 0, hours: 0 };
-  // 从没盯过 → 现在就该盯（同 drainPassState：nextAt 留 0，别算出 1970 年）
+  
   const nextAt = lastAt ? lastAt + m.hours * 3600e3 : 0;
   return { mode: 'interval', hours: m.hours, due: !lastAt || now >= nextAt, lastAt, nextAt };
 }
 
-/* 词 × 玩法这一格跑不跑：没写过＝不跑（v7 起词必须显式挂玩法；老数据在迁移里落成显式勾选）。
-   兼容旧数据的对象写法（{mode:'off'} 视为不跑） */
+
+
 function drainWordTypeOn(entry, scenario) {
   const t = entry && entry.types && entry.types[scenario];
   if (t === true) return true;
@@ -1221,7 +1297,7 @@ function drainWordTypeOn(entry, scenario) {
   return false;
 }
 
-/* 节奏归一化：{mode:'each'|'interval'|'off', hours} */
+ 
 function _drainRunNorm(one) {
   const m = (one && one.mode) || 'each';
   if (m === 'off') return { mode: 'off' };
@@ -1229,16 +1305,16 @@ function _drainRunNorm(one) {
   return { mode: 'each' };
 }
 
-/* 词 × 类型的跑法：词上没勾这一格 = 不跑；勾了就按该类整列的节奏（配置页表头设一次） */
+ 
 function drainTypeMode(entry, scenario, cfg) {
   if (!drainWordTypeOn(entry, scenario)) return { mode: 'off' };
   const g = (((cfg || {}).typeRun) || {})[scenario] || DRAIN_TYPE_RUN_DEFAULT[scenario];
   return _drainRunNorm(g);
 }
 
-/* 这个词 × 这个类型：现在该不该搜（each=每轮搜；interval=距上次够小时数才搜；off=不搜）
-   带 plat 时按那个平台自己的账算：小红书用老键（scenario），别的平台写成 scenario@平台——
-   老数据一个字不用迁，两个平台的「隔几小时」也互不占便宜。 */
+
+
+
 function _drainRunKey(scenario, plat, passId) {
   const s = String(scenario || '') + (passId ? ('#' + String(passId)) : '');
   return (plat && plat !== 'xhs') ? (s + '@' + plat) : s;
@@ -1248,20 +1324,20 @@ function drainPassState(entry, scenario, cfg, now, plat, passId) {
   const m = drainTypeMode(entry, scenario, cfg);
   if (m.mode === 'off') return { mode: 'off', due: false, lastAt: 0, nextAt: 0, hours: 0 };
   let lastAt = Number(((((cfg || {}).kwRuns) || {})[entry.k] || {})[_drainRunKey(scenario, plat, passId)]) || 0;
-  // 拆行前只记到"这个类型"：老时间戳兜底，拆行刚上线别把今天已经跑过的又全搜一遍
+  
   if (passId && !lastAt) lastAt = Number(((((cfg || {}).kwRuns) || {})[entry.k] || {})[_drainRunKey(scenario, plat)]) || 0;
   if (m.mode === 'each') return { mode: 'each', due: true, lastAt, nextAt: 0, hours: 0 };
-  // 从没跑过 → 现在就该跑，没有"下次到点"可言（nextAt 留在 0，别拿 0+小时数 当成 1970 年）
+  
   const nextAt = lastAt ? lastAt + m.hours * 3600e3 : 0;
   return { mode: 'interval', hours: m.hours, due: !lastAt || now >= nextAt, lastAt, nextAt };
 }
 
-/* 一个关键词 → 本轮要跑的几个搜索动作（获客搜索与截流扫描共用同一套派生）
-   本地泛搜/同城本业/同城异业=关键词+同城筛选·评论最多；TOP=固定三种排序各一搜；求助=每个求助词各一搜
-   ★ 默认只收"到点该搜"的类型（每轮跑 / 隔N小时 / 不跑）
-   opts.only  只派生这一个类型（获客页手点某类时用）
-   opts.force 忽略"到点"判断，立刻跑（前台手点的显式操作） */
-/* 老词里写了城市的（如「佛山装修」）先剥成纯词：同城改由搜索页「筛选 → 同城」限定（2026-11-16 老板定） */
+
+
+
+
+
+ 
 function drainStripCity(keyword, city) {
   const kw = String(keyword || '').trim();
   const c = String(city || '').trim();
@@ -1274,17 +1350,17 @@ function drainKeywordPasses(kw, cfg, now, opts) {
   const c = _drainNormalizeScanCfg(cfg || {});
   const raw = _drainPoolEntry(kw);
   if (!raw) return [];
-  // 传词名（获客侧拿到的是词名）时，以词池里这个词的条目为准：每格勾没勾都写在池子里
+  
   const entry = (kw && typeof kw === 'object') ? raw : ((c.keywords || []).find(e => e.k === raw.k) || raw);
   if (entry.on === false) return [];
   const keyword = entry.k;
-  // 属地真源＝基础配置里的「同城城市」（drainGetScanCfg 读的时候镜像进 cfg.city，这里照旧直接读）
+  
   const city = String(c.city || '').trim();
-  // 同城挡位只在评论侧用（2026-11-16：搜索侧改走页面筛选，不再拼进词）
+  
   const topSorts = DRAIN_DEFAULT_TOP_SORTS;
   const sel = drainPbSelMap(c, now);
   const out = [];
-  /* 一个搜索动作＝一行：TOP 三个排序、咨询帖四个求助词各算一个动作，到点/账也各记各的 */
+   
   const add = (pass) => {
     const pid = drainPassId(pass);
     if (o.passId && pid !== String(o.passId)) return;
@@ -1294,11 +1370,11 @@ function drainKeywordPasses(kw, cfg, now, opts) {
     out.push(pass);
   };
   for (const meta of DRAIN_TYPE_META) {
-    if (DRAIN_PB_HIDDEN.indexOf(meta.scenario) >= 0) continue;   // 藏起来的玩法（咨询帖）先不跑
+    if (DRAIN_PB_HIDDEN.indexOf(meta.scenario) >= 0) continue;   
     if (o.only && meta.scenario !== o.only) continue;
-    // 词上没挂这个玩法 / 整列关着 → 不搜（force 只跳过"排班/到点"，不跳过"没挂玩法"）
+    
     if (drainTypeMode(entry, meta.scenario, c).mode === 'off') continue;
-    // 这个玩法今天跑不跑、今天轮没轮到这个词（force＝前台手点，跳过排班直接搜）
+    
     if (!o.force && !(sel[meta.scenario] && sel[meta.scenario].has(keyword))) continue;
     if (meta.needCity && !city) continue;
     if (meta.painWords) {
@@ -1306,13 +1382,13 @@ function drainKeywordPasses(kw, cfg, now, opts) {
       continue;
     }
     if (meta.scenario === 'local' || meta.scenario === 'cross') {
-      // 同城玩法：词保持纯词，同城由搜索页「筛选 → 同城」限定
+      
       add({ k: keyword, scenario: meta.scenario, term: drainStripCity(keyword, city), sort: 'comments', region: 'same' });
       continue;
     }
     if (meta.scenario === 'top') {
-      /* 🏙 TOP 按全国热度搜，不再把城市拼进词（2026-11-16 老板定）；
-         「同城优先/同城全收」只在评论侧按属地处理。 */
+      
+
       for (const s of topSorts) {
         add({ k: keyword, scenario: 'top', term: keyword, sort: s });
       }
@@ -1323,7 +1399,7 @@ function drainKeywordPasses(kw, cfg, now, opts) {
   return out;
 }
 
-/* 该词最近的"下一个到点时间"（UI 提示"还要等多久"用）；都没得等返回 0 */
+ 
 function drainNextDueAt(entry, cfg, now) {
   now = now || Date.now();
   let next = 0;
@@ -1334,9 +1410,9 @@ function drainNextDueAt(entry, cfg, now) {
   return next;
 }
 
-/* ================= 存储 ================= */
+ 
 function _uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-/* 读/写都过一遍旧 id 归一化，旧池子无需专门迁移脚本 */
+ 
 function _drainNormalizeNotes(list) {
   const arr = Array.isArray(list) ? list : [];
   for (const n of arr) if (n && DRAIN_LEGACY[n.scenario]) n.scenario = DRAIN_LEGACY[n.scenario];
@@ -1351,12 +1427,12 @@ async function drainGetScanCfg() {
   const d = await chrome.storage.local.get(DRAIN_SCAN_KEY);
   const raw = (d && d[DRAIN_SCAN_KEY]) || {};
   const cfg = _drainNormalizeScanCfg(raw);
-  /* 默认短话第一回铺底要落盘：不然每次读都当「没铺过」，老板改的那句会被默认盖回去 */
+   
   if (Number(raw.talkSeed || 0) < DRAIN_TALK_V || (raw.pbPack && !raw.pbSeed)) {
     try { await chrome.storage.local.set({ [DRAIN_SCAN_KEY]: cfg }); } catch (_) {}
   }
-  // 属地只做镜像：唯一真源＝基础配置里的「同城城市」（config.myCity），用户手填过的以手填为准。
-  // 读的时候对齐一次，cfg.city 就不再是配置项，只是下游（搜索派生 / 评论里的 {city}）要用的值。
+  
+  
   try {
     const c = (typeof Storage !== 'undefined' && Storage && Storage.getConfig)
       ? await Storage.getConfig()
@@ -1375,10 +1451,10 @@ async function drainSaveScanCfg(c) {
   return cfg;
 }
 
-/* 6 玩法合并（v8 → v9，2026-11-02 下午）：同行/竞对并进同城本业——
-   词上只勾了同行的改勾本业；同行那行的周几并进来（取并集）、每天挑几个取两边多的；
-   同行那份话术，本业还没配才搬过来；「盯的账号 → 蹲人」照旧保留，按本业的排班跑。
-   跑过一次就升到 v9，不再重复并。 */
+
+
+
+
 function _drainMergeRivalIntoLocal(cfg) {
   if (Number(cfg.v || 1) >= 9) return;
   const prevPb = (cfg.pbPlan && typeof cfg.pbPlan === 'object' && !Array.isArray(cfg.pbPlan)) ? cfg.pbPlan : {};
@@ -1408,10 +1484,10 @@ function _drainMergeRivalIntoLocal(cfg) {
   cfg.v = 9;
 }
 
-/* 提店口径加「讲案例」一档（v9 → v10，2026-11-09 老板定）：
-   TOP / 同城异业 / 大V 可以讲自己开店的情形、带过的人、经手的案例；
-   同城本业只说到身份（同行多，不报价、不说产品、不报店名）；咨询帖保持可报店名。
-   只动「还是上一版默认值」的玩法——老板自己调过的那格不动。 */
+
+
+
+
 function _drainStoreTierV10(cfg, nextPb) {
   if (Number(cfg.v || 1) >= 10) return;
   Object.keys(DRAIN_PB_STORE_V9).forEach(s => {
@@ -1422,7 +1498,7 @@ function _drainStoreTierV10(cfg, nextPb) {
   });
 }
 
-/* 开口话术跟着提店档一起迁（v9 → v10）：老默认那段一字没改过才换，手改过的、行业包带来的都不动 */
+ 
 function _drainTalkTierV10(nextTalk) {
   Object.keys(DRAIN_TALK_V9).forEach(s => {
     const t = nextTalk && nextTalk[s];
@@ -1430,38 +1506,38 @@ function _drainTalkTierV10(nextTalk) {
   });
 }
 
-/* 扫描配置归一化：旧版「手填来源」一次性拆成 关键词池 / 属地 / 求助词（v1 → v2）；
-   关键词从「字符串数组」升级为「词条目」（v2 → v3，加启用/来源/每类型跑法）。
-   现存字段只剩：关键词池 / 盯的账号 / 各列节奏 / 引导之外的那点扫描账目——
-   属地＝基础配置的镜像、求助词内置、TOP 排序固定、备注式「额外来源」已并进词池（2026-09-25） */
+
+
+
+
 function _drainNormalizeScanCfg(raw) {
   const cfg = Object.assign({
     sources: [], keywords: [], accounts: [], types: Object.assign({}, DRAIN_DEFAULT_TYPES),
     autoScanMin: 0, lastScanAt: 0, lastScanSummary: null, kwRuns: {},
     batches: [], batchPlan: {},
   }, raw || {});
-  // 投放平台：这一份队列配置派给哪几个平台（老数据没写＝只投小红书，队列跟升级前一样）
+  
   cfg.plats = drainPlatsNorm(cfg.plats);
-  // 注意 cfg.v 可能是 undefined（v1 时代原样存，没写版本号），得按 v1 处理：
-  // Number(undefined) 是 NaN，NaN < 2 为 false，会白白跳过整段迁移
+  
+  
   if (Number(cfg.v || 1) < 2) {
     const keywords = [], manual = [];
     for (const s of (cfg.sources || [])) {
       const term = String((s && s.term) || '').trim();
       if (!term) continue;
-      if ((s.kind || 'search') === 'profile') { manual.push(s); continue; }  // 高V主页等：留给下面搬进账号名单
+      if ((s.kind || 'search') === 'profile') { manual.push(s); continue; }  
       const id = drainScenarioId(s.scenario || 'latest');
-      // 属地 / 求助词当年也是「来源」：现在前者跟基础配置、后者内置，都不再当词收
+      
       if (id === 'local' || id === 'pain') continue;
       keywords.push(term);
     }
     cfg.keywords = Array.from(new Set(keywords));
     cfg.sources = manual;
   }
-  // 盯的账号（👤 高V/竞对）：旧版把「高V主页链接」塞在「额外来源」里，这里一次性搬进账号名单
+  
   cfg.accounts = (Array.isArray(cfg.accounts) ? cfg.accounts : []).map(a => _drainAcctEntry(a)).filter(Boolean);
-  // 「✍️ 额外来源」整体下线（2026-09-25）：搜索词搬进关键词池（手动加的临时词，池里一直都能加），
-  // 主页链接搬进「👤 盯的账号」。搬完这个字段恒为空，留着只为老数据有地方可搬。
+  
+  
   const legacyTerms = [];
   cfg.sources = (Array.isArray(cfg.sources) ? cfg.sources : []).filter(s => {
     const term = String((s && s.term) || '').trim();
@@ -1472,7 +1548,7 @@ function _drainNormalizeScanCfg(raw) {
     } else legacyTerms.push(term);
     return false;
   });
-  // 关键词统一收成词条目（老数据是字符串，会在这里无痛升级；清掉重复词）
+  
   const seen = new Set();
   cfg.keywords = (Array.isArray(cfg.keywords) ? cfg.keywords : []).map(k => _drainPoolEntry(k))
     .filter(e => { if (!e || seen.has(e.k)) return false; seen.add(e.k); return true; });
@@ -1482,7 +1558,7 @@ function _drainNormalizeScanCfg(raw) {
     cfg.keywords.push(_drainPoolEntry(t, { src: 'manual' }));
   }
   cfg.kwRuns = (cfg.kwRuns && typeof cfg.kwRuns === 'object' && !Array.isArray(cfg.kwRuns)) ? cfg.kwRuns : {};
-  // 批次：词上打的批次名收进显式列表（默认批次不存）；batchPlan 里每批只留合法星期 index(0-6)
+  
   const batchNames = Array.from(new Set((cfg.keywords || []).map(e => drainBatchName(e)))).filter(n => n !== DRAIN_DEFAULT_BATCH);
   cfg.batches = Array.from(new Set([...(Array.isArray(cfg.batches) ? cfg.batches.map(n => String(n || '').trim()).filter(Boolean) : []), ...batchNames]));
   const bp = (cfg.batchPlan && typeof cfg.batchPlan === 'object' && !Array.isArray(cfg.batchPlan)) ? cfg.batchPlan : {};
@@ -1492,9 +1568,9 @@ function _drainNormalizeScanCfg(raw) {
     const days = Array.from(new Set(bp[n].map(Number).filter(d => Number.isFinite(d) && d >= 0 && d <= 6)));
     cfg.batchPlan[n] = days;
   });
-  // 周几从「批次」搬到「词自己身上」（v5 → v6）：批次当时排过哪几天就搬过来。
-  // 批次也没排过 / 新加的词一律保持「未排」——不替用户随手安排（老板口径 10-29：
-  // 排了哪天就跑哪天，没排的不动；「每天」是用户自己勾出来的 []）
+  
+  
+  
   if (Number(cfg.v || 1) < 6) {
     cfg.keywords.forEach(e => {
       if (Array.isArray(e.days)) return;
@@ -1502,8 +1578,8 @@ function _drainNormalizeScanCfg(raw) {
       if (Array.isArray(legacy) && legacy.length) e.days = legacy.slice();
     });
   }
-  // 节奏从「每个词单独配」收成「每类整列设一次」（v3 → v4）：typeRun 是真源，
-  // cfg.types 留作派生镜像（旧数据里它记着哪几类开着，用来兜底）
+  
+  
   const prevRun = (cfg.typeRun && typeof cfg.typeRun === 'object') ? cfg.typeRun : {};
   const nextRun = {}, typesMirror = {};
   DRAIN_TYPE_META.forEach(meta => {
@@ -1515,41 +1591,41 @@ function _drainNormalizeScanCfg(raw) {
   });
   cfg.typeRun = nextRun;
   cfg.types = typesMirror;
-  // 「👤 盯的账号」那两列自己的节奏（acctRun）：与词池的 typeRun 分开存，缺省跟默认
+  
   const prevAcctRun = (cfg.acctRun && typeof cfg.acctRun === 'object') ? cfg.acctRun : {};
   const nextAcctRun = {};
   ['highv', 'rival'].forEach(s => { nextAcctRun[s] = _drainRunNorm(prevAcctRun[s] || DRAIN_ACCT_RUN_DEFAULT[s]); });
   cfg.acctRun = nextAcctRun;
-  // 队列整条每周自动跑（2026-10-01）：enabled + 星期清单(getDay 0-6) + 每天时段(from/to，相同＝全天)
+  
   const _qa = (cfg.queueAuto && typeof cfg.queueAuto === 'object' && !Array.isArray(cfg.queueAuto)) ? cfg.queueAuto : {};
   cfg.queueAuto = {
-    enabled: _qa.enabled === undefined ? true : !!_qa.enabled,   /* 没写过＝默认开（2026-11-19 老板定：队列排好自己起，不用点开始）；明确关过的照旧关 */
+    enabled: _qa.enabled === undefined ? true : !!_qa.enabled,
     days: Array.from(new Set((Array.isArray(_qa.days) ? _qa.days : []).map(Number).filter(d => Number.isFinite(d) && d >= 0 && d <= 6))),
     from: /^\d{1,2}:\d{2}$/.test(String(_qa.from || '').trim()) ? String(_qa.from).trim() : '09:00',
     to: /^\d{1,2}:\d{2}$/.test(String(_qa.to || '').trim()) ? String(_qa.to).trim() : '18:00',
   };
-  /* ── 玩法排班（v6 → v7，2026-11-02）──
-     排班从「每个词勾周几」搬到「每个玩法勾周几＋每天挑几个词」。
-     老词：以前没单独勾过的玩法＝默认跑（同行除外），一次性落成显式勾选，行为不变；
-     老词的周几：按玩法归并成「这个玩法哪些天跑」，再按每天挑 N 个轮着跑。 */
+  
+
+
+
   if (Number(cfg.v || 1) < 7) {
     cfg.keywords.forEach(e => {
       if (!e.types || typeof e.types !== 'object') e.types = {};
       DRAIN_TYPE_META.forEach(m => {
-        // 老词按原来的习惯挂到「本地泛搜 / TOP / 同城本业 / 咨询帖」；异业是另一套词，不替用户勾
+        
         if (!(m.scenario in e.types)) e.types[m.scenario] = (m.scenario !== 'cross');
       });
     });
   }
   _drainMergeRivalIntoLocal(cfg);
-  /* 行业包只在这里抄一次进配置；跑的时候不读包（2026-11-09） */
+   
   drainSeedFromPack(cfg);
   const prevPb = (cfg.pbPlan && typeof cfg.pbPlan === 'object' && !Array.isArray(cfg.pbPlan)) ? cfg.pbPlan : null;
   const nextPb = {};
   DRAIN_PB_ORDER.forEach(s => {
     if (prevPb && prevPb[s] && typeof prevPb[s] === 'object') { nextPb[s] = drainPbPlanNorm(prevPb[s], s); return; }
     const base = drainPbPlanNorm(null, s);
-    // 第一版：按老词上排过的周几归并成玩法周几；没有可归并的，用推荐默认
+    
     if (s !== 'highv') {
       const days = new Set();
       (cfg.keywords || []).forEach(e => {
@@ -1560,23 +1636,23 @@ function _drainNormalizeScanCfg(raw) {
     }
     nextPb[s] = base;
   });
-  /* 老账号页的「同城挡位」一次性落到每个玩法那一列上（之后只认玩法列） */
+   
   if (!cfg.pbCitySeed && ['force', 'priority', 'off'].includes(String(cfg.sameCityMode || ''))) {
     DRAIN_PB_ORDER.forEach(s => { if (nextPb[s]) nextPb[s].city = String(cfg.sameCityMode); });
     cfg.pbCitySeed = true;
   }
   cfg.pbPlan = nextPb;
-  /* 提店口径 v9 → v10：只把还是旧默认值的玩法换成新默认（老板调过的格不动） */
+   
   _drainStoreTierV10(cfg, nextPb);
-  /* 每个玩法一份话术（v7 → v8）；2026-11-03 起 6 个玩法各预置一段默认短话：
-     第一次读到（talkSeed 还没记到当前版本）就铺满，提店硬控跟着对齐；
-     铺过之后只归一化读写，老板手改的话一直保留。 */
+  
+
+
   const prevTalk = (cfg.pbTalk && typeof cfg.pbTalk === 'object' && !Array.isArray(cfg.pbTalk)) ? cfg.pbTalk : {};
   const nextTalk = {};
   if (Number(cfg.talkSeed || 0) < DRAIN_TALK_V) {
     const at = Date.now();
     DRAIN_PB_ORDER.forEach(s => {
-      /* 2026-11-04：这个号带行业口径包时，第一次铺的话术用包里那句，不用下面那套中性默认 */
+       
       const text = drainPbCopy(cfg, s, 'talk') || DRAIN_TALK_DEFAULT[s];
       if (!text) return;
       nextPb[s].store = DRAIN_PB_DEFAULT[s].store || nextPb[s].store;
@@ -1588,14 +1664,14 @@ function _drainNormalizeScanCfg(raw) {
   }
   cfg.pbTalk = nextTalk;
   _drainTalkTierV10(nextTalk);
-  /* 笔记类型表（2026-11-12）：评不评 / 动作 / 提店 / 收人只在类型表里存一份；没配过的号落默认值 */
+   
   cfg.noteTypes = drainNoteTypesNorm(cfg.noteTypes);
   cfg.v = 10;
   return cfg;
 }
 
-/* 词池 → 获客关键词镜像：启用中的词写进 auto_water_config.keywords（单份真源，左上角那串就是它的视图）
-   池子空而获客侧有词 → 反向播种进池（老用户升级 / 先在左上角加词的场景），绝不丢词 */
+
+
 async function drainSyncEnabledKeywords(cfgIn) {
   let cfg = cfgIn || await drainGetScanCfg();
   let enabled = (cfg.keywords || []).filter(e => e.on !== false).map(e => e.k);
@@ -1623,8 +1699,8 @@ async function drainSyncEnabledKeywords(cfgIn) {
   return enabled;
 }
 
-/* 获客侧词表 → 词池：新增的词入池并启用；从获客列表去掉的词只停用（留在池里，可在配置面板重新启用）
-   max 传 0/未知 = 不限（三档都不限量，上限数值只作将来备用） */
+
+
 async function drainPoolApplyList(list, max) {
   const cfg = await drainGetScanCfg();
   const m = Number(max);
@@ -1644,7 +1720,7 @@ async function drainPoolApplyList(list, max) {
   return cfg.keywords.filter(e => e.on !== false).map(e => e.k);
 }
 
-/* 词池容量 = 本版本的关键词上限（与获客侧同一个数）；0＝不限 → Infinity（当前三档都不限量） */
+ 
 let _drainPoolMaxCache = 0;
 async function drainPoolMax() {
   if (_drainPoolMaxCache) return _drainPoolMaxCache;
@@ -1656,7 +1732,7 @@ async function drainPoolMax() {
   return _drainPoolMaxCache;
 }
 
-/* 获客侧按类型取词：这一类勾了哪些启用中的词（词标签按类型过滤用） */
+ 
 async function drainPoolWordsFor(scenario) {
   const cfg = await drainGetScanCfg();
   return (cfg.keywords || [])
@@ -1665,8 +1741,8 @@ async function drainPoolWordsFor(scenario) {
 }
 if (typeof window !== 'undefined') window.drainPoolWordsFor = drainPoolWordsFor;
 
-/* 某个词 × 某类型刚跑完 → 记时间戳（"隔几小时跑"据此判断到没到点）
-   plat：小红书不传（老键），抖音传 'dy'（写进 scenario@dy） */
+
+
 async function drainMarkPassRan(k, scenario, at, plat, passId) {
   const key = String(k || '').trim();
   if (!key || !scenario) return;
@@ -1675,29 +1751,29 @@ async function drainMarkPassRan(k, scenario, at, plat, passId) {
   await drainSaveScanCfg(cfg);
 }
 
-/* ================= 队列（🔁 队列页） =================
-   队列项 = 词池里"到点该跑"的那一格（词 × 类型）＝配置表里的一个勾 + 一整列的节奏。
-   running＝正在跑的那一项；carry＝上次没跑完、下次接着跑的；done＝已跑完的记录（留最近若干条）
-   ★ 待跑清单是现场派生的（配置表 + kwRuns），所以「改表＝改队列」，不存在两份要同步的计划 */
+
+
+
+
 const DRAIN_QUEUE_KEY = 'drain_queue';
 const DRAIN_QUEUE_DONE_KEEP = 60;
 
-/* 队列项的身份：词|类型[#筛选]（小红书）／词|类型[#筛选]@平台（别的平台另算一趟）
-   拆行前的老记录没有 #筛选 那一段，照旧认老键（见 drainQueuePlan 的 legacy 兜底） */
+
+
 function _drainQKey(k, s, plat, passId) {
   const base = String(k || '').trim() + '|' + String(s || '') + (passId ? ('#' + String(passId)) : '');
   return (plat && plat !== 'xhs') ? (base + '@' + plat) : base;
 }
-/* 这条队列记录算不算这一项：新记录认带筛选的键；拆行前的老记录（没有 passId）按整词键认，
-   这样升级前的欠账/手插/标红不会丢，也不会把同一类别的其它行一起抹掉 */
+
+
 function _drainQHit(x, k, s, plat, passId) {
   if (!x) return false;
   const key = _drainQKey(k, s, plat, passId);
   if (_drainQKey(x.k, x.scenario, x.plat, x.passId) === key) return true;
   return !x.passId && _drainQKey(x.k, x.scenario, x.plat) === _drainQKey(k, s, plat);
 }
-/* 拆行前那种「整词」完成记录（没有筛选身份）：只拿来回看，不算进今天的搜索次数。
-   盯的账号（主打高V/蹲人）与日常浏览本来就没有筛选身份，不算旧账 */
+
+
 function drainIsLegacyDone(rec, cfg) {
   if (!rec || rec.passId) return false;
   const s = String(rec.scenario || '');
@@ -1707,32 +1783,32 @@ function drainIsLegacyDone(rec, cfg) {
   const accts = (((cfg || {}).accounts) || []).map(a => String((a && a.k) || '').trim());
   return accts.indexOf(k) < 0;
 }
-/* 队列里这一项「叫什么」：盯的账号显示昵称，词就显示词本身 */
+ 
 function _drainQName(x) { return (x && (x.label || x.k)) || ''; }function _drainQItem(x) {
   if (!x) return null;
   const k = String(x.k || '').trim();
   if (!k) return null;
   return {
     k,
-    label: String(x.label || ''),   // 盯的账号：显示用昵称（k 是主页链接）
+    label: String(x.label || ''),   
     scenario: drainScenarioId(x.scenario),
-    /* 一个搜索动作的身份（top:likes / pain:求推荐…）：老记录没有＝拆行前那种「整词」项 */
+     
     passId: String(x.passId || ''),
     passLabel: String(x.passLabel || ''),
-    plat: (x.plat === 'dy') ? 'dy' : 'xhs',   // 没写＝小红书（老队列记录照旧）
-    /* 这笔账「哪天欠下的」（2026-11-06）：欠账跨天就不再抢今天的队头，
-       只进「之前没跑完的」；老记录没写＝按 at 那天算 */
+    plat: (x.plat === 'dy') ? 'dy' : 'xhs',   
+    
+
     day: String(x.day || ''),
     at: Number(x.at) || 0,
-    /* 正在跑的那一项：这一趟已经翻到第几篇（机器每处理一篇写回一次，公网页画「已看 N 篇」） */
+     
     n: Number(x.n) || 0,
     foundN: Number(x.foundN) || 0,
     commentN: Number(x.commentN) || 0,
-    /* 这一搜搜到的全是评过的 → 队列行写「都评过了」，不冒充「没评论」 */
+     
     allSkipped: !!x.allSkipped,
     note: String(x.note || ''),
-    // 笔记级明细（执行器跑这篇时发的条数）→ 「✅ 已完成」里折叠展示
-    // id＝笔记的 noteId：工作台笔记列表靠它精确标出「这一篇在队列里跑过没」（老记录可能没有，那边有标题兜底）
+    
+    
     notes: (Array.isArray(x.notes) ? x.notes : [])
       .map(n => ({ id: String((n && n.id) || ''), t: String((n && n.t) || '').slice(0, 60), s: Number(n && n.s) || 0 }))
       .filter(n => n.t && n.s > 0)
@@ -1743,18 +1819,18 @@ function _drainQNorm(raw) {
   const q = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
   const arr = (a) => (Array.isArray(a) ? a : []).map(_drainQItem).filter(Boolean);
   const dm = (q.dailyMark && typeof q.dailyMark === 'object') ? q.dailyMark : {};
-  /* 🌿 手塞的日常浏览：一条＝一趟（at＝该跑的时刻，到点进待跑）
-     点一下「🌿 日常浏览」就是塞 1 趟「刷首页」，现在就能跑 */
+  
+
   const plan = (Array.isArray(q.dailyPlan) ? q.dailyPlan : []).map(x => {
     const k = String((x && (x.k || x.id)) || '').trim();
     if (!k) return null;
     const at = Number(x && x.at) || 0;
     return { id: String((x && x.id) || ('dp' + at + '_' + k)), k, label: String((x && x.label) || ''), at };
   }).filter(Boolean);
-  /* 今天这份清单（2026-10-29）：这一趟开跑时把顺序整份记下，中途改配置只影响明天。
-     day 是本地日期串；keys 是队列项自己的身份（词|类型[@平台]）。跨天自动作废。 */
+  
+
   const tp = (q.todayPlan && typeof q.todayPlan === 'object') ? q.todayPlan : {};
-  /* ✕ 今天撤掉的项（2026-10-29）：只按今天算，跨天自动作废；配置里的勾不动 */
+   
   const dr = (q.drop && typeof q.drop === 'object') ? q.drop : {};
   return {
     v: 1,
@@ -1763,18 +1839,18 @@ function _drainQNorm(raw) {
     manual: arr(q.manual),
     done: arr(q.done).slice(0, DRAIN_QUEUE_DONE_KEEP),
     dailyPlan: plan,
-    // 🌿 日常流程上次跑于何时（队列里只留这一笔，自动插的一轮由执行器每趟开跑时插）
+    
     dailyMark: { lastAt: Number(dm.lastAt) || 0 },
     drop: {
       day: String(dr.day || ''),
       keys: (Array.isArray(dr.keys) ? dr.keys : []).map(x => String(x || '')).filter(Boolean).slice(0, 600),
     },
-    /* 今天整段都被跳过、今天不再排的行（2026-11-13）：只按今天算，跨天自动作废 */
+     
     skipDay: {
       day: String((q.skipDay && q.skipDay.day) || ''),
       keys: ((q.skipDay && Array.isArray(q.skipDay.keys)) ? q.skipDay.keys : []).map(x => String(x || '')).filter(Boolean).slice(0, 80),
     },
-    /* 🔴 跑不起来、标红等人工的（2026-10-30）：只按今天算，跨天自动作废（配置不动，明天照常排） */
+     
     blocked: (function () {
       const bk = (q.blocked && typeof q.blocked === 'object') ? q.blocked : {};
       const rows = (Array.isArray(bk.rows) ? bk.rows : []).map(x => {
@@ -1789,7 +1865,7 @@ function _drainQNorm(raw) {
       }).filter(Boolean).slice(0, 200);
       return { day: String(bk.day || ''), rows };
     })(),
-    /* 「为什么停」：队列页顶部那条（当天有效，过了今天就当没这回事） */
+     
     lastStop: (q.lastStop && typeof q.lastStop === 'object' && q.lastStop.why)
       ? {
         k: String(q.lastStop.k || ''), label: String(q.lastStop.label || ''), scenario: String(q.lastStop.scenario || ''),
@@ -1802,9 +1878,9 @@ function _drainQNorm(raw) {
       day: String(tp.day || ''),
       at: Number(tp.at) || 0,
       keys: (Array.isArray(tp.keys) ? tp.keys : []).map(x => String(x || '')).filter(Boolean).slice(0, 600),
-      // 锁定时的配置指纹：跟现在的对不上＝配置动过（见 drainCfgSig）
+      
       sig: String(tp.sig || ''),
-      // 锁定时的配置快照：今天这趟照它跑（配置中途改了只影响明天）
+      
       cfg: (tp.cfg && typeof tp.cfg === 'object' && !Array.isArray(tp.cfg)) ? tp.cfg : null,
     },
   };
@@ -1816,12 +1892,12 @@ async function drainGetQueue() {
 async function drainSaveQueue(q) {
   const next = _drainQNorm(q);
   await chrome.storage.local.set({ [DRAIN_QUEUE_KEY]: next });
-  /* 队列那本账的真源在公网（2026-11-13）：机器这边一动（开跑一行 / 翻完一篇 / 一行跑完 /
-     跳过 / 记欠账）就整本推上去，公网页看到的就是机器正在跑的那本。公网试用页没有这一口 */
+  
+
   drainPushQueue(next);
   return next;
 }
-/* 机器→公网推一本队列：只有扩展里才有这一步（网页试用版 chrome.runtime.id 是 demo-page） */
+ 
 function drainPushQueue(q) {
   try {
     if (typeof window !== 'undefined' && window.__XHS_DEMO_SHIM__) return;
@@ -1830,8 +1906,8 @@ function drainPushQueue(q) {
     chrome.runtime.sendMessage({ type: 'ex.queue.push', queue: q }, () => { void (chrome.runtime && chrome.runtime.lastError); });
   } catch (_) {}
 }
-/* 正在跑的那一项写到哪了：机器每处理完一篇就写回一次（限频在 auto-bot 那边）。
-   只动 running 这一项，别的照旧 */
+
+
 async function drainQueueTouch(patch) {
   const p = patch || {};
   const q = await drainGetQueue();
@@ -1843,9 +1919,9 @@ async function drainQueueTouch(patch) {
   if (p.commentN != null) next.commentN = Math.max(0, Number(p.commentN) || 0);
   return await drainSaveQueue(Object.assign({}, q, { running: next }));
 }
-/* 「一行今天够了」的规矩（2026-11-13 老板定）：一行一天最多连跑几趟；
-   上一趟只多出几条评论 / 只看到几篇笔记 → 今天收工换下一行。
-   配置里没写＝默认 2 趟 / ≤2 条评论 / <3 篇笔记（队列页那三个小输入框可改） */
+
+
+
 function drainRowRuleOf(cfg) {
   const r = (cfg && cfg.rowRule && typeof cfg.rowRule === 'object') ? cfg.rowRule : {};
   const num = (v, d, lo, hi) => {
@@ -1854,8 +1930,8 @@ function drainRowRuleOf(cfg) {
   };
   return { passes: num(r.passes, 2, 1, 10), minComments: num(r.minComments, 2, 0, 50), minNotes: num(r.minNotes, 3, 1, 50) };
 }
-/* 🌿 日常浏览是否可用（② 起随获客开通）：popup 里问 editionFeatureOn，后台/设置页问 Edition
-   判不出来就放行（宁可多显示，也不因版本消息失败把功能藏了） */
+
+
 function drainDailyOn() {
   try {
     if (typeof editionFeatureOn === 'function') return !!editionFeatureOn('dailyBrowse');
@@ -1864,8 +1940,8 @@ function drainDailyOn() {
   return true;
 }
 
-/* 🌿 日常浏览的队列侧上下文：配置 + 今日计数。派生出"这一趟该不该插一轮日常流程"。
-   读不到（老版本 / 存储异常 / 这档没开通）就返回 null —— 队列照跑，只是没有日常项 */
+
+
 async function drainDailyCtx() {
   try {
     if (typeof DailyBrowse === 'undefined') return null;
@@ -1878,25 +1954,25 @@ function _drainDayKey(now) {
   const d = new Date(now || Date.now());
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-/* 这一笔账是哪天欠下的 / 哪天标的红：写了 day 就认它，老记录按 at 那天算 */
+ 
 function drainQRecDay(x) {
   return String((x && x.day) || '') || _drainDayKey((x && x.at) || Date.now());
 }
-/* ✕ 今天撤掉的项：只认今天的名单，跨天一律当空（配置不动，明天照常排） */
+ 
 function drainQDropSet(q, now) {
   const dr = (q && q.drop) || {};
   if (String(dr.day || '') !== _drainDayKey(now)) return new Set();
   return new Set((dr.keys || []).map(String));
 }
-/* 今天整段都被跳过（收进来的全评过了）的行：今天不再排，明天自动清。
-   手插 / 当天欠账不认这个名单——老板点了「接着补」就得跑（2026-11-13） */
+
+
 function drainQSkipDaySet(q, now) {
   const s = (q && q.skipDay) || {};
   if (String(s.day || '') !== _drainDayKey(now)) return new Set();
   return new Set((s.keys || []).map(String));
 }
-/* 这一条现在还配着吗（2026-11-04）：词还启用、这一列还开着，或盯的账号还在盯；日常浏览一直在。
-   配置改了以后，旧词留下的标红 / 停因 / 回执 / 欠账都不再显示——否则页面上还在喊早就删掉的词。 */
+
+
 function drainQRowLive(rec, cfgIn) {
   if (!rec) return false;
   const c = _drainNormalizeScanCfg(cfgIn || {});
@@ -1912,37 +1988,37 @@ function drainQRowLive(rec, cfgIn) {
   if (!e) return false;
   return e.on !== false && drainTypeMode(e, sc, c).mode !== 'off';
 }
-/* 队列页看到的全部：待跑（到点了）/ 还没到点 / 欠账 / 正在跑。
-   排序＝手插最前 → 当天的欠账（越早欠越前）→ 自动插的日常流程 → 最久没跑的先跑
-   之前那些天没跑完的（欠账 / 标红）不进今天的队，单独放 pending，点「接着补」才排回来（2026-11-06）
-   dbIn = { cfg, daily }（见 drainDailyCtx），缺省＝没有日常浏览这一层 */
+
+
+
+
 function drainQueuePlan(cfgIn, qIn, now, dbIn) {
   now = now || Date.now();
   const q = _drainQNorm(qIn);
-  /* 今天这份清单锁定时连配置一起锁住（2026-10-29 确认单 9）：配置没动就照锁的那份跑；
-     配置改过（指纹对不上）＝当场按新配置重排（2026-11-04 老板定：页面和机器始终一致），
-     已经跑完的靠「这类刚跑过」跳过，不重跑。老数据没有指纹的按现在这份配置算，下次取活时补指纹。 */
+  
+
+
   const cfgNow = _drainNormalizeScanCfg(cfgIn || {});
   const tpLock = (q.todayPlan && q.todayPlan.day === _drainDayKey(now)) ? q.todayPlan : null;
   const lockedCfg = (tpLock && tpLock.cfg && tpLock.sig && tpLock.sig === drainCfgSig(cfgNow)) ? tpLock.cfg : null;
   const cfg = _drainNormalizeScanCfg(lockedCfg || cfgIn || {});
-  /* 锁住的是「排班/挑词」，不是跑数：跑数只在本机记、每趟还在变，跟着锁一起冻住会让
-     「隔 N 小时」的行每段都被当成没跑过，一段接一段重跑同一行（2026-11-13 实锤）。
-     所以 kwRuns 永远用眼前这份配置里的。 */
+  
+
+
   if (lockedCfg) cfg.kwRuns = cfgNow.kwRuns || {};
   const db = dbIn || null;
   const dbOn = !!(db && db.cfg && db.cfg.enabled);
-  /* 方向那一层已经撤了（2026-10-30）：日常浏览只有「刷首页」这一档，
-     老队列项里的 k（d1/d2/d3…）一律落回它——不丢欠账、不丢手塞的那几趟 */
+  
+
   const dayDir = (typeof DailyBrowse !== 'undefined' && DailyBrowse.dir)
     ? DailyBrowse.dir()
     : { id: 'd1', name: '日常浏览' };
   const carryAt = {}, manualAt = {}, carryRec = {}, manualRec = {};
   q.carry.forEach(c => { const k = _drainQKey(c.k, c.scenario, c.plat, c.passId); carryAt[k] = c.at || 1; carryRec[k] = c; });
   q.manual.forEach(c => { const k = _drainQKey(c.k, c.scenario, c.plat, c.passId); manualAt[k] = c.at || 1; manualRec[k] = c; });
-  /* 🔵 「之前没跑完的」（2026-11-06 老板定）：昨天、前天…没跑完的那些，今天不再自己插到队头——
-     今天的词照今天的排班跑；它们只进队列页那块名单，点了「接着补」才排回最前。
-     老记录没写 day 的按 at（欠下的那天）算。 */
+  
+
+
   const dayKey = _drainDayKey(now);
   const recDay = drainQRecDay;
   const pending = [], pendKeys = new Set();
@@ -1953,15 +2029,15 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
     pending.push(x);
   };
   const city = String(cfg.city || '').trim();
-  /* 这一份配置派给哪几个平台：勾两个平台，同样的词就在两边各跑一趟（一趟跑完接下一趟）。
-     抖音这一轮只跑「综合」（latest），其余几类仍只在小红书跑。 */
+  
+
   const plats = drainCfgPlats(cfg);
   const dropSet = drainQDropSet(q, now);
   const blockSet = drainQBlockSet(q, now);
   const skipDaySet = drainQSkipDaySet(q, now);
-  /* 一行今天「够了」就不再排（2026-11-13 老板定）：一行一天最多连跑 N 趟；上一趟只多出 ≤2 条评论
-     （没东西可评）或只看到 <3 篇（样本太少）→ 今天收工换下一行，明天照常。
-     手插 / 当天的欠账 / 日常浏览 / 盯的账号不受这条管（老板点了就得跑）。 */
+  
+
+
   const rowRule = drainRowRuleOf(cfg);
   const rowFullList = [];
   const rowWhyOut = {};
@@ -1989,7 +2065,7 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
     });
   };
   const todo = [], waiting = [], noCity = [], dailyItems = [];
-  /* 今天每个走词的玩法各挑哪几个词（玩法排班 + 每天 N 个轮着跑） */
+   
   const sel = drainPbSelMap(cfg, now);
   for (const e of (cfg.keywords || [])) {
     if (e.on === false) continue;
@@ -1998,24 +2074,24 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
       for (const plat of plats) {
         if (plat !== 'xhs' && meta.scenario !== 'latest') continue;
         if (drainTypeMode(e, meta.scenario, cfg).mode === 'off') continue;
-        // 属地没填 → 这一类搜不了（属地真源＝基础配置里的「同城城市」）：不进队列，另计数给上方提示
+        
         if (meta.needCity && !city) { noCity.push({ k: e.k, scenario: meta.scenario, plat }); continue; }
-        /* ★ 一个搜索动作一行：TOP 三个排序 / 咨询帖四个求助词各自成行，
-           各自算到没到点、各自记欠账（force 只跳过"到点"，排班由 picked 管） */
+        
+
         const passes = drainKeywordPasses(e, cfg, now, { only: meta.scenario, force: true });
         for (const pass of passes) {
           const key = _drainQKey(e.k, meta.scenario, plat, pass.passId);
-          /* 拆行前的老记录只到「整词一项」：按这一类所有行都算它（老账不丢） */
+           
           const lkey = _drainQKey(e.k, meta.scenario, plat);
           if (dropSet.has(key) || dropSet.has(lkey)) continue;
-          /* 标红的（连续跑不起来 / 词被停用）今天不再排它，去队列页「等你处理」那块看 */
+           
           if (blockSet.has(key) || blockSet.has(lkey)) continue;
           const st = drainPassState(e, meta.scenario, cfg, now, plat, pass.passId);
           const cRec = carryRec[key] || carryRec[lkey];
           const mRec = manualRec[key] || manualRec[lkey];
           let isCarry = !!cRec;
           const isManual = !!mRec;
-          /* 跨天的欠账不再抢队头：进「之前没跑完的」，今天照样按排班跑（同一次搜索今天轮到就正常跑） */
+           
           const carryOld = isCarry && !isManual && recDay(cRec) !== dayKey;
           if (carryOld) {
             isCarry = false;
@@ -2024,12 +2100,12 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
               kind: 'carry', at: cRec.at || 0, day: recDay(cRec), note: cRec.note || '', why: cRec.note || '',
             });
           }
-          /* 玩法今天没排 / 今天没轮到这个词 → 不跑；只有当天欠账和手插能插进来 */
+           
           if (!picked && !isCarry && !isManual) continue;
-          /* 这一段整段都被跳过（搜到的今天都处理过了）→ 这一行今天不再排，换下一行；
-             手插 / 当天欠账照跑（老板点了就得跑） */
+          
+
           if (!isCarry && !isManual && (skipDaySet.has(key) || skipDaySet.has(lkey))) continue;
-          /* 这一行今天跑够了（趟数够 / 上一趟没东西可评）→ 今天不再排，画成「今天够了」 */
+           
           if (!isCarry && !isManual && rowWhyOut[key] == null) {
             const fullWhy = rowFullWhy(key, lkey);
             if (fullWhy) { markRowFull(key, lkey, fullWhy); continue; }
@@ -2038,22 +2114,24 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
             k: e.k, scenario: meta.scenario, plat, passId: pass.passId, passLabel: pass.passLabel,
             lastAt: st.lastAt, hours: st.hours || 0, nextAt: st.nextAt || 0,
             carry: isCarry, manual: isManual, carryNote: isCarry ? (cRec.note || '') : '',
-            /* 为什么今天跑它（日志和队列行都用这一句）：手插/欠账优先，其次看玩法排班 */
+             
             why: isManual ? '手插最前' : (isCarry ? '欠账没跑完' : (picked ? '玩法排到今天' : '排班外补跑')),
           };
           if (!isCarry && !isManual && !st.due) { waiting.push(item); continue; }
           const cAt = (carryAt[key] != null) ? carryAt[key] : carryAt[lkey];
           const mAt = (manualAt[key] != null) ? manualAt[key] : manualAt[lkey];
-          // 手插：后点的排更前（点 ⤴ 就是「下一步跑它」）；欠账：越早欠越靠前
+          
           item.sort = isManual ? (-2e15 - mAt) : (isCarry ? (cAt - 1e15) : (st.lastAt || 0));
           todo.push(item);
         }
       }
     }
   }
-  // 👤 盯的账号：和「词 × 玩法」一样是一格（k=主页链接），只是它不走搜索、走主页
-  //    这一轮只认小红书主页（抖音那头的账号动作下一轮再开）
+  
+  
   for (const ac of (cfg.accounts || [])) {
+    // 🧾 只拦不盯：这位作者不进队列（drainAccountState 已回 off，这里再挡一道，别绕过来）
+    if (drainWatchNoVisit(ac.scenario)) continue;
     const st = drainAccountState(ac, cfg, now);
     if (st.mode === 'off') continue;
     const key = _drainQKey(ac.k, ac.scenario, 'xhs');
@@ -2071,7 +2149,7 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
         note: cRec.note || '', why: cRec.note || '',
       });
     }
-    // 盯的号也按玩法排班：大V 看 highv 那一行，蹲人（原同行）跟同城本业那一行；当天欠账/手插照样能插
+    
     const apb = (ac.scenario === 'rival') ? 'local' : 'highv';
     const picked = drainPbOnDay(cfg, apb, now);
     if (!picked && !isCarry && !isManual) continue;
@@ -2085,10 +2163,10 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
     item.sort = isManual ? (-2e15 - manualAt[key]) : (isCarry ? (carryAt[key] - 1e15) : (st.lastAt || 0));
     todo.push(item);
   }
-  /* 🌿 日常流程（一项 = 刷首页一轮）：
-     队列里只放"显式排着的"（手塞 ▶ / 欠着没跑完）。自动插的那一轮不在这里排：
-     执行器每趟开跑时插到队首（见 auto-bot.js _plugDailyRound），
-     这样获客格子再少也不会把日常浏览饿死。 */
+  
+
+
+
   const hasManualDaily = q.manual.some(x => x.scenario === 'daily');
   for (const x of q.manual) {
     if (x.scenario !== 'daily') continue;
@@ -2100,7 +2178,7 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
   for (const x of q.carry) {
     if (x.scenario !== 'daily') continue;
     if (hasManualDaily) continue;
-    /* 跨天的日常浏览欠账不自动补刷（刷一轮就是刷一轮），进「之前没跑完的」等点才补（2026-11-06） */
+     
     if (recDay(x) !== dayKey) {
       addPend({
         k: x.k, label: dayDir.name, scenario: 'daily', plat: 'xhs', passId: '', passLabel: '',
@@ -2113,8 +2191,8 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
       lastAt: (q.dailyMark || {}).lastAt || 0, nextAt: 0, sort: (x.at || 1) - 1e15, why: '欠账没跑完',
     });
   }
-  /* 🌿 点「日常浏览」手塞的 3 趟：at 到点了进待跑、没到点进计划。
-     跑掉一条就在取队首时按 planId 删掉（drainQueueTake），所以不会反复冒出来 */
+  
+
   for (const x of (q.dailyPlan || [])) {
     const it = {
       k: x.k, label: dayDir.name, scenario: 'daily', daily: true, planned: true,
@@ -2128,23 +2206,23 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
   todo.push(...dailyItems);
   todo.sort((a, b) => a.sort - b.sort);
   waiting.sort((a, b) => (a.nextAt || 0) - (b.nextAt || 0));
-  /* 词被停用/删掉、这一列关了、账号被取消盯 → 欠账和手插自动作废；日常浏览只有一档，条目始终有效 */
+   
   const live = (x) => drainQRowLive(x, cfg);
   const bkAll = ((q.blocked && Array.isArray(q.blocked.rows)) ? q.blocked.rows : []).filter(live);
-  /* 今天的标红照旧（红块 / 黄块）；之前那些天的标红也进「之前没跑完的」——隔天不能悄悄消失（2026-11-06） */
+   
   const bkToday = bkAll.filter(x => _drainDayKey(x.at) === dayKey);
   bkAll.filter(x => _drainDayKey(x.at) !== dayKey).forEach(x => addPend({
     k: x.k, label: x.label || '', scenario: x.scenario, plat: x.plat || 'xhs',
     passId: x.passId || '', passLabel: x.passLabel || '',
     kind: 'red', at: x.at || 0, day: _drainDayKey(x.at), why: x.why || '', n: Number(x.n) || 0,
   }));
-  /* 今天这一份里已经排着的（待跑 / 计划）就别在那块再挂一遍：它今天本来就会跑 */
+   
   const liveKeys = new Set(todo.concat(waiting).map(it => _drainQKey(it.k, it.scenario, it.plat, it.passId)));
   const pendingOut = pending
     .filter(x => !liveKeys.has(_drainQKey(x.k, x.scenario, x.plat, x.passId)))
     .sort((a, b) => (b.at || 0) - (a.at || 0));
   const lsToday = (q.lastStop && _drainDayKey(q.lastStop.at) === _drainDayKey(now)) ? q.lastStop : null;
-  /* 「为什么停」也分情况：整轮停（掉登录这类）全天有效；只停某一项时，那一项已经不在配置里就不提了 */
+   
   const lastStop = (lsToday && (lsToday.global || drainQRowLive(lsToday, cfg))) ? lsToday : null;
   return {
     cfg, q, todo, waiting, noCity, db, dbOn,
@@ -2154,8 +2232,8 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
   };
 }
 
-/* 「为什么一项都排不出来」：配了词却空着，最常见是这一批今天不跑（以前悄悄不留痕，用户只能猜）。
-   队列空着时用，配置页那行产出预告也用——两处一句话，别各说各的。没原因就返回 '' */
+
+
 function drainQueueEmptyWhy(cfgIn, now) {
   const cfg = _drainNormalizeScanCfg(cfgIn || {});
   const now0 = now || Date.now();
@@ -2167,7 +2245,7 @@ function drainQueueEmptyWhy(cfgIn, now) {
   if (pbOff.length) why.push(pbOff.length + ' 个玩法没勾周几（勾了才跑）：' + pbOff.map(s => drainScenarioDef(s).label).join('、'));
   const noType = poolOn.filter(e => DRAIN_TYPE_META.every(m => drainTypeMode(e, m.scenario, cfg).mode === 'off'));
   if (noType.length) why.push(noType.length + ' 个词一个玩法都没挂（在词池那张表里勾上玩法）');
-  // 只挂了同城玩法、同城城市又没填 → 这些词压根搜不了（队列里不占位）
+  
   const city = String(cfg.city || '').trim();
   const onlyLocal = poolOn.filter(e => {
     const on = DRAIN_TYPE_META.filter(m => drainTypeMode(e, m.scenario, cfg).mode !== 'off');
@@ -2180,8 +2258,8 @@ function drainQueueEmptyWhy(cfgIn, now) {
   return why.join('；');
 }
 
-/* 配置页那行产出预告：按现在这套设置，今天 / 明天各排得出多少项。
-   跟队列页是同一个派生（drainQueuePlan），所以「今天」就是队列顶栏那个待跑数，不是另算一套 */
+
+
 function drainQueueForecast(cfgIn, now) {
   const now0 = now || Date.now();
   const itemsOn = (t) => drainQueuePlan(cfgIn, {}, t, null).todo.filter(it => !it.daily);
@@ -2195,15 +2273,15 @@ function drainQueueForecast(cfgIn, now) {
   };
 }
 
-/* 取队首跑（顺带清掉失效的欠账/手插）：返回 null＝这一轮到点的都跑完了
-   skip＝本次跑已经跑过的 key（"每轮跑"的格子跑完还是到点，靠它避免同一趟里反复跑同一格） */
+
+
 async function drainQueueTake(skip) {
   const cfg = await drainGetScanCfg();
   const q = await drainGetQueue();
   const p = drainQueuePlan(cfg, q, Date.now(), await drainDailyCtx());
   const sk = skip || {};
-  /* 今天这份清单：配置没动就照锁的顺序跑；配置改过（指纹对不上）＝当场按新配置重排、重新锁上
-     （2026-11-04 老板定：页面和机器始终一致；已经跑完的靠「这类刚跑过」跳过，不重跑） */
+  
+
   const d0 = new Date();
   const dayKey = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
   const liveSig = drainCfgSig(p.cfg);
@@ -2214,14 +2292,14 @@ async function drainQueueTake(skip) {
   const rank = (it) => { const i = tp.keys.indexOf(_drainQKey(it.k, it.scenario, it.plat, it.passId)); return i < 0 ? 1e9 : i; };
   const ordered = p.todo.slice().sort((a, b) => (rank(a) - rank(b)) || ((a.sort || 0) - (b.sort || 0)));
   const item = ordered.find(it => !sk[_drainQKey(it.k, it.scenario, it.plat, it.passId)]);
-  /* 取走的是手塞的那一趟 → 把它从 dailyPlan 里删掉（按 planId 精确删，别的趟不受影响） */
+   
   const keep = {
     carry: p.carry, manual: p.manual,
     dailyPlan: (q.dailyPlan || []).filter(x => !(item && item.planId && x.id === item.planId)),
     todayPlan: tp,
     skipDay: q.skipDay,
-    /* 词 / 这一列已经不在配置里的标红记录，重排时自动清掉（2026-11-04）；
-       之前那些天的也留着（进「之前没跑完的」），别换天就丢（2026-11-06） */
+    
+
     blocked: (q.blocked && Array.isArray(q.blocked.rows))
       ? { day: String(q.blocked.day || ''), rows: (q.blocked.rows || []).filter(x => drainQRowLive(x, p.cfg)).slice(0, 60) }
       : q.blocked,
@@ -2233,8 +2311,8 @@ async function drainQueueTake(skip) {
   } }));
   return item;
 }
-/* 这一项跑完：记「这类刚跑过」时间戳 + 清欠账/手插 + 落一条已完成
-   🌿 日常流程那一项跑完 = 记下"上次刷于何时"（下一轮由执行器下次开跑时再插） */
+
+
 async function drainQueueFinish(item, summary) {
   const s = summary || {};
   await drainMarkPassRan(item.k, item.scenario, Date.now(), item.plat, item.passId);
@@ -2243,8 +2321,8 @@ async function drainQueueFinish(item, summary) {
   const nextMark = (item.scenario === 'daily')
     ? { lastAt: Date.now() }
     : { lastAt: dm.lastAt || 0 };
-  /* 整段都被跳过 → 这一行记成今天跑够，队列换下一行；明天自动清（2026-11-13 老板定）
-     不然「每轮跑」的行隔三分钟又被派一次，搜到的还是同一批评过的帖 */
+  
+
   const _today = _drainDayKey();
   const _prevSkip = (q.skipDay && String(q.skipDay.day || '') === _today) ? q.skipDay : null;
   const skipDay = s.allSkipped
@@ -2267,27 +2345,27 @@ async function drainQueueFinish(item, summary) {
     running: null, done, dailyMark: nextMark, skipDay,
     carry: q.carry.filter(x => !_drainQHit(x, item.k, item.scenario, item.plat, item.passId)),
     manual: q.manual.filter(x => !_drainQHit(x, item.k, item.scenario, item.plat, item.passId)),
-    /* 今天跑成了：之前那笔「跑不了」的账（不管哪天的）一起销掉，别在「之前没跑完的」里还挂着 */
+     
     blocked: (q.blocked && Array.isArray(q.blocked.rows))
       ? { day: String(q.blocked.day || ''), rows: q.blocked.rows.filter(x => !_drainQHit(x, item.k, item.scenario, item.plat, item.passId)) }
       : q.blocked,
   }));
 }
-/* 这一项没跑完（撞上限/出错/被停）→ 进欠账，下次第一个跑 */
+ 
 async function drainQueueHold(item, note) {
   const q = await drainGetQueue();
   const prev = (q.carry || []).find(x => _drainQHit(x, item.k, item.scenario, item.plat, item.passId));
   const carry = [{
     k: item.k, label: item.label || '', scenario: item.scenario, plat: item.plat || 'xhs',
     passId: item.passId || '', passLabel: item.passLabel || '',
-    /* 哪天欠下的：同一笔账在同一天反复没跑完仍算那天；跨天了才进「之前没跑完的」（2026-11-06） */
+     
     day: (prev && drainQRecDay(prev)) || _drainDayKey(),
     at: Date.now(), note: String(note || ''),
   }].concat(q.carry.filter(x => !_drainQHit(x, item.k, item.scenario, item.plat, item.passId)));
   await drainSaveQueue(Object.assign({}, q, { running: null, carry }));
 }
-/* 整轮卡死、机器人那头来不及收尾时用：按「正在跑」那一项记欠账，
-   保证下次开跑从它接着跑，不无限挂着（2026-11-03 卡住自动收尾） */
+
+
 async function drainQueueHoldRunning(note) {
   const q = await drainGetQueue();
   const it = q.running;
@@ -2295,9 +2373,9 @@ async function drainQueueHoldRunning(note) {
   await drainQueueHold(it, note || '卡住了，没跑完');
   return it;
 }
-/* 队列页行内操作：拎到最前 / 取消（撤掉手插或欠账）
-   label：🌿 日常流程项的显示名，别的项留空即可；plat 不传＝小红书
-   passId/passLabel：拆行后的「这一次搜索」；不传＝拆行前那种整词项 */
+
+
+
 async function drainQueuePushFront(k, scenario, label, plat, passId, passLabel) {
   const q = await drainGetQueue();
   const sc = drainScenarioId(scenario);
@@ -2308,20 +2386,19 @@ async function drainQueuePushFront(k, scenario, label, plat, passId, passLabel) 
   }].concat(q.manual.filter(x => !_drainQHit(x, k, sc, plat, passId)));
   await drainSaveQueue(Object.assign({}, q, {
     manual,
-    /* 「接着补」/ 拎到最前＝这一项又要跑了：之前那笔没跑完的欠账、标红一起销掉，别在两处各挂一行 */
+     
     carry: (q.carry || []).filter(x => !_drainQHit(x, k, sc, plat, passId)),
     blocked: (q.blocked && Array.isArray(q.blocked.rows))
       ? { day: String(q.blocked.day || ''), rows: q.blocked.rows.filter(x => !_drainQHit(x, k, sc, plat, passId)) }
       : q.blocked,
-    // 拎回最前＝今天这一份又要跑它了：把之前 ✕ 的那一笔撤掉
+    
     drop: (q.drop && q.drop.day === dayKey)
       ? { day: dayKey, keys: q.drop.keys.filter(x => x !== _drainQKey(k, sc, plat, passId) && !(passId && x === _drainQKey(k, sc, plat))) }
       : q.drop,
-    // 🌿 手拎到最前的这一趟就不必再留计划里的那条（否则同一趟会排两遍）
+    
     dailyPlan: (sc === 'daily') ? (q.dailyPlan || []).filter(x => x.k !== String(k)) : (q.dailyPlan || []),
   }));
 }
-/* ↻ 今天重跑：先清掉这一行今天跑过的记录（不然后面还会判「今天够了」），再拎到最前，下一趟第一个跑它 */
 async function drainQueueAgain(k, scenario, label, plat, passId, passLabel) {
   const q = await drainGetQueue();
   const sc = drainScenarioId(scenario);
@@ -2330,7 +2407,6 @@ async function drainQueueAgain(k, scenario, label, plat, passId, passLabel) {
   await drainSaveQueue(Object.assign({}, q, { done: keep }));
   await drainQueuePushFront(k, sc, label, plat, passId, passLabel);
 }
-/* ↻ 今天全部重跑：一次把今天跑够了的这些行全放回队头（只存一次，免得一行推一次云端） */
 async function drainQueueAgainAll(list) {
   const arr = (Array.isArray(list) ? list : []).filter(x => x && String(x.k || '').trim());
   if (!arr.length) return 0;
@@ -2366,7 +2442,7 @@ async function drainQueueDrop(k, scenario, plat, passId) {
   const key = _drainQKey(k, scenario, plat, passId);
   const sc = drainScenarioId(scenario);
   const dayKey = _drainDayKey();
-  // ✕ 撤掉的是"今天这一份"：记进当天的名单，派生时不排它；配置里的勾不动（见 drainQDropSet）
+  
   const prevDrop = (q.drop && q.drop.day === dayKey) ? q.drop.keys : [];
   const drop = (sc === 'daily')
     ? { day: dayKey, keys: prevDrop }
@@ -2375,18 +2451,18 @@ async function drainQueueDrop(k, scenario, plat, passId) {
     drop,
     manual: q.manual.filter(x => !_drainQHit(x, k, sc, plat, passId)),
     carry: q.carry.filter(x => !_drainQHit(x, k, sc, plat, passId)),
-    // 🌿 取消一趟日常浏览＝它排着的计划也一起撤（✕ 就是「这一次不刷」）
+    
     dailyPlan: (sc === 'daily') ? (q.dailyPlan || []).filter(x => x.k !== String(k)) : (q.dailyPlan || []),
   }));
 }
 
-/* 这一项没跑起来 → 记一笔（同一天同一项合并计数），返回今天记到第几次。
-   n < 3：执行器下次开跑还会自己再试；n ≥ 3：不再反复试，队列页标红等人工处理（见队列页红块）。
-   词被停用/属地没填这种「改配置才好」的，直接记进来，不走重试。 */
+
+
+
 async function drainQueueBlock(item, why) {
   const q = await drainGetQueue();
   const dayKey = _drainDayKey();
-  /* 之前那些天的记录留着（换天不丢）：今天这一项从头数 3 次，之前那笔同项的旧记录并进来 */
+   
   const prevRows = (q.blocked && Array.isArray(q.blocked.rows)) ? q.blocked.rows : [];
   const prev = prevRows.find(x => drainQRecDay(x) === dayKey && _drainQHit(x, item.k, item.scenario, item.plat, item.passId));
   const n = (prev ? Number(prev.n) || 0 : 0) + 1;
@@ -2398,13 +2474,13 @@ async function drainQueueBlock(item, why) {
   const rows = [row].concat(prevRows.filter(x => !_drainQHit(x, item.k, item.scenario, item.plat, item.passId))).slice(0, 60);
   await drainSaveQueue(Object.assign({}, q, {
     running: null, blocked: { day: dayKey, rows },
-    /* 标红这一项在配置表里还在：欠账和手插都撤掉，别让它又排回队头 */
+     
     carry: (q.carry || []).filter(x => !_drainQHit(x, item.k, item.scenario, item.plat, item.passId)),
     manual: (q.manual || []).filter(x => !_drainQHit(x, item.k, item.scenario, item.plat, item.passId)),
   }));
   return n;
 }
-/* 队列页「再试一次」：把标红这一项撤掉，回到正常排队 */
+ 
 async function drainQueueUnblock(k, scenario, plat, passId) {
   const q = await drainGetQueue();
   const bk = q.blocked || { day: '', rows: [] };
@@ -2412,16 +2488,16 @@ async function drainQueueUnblock(k, scenario, plat, passId) {
     blocked: { day: bk.day, rows: (bk.rows || []).filter(x => !_drainQHit(x, k, scenario, plat, passId)) },
   }));
 }
-/* 今天标红的那些（派生队列时跳过，别反复撞同一堵墙）
-   一天最多试 3 次：前两次失败只是「这一趟先跳过」，下次开跑照常再排上；
-   到第 3 次才从队列里摘掉、等人处理（2026-11-05） */
+
+
+
 function drainQBlockSet(q, now) {
   const day = _drainDayKey(now);
   const rows = ((q && q.blocked) || {}).rows || [];
   return new Set(rows.filter(x => (Number(x.n) || 0) >= 3 && drainQRecDay(x) === day)
     .map(x => _drainQKey(x.k, x.scenario, x.plat, x.passId)));
 }
-/* 「为什么停」：执行器停下时记一笔，队列页顶部据此说明（当天有效，第二天自动过期） */
+ 
 async function drainQueueLastStop(item, why, extra) {
   const q = await drainGetQueue();
   await drainSaveQueue(Object.assign({}, q, {
@@ -2434,8 +2510,8 @@ async function drainQueueLastStop(item, why, extra) {
   }));
 }
 
-/* 关键词 × 类型 → 本轮实际要扫的来源清单（词池派生 + 盯的账号主页）
-   ★ 只收"到点该跑/该搜"的（每轮跑 / 隔N小时 / 不跑） */
+
+
 function drainBuildSources(cfg, now) {
   const out = [];
   const c = _drainNormalizeScanCfg(cfg || {});
@@ -2444,7 +2520,9 @@ function drainBuildSources(cfg, now) {
     for (const p of drainKeywordPasses(e, c, now)) out.push(Object.assign({ kind: 'search', auto: true }, p));
   }
   // 👤 盯的账号：kind=profile → 进他的个人主页扒（不走搜索词），也跟着大V / 同城本业那一行的周几
+  // 「🧾 只拦不盯」（作者自己在卖货）不进这里：名单只用来拦，别再往她主页烧步数
   for (const ac of (c.accounts || [])) {
+    if (drainWatchNoVisit(ac.scenario)) continue;
     const apb = (drainScenarioId(ac.scenario) === 'rival') ? 'local' : 'highv';
     if (!drainPbOnDay(c, apb, now)) continue;
     const st = drainAccountState(ac, c, now);
@@ -2454,12 +2532,12 @@ function drainBuildSources(cfg, now) {
   return out;
 }
 
-/* ================= 判断：按类型 + 读到的指标打状态 =================
-   signals = { likes, comments, collects, delta, rank, title, myComment }
-   myComment = { found, checked, rank, likes, excerpt, at }
-     found   我在评论区里找到了自己的评论
-     checked 本笔记查过活水（没找到 ≠ 没查过）
-   判断是可解释启发式，够支撑维护体验。 */
+
+
+
+
+
+
 function drainJudge(scenario, signals, opts) {
   const s = signals || {};
   const t = String(s.title || '');
@@ -2470,12 +2548,12 @@ function drainJudge(scenario, signals, opts) {
   const mineAt = mc && mc.found ? `第${mc.rank || '?'}位${mc.likes != null ? '·👍' + mc.likes : ''}` : '';
   switch (drainScenarioId(scenario)) {
     case 'latest':
-      // 最新笔记：盯点赞增量，涨了就赶紧去评论；已经评论过的转为维护
+      
       if (delta >= growth) return { verdict: '点赞+' + delta + ' · 去评论', tone: 'green' };
       if (mc && mc.found) return { verdict: '已评论(' + mineAt + ')', tone: 'blue' };
       return likes > 0 ? { verdict: '爬坡观察 Δ' + delta, tone: 'blue' } : { verdict: '待观察', tone: 'gray' };
     case 'top':
-      // 搜索TOP：活水机制——只看我的评论还在不在前排
+      
       if (mc && mc.found) {
         if (mc.rank > 0 && mc.rank <= 3) return { verdict: '黄金位·前3', tone: 'green' };
         return { verdict: '在榜·' + mineAt, tone: 'blue' };
@@ -2487,7 +2565,7 @@ function drainJudge(scenario, signals, opts) {
       }
       return { verdict: '待查活水', tone: 'gray' };
     case 'local':
-      // 本地笔记：不看热度，去评论就行
+      
       if (mc && mc.found) return { verdict: '已评论·本地', tone: 'green' };
       return { verdict: '本地刚需 · 去评论', tone: 'blue' };
     case 'pain': {
@@ -2501,10 +2579,10 @@ function drainJudge(scenario, signals, opts) {
       return hit ? { verdict: '求助命中 · 去评论', tone: 'green' } : { verdict: '监控·意图待定', tone: 'gray' };
     }
     case 'rival':
-      // 竞对笔记：一个字都不评论，只进去蹲人（有商机的收进获客清单待私信）
+      
       return { verdict: '埋伏·只蹲人不评论', tone: 'purple' };
     case 'cross':
-      // 同城异业：在别家行业评论区找本地人；招生的帖子在评论前就跳过了，这里只看自己评论还在不在
+      
       if (mc && mc.found) return { verdict: '已评论·异业', tone: 'green' };
       return mc && mc.checked
         ? { verdict: '未占位 · 去评论', tone: 'blue' }
@@ -2516,29 +2594,29 @@ function drainJudge(scenario, signals, opts) {
   }
 }
 
-/* ================= 弹窗渲染：队列配置 / 笔记池（获客分组两个二级页） ================= */
+ 
 let _drainNotesChanged = null;
-let _cand = null;    // 配置页候选区：{ kind:'ai'|'topic', playbook, label, loading, items:[{k,n}] }
-let _kwPopFor = '';  // 关键词弹层开着时记下是哪个玩法：整页重绘后按这个重开
-let _pbPopDoc = null; // 当前挂在 document 上的 [点外面, Esc] 一对：重绘时按它撤掉上一轮的，避免点弹层里被旧监听关掉
-let _kwSel = new Set();    // 关键词表：勾了「批量移出」的词，键是「玩法|词」
-let _poolSel = new Set();  // 全部词表：勾了「批量删除」的词，键是词本身
-let _cfgWant = null; // 跳过来时要展开的候选区：'ai' | 'topic'（页面还没渲染完也认）
-let _cfgSec = 'run';  // 配置页横签：现在只剩「run 跑什么」一张卡（推广目标 2026-11-09 已撤）
-let _cfgPlanTab = 'find';  // 获客规划页内横签：find＝去哪儿找 / rate＝怎么评（2026-11-12）
-let _ntCands = null;       // 🧩 补卡（2026-11-19）：{busy}|{err}|{stats:{missed,notes,comments,src,read,rest},cards:[{card,srcN,state}],tip}，只在本页内存里，点「加入」才落表
-let _ntReadFold = false;   // 「📖 这次读了什么」整块收起
-let _ntReadOpen = {};      // 逐篇展开（下标 → 1）
-let _ntReadRest = false;   // 「另有 N 篇没带进」展开
-const _dbDetOpen = { round: false, social: false };  // 🌿 日常浏览里两个折叠块（一轮怎么刷 / 顺手互动）的展开状态，切 tab 重渲染后照旧
-let _lastScanInfo = null;   // 本轮扫描结果 { text, warn }：配置页顶栏下方那行 / 笔记池的提示行
-/* 表格里类型下拉的短标签（列窄，完整名放进 title） */
+let _cand = null;    
+let _kwPopFor = '';  
+let _pbPopDoc = null; 
+let _kwSel = new Set();    
+let _poolSel = new Set();  
+let _cfgWant = null; 
+let _cfgSec = 'run';  
+let _cfgPlanTab = 'find';  
+let _ntCands = null;
+let _ntReadFold = false;
+let _ntReadOpen = {};
+let _ntReadRest = false;       
+const _dbDetOpen = { round: false, social: false };  
+let _lastScanInfo = null;   
+ 
 const DRAIN_TYPE_SHORT = { latest: '本地泛搜', top: 'TOP', local: '同城本业', pain: '咨询帖', cross: '同城异业', rival: '同行', highv: '大V' };
 
-/* ⚙️ 配置：队列页的一个横签（跑什么）。统一走 renderScenarioDrain(container,'cfg')，
-   任务配置那个独立二级页 2026-10-24 已并进队列页 */
 
-/* 「去配置」统一入口：切到获客规划页（配置文件也被 background.js importScripts，SW 里没有 window） */
+
+
+ 
 function _goCfg() {
   if (typeof window === 'undefined') return;
   try {
@@ -2548,14 +2626,14 @@ function _goCfg() {
   } catch (_) {}
 }
 
-/* ================= 🔁 队列页 =================
-   队列项 = 词池里「到点该跑」的那一格（词 × 类型）＝配置表的一个勾 + 一整列的节奏。
-   待跑清单现场从配置表派生（改表＝改队列，不存第二份计划）；只有
-   「正在跑 / 欠账(carry) / 手插(manual) / 已完成(done)」落 drain_queue。
-   这一页只负责看和排：⤴ 拎到最前 / ✕ 取消；动手跑是顶栏那个 🤖 开始。 */
+
+
+
+
+
 let _drainQChanged = null;
 function _drainQTxt(s) { return escHtml(String(s == null ? '' : s)); }
-/* 行内 tooltip：喂进来的是已经过 HTML 转义的片段，只剥标签、不二次转义（否则 &amp; 会显示成字面量） */
+ 
 function _drainQTitle(parts) {
   return parts.filter(Boolean).map(p => String(p).replace(/<[^>]*>/g, '')).join(' · ').replace(/"/g, '&quot;');
 }
@@ -2579,7 +2657,7 @@ function _drainQType(scenario) {
   const def = drainScenarioDef(scenario) || {};
   return (def.icon || '') + ' ' + (DRAIN_TYPE_SHORT[def.scenario] || def.label || scenario);
 }
-/* 计划/执行时间的时刻写法：不是今天的带日期前缀（"09-25 14:20"） */
+ 
 function _drainQStamp(ts, now) {
   const t = Number(ts) || 0;
   if (!t) return '';
@@ -2587,7 +2665,7 @@ function _drainQStamp(ts, now) {
   const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   return (d.toDateString() === base.toDateString() ? '' : (d.getMonth() + 1) + '-' + d.getDate() + ' ') + hm;
 }
-/* 到点了还没跑：欠了多久 */
+ 
 function _drainQLate(ts, now) {
   const d = (now || Date.now()) - (Number(ts) || 0);
   if (d < 60000) return '刚到点';
@@ -2595,19 +2673,19 @@ function _drainQLate(ts, now) {
   if (d < 86400000) return '欠 ' + Math.floor(d / 3600000) + ' 小时';
   return '欠 ' + Math.floor(d / 86400000) + ' 天';
 }
-/* ================= 📖 评论节奏（队列页顶栏 / 工作台左侧共用这一块） =================
-   把「现在到底怎么评论」用大白话写出来：跑法表 · 各列节奏 · 频率上限 · 挡位 · 执行器口径。
-   全部现场读配置——改跑法 / 节奏 / 上限 / 挡位，这里跟着变，不另存一份说明文案。
-   收起＝一行摘要，点开＝四段：① 队列怎么跑 ② 各玩法怎么评 ③ 评论长什么样 ④ 评多少 */
+
+
+
+
 const STRAT_WATCH_KEYS = ['drain_scan_cfg', 'note_trend_config', 'auto_water_config', 'auto_water_daily', 'delay_config', 'delay_preset'];
 const _stratBound = (typeof WeakSet !== 'undefined') ? new WeakSet() : null;
 
-/* 「每轮都跑 / 每 6 小时 / ''（没开）」 */
+ 
 function _stratRunTxt(run) {
   if (!run || run.mode === 'off') return '';
   return run.mode === 'each' ? '每轮都跑' : '每 ' + (run.hours || DRAIN_MODE_HOURS_DEFAULT) + ' 小时';
 }
-/* 这一类的动作描述：由跑法表的 send/find 派生（跑法改了这段必须跟着变，别再手写一份） */
+ 
 function _stratActTxt(s, pb, growth, cfg) {
   if (pb.send === 'none') return '只在评论区找有商机的人收进获客清单、去私信跟进——绝不评论、不惊动对方';
   const head = (s === 'highv') ? '在头部博主的笔记下' : '对笔记';
@@ -2623,7 +2701,7 @@ function _stratActTxt(s, pb, growth, cfg) {
   if (s === 'highv') t += '，借头部博主的溢出流量';
   return t;
 }
-/* 六类各自的「开没开 + 节奏 + 来源数」与动作；返回 { rows, live } */
+ 
 function _stratTypeRows(cfg, growth) {
   const on = (e) => e && e.on !== false;
   const wN = (s) => (cfg.keywords || []).filter(e => on(e) && drainWordTypeOn(e, s)).length;
@@ -2641,7 +2719,7 @@ function _stratTypeRows(cfg, growth) {
       isOn = aN(s) > 0 && arun.mode !== 'off';
       status = (_stratRunTxt(arun) || '整列关着') + ' · ' + (aN(s) ? aN(s) + ' 个账号' : '还没加「盯的账号」');
     } else if (s === 'local') {
-      // 同城本业＝词搜（本行/同行通用）＋「盯的账号」里蹲人那一路；两路各走各的节奏，开着哪路说哪路
+      
       const wRun = _stratRunTxt(run), aRun = _stratRunTxt(arun);
       const wPart = (words && wRun) ? (wRun + ' · ' + words + ' 个词') : (words ? '词的节奏关着' : '词上没勾这一列');
       const aPart = (accts && aRun) ? (aRun + ' · ' + accts + ' 个竞对号') : (accts ? '账号的节奏关着' : '还没加竞对号');
@@ -2682,7 +2760,7 @@ async function drainPaintStrategy(el) {
     const { rows, live } = _stratTypeRows(cfg, growth);
     const dailyMax = Number(sch.dailyMax) || 0;
     const perRound = Number(trend.maxPerRound) || Number(sch.perRound) || 0;
-    // 挡位：正常有 delay_preset；从没拖过挡位器的人（delay_config 已有值但没落 level）按停留时长倒推一档
+    
     let presetTxt = '';
     if (typeof DELAY_PRESETS !== 'undefined') {
       const dc = r['delay_config'] || {};
@@ -2697,7 +2775,7 @@ async function drainPaintStrategy(el) {
       const p = DELAY_PRESETS.find(x => x.level === lvl);
       if (p) presetTxt = '挡位 ' + p.level + '（' + p.short + '） · ';
     }
-    // 每日上限这份老配置已经没有入口了（默认 0=不限）：有值才说，没值就报每轮篇数——那才是真正在卡人的旋钮
+    
     const capTxt = dailyMax > 0 ? '每天最多 <b class="strat-n">' + dailyMax + '</b> 条'
       : (perRound > 0 ? '每次搜索最多 <b class="strat-n">' + perRound + '</b> 篇' : '每次搜索不限篇数');
     sum.innerHTML = '📖 评论节奏：AI 造梗露脸短句 · 现在开着 <b class="strat-n">' + live + '</b> 类 · ' + capTxt + ' · 不该评的自动跳过';
@@ -2714,7 +2792,7 @@ async function drainPaintStrategy(el) {
       'AI 按这一类的口吻写 15~30 字短句（接梗 / 抖机灵 / 捧场），像真人随手留的；不提产品、品牌、链接、主页、私信。严肃、悲伤、纠纷这类内容自动「跳过」不评；刚发出去的那条也不会被当成商机回头再回一遍。</div>' +
       '<div class="strat-sec"><span class="strat-sec-h">④ 评多少</span><br>' +
       presetTxt + '每次搜索最多打开 <b>' + (perRound > 0 ? perRound + ' 篇' : '不限篇数') + '</b>' +
-      ' · 同一篇 <b>' + (Number(trend.cooldownHours) || 24) + ' 小时</b>内不重评（每篇总次数 ≤ ' + (Number(trend.maxPerNote) || 2) + '）' +
+      ' · 同一篇 <b>' + (Number(trend.cooldownHours) || 24) + ' 小时</b>内不重评（每篇总次数 ≤ ' + (Number(trend.maxPerNote) || 1) + '）' +
       ' · 今天已发 <b>' + sentToday + ' 条</b>' + (dailyMax > 0 ? '（每天最多 ' + dailyMax + ' 条）' : '（没设每日上限）') +
       '。跑满这个数就换下一行（下一次搜索），不在一行上耗到底。</div>';
     if (_stratBound && !_stratBound.has(el)) {
@@ -2731,23 +2809,23 @@ async function drainPaintStrategy(el) {
   }
 }
 if (typeof window !== 'undefined') window.drainPaintStrategy = drainPaintStrategy;
-/* 两处入口都是静态标记 → 本文件加载完先各画一次（队列页渲染 / 切回工作台时还会再刷新） */
+ 
 if (typeof document !== 'undefined') {
   const _paintAllStrat = () => document.querySelectorAll('details.strat-fold').forEach(el => drainPaintStrategy(el));
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _paintAllStrat);
   else setTimeout(_paintAllStrat, 0);
 }
 
-/* ================= 工作台队列条（2026-10-29 确认单）=================
-   默认收成一行「今天 N 个词 · M 项 · 正在跑第 i 个「词」· 已完成 k 个词」；
-   点 ▾ 展开清单①：一行一个关键词，类型小标带状态色（正在跑 / 待跑 / 计划（几点到点）/ 已完成）
-   ＋ 进度第 x/y 项 ＋ 战果 ＋ ⤴ 拎到最前 / ✕ 从今天清单撤掉。
-   数据与队列页同一个派生（drainQueuePlan）；今天这份顺序有 todayPlan 就照它。 */
+
+
+
+
+
 let _bqOpen = false;
 
-/* 公网这边读的是云端镜像那本队列账：客户机上真正在跑的那本不在这儿，
-   所以「正在跑哪个词 / 今天跑过几项 / 停在哪」一直是空的。执行器现在随播报捎一份摘要上来，
-   本地那几格空着就拿它补（只补展示用的几样，todayPlan / drop / dailyMark 仍用本地这份）。 */
+
+
+
 function drainQueueWithBench(q, bench) {
   if (!q || !bench || typeof bench !== 'object') return q;
   const pick = (x) => (x && (x.k || x.label)) ? {
@@ -2776,10 +2854,10 @@ function drainQueueWithBench(q, bench) {
   return out;
 }
 
-/* ── 公网那边什么时候派下一单（2026-11-16 老板要的透明度）──
- * 以前这页只知道「几点到几点」，不知道服务器下一单什么时候来，看着像"偷偷起"。
- * 结论由服务器排期每钩写进账本 key exec_sched_view，这页只负责摊开：
- * 关着就说关着，开着就说约几点。键不在（老账本/客户机）就整行不摆。 */
+
+
+
+
 async function drainSchedView() {
   try {
     const o = await chrome.storage.local.get('exec_sched_view');
@@ -2861,6 +2939,32 @@ function _drainNextWinStart(qa, now) {
   }
   return 0;
 }
+/* 这一刻在不在自动跑的跑动时段里（跟服务器那套同一口径：天数＋起止，起止相等＝全天） */
+function _drainQaOn(qa, now) {
+  now = now || Date.now();
+  if (!qa || !qa.enabled) return false;
+  const tm = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? (Number(m[1]) % 24) * 60 + Math.min(59, Number(m[2])) : null; };
+  const ds = Array.isArray(qa.days) ? qa.days.map(Number) : [];
+  if (ds.length && ds.indexOf(new Date(now).getDay()) < 0) return false;
+  const a = tm(qa.from), b = tm(qa.to);
+  if (a == null || b == null || a === b) return true;
+  const d0 = new Date(now), cur = d0.getHours() * 60 + d0.getMinutes();
+  return a < b ? (cur >= a && cur < b) : (cur >= a || cur < b);
+}
+/* 今天真跑出来的隔多久一趟（含跑一条＋中间歇的那几分钟）：只看最近 3 小时那几笔，取中间那档，一笔异常拉不歪 */
+function _drainCadMin(dones) {
+  const ts = (dones || []).map((x) => Number(x && x.at) || 0).filter(Boolean).sort((x, y) => x - y);
+  if (ts.length < 3) return 12;
+  const last = ts[ts.length - 1];
+  const recent = ts.filter((t) => last - t <= 3 * 3600000);
+  if (recent.length < 3) return 12;
+  const gaps = [];
+  for (let i = 1; i < recent.length; i++) { const g = (recent[i] - recent[i - 1]) / 60000; if (g > 0) gaps.push(g); }
+  if (gaps.length < 2) return 12;
+  gaps.sort((x, y) => x - y);
+  const mid = gaps[Math.floor(gaps.length / 2)];
+  return Math.max(4, Math.min(40, Math.round(mid)));
+}
 function drainNextRunSay(v, cfg, now, running) {
   now = now || Date.now();
   const qa = (cfg && typeof cfg.queueAuto === 'object' && cfg.queueAuto) ? cfg.queueAuto : {};
@@ -2909,23 +3013,23 @@ async function renderBenchQueueBar() {
   const p = drainQueuePlan(cfg, q, now, await drainDailyCtx());
   const d0 = new Date(now);
   const dayKey = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
-  /* 今天这份顺序只在配置没动时认；配置改过＝按新配置重排，旧的顺序作废（2026-11-04） */
+   
   const tpKeys = (q.todayPlan && q.todayPlan.day === dayKey && q.todayPlan.keys.length
     && (!q.todayPlan.sig || q.todayPlan.sig === drainCfgSig(cfg))) ? q.todayPlan.keys : [];
   const rank = (it) => { const i = tpKeys.indexOf(_drainQKey(it.k, it.scenario, it.plat, it.passId)); return i < 0 ? 1e9 : i; };
   const keyOf = (it) => _drainQKey(it.k, it.scenario, it.plat, it.passId);
   const runKey = p.running ? keyOf(p.running) : '';
   const today0 = d0.toDateString();
-  /* 今天的回执只留还配着的那几条：词删了 / 这一列关了的不再占一行（2026-11-04） */
+   
   const doneToday = (q.done || []).filter(x => new Date(x.at).toDateString() === today0 && drainQRowLive(x, cfg));
-  /* 今天跑过的回执：一次搜索可能隔几小时再跑一遍，按「这一次搜索」留最新那笔 */
+   
   const doneByKey = new Map();
   doneToday.forEach(it => { const kk = _drainQKey(it.k, it.scenario, it.plat, it.passId); if (!doneByKey.has(kk)) doneByKey.set(kk, it); });
-  /* 今天跑够了的行（计划那边算好带过来）：行尾挂一句「今天够了 · 换下一行」 */
+   
   const rowFullSet = new Set(p.rowFull || []);
   const rowWhyOf = (it) => (p.rowWhy || {})[keyOf(it)] || (p.rowWhy || {})[_drainQKey(it.k, it.scenario, it.plat)] || '';
 
-  /* 今天这一份：正在跑 + 待跑 + 计划 + 已完成（同一项只在一边出现） */
+   
   const items = [];
   if (p.running) items.push(Object.assign({}, p.running, { _st: 'run' }));
   p.todo.forEach(it => { if (runKey && keyOf(it) === runKey) return; items.push(Object.assign({}, it, { _st: 'todo' })); });
@@ -2934,18 +3038,23 @@ async function renderBenchQueueBar() {
     if (items.some(x => keyOf(x) === keyOf(it))) return;
     items.push(Object.assign({}, it, { _st: 'done', _old: drainIsLegacyDone(it, cfg) }));
   });
+  /* 顺序：正在跑 → 还没跑的（按今天这份清单） → 跑完的沉到最后（老板 2026-11-19 定） */
+  const _BK = { run: 0, todo: 1, wait: 2, done: 3 };
   items.sort((a, b) => {
+    const ba = _BK[a._st] == null ? 4 : _BK[a._st], bb = _BK[b._st] == null ? 4 : _BK[b._st];
+    if (ba !== bb) return ba - bb;
+    if (ba === 3) return (Number(b.at) || 0) - (Number(a.at) || 0);
     const ra = a._st === 'run' ? -1 : rank(a), rb = b._st === 'run' ? -1 : rank(b);
     return (ra - rb) || ((a.sort || 0) - (b.sort || 0)) || ((a.nextAt || 0) - (b.nextAt || 0));
   });
-  /* 拆行前的老记录照样显示，但不计入「今天几次搜索」；编号也只数今天的搜索 */
+   
   const total = items.filter(x => !x._old).length;
   const oldN = items.filter(x => x._old).length;
   const posOf = new Map();
   let _pos = 0;
-  items.forEach((it) => { if (it._old) return; const kk = keyOf(it); if (!posOf.has(kk)) posOf.set(kk, ++_pos); });
+  items.forEach((it) => { if (it._old || it._st === 'done') return; const kk = keyOf(it); if (!posOf.has(kk)) posOf.set(kk, ++_pos); });
 
-  /* 一行一个关键词：日常那一趟、盯的账号各自成一行 */
+   
   const rows = [];
   const rowByGk = new Map();
   items.forEach(it => {
@@ -2960,7 +3069,7 @@ async function renderBenchQueueBar() {
 
   const wordsOn = (cfg.keywords || []).filter(e => e.on !== false);
   const kwRows = rows.filter(g => !g.gk.startsWith('daily|') && !g.gk.startsWith('acct|'));
-  /* 已跑：今天排过的搜索里跑过的次数（拆行前那种整词老账不算） */
+   
   let doneN = 0;
   doneByKey.forEach((rec) => { if (!drainIsLegacyDone(rec, cfg)) doneN++; });
   const badN = (p.blocked || []).filter(x => (Number(x.n) || 0) >= 3).length + (p.noCity || []).length;
@@ -2969,7 +3078,7 @@ async function renderBenchQueueBar() {
     return null;
   })();
 
-  /* ── 顶部那一行：几个词、几次搜索、跑到哪（2026-11-03 拆行） ── */
+   
   let sum = '';
   if (!kwRows.length && !wordsOn.length && !(cfg.accounts || []).length) {
     sum = '<span class="bq-sub">还没配关键词：</span><a href="#" id="bqToCfg">去获客规划加词</a>';
@@ -2986,26 +3095,26 @@ async function renderBenchQueueBar() {
     sum = '今天 <b>' + kwRows.length + '</b> 个词 · <b>' + total + '</b> 次搜索 · 已跑 <b>' + doneN + '</b> 次' + runTxt;
     if (oldN) sum += ' · <span class="bq-sub">另旧账 ' + oldN + ' 条（不计入）</span>';
     if (badN) sum += ' · <b style="color:#dc2626;">' + badN + '</b> 次等你处理';
-    /* 之前那些天没跑完的：今天不跟着排，展开清单能看到，点「接着补」才补（2026-11-06） */
+     
     if ((p.pending || []).length) sum += ' · <span class="bq-sub" style="color:#1d4ed8;">之前没跑完 <b>' + p.pending.length + '</b> 次（在底下，点才补）</span>';
   }
-  /* 配置改过：今天这份已经按新配置重排了（2026-11-04）；已经跑完的不重跑，只提示一句 */
+   
   const cfgChanged = !!(q.todayPlan && q.todayPlan.day === dayKey && q.todayPlan.sig && q.todayPlan.sig !== drainCfgSig(cfg));
   if (cfgChanged) {
     sum += '<span style="display:block;font-size:11.5px;color:#b45309;font-weight:600;margin-top:2px;">⚠️ 配置改过了：今天的清单已经按新配置重排（跑完的不重跑）</span>';
   }
-  /* 机器不在线（2026-11-13）：排好的活得等机器上线才跑，红字说清，别让人干等 */
+   
   if (typeof window !== 'undefined' && window.__xhsExecOnline === false) {
     sum += '<span style="display:block;font-size:11.5px;color:#dc2626;font-weight:600;margin-top:2px;">🔴 机器不在线：这上面排的活要等它上线才会跑（打开那台电脑、让执行器挂上线就好）</span>';
   }
-  /* 机器那份没接上队列（2026-11-13）：它还按本机那本跑，这一页排的它看不见——
-     红字挑明，免得页面显示一个词、机器跑另一个词 */
+  
+
   if (typeof window !== 'undefined' && Array.isArray(window.__xhsHandCaps)
     && window.__xhsQueueSync === false && !(Number(window.__xhsQueueAt) > 0)
     && window.__xhsExecOnline !== false) {
     sum += '<span style="display:block;font-size:11.5px;color:#dc2626;font-weight:600;margin-top:2px;">🔴 机器上那份还是旧的：它不看这一页的队列，跑的可能不是这里排的——到那台电脑重下专属包，扩展页点一次「重新加载」</span>';
   }
-  /* 公网那边下一单什么时候来（2026-11-16）：服务器写好的结论，摊在红字下面一行 */
+   
   try {
     const sv = await drainSchedView();
     { /* 盖章没来（这号还没挂电脑／服务器还没算到）也得有话：照号上时段估一句，句子尾巴自己标明是估的 */
@@ -3018,7 +3127,7 @@ async function renderBenchQueueBar() {
     }
   } catch (_) {}
   sumEl.innerHTML = sum;
-  /* 工作台上那一行摘要（2026-11-12）：清单主体在队列页，这里只说一句、点「去队列看」过去 */
+   
   const mini = document.getElementById('bqMiniSummary');
   if (mini) {
     const tmp = document.createElement('div');
@@ -3026,21 +3135,42 @@ async function renderBenchQueueBar() {
     mini.textContent = (tmp.textContent || '').replace(/\s+/g, ' ').trim() || '今天的队列';
   }
 
-  /* ── 清单①：一行一次搜索（一个词名下 TOP 三行、咨询帖四行，各写筛选条件） ── */
+   
   const icoOf = (it) => it.daily ? '🌿' : (it.acct ? '👤' : (drainScenarioDef(it.scenario).icon || ''));
   const typeOf = (it) => it.daily ? '日常浏览' : (it.acct ? (it.scenario === 'rival' ? '蹲人' : '借势') : (DRAIN_TYPE_SHORT[it.scenario] || it.scenario));
   const nameOf = (it) => it.daily ? (it.label || '日常浏览') : (it.acct ? (it.label || it.k) : it.k);
-  /* 筛选条件：新记录自带；拆行前的老记录（没有 passId）统一写「整词（旧）」；没有筛选的类不写 */
+   
   const filtOf = (it) => {
     if (it.daily) return '';
     if (it.acct) return '主页最新';
     if (it.passLabel) return it.passLabel;
     return (it._st === 'done' || it._st === 'run') ? '整词（旧）' : '';
   };
+  const _qa = (cfg && cfg.queueAuto && typeof cfg.queueAuto === 'object') ? cfg.queueAuto : {};
+  const _cad = _drainCadMin(doneToday);
+  const _qaLive = _drainQaOn(_qa, now);
+  const _runNow = !!p.running;
+  const _ahead = new Map();
+  let _ah = 0;
+  items.forEach((it) => { if (it._old) return; const kk = keyOf(it); if (_ahead.has(kk)) return; _ahead.set(kk, _ah); if (it._st !== 'done') _ah++; });
+  const etaOf = (it) => {
+    const ahead = _ahead.get(keyOf(it)) || 0;
+    const w = '前面还排 ' + ahead + ' 条 · 按今天最近几笔的中间那档一趟 ' + _cad + ' 分钟估（跑一条＋中间歇的那几分钟）';
+    if (typeof window !== 'undefined' && window.__xhsExecOnline === false) return { t: '机器不在线', w: '那台电脑上的执行器没挂上线：排的活要等它上线才轮得到', bad: true };
+    if (!_qa.enabled && !_runNow) return { t: '不会自己跑', w: '每周自动跑没开：开了才按这个顺序自己往下跑，不用一条条点', bad: true };
+    let base;
+    if (_qaLive || _runNow) base = now + (_runNow ? 1 : 6) * 60000;
+    else {
+      const nx = _drainNextWinStart(_qa, now);
+      if (!nx) return { t: '等时段', w: '自动跑开着，但现在不在跑动时段（' + _drainQaWinTxt(_qa) + '）', bad: true };
+      base = nx;
+    }
+    return { t: '约 ' + _drainWhen(base + ahead * _cad * 60000, now) + ' 跑', w: w };
+  };
   const progOf = (it) => {
     if (it._st === 'run') {
-      /* 名单那一份到了就报「这一趟总共几篇、已看几篇、正在看第几篇」（2026-11-14）；
-         老执行器没有名单，照旧报已看几篇 */
+      
+
       const bp = (typeof window !== 'undefined' && window.__xhsExecBench && window.__xhsExecBench.plan) || null;
       let extra = '';
       if (bp && Array.isArray(bp.notes) && bp.notes.length) {
@@ -3058,22 +3188,33 @@ async function renderBenchQueueBar() {
         ? ('搜到 ' + (Number(drec.foundN) || 0) + ' 篇 · 都评过了 · 0 条')
         : ('找到 ' + (Number(drec.foundN) || 0) + ' 篇 · 评论 ' + (Number(drec.commentN) || 0) + ' 条'))
       : '';
-    /* 已经跑过的：先报上一次的结果；今天还要再跑一遍的，把下次到点接在后面 */
+     
     if (it._st === 'done') {
       const full = rowFullSet.has(keyOf(it));
-      return '<span class="bq-prog" style="color:#0a7b5a;font-weight:600;">✅ ' + resTxt + '</span>'
+      const recs = doneToday.filter((x) => keyOf(x) === keyOf(it));
+      const stamp = _drainQStamp(it.at, now);
+      let sumF = 0, sumC = 0;
+      recs.forEach((x) => { sumF += (Number(x.foundN) || 0); sumC += (Number(x.commentN) || 0); });
+      const body = recs.length > 1
+        ? ('今天 ' + recs.length + ' 次 · 共 ' + sumF + ' 篇 · 评论 ' + sumC + ' 条 · 最近 ' + stamp)
+        : (stamp + ' 跑成 · ' + (resTxt || '跑完了'));
+      return '<span class="bq-prog" style="color:#0a7b5a;font-weight:600;" title="跑完于 ' + escAttr(stamp) + '">✅ ' + body + '</span>'
         + (full ? '<span class="bq-prog" style="color:#6b7280;" title="' + escAttr(rowWhyOf(it)) + '">今天够了 · 换下一行</span>'
-          + '<span class="bq-ops"><button type="button" data-bq-again="' + escAttr(it.k) + '" data-bq-name="' + escAttr(nameOf(it)) + '" data-bq-sc="' + escAttr(it.scenario) + '" data-bq-plat="' + escAttr(it.plat || 'xhs') + '" data-bq-pass="' + escAttr(it.passId || '') + '" title="清掉这行今天的跑过记录，插到队头，下一趟先跑它">↻ 今天重跑</button></span>' : '');
+          + '<span class="bq-ops"><button type="button" data-bq-again="' + escAttr(it.k) + '" data-bq-name="' + escAttr(nameOf(it)) + '" data-bq-sc="' + escAttr(it.scenario) + '" data-bq-plat="' + escAttr(it.plat || 'xhs') + '" data-bq-pass="' + escAttr(it.passId || '') + '" data-bq-plabel="' + escAttr(it.passLabel || '') + '" title="清掉这行今天的跑过记录，插到队头，下一趟先跑它">↻ 今天重跑</button></span>' : '');
     }
     if (it._st === 'wait') {
-      const next = it.nextAt ? (_drainQStamp(it.nextAt, now) + ' 到点') : '计划';
+      const e = etaOf(it);
+      const next = it.nextAt ? ('准备 ' + _drainWhen(it.nextAt, now) + ' 跑') : e.t;
+      const tip = it.nextAt ? ('这行表上写的到点时间 · 前面还排 ' + (_ahead.get(keyOf(it)) || 0) + ' 条') : e.w;
       return drec
-        ? '<span class="bq-prog" style="color:#0a7b5a;font-weight:600;">✅ ' + resTxt + '</span><span class="bq-prog">' + next + '</span>'
-        : '<span class="bq-prog">' + next + '</span>';
+        ? '<span class="bq-prog" style="color:#0a7b5a;font-weight:600;">✅ ' + resTxt + '</span><span class="bq-prog" style="color:#1d4ed8;font-weight:600;" title="' + escAttr(tip) + '">' + escHtml(next) + '</span>'
+        : '<span class="bq-prog" style="color:#1d4ed8;font-weight:600;" title="' + escAttr(tip) + '">' + escHtml(next) + '</span>';
     }
+    const e = etaOf(it);
+    const etaHtml = '<span class="bq-prog" style="color:' + (e.bad ? '#b45309' : '#1d4ed8') + ';font-weight:600;" title="' + escAttr(e.w) + '">' + escHtml(e.t) + '</span><span class="bq-prog">待跑</span>';
     return drec
-      ? '<span class="bq-prog" style="color:#0a7b5a;font-weight:600;">✅ ' + resTxt + '</span><span class="bq-prog">待跑</span>'
-      : '<span class="bq-prog">待跑</span>';
+      ? '<span class="bq-prog" style="color:#0a7b5a;font-weight:600;">✅ ' + resTxt + '</span>' + etaHtml
+      : etaHtml;
   };
   const rowHtml = (it) => {
     const isRun = it._st === 'run';
@@ -3101,16 +3242,18 @@ async function renderBenchQueueBar() {
   const bodyHtml = rows.map(g => {
     const nNew = g.items.filter(x => !x._old).length;
     const nOld = g.items.length - nNew;
+    const nDoneG = g.items.filter((x) => x._st === 'done' && !x._old).length;
+    const nLeftG = nNew - nDoneG;
     const head = g.gk.startsWith('kw|')
       ? '<div class="bq-grp">' + escHtml(g.name)
-        + (nNew ? ' · ' + nNew + ' 次搜索' : '')
+        + (nNew ? ' · ' + nNew + ' 次搜索（已跑 ' + nDoneG + ' · 还剩 ' + nLeftG + '）' : '')
         + (nOld ? ' · 旧账 ' + nOld + ' 条（不计入）' : '') + '</div>'
       : (g.gk.startsWith('acct|') ? '<div class="bq-grp">👤 ' + escHtml(g.name) + '</div>' : '');
     return head + g.items.map(rowHtml).join('');
   }).join('');
-  /* ── 顶部两条提示（老板 2026-10-30 定：为什么停、哪些项在等你处理，都别只写进日志） ──
-     ① 告警条：最后一次停在哪一项、什么原因；
-     ② 红块：今天跑不了的项（连续跑不起来 / 词被停用 / 属地没填），留着等他处理，不再悄悄丢 */
+  
+
+
   const _bkName = (x) => x.label || x.k;
   const _bkType = (x) => {
     const sc = (x && typeof x === 'object') ? x.scenario : x;
@@ -3133,8 +3276,8 @@ async function renderBenchQueueBar() {
   const _redRows = (p.blocked || []).filter(x => (Number(x.n) || 0) >= 3);
   const _amberRows = (p.blocked || []).filter(x => (Number(x.n) || 0) < 3);
   const _cityRows = (p.noCity || []);
-  /* 🔵 「之前没跑完的」（2026-11-06）：昨天/前天…欠下的、标红的都不跟着今天排，
-     点「接着补」才把它拎回今天队头。展开清单才看得到，收起时只在顶上一句里报个数。 */
+  
+
   const _pendRows = (p.pending || []);
   const _pendType = (x) => x.acct
     ? (x.scenario === 'rival' ? '🕵️ 蹲人' : '👑 借势')
@@ -3183,7 +3326,6 @@ async function renderBenchQueueBar() {
         : '')
       + '</div>'
     : '';
-  /* ↻ 今天全部重跑：今天跑过、判了「今天够了」的那些行，一颗按钮全放回队头 */
   const _againRows = items
     .filter(it => it._st === 'done' && rowFullSet.has(keyOf(it)))
     .map(it => ({
@@ -3202,7 +3344,7 @@ async function renderBenchQueueBar() {
       ? '今天没有排到点的搜索' + (p.waiting.length ? ' · 计划里还有 ' + p.waiting.length + ' 次搜索' : '')
       : '还没配关键词<br><a href="#" id="bqToCfg2">去获客规划加词</a>') + '</div>') + _pendHtml + _redHtml;
 
-  /* ── 底下那行：今日评论额度 / 待跑数 / ⏰ 每周自动跑 ── */
+   
   if (capsEl) {
     let used = 0, dailyMax = 0;
     try {
@@ -3220,15 +3362,15 @@ async function renderBenchQueueBar() {
       '<span>今日评论 <b>' + used + '</b>' + (dailyMax > 0 ? '/' + dailyMax : '（不限）') +
       ' · 待跑 <b>' + p.todo.length + '</b> 次搜索' + (p.waiting.length ? ' · 计划 ' + p.waiting.length + ' 次' : '') +
       (p.noCity.length ? ' · <span style="color:#d97706;">⚠️ 本地没填属地，' + p.noCity.length + ' 次不参与</span>' : '') + '</span>' +
-      /* 2026-10-30：跑动时段搬到顶上「今天」弹窗里配——那儿跟「现在在不在跑」摆在一起 */
+       
       '<span>⏰ 自己跑：' + escHtml(qaTxt) + '（在顶上「今天」里改）</span></div>';
   }
 
-  /* 空态那颗「去加词」/ 点关键词行 → 回获客规划页 */
+   
   const toCfg = () => { try { if (typeof switchMainTab === 'function') switchMainTab('plan'); } catch (_) {} };
   bodyEl.querySelectorAll('#bqToCfg, #bqToCfg2').forEach(a => a.onclick = (e) => { e.preventDefault(); toCfg(); });
   host.querySelectorAll('#bqToCfg').forEach(a => a.onclick = (e) => { e.preventDefault(); toCfg(); });
-  /* ⤴ 拎到最前 / ✕ 从今天这份撤掉（只动今天这一份，不回写配置） */
+   
   bodyEl.querySelectorAll('[data-bq-front]').forEach(btn => btn.onclick = async () => {
     const k = btn.getAttribute('data-bq-front');
     const nm = btn.getAttribute('data-bq-name') || k;
@@ -3240,7 +3382,7 @@ async function renderBenchQueueBar() {
     drainToast('已拎到最前：' + nm + (plabel ? ' · ' + plabel : ''));
     await renderBenchQueueBar();
   });
-  /* 🔵 「之前没跑完的」那颗「接着补」：排回今天队头 + 把旧的那笔没跑完/标红销掉 */
+   
   bodyEl.querySelectorAll('[data-bq-pick]').forEach(btn => btn.onclick = async () => {
     const k = btn.getAttribute('data-bq-pick');
     const nm = btn.getAttribute('data-bq-name') || k;
@@ -3252,7 +3394,7 @@ async function renderBenchQueueBar() {
     drainToast('已接着补：' + nm + '（下一趟第一个跑它）');
     await renderBenchQueueBar();
   });
-  /* 🔴 标红那块的「再试一次」：撤掉标红 + 顺手把它拎到最前，下一趟第一个试它 */
+   
   bodyEl.querySelectorAll('[data-bq-retry]').forEach(btn => btn.onclick = async () => {
     const k = btn.getAttribute('data-bq-retry');
     const sc = btn.getAttribute('data-bq-sc') || 'latest';
@@ -3273,7 +3415,8 @@ async function renderBenchQueueBar() {
     drainToast('已从今天这份撤掉：' + nm + '（配置里的勾还在）');
     await renderBenchQueueBar();
   });
-  /* ↻ 今天重跑：清掉今天这行的跑过记录 + 插到队头，点「开始」先跑它 */
+
+   
   bodyEl.querySelectorAll('[data-bq-again]').forEach(btn => btn.onclick = async () => {
     const k = btn.getAttribute('data-bq-again');
     const nm = btn.getAttribute('data-bq-name') || k;
@@ -3285,15 +3428,12 @@ async function renderBenchQueueBar() {
     drainToast('已放回今天：' + nm + (plabel ? ' · ' + plabel : '') + '（点「开始」先跑它）');
     await renderBenchQueueBar();
   });
-  /* ↻ 今天全部重跑：一口气把今天跑够了的行全放回队头，只存一次 */
   bodyEl.querySelectorAll('[data-bq-again-all]').forEach(btn => btn.onclick = async () => {
     if (!_againRows.length) return;
     const n = await drainQueueAgainAll(_againRows);
     drainToast('已放回今天：' + n + ' 行（点「开始」从第一行跑起）');
     await renderBenchQueueBar();
   });
-
-  /* 收/展：默认收成一行，点 ▾ 展开清单① */
   const bqBody = document.getElementById('bqBody');
   const bqTri = document.getElementById('bqTri');
   const paintOpen = () => {
@@ -3312,10 +3452,10 @@ async function renderBenchQueueBar() {
   };
   const manualBtn = document.getElementById('bqManualBtn');
   if (manualBtn) manualBtn.onclick = () => { try { if (typeof switchMainTab === 'function') switchMainTab('scenarioDrain'); } catch (_) {} };
-  /* 换行规矩那三个数：队列页就地改（没有这一行的地方＝机器干活页，跳过） */
+   
   drainWireRowRule(cfg);
 }
-/* 换行规矩：一行每天最多几趟 / 上一趟只多几条评论 / 只看到几篇就换下一行（2026-11-13） */
+ 
 function drainWireRowRule(cfg) {
   const box = document.getElementById('bqRowRule');
   const iPass = document.getElementById('bqRulePass');
@@ -3349,8 +3489,8 @@ function drainWireRowRule(cfg) {
 if (typeof window !== 'undefined') window.renderBenchQueueBar = renderBenchQueueBar;
 if (typeof window !== 'undefined') { window.drainSchedLine = drainSchedLine; window.drainNextRunSay = drainNextRunSay; }
 
-/* 🌿 塞一趟日常浏览：队列页那颗和工作台那颗共用这一口，不依赖队列页有没有画过。
-   返回 'ok' | 'off'（没开通这一档） */
+
+
 async function drainInsertBrowseOnce() {
   const db = await drainDailyCtx();
   if (!db || !db.cfg) { drainToast('这一档没开通「日常浏览」', 'warn'); return 'off'; }
@@ -3369,12 +3509,12 @@ async function drainInsertBrowseOnce() {
 
 async function renderDrainPlan(container) {
   if (!container) return;
-  /* 2026-11-12：获客规划页＝配置那一半（去哪儿找 / 怎么评）。
-     运行清单（正在跑 / 还没跑 / 跑完了 / 之前没跑完）在队列页，由 renderDrainQueue + renderBenchQueueBar 画。 */
+  
+
   if (!container.querySelector('#drainCfgContent')) return;
   container._qTab = 'bulk';
-  /* ⚙️ 批量那一屏：进来才画（配置页自己管卡的展开/收起）。同一次进入只画一次——
-     队列 render() 会因 storage 变化反复跑，别把正在填的输入框刷掉 */
+  
+
   let _bulkMounted = false;
   const mountBulk = () => {
     if (_bulkMounted) return;
@@ -3384,13 +3524,13 @@ async function renderDrainPlan(container) {
     renderScenarioDrain(cfgBox, 'cfg');
   };
   const paintView = () => {
-    /* 2026-10-29 确认单：队列页只做配置——进来就直接画那张大表；
-       正在跑 / 待跑 / 计划 / 已完成 全搬工作台（顶上那两行灰字 2026-11-04 撤了，改完存一次在右上角报一句） */
+    
+
     const cfgBox = container.querySelector('#drainCfgContent');
     if (cfgBox) cfgBox.style.display = '';
     mountBulk();
   };
-  /* 右上是配置表里的两颗入口（盯的账号 / 日常浏览），这里把弹窗口子挂给配置页用 */
+   
   const q1 = (sel) => container.querySelector(sel);
   container._openAcct = openAcctModal;
   container._openBrowse = openBrowseModal;
@@ -3399,13 +3539,13 @@ async function renderDrainPlan(container) {
   if (_drainQChanged) chrome.storage.onChanged.removeListener(_drainQChanged);
   _drainQChanged = (changes, area) => {
     if (area !== 'local' || !container.isConnected) return;
-    // auto_water_state.live = 执行器正在发第几篇的第几条（💬 评论条队列的实时进度）
+    
     if (!changes[DRAIN_QUEUE_KEY] && !changes[DRAIN_SCAN_KEY] && !changes['auto_water_state']) return;
     render();
   };
   chrome.storage.onChanged.addListener(_drainQChanged);
 
-  /* ── 两个弹窗：👤 盯的账号 / 🌿 日常浏览 ── */
+   
   const closeModal = (id) => { const m = container.querySelector('#' + id); if (m) m.classList.remove('open'); };
   container.querySelectorAll('#qAcctModal, #qBrowseModal').forEach(m => {
     m.onclick = (ev) => { if (ev.target === m) m.classList.remove('open'); };
@@ -3425,7 +3565,7 @@ async function renderDrainPlan(container) {
     try { await chrome.storage.local.set({ drain_q_hint_off: true }); } catch (_) {}
     await renderDailyPanel(container.querySelector('#qBrowseBody'));
   }
-  /* 🌿 本体：往队列里塞 1 趟待跑（现在）；点一次只塞一趟，要多刷再点一次。 */
+   
   async function insertBrowse() {
     const r = await drainInsertBrowseOnce();
     if (r === 'nodir') await openBrowseModal();
@@ -3433,21 +3573,21 @@ async function renderDrainPlan(container) {
   }
 
   async function render() {
-    /* 2026-11-12：这页画配置那一块 + 评论策略；
-       队列那条清单自己算自己的（renderBenchQueueBar），配完顺手让它对一遍 */
+    
+
     paintView();
-    /* 2026-11-18 老板撤了规划页的「📖 评论节奏」折叠块：这块也只在这一页，
-       每次重绘都按收起处理，存储一变再渲染时不会自己冒回来 */
+    
+
     const sw = container.querySelector('#qStratWrap');
     if (sw) sw.style.display = 'none';
     try { if (typeof window.renderBenchQueueBar === 'function') await window.renderBenchQueueBar(); } catch (_) {}
   }
-  container._qRender = render;   // 让「批量」保存后 / 切回规划页时能就地重算（网页版没有存储变更回推）
+  container._qRender = render;   
   await render();
 }
 
-/* 队列页（2026-11-12）：两个页内横签——▶ 现在这趟（今天那一份清单）/ 📅 周历（这一周怎么排）。
-   清单渲染在 renderBenchQueueBar；周历只读，改周几和词仍回获客规划。 */
+
+
 let _dqTab = 'now';
 function drainPbRotNoteHtml(cfg) {
   const lines = [];
@@ -3532,10 +3672,10 @@ function drainWeekCardHtml(cfg, off) {
   </div>`;
 }
 
-/* ================= 🧩 评论场景表（2026-11-12 就地嵌进「📝 笔记类型」） =================
-   原来只给一颗「打开场景表 →」跳独立页；现在整张表摊在配置页里，卡片可就地改。
-   数据层还是 lib/comment-cards.js（网页和后台同一份）；独立页 comment-cards.html 留着给老入口。 */
-let _ccOpen = {};   // 2026-11-18 改表格：默认全收起，点了才把细节摊在这一行下面
+
+
+
+let _ccOpen = {};   
 let _ccEditId = '';
 const CCB_ANGLE_STYLE = {
   '共情接住': 'background:#fff4e5;border-color:#f2d3a4;color:#9a5b00;',
@@ -3637,7 +3777,6 @@ function ccbCardHtml(c, idx) {
       + '<button type="button" class="btn btn-sm" data-ccbfold="' + id + '">' + (open ? '收起 ▴' : '展开 ▾') + '</button>'
     + '</div></div>';
   if (!open) return '<div class="ccb-item" data-ccbid="' + id + '">' + head + '</div>';
-  /* 2026-11-22：AI 只用每种情况的第一句；展开只摊这一句，多出来的老句子不显示、也不删 */
   const body = brs.map((b, i) => {
     const s0 = (b.say || [])[0];
     const say = s0 ? '<div class="ccb-say"><span>' + escHtml(s0.text) + '</span>' + ccbAngleChip(s0.angle) + '</div>' : '';
@@ -3651,7 +3790,7 @@ function ccbCardHtml(c, idx) {
   return '<div class="ccb-item open" data-ccbid="' + id + '">' + head
     + '<div class="ccb-it-b">' + (body || '<div class="ccb-line">还没分情况</div>') + tail + '</div></div>';
 }
-/* 编辑弹窗里的一行「现成说法」 */
+ 
 function ccbSayRowHtml(angle, text) {
   return '<div class="ccb-sayrow">'
     + '<select data-s="angle">' + ccbAngles().map(a => '<option value="' + escAttr(a) + '"' + (a === angle ? ' selected' : '') + '>' + escHtml(a) + '</option>').join('') + '</select>'
@@ -3682,7 +3821,7 @@ async function ccbInit(root) {
   const qEl = root.querySelector('#ccbQ');
   let cards = [];
   let q = '';
-  let ccStatus = null;   // 这个号这一格的实话：存过没存过、什么时候、服务器收没收到
+  let ccStatus = null;
   let accName = '';
 
   const matchCard = (c, s) => {
@@ -3710,7 +3849,6 @@ async function ccbInit(root) {
     else if (cards.length) P.push('还没往云端存过');
     return P.join('　｜　');
   };
-  /* 顶行那两句实话：改完表就重读一遍（往云端存是多等一拍的回话，所以 1.6 秒后再读一次）*/
   const syncStatus = (again) => {
     if (!(D && D.cardStatus)) return;
     D.cardStatus().then(s => { ccStatus = s; if (statEl) statEl.innerHTML = statLine(); }).catch(() => {});
@@ -3765,7 +3903,7 @@ async function ccbInit(root) {
     return id + '_' + i;
   };
 
-  /* ── 编辑弹窗 ── */
+   
   const mask = root.querySelector('#ccbEditMask');
   const edBranches = root.querySelector('#ccbEdBranches');
   const renumber = () => {
@@ -3795,7 +3933,6 @@ async function ccbInit(root) {
         angle: (row.querySelector('[data-s="angle"]') || {}).value || '',
         text: ((row.querySelector('[data-s="text"]') || {}).value || '').trim(),
       } : null;
-      /* 2026-11-22：弹层里每种情况只剩一句；老卡多出来的句子原样接在后面，不因为看不见就丢 */
       const rest = ((old && old.branches && old.branches[i] && old.branches[i].say) || []).slice(1);
       const say = (first && first.text ? [first] : []).concat(rest.map(s => ({ angle: s.angle, text: s.text })));
       return {
@@ -3808,7 +3945,6 @@ async function ccbInit(root) {
     return {
       id: _ccEditId || ccbUniqueId('c'),
       name: (mask.querySelector('#ccbEdName').value || '').trim(),
-      // 2026-11-18 老板撤了「适用帖型」、2026-11-22 又撤了例子/素材/来源三格：老数据原样留着，不在这里改
       types: ((old || {}).types || []).slice(),
       when: (mask.querySelector('#ccbEdWhen').value || '').trim(),
       ex: ((old || {}).ex || []).slice(),
@@ -3858,7 +3994,7 @@ async function ccbInit(root) {
     });
   }
 
-  /* ── AI 起草弹窗 ── */
+   
   const dmask = root.querySelector('#ccbDraftMask');
   let draft = null;
   const closeDraft = () => { if (dmask) dmask.classList.remove('open'); };
@@ -3895,7 +4031,6 @@ async function ccbInit(root) {
       const card = JSON.parse(JSON.stringify(draft));
       card.id = ccbUniqueId(card.id || 'ai');
       card.src = ['AI 起草·你收下'];
-      /* 2026-11-22：一张卡只用一句；起草给的多句只收第一句 */
       card.branches = (card.branches || []).map(b => Object.assign({}, b, { say: (b.say || []).slice(0, 1) }));
       cards = await D.saveCards(cards.concat([card]));
       closeDraft();
@@ -3905,7 +4040,7 @@ async function ccbInit(root) {
     };
   }
 
-  /* ── 工具条 ── */
+   
   if (qEl) qEl.oninput = () => { q = qEl.value; paint(); };
   const newBtn = root.querySelector('#ccbNew');
   if (newBtn) newBtn.onclick = () => openEditor(null);
@@ -3933,8 +4068,6 @@ async function ccbInit(root) {
     syncStatus();
     drainToast('这个号的卡清空了');
   };
-
-  /* 顶行先报名字：换号来看一眼就知道读的是不是这个号的表 */
   try {
     if (window.XhsGate && window.XhsGate.check) {
       const g = await window.XhsGate.check(false);
@@ -3949,8 +4082,8 @@ async function ccbInit(root) {
 async function renderDrainQueue(container) {
   if (!container) return;
   _bqOpen = true;
-  /* 横签挂在 .work-area 顶上（popup.html 里那颗 #dqTabs）：队列清单和工作台两头都看得见，
-     切到「🧐 工作台」时它也不会跟着队列内容一起被收走 */
+  
+
   let tabs = document.getElementById('dqTabs');
   if (!tabs) {
     tabs = document.createElement('div');
@@ -3987,8 +4120,8 @@ async function renderDrainQueue(container) {
   };
   const paint = async (tab) => {
     _dqTab = tab === 'week' ? 'week' : (tab === 'work' ? 'work' : 'now');
-    /* 队列条（#benchQueueBar）的显隐 exec-bridge 每回同步顶栏都会重设一次，光改内联值会被它翻回来；
-       这里挂个全局标记，那边只在「▶ 现在这趟」时才把队列条放出来。「工作台」那一格由 dqWorkTab 摆平。 */
+    
+
     window.__xhsDqTab = _dqTab;
     window.__xhsDqWeek = _dqTab === 'week';
     paintTabs();
@@ -4011,16 +4144,16 @@ async function renderDrainQueue(container) {
     }
   };
   tabs.querySelectorAll('[data-dqtab]').forEach(b => b.onclick = () => paint(b.getAttribute('data-dqtab')));
-  /* 从别处点进来的（比如复盘点「打开」→ 队列 → 工作台）：想停哪一格由 __xhsDqTab 说了算 */
+   
   window.__xhsDqGoTab = (t) => paint(t);
   if (window.__xhsDqTab === 'week' || window.__xhsDqTab === 'work' || window.__xhsDqTab === 'now') _dqTab = window.__xhsDqTab;
   await paint(_dqTab);
 }
 
-/* ================= 👤 盯的账号 / 🌿 日常浏览 两个弹窗（2026-10-28 v2） =================
-   队列页右上那两个按钮点开的都是这里。数据还是同一份真源：
-   👤 → cfg.accounts + cfg.acctRun；🌿 → DailyBrowse 的配置与今日账本。
-   改完就地重画弹窗，同时让队列那一屏重算（save 里调 qb._qRender）。 */
+
+
+
+
 
 async function renderAcctPanel(root) {
   if (!root) return;
@@ -4039,12 +4172,12 @@ async function renderAcctPanel(root) {
     if (qb && typeof qb._qRender === 'function') await qb._qRender();
     await renderAcctPanel(root);
   };
-  /* 这个号单独的节奏：留空＝跟随「整列」（acctRun 那一列）；选了小时数就按这个号自己算 */
+   
   const hoursOpts = (a) => {
     const g = (cfg.acctRun || {})[a.scenario] || {};
     const follow = '跟随整列 · ' + (g.mode === 'each' ? '每轮' : (g.mode === 'off' ? '不跑' : '每' + (g.hours || 12) + '时'));
     const cur = Number(a.hours) || 0;
-    // 这个号身上带着预设之外的小时数（老配置 / 手改过）→ 补一项，别让它显示成「跟随整列」
+    
     const opts = (cur > 0 && DRAIN_RUN_PRESETS.indexOf(cur) < 0) ? DRAIN_RUN_PRESETS.concat([cur]).sort((x, y) => x - y) : DRAIN_RUN_PRESETS;
     return '<option value="">' + escHtml(follow) + '</option>' +
       opts.map(h => '<option value="' + h + '"' + (cur === h ? ' selected' : '') + '>每' + h + '小时</option>').join('');
@@ -4052,16 +4185,22 @@ async function renderAcctPanel(root) {
   const rows = accts.map((a, i) => {
     const st = drainAccountState(a, cfg, now);
     const pid = _drainProfileId(a.k) || a.k;
-    const sub = (a.name ? '主页 ID · ' + pid : String(a.k)) + ' · ' + (st.lastAt ? '上次 ' + ago(st.lastAt) : '还没盯过') +
-      (st.mode === 'off' ? ' · 这一列不跑' : '');
+    const onlyBlock = drainWatchNoVisit(a.scenario);
+    const wName = (DRAIN_WATCH_SCENARIOS[_drainWatchScenario(a.scenario)] || DRAIN_WATCH_SCENARIOS.highv).name;
+    const sub = (a.name ? '主页 ID · ' + pid : String(a.k)) + ' · ' + (onlyBlock ? (wName + ' · 不再进她主页')
+      : (st.lastAt ? '上次 ' + ago(st.lastAt) : '还没盯过')) +
+      (st.mode === 'off' && !onlyBlock ? ' · 这一列不跑' : '');
     return '<tr>' +
       '<td class="onc"><input type="checkbox" data-qacc-on="' + i + '"' + (a.on !== false ? ' checked' : '') + ' style="width:14px;height:14px;accent-color:var(--c-brand);cursor:pointer;" title="' + escAttr(a.on !== false ? '停用：暂时不盯这个号（还留着）' : '启用') + '"></td>' +
-      '<td><div class="nm" title="' + escAttr(drainAccountLabel(a)) + '">' + escHtml(drainAccountLabel(a)) + '</div><div class="sb" title="' + escAttr(sub) + '">' + escHtml(sub) + '</div></td>' +
-      '<td><select class="ie-sel" data-qacc-sc="' + i + '" title="借势＝在他笔记下发一条露脸热评借流量，顺带扫评论区；蹲人＝只扫评论区把有商机的人收进获客清单去私信">' +
-        '<option value="highv"' + (a.scenario !== 'rival' ? ' selected' : '') + '>👑 借势</option>' +
-        '<option value="rival"' + (a.scenario === 'rival' ? ' selected' : '') + '>🕵️ 蹲人</option>' +
+      '<td><div class="nm" title="' + escAttr(drainAccountLabel(a)) + '">' + escHtml(drainAccountLabel(a)) + '</div><div class="sb" title="' + escAttr(sub) + '">' + escHtml(sub) + '</div>' +
+      // 为什么进的名单（老板 11-28 定：拦了谁、凭什么拦的，得在这页当场看得见，一行可删）
+      (a.why ? '<div class="sb" style="color:#b45309;" title="' + escAttr(a.why) + '">' + (a.auto === 'ai' ? '🤖 ' : '✍️ ') + escHtml(String(a.why).slice(0, 46)) + '</div>' : '') + '</td>' +
+      '<td><select class="ie-sel" data-qacc-sc="' + i + '" title="' + escAttr(Object.keys(DRAIN_WATCH_SCENARIOS).map(k => DRAIN_WATCH_SCENARIOS[k].icon + ' ' + DRAIN_WATCH_SCENARIOS[k].name + '＝' + DRAIN_WATCH_SCENARIOS[k].tip).join('；')) + '">' +
+        Object.keys(DRAIN_WATCH_SCENARIOS).map(k => '<option value="' + k + '"' + (_drainWatchScenario(a.scenario) === k ? ' selected' : '') + '>' + DRAIN_WATCH_SCENARIOS[k].icon + ' ' + DRAIN_WATCH_SCENARIOS[k].name + '</option>').join('') +
       '</select></td>' +
-      '<td><select class="ie-sel" data-qacc-h="' + i + '" title="多久进他主页看一次新笔记（单独设了就以这里为准）">' + hoursOpts(a) + '</select></td>' +
+      '<td>' + (onlyBlock
+        ? '<span class="ie-sel" style="opacity:.45;cursor:default;" title="只拦不盯的号不进她主页，没有节奏可设">—</span>'
+        : '<select class="ie-sel" data-qacc-h="' + i + '" title="多久进他主页看一次新笔记（单独设了就以这里为准）">' + hoursOpts(a) + '</select>') + '</td>' +
       '<td class="delc"><button type="button" class="del" data-qacc-del="' + i + '" title="取消盯这个账号">✕</button></td>' +
     '</tr>';
   }).join('');
@@ -4086,8 +4225,9 @@ async function renderAcctPanel(root) {
   root.querySelectorAll('[data-qacc-sc]').forEach(s => s.onchange = async () => {
     const i = parseInt(s.getAttribute('data-qacc-sc'), 10);
     const next = accts.map(a => Object.assign({}, a));
-    next[i].scenario = s.value === 'rival' ? 'rival' : 'highv';
-    await save({ accounts: next }, '已改成 ' + (next[i].scenario === 'rival' ? '🕵️ 蹲人（只扫商机私信）' : '👑 借势（发露脸热评）'));
+    next[i].scenario = _drainWatchScenario(s.value);
+    const w = DRAIN_WATCH_SCENARIOS[next[i].scenario] || DRAIN_WATCH_SCENARIOS.highv;
+    await save({ accounts: next }, '已改成 ' + w.icon + ' ' + w.name + '：' + w.tip);
   });
   root.querySelectorAll('[data-qacc-h]').forEach(s => s.onchange = async () => {
     const i = parseInt(s.getAttribute('data-qacc-h'), 10);
@@ -4152,7 +4292,7 @@ async function renderDailyPanel(root) {
   const num = (key, label, val, min, max, unit, tip) =>
     '<label class="nbr" title="' + escAttr(tip || '') + '">' + label +
     '<input type="number" data-dbn="' + key + '" value="' + val + '" min="' + min + '" max="' + max + '">' + (unit || '') + '</label>';
-  /* 状态区：今天刷了多少、顺手互动、每天自动跑实况 */
+   
   let autoLine;
   if (au.enabled) {
     const nowMs = Date.now();
@@ -4175,7 +4315,7 @@ async function renderDailyPanel(root) {
     '　💬 评论 ' + ((dl.comments || 0) + (dl.replies || 0)) + ' · 关注 ' + (dl.follows || 0) +
     '　已跑 ' + (dl.rounds || 0) + ' 轮';
   root.innerHTML =
-    /* ① 开关：只管"跑队列时要不要先刷一轮"，名字写清楚、说明贴在旁边 */
+     
     '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">' +
       '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#374151;font-weight:700;"><input type="checkbox" id="qDbOn"' + (c.enabled ? ' checked' : '') + ' style="width:14px;height:14px;accent-color:var(--c-brand);cursor:pointer;"> 每趟跑队列，先刷一轮首页</label>' +
       '<span style="flex:1;"></span>' +
@@ -4239,7 +4379,7 @@ async function renderDailyPanel(root) {
     drainToast('⏹ 已发出停止：这一轮刷完手上这篇就停（今天不再自动拉起）');
     await repaint();
   };
-  /* 数字旋钮：改了就存（不重画，输入框不失焦） */
+   
   root.querySelectorAll('[data-dbn]').forEach(el => el.onchange = async () => {
     const key = el.getAttribute('data-dbn');
     const v = parseInt(el.value, 10);
@@ -4250,7 +4390,7 @@ async function renderDailyPanel(root) {
       patch[ps[0]] = Object.assign({}, c[ps[0]] || {}, { [ps[1]]: v });
     } else patch[key] = v;
     await dbSave(patch);
-    /* 每轮上下限：按输入框当下的值对齐（下限改到上限之上 → 上限跟着抬上来，当场看得见） */
+     
     if (key === 'perRoundMin' || key === 'perRoundMax') {
       const mnEl = root.querySelector('[data-dbn="perRoundMin"]');
       const mxEl = root.querySelector('[data-dbn="perRoundMax"]');
@@ -4261,7 +4401,7 @@ async function renderDailyPanel(root) {
         await dbSave({ perRoundMax: mn }, '每轮上限跟着抬到 ' + mn + ' 篇');
       }
     }
-    /* 秒退＋看完合计不能超 100：超了就把另一项压下来，余下那格跟着变 */
+     
     if (key === 'bounceRate' || key === 'fullRate') {
       const bEl = root.querySelector('[data-dbn="bounceRate"]');
       const fEl = root.querySelector('[data-dbn="fullRate"]');
@@ -4288,12 +4428,12 @@ async function renderDailyPanel(root) {
   };
 }
 
-/* 从别的页面（灌水页的「✨ 找词 / 🏷 话题」）点过来 → 切到「队列 → ⚙️ 配置」并展开候选区。
-   切页会重渲染配置卡，所以意图挂在 _cfgWant 上，渲染尾去取（同页，不走 storage）。
-   本文件同时被 background.js 用 importScripts 加载，Service Worker 里没有 window：
-   顶层裸写 window.xxx 会直接抛错、打断后台启动（消息路由全部失效），必须挡在 typeof 里 */
-/* 2026-11-18 老板要：「关键词」淡紫词框和「出词策略」两格一样高。
-   表格两格各自按内容撑高，长的不齐；先清掉上回写死的高度、量一遍，再按本行高的那格拉齐 */
+
+
+
+
+
+
 let _sxFitRaf = 0;
 function sxFitMergeRows() {
   const rows = document.querySelectorAll('.kwp-table.kwp-merge tbody tr');
@@ -4314,7 +4454,7 @@ function sxFitMergeRows() {
     if (h > 0) p.forEach((el) => { el.style.height = h + 'px'; });
   });
 }
-/* 先同步量一次（弹窗/后台标签页里 rAF 可能一直不跑），再补两拍：等字体和懒加载的表格铺完 */
+ 
 let _sxFitT1 = 0, _sxFitT2 = 0;
 function sxFitMergeRowsSoon() {
   const run = () => { try { sxFitMergeRows(); } catch (_) {} };
@@ -4330,7 +4470,7 @@ if (typeof window !== 'undefined') {
   window.drainOpenCandidates = async (kind) => {
     _cfgSec = 'run';
     _cfgWant = (kind === 'topic') ? 'topic' : 'ai';
-    // 落到获客规划页的配置表（切页会重渲染，意图在渲染尾取走）
+    
     try { const box = document.getElementById('drainPlanContent'); if (box) box._qTab = 'bulk'; } catch (_) {}
     if (typeof window.switchMainTab === 'function') window.switchMainTab('plan');
   };
@@ -4719,7 +4859,6 @@ async function renderScenarioDrain(container, mode) {
       .nt-say .n{flex:none;width:14px;height:14px;border-radius:50%;background:#eaf3fa;color:#23637f;font-size:9.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-top:2px;}
       .nt-cand-f{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#8a94a0;margin-top:8px;}
       .nt-cand-f .sp{flex:1;}
-      /* 📖 这次读了什么（2026-11-19）：补卡上方摊「读了哪些笔记、带进哪几句、这篇怎么决定的」 */
       .nt-reads{border:1px solid #e6e2f5;background:linear-gradient(180deg,#faf8ff 0%,#fff 60%);border-radius:9px;padding:8px 10px;margin-bottom:10px;}
       .nt-reads-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#4a3f7a;}
       .nt-reads-h .s{font-size:11px;font-weight:400;color:#8a83a8;}
@@ -4770,27 +4909,27 @@ async function renderScenarioDrain(container, mode) {
     </div>
   `;
 
-  /* ---- 批量页：两张卡（🔎 跑什么 / 🎯 推广目标·承接）＋顶部这一周怎么跑 ---- */
+   
   const renderScanCfg = async () => {
     const r = await chrome.runtime.sendMessage({ action: 'drainGetScanCfg' });
-    /* 网页版的 drainGetScanCfg 是转发给服务器的，回来的可能还是没归一的老配置（v6 的词没有 types）；
-       不先归一，底下的「未挂玩法」会拿原始词去算，把明明挂着玩法的词也列出来 */
+    
+
     const cfg = _drainNormalizeScanCfg((r && r.ok && r.cfg) || {});
     st.cfg = cfg;
     const panel = _sel('sxScanCfgPanel');
     if (!panel) return;
-    /* 重绘时把上一轮没关的格子弹窗收掉（它们是挂在 body 上的，不跟着 panel.innerHTML 走）；
-       旧闭包挂在 document 上的监听也一起撤，否则它在弹层里点一下就当「点了外面」把窗关掉 */
+    
+
     document.querySelectorAll('.pbp-pop').forEach(el => el.remove());
     if (_pbPopDoc) {
       document.removeEventListener('mousedown', _pbPopDoc[0], true);
       document.removeEventListener('keydown', _pbPopDoc[1], true);
       _pbPopDoc = null;
     }
-    // 这一页只剩「跑什么」一张卡（推广目标 2026-11-09 已撤）
+    
     _cfgSec = 'run';
     const max = await drainPoolMax();
-    /* 话术的「让 AI 改」要按这个账号的人设写：人设存在 config 里（账号设置），不另存一份 */
+     
     let personaText = '';
     try {
       const st = await chrome.storage.local.get('config');
@@ -4802,21 +4941,21 @@ async function renderScenarioDrain(container, mode) {
     const enabledN = pool.filter(e => e.on !== false).length;
     const now = Date.now();
     const todayWd = new Date(now).getDay();
-    /* 启用了但一个玩法都没挂的词：永远不会进队列（2026-11-18 起自动挂到本地泛搜，不再单列一行） */
+     
     const orphanWords = pool.filter(e => e.on !== false && !DRAIN_PB_WORD.some(s => drainWordTypeOn(e, s)));
     const save = async (next, quiet) => {
       const merged = Object.assign({}, cfg, next);
       let r = null;
       try { r = await chrome.runtime.sendMessage({ action: 'drainSaveScanCfg', cfg: merged }); } catch (_) {}
-      // 网页版：保存走服务器动作，没有存储变更回推 → 顺手让队列那半边重算，配置一改队列立刻对上
+      
       try { const qb = document.getElementById('drainPlanContent'); if (qb && typeof qb._qRender === 'function') qb._qRender(); } catch (_) {}
-      // 词池变了 → 获客那排关键词标签同步刷新（同一份真源）
+      
       try { if (typeof window._kwBarReload === 'function') await window._kwBarReload(); } catch (_) {}
-      /* 存完给一句回音：今天排进几项 / 今天不跑是哪道闸（演示号被拦下时不报「已存」）
-         没回话 / 回 ok:false 一律报「没存上」，不许把失败说成成功 */
+      
+
       if (!r || r.ok === false) {
         const err = (r && r.error) || '服务器没回话';
-        /* 演示号被拦：那块大提示已经把话说完了，这里不再叠一条 */
+         
         if (!quiet && !(r && r.demo === 'readonly-foundation')) drainToast('没存上：' + err, 'warn');
       } else if (!quiet) {
         const f = drainQueueForecast(merged, Date.now());
@@ -4829,8 +4968,8 @@ async function renderScenarioDrain(container, mode) {
       await renderScanCfg();
       return r;
     };
-    /* 2026-11-18 老板定：不再单列「未挂玩法」那一栏——启用了却没挂玩法的词，进页时一次性挂到
-       「🧭 本地泛搜索」（原来那颗按钮干的事），挂完照常排班。save 里会整页重画，这里存完就交棒 */
+    
+
     if (orphanWords.length && !_drainOrphanFixTried) {
       _drainOrphanFixTried = true;
       const next = pool.map(e => Object.assign({}, e, { types: Object.assign({}, e.types) }));
@@ -4853,13 +4992,13 @@ async function renderScenarioDrain(container, mode) {
       return mins < 1 ? '刚跑过' : (mins < 60 ? mins + ' 分钟前' : Math.round(mins / 60) + ' 小时前');
     };
     const srcTag = (s) => ({ ai: '<span style="color:#7c3aed;">AI</span>', topic: '<span style="color:#2563eb;">话题</span>' }[s] || '<span style="color:#9ca3af;">手填</span>');
-    /* 一行一个玩法：左边玩法名 / 中间摊这个玩法底下的词 / 右边一列从上到下＝找词、批量移出，再过去是每天挑几个。
-       词只有一份，一个词可以同时挂几行；批量移出只退出这一行，词还在池里
-       2026-11-04 老板定：「多久跑一次」那一列撤掉——要停一个玩法，周几全部不勾就是；
-       同一天撤掉词上的 ✕（单词逐个移出／逐个删），移出与删除一律走批量按钮 */
+    
+
+
+
     const kwpWords = (s) => pool.filter(e => drainWordTypeOn(e, s));
     const kwpSelN = (s) => pool.filter(e => _kwSel.has(s + '|' + e.k)).length;
-    /* 关键词格（2026-11-18）：默认只摊前几个词＋一句「共 N 个」，增删词和找词都进「改」弹窗 */
+     
     const kwpBrief = (s) => {
       const ws = kwpWords(s);
       const offN = ws.filter(e => e.on === false).length;
@@ -4867,7 +5006,7 @@ async function renderScenarioDrain(container, mode) {
         return `<div class="kwp-brief"><span class="kwp-empty2">还没配词</span>
           <div class="kwp-briefmeta"><span></span><button type="button" class="pbp-talkedit" data-kwedit="${s}" title="点开加词、找词、移出这一行的词">改</button></div></div>`;
       }
-      /* 2026-11-18 老板定：框里多摆几个，别只露 4 个显得没多少；12 个封顶，再多给「+N」 */
+       
       const head = ws.slice().sort((a, b) => (a.on === false ? 1 : 0) - (b.on === false ? 1 : 0)).slice(0, 12);
       return `<div class="kwp-brief">
         <div class="kwp-brieftags">${head.map(e => `<span class="pbtag${e.on === false ? ' off' : ''}" title="${escAttr(e.on === false ? e.k + '（停用）' : e.k)}">${escHtml(e.k)}</span>`).join('')}${ws.length > head.length ? `<span class="kwp-more">+${ws.length - head.length}</span>` : ''}</div>
@@ -4948,15 +5087,15 @@ async function renderScenarioDrain(container, mode) {
         <button type="button" class="btn btn-sm" data-kwacct="1" title="看现在盯了哪些大 B 账号：启停、借势还是蹲人、多久进一次主页">👤 盯的账号</button>
         <button type="button" class="btn btn-sm" id="sxKwDaily" title="日常浏览：开关 / 一轮怎么刷 / 顺手互动 / 每天自动开跑">🌿 日常浏览</button>
       </div>`;
-    /* ── 🧭 渠道排班（2026-11-18 再剪列）：一个渠道一行，只管周几跑 / 每天挑几个 / 出词策略 ── */
+     
     const WK_SHORT = ['日', '一', '二', '三', '四', '五', '六'];
     const pbAcctN = (s) => (cfg.accounts || []).filter(a => a && a.on !== false && drainScenarioId(a.scenario) === s).length;
-    /* 出词策略那一格显示的那句：自己写的优先，没写就是内置那句（后面挂个「内置」小标） */
+     
     const wrTxHtml = (s, custom) => {
       const full = String(custom || '').trim() || drainAiKeywordRule(s, cfg.city, '', cfg);
       return `<span class="tx" title="${escAttr(full)}"><span>${escHtml(full)}</span>${custom ? '<span class="pbp-wrsrc own">自己写的</span>' : '<span class="pbp-wrsrc">内置</span>'}</span>`;
     };
-    /* 周几压成一句：不跑 / 每天 / 工作日 / 周末 / 一、三、五 */
+     
     const pbDayLabel = (days) => {
       const d = (days || []).slice().sort((a, b) => a - b);
       if (!d.length) return '这周不跑';
@@ -4969,16 +5108,16 @@ async function renderScenarioDrain(container, mode) {
       o = o || {};
       return `<button type="button" class="pbp-chip${o.dim ? ' seloff' : ''}${o.warn ? ' warn' : ''}" data-pbpop="${s}|${kind}" title="${escAttr(o.tip || '')}"><span class="cv">${escHtml(label)}</span></button>`;
     };
-    /* 🔑 关键词配置（2026-11-12 合成一张表）：一行一个玩法——周几跑 / 同城 / 每天挑几个 / 词 / 出词策略。
-       一个词可以同时挂几行；出词策略点「改」在这一行下面展开写。
-       评不评、动作、提店、收人全在「📝 笔记类型」那张表，这一行不再重复给。 */
+    
+
+
     const pbRow = (s) => {
       const def = drainScenarioDef(s);
       const p = drainPbPlan(cfg, s);
       const running = drainPbOnDay(cfg, s, now);
       const rivalN = (s === 'local') ? (cfg.accounts || []).filter(a => a && a.on !== false && drainScenarioId(a.scenario) === 'rival').length : 0;
-      /* 出词策略：自己写过就用那句，没写显示内置那句（灰、标「内置口径」）；
-         2026-11-18 起点「改」弹一层窗写（wrPopOpen），不再在表里撑一行 */
+      
+
       const wrBuiltin = drainAiKeywordRule(s, cfg.city, '', cfg);
       const wrOwn = p.wordRule;
       const cadOff = !!(run[s] && run[s].mode === 'off');
@@ -5013,10 +5152,10 @@ async function renderScenarioDrain(container, mode) {
       </tr>`;
     };
     const cardBox = 'background:#fff;border:1px solid var(--line,#eceef0);border-radius:12px;padding:10px 12px;box-shadow:0 1px 3px rgba(16,24,40,.05);';
-    /* 🔑 关键词配置这一签：上面一排（投放平台 / 盯的账号 / 日常浏览）＋一张合表＋全部词。
-       周历已经搬到队列页第二个签，这一页不再画。 */
-    /* 💬 「怎么评」那一签：笔记类型表（2026-11-12）管评不评 / 评论动作 / 提店 / 收人；
-       评论场景表管「遇到这个场景、对方这么问，怎么接」。AI 先判类型，再照这张表跑。 */
+    
+
+    
+
     const ntTypes = drainNoteTypesFor(cfg);
     const ntSel = (id, kind, cur, dis) => {
       const map = kind === 'act' ? DRAIN_NOTE_ACT : DRAIN_PB_STORE;
@@ -5041,9 +5180,7 @@ async function renderScenarioDrain(container, mode) {
         <td class="nt-judge">${escHtml(d.judge)}</td>
       </tr>`;
     };
-    /* 🧩 补卡（2026-11-19）：AI 只摆候选卡，点「加入场景表」才真进表；编不出真例子/跟现卡重复的，后台已经剔掉了 */
-    /* 📖 这次读了什么（2026-11-19）：把真交出去的那 30 条按笔记摊开——标题／判成哪类／本篇怎么决定／带进哪几句；
-       没带进的笔记折在最后一行里。出不出一张卡都照摊，这样「为什么没出」一眼能看出来。 */
+     
     const ntReadsHtml = (() => {
       if (!_ntCands || _ntCands.busy || _ntCands.err) return '';
       const stats = _ntCands.stats || {};
@@ -5176,8 +5313,8 @@ async function renderScenarioDrain(container, mode) {
         <span style="flex:1;"></span>
         <button type="button" class="plan-tab" id="planPackBtn" title="按人设重新生成评论场景表、角色词、写稿禁忌、获客关键词；只出候选，点了采用才写进这个号">🧩 按人设配一轮</button>
       </div>`;
-    /* 🕒 设置（2026-11-17）：原左栏「设置」页并进来，只留「拟人化与频率」这一页（settings.html?embed=1#delays），
-       挡位 / 各环节停留 / 灌水频率 / 互动行为都在里面，改完立刻生效 */
+    
+
     const gearHtml = `
       <div class="cfgcard" style="margin-bottom:10px;">
         <div class="cfgcard-h" style="cursor:default;">
@@ -5189,8 +5326,8 @@ async function renderScenarioDrain(container, mode) {
           <iframe id="planGearFrame" title="跑活节奏与拟人化" style="display:block;width:100%;height:76vh;min-height:520px;border:0;border-radius:0 0 10px 10px;background:#fff;"></iframe>
         </div>
       </div>`;
-    /* 🔑 关键词配置＝一张表（2026-11-18）：一行一个玩法，周几跑 / 每天挑几个 / 词（标签＋「改」弹层）/ 出词策略全摊在一行里。
-       大V 那行不出词，关键词格换成「按排班看主页最新＋看盯的账号」。 */
+    
+
     const kwHtml = `
       <div class="kwhead" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 9px;padding-bottom:9px;border-bottom:1px solid var(--line,#eceef0);">
         <span class="sx-count" style="background:#f6f8fa;border:1px solid #eceef0;border-radius:20px;padding:1px 8px;">${pool.length} 个词 · 启用 ${enabledN} · ${DRAIN_PB_WORD_VISIBLE.length} 个玩法</span>
@@ -5210,8 +5347,8 @@ async function renderScenarioDrain(container, mode) {
       </div>
       ${kwpAllWords()}
     `;
-    /* 🧩 评论场景表（2026-11-18 独立成一签）：现场怎么说看这张表；关键词包只管跑词、排班和硬闸。
-       这一签要用 lib/comment-cards.js，进页时先挂上（挂过就不再挂） */
+    
+
     try {
       if (!window.DrainCards) {
         await new Promise((res) => {
@@ -5223,8 +5360,8 @@ async function renderScenarioDrain(container, mode) {
         });
       }
     } catch (_) {}
-    /* 🧩 评论场景表（2026-11-12 就地摊开）：卡片列表、编辑、AI 起草都在这页，不再跳独立页；
-       独立页 comment-cards.html 仍留着（老入口、真评论重放和决策日志在那）。 */
+    
+
     const ccBoardHtml = `${CCB_CSS}
       <div class="cfgcard" style="margin-bottom:10px;">
         <div class="cfgcard-h" style="cursor:default;">
@@ -5277,8 +5414,8 @@ async function renderScenarioDrain(container, mode) {
         <div id="ccbDrPreview"></div>
         <div class="modal-footer"><button type="button" id="ccbDrClose">关闭</button><button type="button" id="ccbDrAccept" disabled style="background:#0a6b8a;border-color:#0a6b8a;color:#fff;">收下，进表</button></div>
       </div></div>`;
-    /* 队列页＝配置台：顶上那两行灰字（正在跑指路 + 今天/明天排几次）2026-11-04 老板撤了；
-       改完的回音还在——每存一次，右上角报一句「今天 N 次搜索（N 个词）」（save 里那段）。 */
+    
+
     panel.innerHTML = `
       ${cfgTabHtml}
       ${_cfgPlanTab === 'rate'
@@ -5296,12 +5433,12 @@ async function renderScenarioDrain(container, mode) {
         else { const gf = panel.querySelector('#planGearFrame'); if (gf) gf.setAttribute('src', 'settings.html?embed=1#delays'); }
       } catch (_) {}
     }
-    // 2026-11-18 老板要：获客规划页不再挂「📖 评论节奏」这条折叠块（队列页那份照旧）
+    
     try { const sw = document.getElementById('qStratWrap'); if (sw) sw.style.display = 'none'; } catch (_) {}
     sxFitMergeRowsSoon();
 
-    /* 🎯 玩法配置：周几跑 / 评论动作 / 引导 / 提店 / 开口 / 收进清单，
-       改哪一格就存哪一格（存完整页重绘，展开块按 _drainTalkOpen 自己回来） */
+    
+
     const pbSave = async (s, patch, msg) => {
       const nextPb = Object.assign({}, cfg.pbPlan || {});
       nextPb[s] = drainPbPlanNorm(Object.assign({}, drainPbPlan(cfg, s), patch), s);
@@ -5314,10 +5451,10 @@ async function renderScenarioDrain(container, mode) {
       if (msg) drainToast(msg);
       return true;
     };
-    /* ── 十列：点格子就地弹一层选项（fixed 定位，不被表格的横向滚动裁掉） ── */
+     
     let _pbPopEl = null;
     const pbClosePop = () => {
-      /* 整页重绘时旧闭包里的 _pbPopEl 已经不是这一个了：按名字把它们全收掉，别留在页面外面 */
+       
       document.querySelectorAll('.pbp-pop').forEach(el => el.remove());
       _pbPopEl = null;
       _kwPopFor = '';
@@ -5440,8 +5577,8 @@ async function renderScenarioDrain(container, mode) {
         document.addEventListener('keydown', pbPopKey, true);
       }, 0);
     };
-    /* ✍ 出词策略弹层（2026-11-18）：点「改」弹一层写，不再在表里撑一行；
-       存完窗关掉，格子里那句立刻换 */
+    
+
     const wrPopOpen = (s, anchor) => {
       pbClosePop();
       const def = drainScenarioDef(s);
@@ -5501,15 +5638,15 @@ async function renderScenarioDrain(container, mode) {
         document.addEventListener('keydown', pbPopKey, true);
       }, 30);
     };
-    /* 🔑 关键词弹层（2026-11-18）：格子里只看得到几个词，加词 / 找词 / 移出全放这一层。
-       存一次会整页重绘，_kwPopFor 记着是哪个玩法，画完照原样把窗开回来。 */
+    
+
     const adoptCand = async (picked) => {
       if (!picked.length) { drainToast('先勾几个词', 'warn'); return; }
       if (!_cand) return;
-      // 候选里带的城市名一并剥掉，和手打进来的词统一（同城走搜索页的「筛选 → 同城」）
+      
       picked = Array.from(new Set(picked.map(k => drainStripCity(k, cfg.city)).filter(Boolean)));
       if (!picked.length) return;
-      // 候选是谁出的，就挂到哪个玩法上：AI 找词＝用户选的玩法，话题采集＝同城异业
+      
       const pb = _cand.playbook || 'latest';
       const pbLabel = drainScenarioDef(pb).icon + ' ' + drainScenarioDef(pb).label;
       const next = pool.map(e => Object.assign({}, e, { types: Object.assign({}, e.types) }));
@@ -5652,12 +5789,12 @@ async function renderScenarioDrain(container, mode) {
         document.addEventListener('keydown', pbPopKey, true);
       }, 30);
     };
-    /* 一处的点击委托：格子弹窗、话术/出词展开都走这里（整页重绘后不用重新绑）
-       用 onclick 赋值而不是 addEventListener：panel 一直是同一个元素，
-       addEventListener 每次重绘都会叠一层，点一下弹好几个。 */
-    /* ── 👁 看提示词（2026-11-08）──
-       每个玩法 × 每个动作：最近一次真发的那份 + 按现在配置试拼的一份。
-       客户只读；只有存过后台口令的那台电脑（老板自己）多一颗「让 AI 重写」。 */
+    
+
+
+    
+
+
     const openPromptView = async (s) => {
       const def = drainScenarioDef(s);
       const isOwner = (() => { try { return !!localStorage.getItem('demo_admin_pass'); } catch (_) { return false; } })();
@@ -5801,7 +5938,7 @@ async function renderScenarioDrain(container, mode) {
           b.innerHTML = '<div class="dqv-err">这一趟没留下提示词' + (r.skip ? '：' + escHtml(String(r.skip)) : '') + '</div>';
           return;
         }
-        /* 这一步本来就不做（只回评论区 / 只收人 / 同行帖）：没有提示词，把原因摊开 */
+         
         if (!p.system && !p.user) {
           b.innerHTML = '<div class="dqv-skip">这一步没生成：' + escHtml(String(r.skip || r.reason || '没过闸门')) + '</div>';
           return;
@@ -5893,8 +6030,8 @@ async function renderScenarioDrain(container, mode) {
       paint();
     };
 
-    /* 🧩 补卡（2026-11-19）：先读执行器回传的「打开过的笔记」（标题＋读到的评论＋回过的话），
-       没有快照再回退旧复盘日志；只出候选、不自动改表；忽略只在这次页面里生效，刷新后再点会重新出。 */
+    
+
     const loadSuggestSnaps = async () => {
       if (window.chrome && chrome.runtime && chrome.runtime.id === 'demo-page') {
         try {
@@ -5911,7 +6048,6 @@ async function renderScenarioDrain(container, mode) {
         return Array.isArray(d && d.ex_note_snaps) ? d.ex_note_snaps : [];
       } catch (_) { return []; }
     };
-    /* 回传的评论尾巴常带「10-25 广东 回复」「刚刚 广东」；还有「作者 」前缀和「猜你想搜…」这种不是评论的条目 */
     const cleanPeer = (t) => {
       let x = String(t || '').replace(/\s+/g, ' ').trim();
       x = x.replace(/^作者\s+/, '');
@@ -5935,9 +6071,6 @@ async function renderScenarioDrain(container, mode) {
       if (body && n.length >= 20 && (body.indexOf(n.slice(0, 40)) >= 0 || n.indexOf(body.slice(0, 40)) >= 0)) return true;
       return false;
     };
-    /* 同一篇跑过几趟只算最新那趟；回过的话一起带上（AI 参照），没回过的排前面；
-       能评的笔记排前、不评的（穿搭/广告帖）垫后；同一篇最多带 6 条，别让一篇占满 30 格。
-       同时留一份「每篇读了什么」给面板摊开看：类型 / 本篇决定 / 带进的原话。 */
     const rowsFromSnaps = (snaps, cut) => {
       const byNote = {};
       (snaps || []).forEach(s => {
@@ -5996,7 +6129,6 @@ async function renderScenarioDrain(container, mode) {
       });
       const rows = fresh.concat(done).slice(0, 30);
       rows.forEach((r, i) => { r.k = 's' + i; });
-      /* 摊给面板看的只能是「真交出去的那 30 条」，没挤进名额的算没带进 */
       const used = new Set(rows);
       const read = [], rest = [];
       notesRead.forEach(e => {
@@ -6027,7 +6159,6 @@ async function renderScenarioDrain(container, mode) {
         let rows = fromSnaps.rows;
         let src = 'snaps';
         if (!rows.length) {
-          /* 还没有笔记快照（老机器 / 这 3 天没跑过）：回退旧的复盘日志 */
           let dec = [];
           try { dec = await window.DrainCards.getDecisions(300); } catch (_) {}
           const seen = {};
@@ -6092,7 +6223,6 @@ async function renderScenarioDrain(container, mode) {
         while (ids.indexOf(id) >= 0) id = id + '2';
         ids.push(id);
         const srcLabel = (_ntCands && _ntCands.stats && _ntCands.stats.src === 'log') ? '复盘日志' : '打开过的笔记';
-        /* 2026-11-22：一张卡只用一句；AI 给的多句只收第一句，界面也只编这一句 */
         const card = Object.assign({}, x.card, { id: id, src: [srcLabel] });
         card.branches = (card.branches || []).map(b => Object.assign({}, b, { say: (b.say || []).slice(0, 1) }));
         add.push({ i: i, card: card });
@@ -6170,7 +6300,7 @@ async function renderScenarioDrain(container, mode) {
         const kv = String(popBtn.getAttribute('data-pbpop') || '').split('|');
         const s = kv[0], kind = kv[1];
         if (!s || !kind) return;
-        /* 「已停用」老状态：点一下先恢复节奏，不再弹选择 */
+         
         if (kind === 'days' && run[s] && run[s].mode === 'off') {
           const nextRun = Object.assign({}, cfg.typeRun || DRAIN_TYPE_RUN_DEFAULT);
           nextRun[s] = _drainRunNorm(DRAIN_TYPE_RUN_DEFAULT[s] || { mode: 'each' });
@@ -6209,8 +6339,8 @@ async function renderScenarioDrain(container, mode) {
       const def = drainScenarioDef(s);
       pbSave(s, { perDay: n }, `${def.icon}${def.label}：每个排上的日子挑 ${n} 个词`);
     });
-    /* 📝 笔记类型表：改哪一格就存哪一格（存完整页重绘，表格状态跟着回来）。
-       广告 / 悲伤两类没有下拉，锁死不给改。 */
+    
+
     panel.querySelectorAll('[data-nt]').forEach(sel => sel.onchange = async () => {
       const kv = String(sel.getAttribute('data-nt') || '').split('|');
       const id = kv[0], kind = kv[1];
@@ -6232,9 +6362,9 @@ async function renderScenarioDrain(container, mode) {
       const r = await save({ noteTypes: drainNoteTypesNorm(types) }, true);
       if (r && r.ok !== false) drainToast(d0.icon + d0.name + '：' + (inp.checked ? '有需求的人收进清单' : '不收人'));
     });
-    /* 💬 排班行的「评论策略」（原「话术」）：摆在排班行下面，点「改」就地展开，不再弹窗 */
+     
     const _talkEl = (s, attr) => panel.querySelector('[' + attr + '="' + s + '"]');
-    /* 后台回来的一段话；万一还是老的「四步」格式，也拼成一段接住 */
+     
     const _talkPick = (raw) => {
       if (!raw) return '';
       if (String(raw.text || '').trim()) return String(raw.text).trim();
@@ -6255,7 +6385,7 @@ async function renderScenarioDrain(container, mode) {
       const ai = box.querySelector('[data-talkai]');
       if (ai) ai.disabled = !!on || !personaText;
     };
-    /* 只存这一个玩法；不整页重绘，行下面显示的那行字跟着换 */
+     
     const talkSaveOne = async (s, text) => {
       const next = Object.assign({}, cfg.pbTalk || {});
       const norm = drainPbTalkNorm({ text: text, persona: personaText, at: Date.now(), v: DRAIN_TALK_V });
@@ -6268,7 +6398,7 @@ async function renderScenarioDrain(container, mode) {
       const line = _talkEl(s, 'data-talkline'); if (line) line.textContent = norm.text;
       return true;
     };
-    /* instruction 为空＝按人设整段重写；有值＝按老板这句话改 */
+     
     const talkGen = async (s, instruction) => {
       const ta = _talkEl(s, 'data-talktext');
       if (!ta || ta.disabled) return;
@@ -6347,7 +6477,7 @@ async function renderScenarioDrain(container, mode) {
       if (btn) btn.click();
     });
 
-    /* 词：启用 / 移除（2026-10-01 起用词名做键，列表可按批次筛选，行内不再用下标） */
+     
     panel.querySelectorAll('[data-poolon]').forEach(c => c.onchange = () => {
       const k = c.getAttribute('data-poolon');
       const next = pool.map(e => Object.assign({}, e));
@@ -6356,8 +6486,8 @@ async function renderScenarioDrain(container, mode) {
       if (it) it.on = c.checked;
       save({ keywords: next });
     });
-    /* 批量移出：勾选与「移出」按钮都在关键词弹层里（kwPopOpen） */
-    /* 「📋 全部词」：最右边那一列勾，上面那颗主按钮一次删（彻底从词池删掉） */
+     
+     
     panel.querySelectorAll('[data-poolsel]').forEach(c => c.onchange = () => {
       const k = c.getAttribute('data-poolsel');
       if (c.checked) _poolSel.add(k); else _poolSel.delete(k);
@@ -6386,7 +6516,7 @@ async function renderScenarioDrain(container, mode) {
       save({ keywords: pool.filter(x => keys.indexOf(x.k) < 0) });
       drainToast('已从词池彻底删除 ' + keys.length + ' 个词（每个玩法里都没了）');
     };
-    /* 投放平台：这一份配置派给哪几个平台（至少留一个；不想跑某个平台就取消勾它） */
+     
     panel.querySelectorAll('[data-cfgplat]').forEach(c => c.onchange = () => {
       const p = c.getAttribute('data-cfgplat');
       const next = drainPlatsNorm(cfg.plats);
@@ -6399,9 +6529,9 @@ async function renderScenarioDrain(container, mode) {
       save({ plats: next });
     });
 
-    /* ＋ 添加 / 回车加词：加到这一行对应的玩法里；这个词以前没有就新建，已经在池里就直接挂过去 */
+     
     const addWordTo = (s, input) => {
-      /* 词里不带城市（2026-11-18 老板定）：同城改由搜索页「筛选 → 同城」限定，手打的「佛山xx」先剥掉 */
+       
       const v = drainStripCity(String((input && input.value) || '').trim(), cfg.city);
       if (!v) return;
       if (input) input.value = '';
@@ -6423,7 +6553,7 @@ async function renderScenarioDrain(container, mode) {
       save({ keywords: pool.map(x => Object.assign({}, x)).concat(_drainPoolEntry(v, { src: 'manual', types: { [s]: true } })) });
       drainToast('已加词「' + v + '」，挂在「' + def.label + '」');
     };
-    /* 👤 盯的账号 / 🌿 日常浏览：配置入口在获客规划页（弹窗在该页壳上，由 renderDrainPlan 挂） */
+     
     panel.querySelectorAll('[data-kwacct]').forEach(b => b.onclick = () => {
       const box = document.getElementById('drainPlanContent');
       if (box && typeof box._openAcct === 'function') box._openAcct();
@@ -6433,24 +6563,24 @@ async function renderScenarioDrain(container, mode) {
       const box = document.getElementById('drainPlanContent');
       if (box && typeof box._openBrowse === 'function') box._openBrowse();
     };
-    // 上次扫描那行：每重渲染一次就得重挂一次
+    
     await renderLastScan();
-    /* 关键词弹层开着时存一次会重绘：按 _kwPopFor 把窗开回原样的位置 */
+     
     if (_kwPopFor) {
       const kb = panel.querySelector('[data-kwedit="' + _kwPopFor + '"]');
       if (kb) kwPopOpen(_kwPopFor, kb); else _kwPopFor = '';
     }
   };
 
-  /* ---- 候选区：AI 找词（按玩法出）/ 话题采集 → 勾选入池（不直接塞进池子） ---- */
+   
   const fetchAiCandidates = async (pbArg) => {
     const cfg = await drainGetScanCfg();
     const max = await drainPoolMax();
-    _cfgSec = 'run';   // 候选区在「关键词」这张卡里，别让用户回来找
+    _cfgSec = 'run';   
     const playbook = (pbArg && DRAIN_PB_WORD.indexOf(pbArg) >= 0) ? pbArg : 'latest';
     const pbDef = drainScenarioDef(playbook);
     const pbLabel = pbDef.icon + ' ' + pbDef.label;
-    /* 这一行自己写过出词策略就挂个牌子，免得老板以为还在按内置那句找 */
+     
     const ownRule = String(((cfg.pbPlan || {})[playbook] || {}).wordRule || '').trim();
     _cand = { kind: 'ai', playbook, label: 'AI 找词 · ' + pbLabel + (ownRule ? '（按你写的那句）' : '（内置口径）'), loading: true, items: [] };
     await renderScanCfg();
@@ -6464,7 +6594,7 @@ async function renderScenarioDrain(container, mode) {
       drainToast('AI 找词失败：' + (e.message || e), 'error');
     }
     await renderScanCfg();
-    // 弹层被点到外面关掉了也要让人知道结果回来了：点这一行的「改」还能接着勾
+    
     if (_cand && _kwPopFor !== (_cand.playbook || playbook)) {
       drainToast('AI 找词回来 ' + ((_cand.items || []).length) + ' 个，点这一行的「改」进去勾', 'ok');
     }
@@ -6479,14 +6609,14 @@ async function renderScenarioDrain(container, mode) {
       drainToast('还没采集到 #话题：先搜索或点开几篇笔记，正文里的话题会自动收录（读得越多越准）', 'warn');
       return;
     }
-    // 刷到过 2 次以上的默认勾上（一次性的偶发话题不算）
+    
     _cand = { kind: 'topic', playbook: 'cross', label: '话题采集池（挂同城异业）', items: list.slice(0, 40).map(x => ({ k: x.tag, n: x.n, def: (x.n || 0) >= 2 })) };
     await renderScanCfg();
     if (_kwPopFor !== 'cross') drainToast('话题池回来 ' + _cand.items.length + ' 个，点「同城异业」那一行的「改」进去勾', 'ok');
   };
 
-  /* ---- 📊 这几天：逐篇记录按天归档（处理了多少篇 / 评论了多少条 / 没评的都为什么）----
-     数据从「每篇留痕」的同一本账来：公网网页读服务器那本，执行器面板读本机留的那本。 */
+  
+
   let _snapList = [];
   let _dayRange = 't';
   const _snapTime = (s) => { const n = Number(s && (s.at || s.ts)); return (Number.isFinite(n) && n > 1000000000000) ? n : 0; };
@@ -6514,7 +6644,7 @@ async function renderScenarioDrain(container, mode) {
       return Array.isArray(d && d.ex_note_snaps) ? d.ex_note_snaps : [];
     } catch (_) { return []; }
   }
-  /* 同一篇跑过两趟：按笔记算一次（取最新那条），别把「处理篇数」和评论条数翻倍 */
+   
   function _snapKey(s) {
     const nid = String((s && s.noteId) || '').trim();
     if (nid) return 'id:' + nid;
@@ -6562,7 +6692,7 @@ async function renderScenarioDrain(container, mode) {
     const t = String(n.title || '').trim();
     return (t && _snapByNote['t:' + t]) || null;
   }
-  /* 这一篇的「笔记层结论」：大V/竞对 · 有没有话题 · 本篇怎么做（AI 判的，写进每篇记录里） */
+   
   function _reviewInfo(rev) {
     if (!rev || typeof rev !== 'object') return null;
     const who = rev.matched === 'highv' ? '👑 大V'
@@ -6615,7 +6745,7 @@ async function renderScenarioDrain(container, mode) {
     const had = _snapList.length;
     _snapList = await loadSnaps();
     _indexSnaps();
-    if (!had && _snapList.length && !isCfg) { try { render(); } catch (_) {} }   // 记录读回来了，把每篇那行「评了啥」补上
+    if (!had && _snapList.length && !isCfg) { try { render(); } catch (_) {} }   
     const now = Date.now();
     const todayKey = _dayKey(now);
     const todayList = _snapList.filter(s => _snapTime(s) && _dayKey(_snapTime(s)) === todayKey);
@@ -6671,7 +6801,7 @@ async function renderScenarioDrain(container, mode) {
     });
   }
 
-  /* 上次扫描结果一行（任务配置顶栏下方）：本轮跑过的优先，其次读落盘的上次汇总 */
+   
   async function renderLastScan() {
     const sv = _sel('sxScanNote');
     if (!sv) return;
@@ -6689,14 +6819,14 @@ async function renderScenarioDrain(container, mode) {
     sv.style.display = '';
   }
 
-  /* 词池概览一行（列表页用）：几个词 / 本轮到点几个来源。
-     改配置去左栏「获客 · 🗂 队列 → ⚙️ 配置」，这里不再放入口（2026-09-25 老板：两个入口都撤） */
+  
+
   async function refreshSrcLine() {
     const box = _sel('sxSrcLine');
     if (!box) return;
     let cfg = null;
     try { cfg = await drainGetScanCfg(); } catch (_) {}
-    st.cfg = cfg;   // 顺带存一份：列表 hover 那句「跑法」要按这个号的行业口径包出
+    st.cfg = cfg;   
     if (!cfg) { box.innerHTML = ''; return; }
     const pool = (cfg.keywords || []);
     const onN = pool.filter(e => e.on !== false).length;
@@ -6707,8 +6837,8 @@ async function renderScenarioDrain(container, mode) {
   }
 
   if (isCfg) {
-    await renderScanCfg();   // 里面顺带重挂「上次扫描」那行
-    // 别的 Tab 点「✨找词 / 🏷话题」跳过来 → 交接意图：渲染完直接把候选区拉出来
+    await renderScanCfg();   
+    
     const want = _cfgWant;
     _cfgWant = null;
     if (want) {
@@ -6717,9 +6847,9 @@ async function renderScenarioDrain(container, mode) {
     return;
   }
 
-  /* ---- 以下都是 📋 笔记列表 页 ---- */
+   
   await refreshSrcLine();
-  /* 💧 评论记录（原「记录」二级页）：默认收起，点开才拉明细——渲染仍由 popup.js 的 renderWaterSummary 出 */
+   
   const waterFold = _sel('sxWaterFold');
   if (waterFold && typeof renderWaterSummary === 'function') {
     waterFold.style.display = '';
@@ -6741,11 +6871,11 @@ async function renderScenarioDrain(container, mode) {
       paintWaterN();
     });
   }
-  /* 📊 这几天（按天的处理/评论账）：进页先画一次；列表本身不用等它 */
+   
   paintDaily();
 
-  /* 📈 拓客复盘并进这张表（2026-11-08）：顶部汇总/建议、表里评论列、池外评论都归它管。
-     数据只读账本；采纳才写扫描屏蔽词 / 这个号补的规矩。 */
+  
+
   let revCtx = null;
   let revBusy = false;
   let revFail = '';
@@ -6811,7 +6941,7 @@ async function renderScenarioDrain(container, mode) {
   await revLoad();
 
   function render() {
-    if (isCfg) return;   // 配置页没有列表 DOM：回调里调 render 时直接跳过
+    if (isCfg) return;   
     const lst = notes.filter(n => (st.scenario === 'all' || n.scenario === st.scenario));
     const byType = SCENARIO_DRAIN.map(s => ({ s, n: notes.filter(x => drainScenarioId(x.scenario) === s.scenario).length })).filter(x => x.n > 0);
     const deadN = notes.filter(x => x.dead).length;
@@ -6819,11 +6949,11 @@ async function renderScenarioDrain(container, mode) {
     const rowOf = (n) => {
       const s = drainScenarioDef(n.scenario);
       const dead = !!n.dead;
-      // 作废（搜过一轮标题+作者都定位不到）：直接盖住判定标签，别再显示「去评论」误导
+      
       const j = dead ? { verdict: '⛔ 已作废', tone: 'purple' } : drainJudge(n.scenario, n.signals || {}, { growthDelta: st.growthDelta });
       const sg = n.signals || {};
       const mc = sg.myComment;
-      // 列窄：过万的数字压成「1.2万」，别把表格撑开
+      
       const num = (v) => (v == null ? '—' : (Number(v) >= 10000 ? (Number(v) / 10000).toFixed(1).replace(/\.0$/, '') + '万' : v));
       const nv = (v) => (v == null ? '<span class="sx-nums-empty">—</span>' : num(v));
       const cmts = (revCtx && window.AcquireReview) ? window.AcquireReview.rowsOfNote(revCtx, n) : [];
@@ -6858,7 +6988,7 @@ async function renderScenarioDrain(container, mode) {
           <td class="sx-t-cmt">${(revCtx && window.AcquireReview) ? window.AcquireReview.cellHtml(revCtx, cmts) : '<div class="sx-cmt-none">—</div>'}</td>
         </tr>`;
     };
-    // 池外：最近 3 天评过、但已经不在笔记池里的笔记，摆在表格最后，别让这些评论漏看
+    
     const outHtml = (revCtx && window.AcquireReview && st.scenario === 'all')
       ? window.AcquireReview.outsideGroups(revCtx, notes).map(g => {
           const t = g.title || '（未记标题）';
@@ -6875,7 +7005,7 @@ async function renderScenarioDrain(container, mode) {
           </tr>`;
         }).join('')
       : '';
-    // 池子空但池外还有评论：照样把表画出来，别把最近 3 天发出去的评论藏了
+    
     if (!lst.length && !outHtml) { _sel('sxList').innerHTML = '<div class="sx-empty">列表为空<br/>队列按排班扫到笔记后会自动进来。</div>'; paintRevBar(); return; }
     _sel('sxList').innerHTML = `
       <table class="pl-table sx-table">
@@ -6923,7 +7053,7 @@ async function renderScenarioDrain(container, mode) {
   notes = await drainLoad();
   paintRevTop();
   render();
-  /* 真号第一次进来：有没判的就自动判一遍（同一条判过的不再花钱）。演示号不自动跑。 */
+   
   if (!revAutoTried && revCtx && !revCtx.readOnly && window.AcquireReview && window.AcquireReview.pending(revCtx)) {
     revAutoTried = true;
     revRunGrade();
@@ -6934,7 +7064,7 @@ async function renderScenarioDrain(container, mode) {
   } catch (e) { drainToast('同步获客笔记失败：' + (e.message || e), 'error'); }
 }
 
-/* ============ 工具 ============ */
+ 
 function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function escAttr(s) { return escHtml(s); }
 function fmtTime(ts) { if (!ts) return '—'; const d = new Date(ts); if (isNaN(d)) return '—'; return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
@@ -6947,7 +7077,7 @@ function drainToast(msg, type) {
   setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 2600);
 }
 
-/* 抓当前页笔记（active tab：读 og 标题 + 正文 + 计数） */
+ 
 async function drainGrabActiveNote() {
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
   const tab = tabs && tabs[0];
@@ -6958,12 +7088,12 @@ async function drainGrabActiveNote() {
   return Object.assign({ url, title: m.title || '', author: m.author || '' }, m);
 }
 
-/* 抓当前页博主主页（active tab 是 /user/profile/ 时读链接 + 昵称；og:title 就是昵称） */
+ 
 async function drainGrabActiveProfile() {
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
   const tab = tabs && tabs[0];
   if (!tab || !tab.id || !String(tab.url || '').includes('xiaohongshu.com')) return null;
-  // 只去掉 #hash：?xsec_token=… 要留着，主页靠它才打得开（身份另用 _drainProfileId 认）
+  
   const url = String(tab.url || '').split('#')[0];
   if (!/\/user\/profile\//.test(url)) return null;
   let name = '';
@@ -6971,7 +7101,7 @@ async function drainGrabActiveProfile() {
   return { url, name };
 }
 
-/* 往目标 tab 注入读 title/计数（笔记页才能拿到赞/评/藏） */
+ 
 async function drainReadTabMetrics(tabId) {
   const r = await chrome.scripting.executeScript({
     target: { tabId },
@@ -6996,8 +7126,8 @@ async function drainReadTabMetrics(tabId) {
   return res || {};
 }
 
-/* 查活水：读当前页评论区里「我的评论」的位置/点赞（内容脚本 extractMyComment）
-   返回 { found, checked, rank, likes, excerpt, at }；没配昵称/内容脚本没响应 → null */
+
+
 async function drainReadMyCommentFromTab(tabId, names) {
   const list = (names || []).map(n => String(n || '').trim()).filter(Boolean);
   if (!tabId || !list.length) return null;
@@ -7009,9 +7139,9 @@ async function drainReadMyCommentFromTab(tabId, names) {
   } catch (_) {}
   return null;
 }
-/* 我在设置里维护的小红书昵称（内容脚本 extractMyComment 会再归一化一次）。
-   这个函数在后台和「干活宿主页」里都会被调用，而宿主页没有 lib/storage.js（Storage 未定义），
-   所以先认后台的 Storage，退到页面里的 readConfigPlain，再退到后台消息——三处都拿不到才算没配。 */
+
+
+
 async function drainMyAccountNames() {
   try {
     let cfg = null;
@@ -7027,27 +7157,27 @@ async function drainMyAccountNames() {
       .map(n => String(n || '').trim()).filter(Boolean);
   } catch (_) { return []; }
 }
-/* 活水记录合并：一旦查到过我的评论就钉住 seen=true，
- * 供判定区分「曾经在前排、现在掉榜」和「还没去占位」两种情况 */
+
+
 function drainMergeMyComment(prev, mc) {
   if (!mc) return prev || null;
   if (mc.found || (prev && (prev.seen || prev.found))) mc.seen = true;
   return mc;
 }
 
-/* =====================================================================
- * 获客扫描(ScanEngine) —— background 侧
- * 复用 auto-water 的搜索tab + extractSearchResults：
- *  来源 → 开搜索/主页tab → 读列表卡片(noteId/标题/赞/排名) → 入池 drain_notes
- *  扫描完做「存量对账补齐」：本次没被打开的存量笔记按 noteId/标题补开刷新
- * ===================================================================== */
+
+
+
+
+
+
 async function _scanExtractList(tab, url, sortKey) {
   if (!tab) return { notes: [], ok: false, err: '未找到小红书标签页' };
   try {
     await chrome.tabs.update(tab.id, { url });
     await AutoWater._waitForTabLoad(tab.id, 15000);
     await AutoWater._sleep(1300);
-    // 按来源的筛选条件先应用排序（最新/点赞最多/评论最多/收藏最多），失败只降级不阻塞
+    
     if (sortKey && DRAIN_SORT_LABEL[sortKey]) {
       try {
         await AutoWater._send(tab.id, { action: 'applySearchFilter', sortKey }, 8000);
@@ -7081,7 +7211,7 @@ async function _mergeAutoWaterFound() {
   return result.added;
 }
 
-/* 搜不到就作废：标题+作者都定位不上（多半已删/改名/被平台清理），列表里标「⛔ 已作废」，之后不再反复补开 */
+ 
 function _drainMarkDead(note, why) {
   if (!note) return;
   note.dead = true;
@@ -7095,8 +7225,8 @@ function _drainRevive(note) {
   note.deadReason = '';
 }
 
-/* 打开一篇笔记（统一走「标题末尾减3字搜 → 按作者定位 → 点开」通路，不再冷开 /explore/ 防止异常页）。
-   返回 { ok, metrics, miss }；搜索通路可能把缺的 noteId 补齐/纠正到 note 上；miss=true = 确实搜不到（该作废）。 */
+
+
 async function _drainOpenNoteViaSearch(tab, note) {
   try {
     const r = await AutoWater._openBySearch(tab, {
@@ -7104,7 +7234,7 @@ async function _drainOpenNoteViaSearch(tab, note) {
     });
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || '打开失败', miss: !!(r && r.miss) };
     if (r.noteId && r.noteId !== note.noteId) { note.noteId = r.noteId; note.url = note.url || ('https://www.xiaohongshu.com/explore/' + r.noteId); }
-    // 等详情页渲染出指标（点赞数），最多 8s
+    
     for (let i = 0; i < 8; i++) {
       await AutoWater._sleep(1000);
       const m = await drainReadTabMetrics(tab.id);
@@ -7117,7 +7247,7 @@ async function _drainOpenNoteViaSearch(tab, note) {
 async function _scanBackfill(note, tab) {
   try {
     if (!note.noteId && !note.title) return false;
-    // 🛡 账号安全：补开一篇＝总账「打开浏览」一笔；额度用完/时段外 → 返回 'guard'（本轮补开到这，不伤 missRounds）
+    
     if (typeof AccountGuard !== 'undefined') {
       const g = await AccountGuard.decide('open', 1);
       if (!g.ok) return 'guard';
@@ -7138,8 +7268,8 @@ async function _scanBackfill(note, tab) {
   } catch (e) { return false; }
 }
 
-/* 在获客里打开/分析一篇笔记 → 登记/更新进截流监控池
-   （获客是主要使用路径：打开一篇就该出现在截流列表，增或更新） */
+
+
 let _drainWriteQueue = Promise.resolve();
 function drainUpdateNotes(update) {
   const pending = _drainWriteQueue.then(async () => {
@@ -7163,8 +7293,8 @@ function drainMergeNotes(updates) {
 function drainNoteId(url) {
   return (String(url || '').match(/\/(?:explore|note|discovery\/item|search_result)\/([a-f0-9]+)/i) || [])[1] || '';
 }
-/* 只有搜索筛选（sort）的调用方按这个推类型：
- * 明确选「最新」→ 最新笔记；点赞/评论/收藏最多 或 不筛（综合）→ 搜索TOP */
+
+
 function drainScenarioOfSort(sortKey) { return sortKey === 'latest' ? 'latest' : 'top'; }
 async function handleDrainTrackNote(data) {
   const result = await handleDrainTrackNotes({ notes: [data] });
@@ -7184,7 +7314,7 @@ async function handleDrainTrackNotes(data) {
       if (note && data.onlyNew) continue;
       const now = Date.now();
       if (!note) {
-        // 类型：显式给的优先；只带搜索筛选（sort）的按筛选推；都没有（手开笔记等）落最新笔记
+        
         const sc = item.scenario ? drainScenarioId(item.scenario)
           : (item.sort ? drainScenarioOfSort(item.sort) : 'latest');
         note = { id: _uid(), scenario: sc, noteId, url: url || ('https://www.xiaohongshu.com/explore/' + noteId), title: '（待抓取标题）', author: '', signals: { rank: 0, delta: 0 }, state: 'monitoring', addedAt: now };
@@ -7195,7 +7325,7 @@ async function handleDrainTrackNotes(data) {
       if (url && drainNoteId(url) === noteId) note.url = url;
       if (item.title) note.title = item.title;
       if (item.author) note.author = item.author;
-      _drainRevive(note);   // 搜索又搜到了 = 这篇还在，撤销作废
+      _drainRevive(note);   
       note.signals = note.signals || {};
       if (item.likes != null && item.likes !== '') {
         const text = String(item.likes).replace(/,/g, '');
@@ -7215,7 +7345,7 @@ async function handleDrainTrackNotes(data) {
 }
 
 async function handleDrainScan(data) {
-  // 🛡 账号安全：静默期 / 起床前 / 发布占线 → 这轮扫描不跑（自动与手动同一口径）
+  
   try {
     if (typeof AccountGuard !== 'undefined') {
       const wall = await AccountGuard.blockAllReason();
@@ -7223,7 +7353,7 @@ async function handleDrainScan(data) {
     }
   } catch (_) {}
   let cfg = await drainGetScanCfg();
-  // 首次：关键词池从设置里的关键词种子生成（再由关键词 × 类型派生来源）
+  
   if (!(cfg.keywords || []).length && !(cfg.accounts || []).length) {
     const config = await Storage.getConfig();
     const kws = (config.keywords || []).filter(Boolean).slice(0, 10);
@@ -7231,20 +7361,20 @@ async function handleDrainScan(data) {
   }
   const srcs = drainBuildSources(cfg);
 
-  // ★ 先并入获客/灌水已扫到的笔记（auto-water foundNotes），让"获客扫完→截流可见"成立
+  
   const importedWater = await _mergeAutoWaterFound();
 
   const notes = await drainLoad();
   const seen = new Set();
 
-  // ★ 扫描只用【专用小红书标签页】并按来源逐词导航搜索 —— 绝不抓用户当前正看的任意页面。
+  
   let tab = await AutoWater._getXhsTab();
   if (!tab) throw new Error('未找到小红书标签页，请先打开一个小红书页面');
 
   let foundNew = 0, refreshed = 0;
   let allEmpty = 0, anyFail = false;
   let blocked = 0;
-  /* 📈 复盘采纳的屏蔽词：搜到标题/作者命中就整篇跳过，不再进池、也不再补开 */
+   
   const blockWords = (Array.isArray(cfg.blockWords) ? cfg.blockWords : [])
     .map(w => String(w || '').trim()).filter(Boolean);
   const blockHit = (n) => {
@@ -7255,7 +7385,7 @@ async function handleDrainScan(data) {
   const detail = [];
   for (let i = 0; i < srcs.length; i++) {
     const src = srcs[i];
-    // 🛡 账号安全：每导航一个来源页＝总账「打开浏览」一笔；额度用完/时段外 → 余下来源留到下轮再扫
+    
     try {
       if (typeof AccountGuard !== 'undefined') {
         const g = await AccountGuard.spend('open', 1);
@@ -7285,7 +7415,7 @@ async function handleDrainScan(data) {
         exist.signals = Object.assign({}, exist.signals, { likes: n.likes || exist.signals.likes, rank: exist.signals.rank || 0 });
         if (n.title) exist.title = n.title;
         if (n.author) exist.author = n.author;
-        _drainRevive(exist);   // 本轮搜索又搜到了 = 撤销作废
+        _drainRevive(exist);   
         exist.lastSeenAt = Date.now();
         if (exist.missRounds) { exist.missRounds = 0; }
         refreshed++;
@@ -7300,21 +7430,21 @@ async function handleDrainScan(data) {
       }
     }
     await drainMergeNotes(notes);
-    // 记「这个词 × 这个类型」刚跑过：隔几小时跑的模式据此判断下一次到点
+    
     if (src.auto && src.k && src.scenario) {
       cfg.kwRuns[src.k] = Object.assign({}, cfg.kwRuns[src.k] || {}, { [src.scenario]: Date.now() });
     }
   }
 
-  // 增量对账补齐：本次没被打开的存量笔记补开
+  
   let backfilled = 0, missDiscarded = 0;
   const MISS_CAP = 3;
   for (const note of notes) {
-    if (note.dead) continue;   // 已作废（搜不到）：不再补开
+    if (note.dead) continue;   
     if (!note.noteId) continue;
     if (seen.has(note.noteId)) { if (note.missRounds) note.missRounds = 0; continue; }
     const okR = await _scanBackfill(note, tab);
-    if (okR === 'guard') break;   // 🛡 总账拦下（额度用完/时段外）：停止本轮补开
+    if (okR === 'guard') break;   
     if (okR) { backfilled++; }
     else {
       note.missRounds = (note.missRounds || 0) + 1;
@@ -7349,25 +7479,25 @@ async function handleDrainSaveScanCfg(data) {
   return { ok: true, cfg: next };
 }
 
-/* =====================================================================
- * 补开对账引擎（每轮获客后：对本轮未打开的池内笔记，按节奏决定开/不开并更新）
- *   节奏＝内置默认（旧「补开决策配置表」已下线，2026-09-25），外加一条：词池表头设「不跑」的类整类不补
- * ===================================================================== */
+
+
+
+
 function _drainReplenishDefaults() {
   return {
-    // 🛡 采集收口（2026-10-11）：自动补开默认关——不再为采集反复横跳开笔记；手动「🔁 补开」按钮保留
+    
     enabled: false,
-    // 最新/本地：TTL 内反复开（过了就淘汰）；TOP/求助：活水，按间隔定期回看我的评论
+    
     strategy: {
       latest: { mode: 'ttl', ttlHours: 24 },
       local: { mode: 'ttl', ttlHours: 24 },
       top: { mode: 'interval', intervalHours: 8 },
       pain: { mode: 'interval', intervalHours: 6 },
-      // 竞对：只埋伏不评论，但要定期回看——对方评论区一直在进新的求助者
+      
       rival: { mode: 'interval', intervalHours: 12 },
       highv: { mode: 'always' },
     },
-    growthDelta: 50,   // 最新笔记：一轮涨够多少赞 → 标记「去评论」
+    growthDelta: 50,   
     lastReplenishAt: 0,
     lastReplenishSummary: null,
   };
@@ -7375,9 +7505,9 @@ function _drainReplenishDefaults() {
 async function drainGetReplenishCfg() {
   const cfg = await drainGetScanCfg();
   const stored = Object.assign({}, cfg.replenish || {});
-  delete stored.strategy;   // 节奏已归内置默认 + 词池表头，老的自定义值一并作废
-  /* 🛡 采集收口（2026-10-11）：升级前存着 enabled:true 的配置一次性强制关（不再每轮反复开笔记）；
-     之后用户在 ⚙︎ 里重新打开并保存（reEnabled 标记）才照开 */
+  delete stored.strategy;   
+  
+
   if (stored.enabled === true && !stored.reEnabled) {
     stored.enabled = false;
     try { await drainSaveReplenishCfg(stored); } catch (_) {}
@@ -7388,13 +7518,13 @@ async function drainSaveReplenishCfg(repl) {
   const cfg = await drainGetScanCfg();
   const next = Object.assign(_drainReplenishDefaults(), repl || {});
   next.strategy = Object.assign({}, _drainReplenishDefaults().strategy);
-  next.reEnabled = next.enabled === true;   // 🛡 用户在新版里主动打开过 → 不再被采集收口强制关
+  next.reEnabled = next.enabled === true;   
   cfg.replenish = next;
   await drainSaveScanCfg(cfg);
   return cfg.replenish;
 }
 
-/* 决策：按该笔记类型的策略返回 'open' | 'skip' | 'expire' */
+ 
 function drainDecideOpen(note, now, stratCfg) {
   const last = Number(note.replenishedAt || note.lastSeenAt || 0);
   const mode = (stratCfg && stratCfg.mode) || 'interval';
@@ -7402,20 +7532,20 @@ function drainDecideOpen(note, now, stratCfg) {
   const ttlMs = ((stratCfg && stratCfg.ttlHours) || 24) * 3600 * 1000;
   if (mode === 'always') return 'open';
   if (mode === 'ttl') {
-    // 只在 TTL 内打开刷新；超期且已被打开过 → 淘汰（不再开）
+    
     if (last > 0 && (now - last) > ttlMs) return 'expire';
     return 'open';
   }
-  // interval
+  
   if (last === 0) return 'open';
   return (now - last) >= ivMs ? 'open' : 'skip';
 }
 
-/* 打开一篇待补笔记刷新指标；TOP/求助 顺带查活水（我的评论还在不在前排） */
+ 
 async function _drainReopenNote(note, tab, myNames) {
   try {
     if (!note.noteId && !note.title) return { ok: false };
-    // 🛡 账号安全：补开一篇＝总账「打开浏览」一笔；额度用完/时段外 → { guard:true }（本轮补开到此为止）
+    
     if (typeof AccountGuard !== 'undefined') {
       const g = await AccountGuard.decide('open', 1);
       if (!g.ok) return { ok: false, guard: true, error: g.text };
@@ -7429,7 +7559,7 @@ async function _drainReopenNote(note, tab, myNames) {
     const prev = (note.signals && note.signals.likes) || 0;
     note.signals = Object.assign({}, note.signals, m, { delta: (m.likes != null && prev != null) ? (m.likes - prev) : 0 });
     if (m.title) note.title = m.title;
-    // 活水：读我在评论区的评论（位置/点赞）——掉榜后列表上直接能看到「掉榜 · 去补评论」
+    
     if (myNames && myNames.length) {
       const mc = await drainReadMyCommentFromTab(tab.id, myNames);
       if (mc) note.signals.myComment = drainMergeMyComment(note.signals.myComment, mc);
@@ -7445,7 +7575,7 @@ async function _drainReopenNote(note, tab, myNames) {
 let _drainReplenishing = false;
 async function handleDrainReplenish(data) {
   if (_drainReplenishing) return { ok: true, busy: true };
-  // 🛡 账号安全：静默期 / 起床前 / 发布占线 → 这轮不补开（手动按钮也一样，会提示原因）
+  
   try {
     if (typeof AccountGuard !== 'undefined') {
       const wall = await AccountGuard.blockAllReason();
@@ -7455,7 +7585,7 @@ async function handleDrainReplenish(data) {
   _drainReplenishing = true;
   try {
     let repl = await drainGetReplenishCfg();
-    // force：手动点「🔁 补开未打开」来的，就算自动补开关着也照跑（用户是明着点的）
+    
     if (repl.enabled === false && !(data && data.force)) return { ok: true, disabled: true };
     const strat = repl.strategy || _drainReplenishDefaults().strategy;
     const typeRun = (await drainGetScanCfg()).typeRun || {};
@@ -7464,27 +7594,27 @@ async function handleDrainReplenish(data) {
     const now = Date.now();
     const tab = await AutoWater._getXhsTab();
     let opened = 0, skipped = 0, expired = 0, failed = 0, candidates = 0;
-    const seen = new Set(); // 本轮已补开的 noteId 去重
+    const seen = new Set(); 
 
     for (const note of notes) {
       if (note.state === 'expired' || note.is_active === false) continue;
-      if (note.dead) { skipped++; continue; }   // 已作废（搜不到）：不再反复补开
+      if (note.dead) { skipped++; continue; }   
       const sc = drainScenarioId(note.scenario || 'latest');
-      // 词池表头把这一类设成「不跑」＝这一类整类不补（highv 之类没有列的不受这条约束）
+      
       if (typeRun[sc] && typeRun[sc].mode === 'off') { skipped++; continue; }
       const scStrat = strat[sc] || { mode: 'interval', intervalHours: 12 };
       const decision = drainDecideOpen(note, now, scStrat);
       if (decision === 'skip') { skipped++; continue; }
       if (decision === 'expire') { note.state = 'expired'; note.exit_reason = 'no_potential'; note.exitedAt = now; expired++; continue; }
-      // open
+      
       candidates++;
-      // ★ 只有标题没 ID 的旧笔记也照样能补开（搜索通路会顺便把 noteId 补齐）
+      
       const uniqKey = note.noteId || ('t:' + String(note.title || '').replace(/\s+/g, ''));
       if (!uniqKey || uniqKey === 't:' || seen.has(uniqKey)) { skipped++; continue; }
       seen.add(uniqKey);
       const r = await _drainReopenNote(note, tab, myNames);
       if (r && r.ok) opened++;
-      else if (r && r.guard) break;   // 🛡 总账拦下（额度用完/时段外）：停止本轮补开（没碰过的笔记不动 missRounds）
+      else if (r && r.guard) break;   
       else { note.missRounds = (note.missRounds || 0) + 1; failed++; }
     }
     await drainMergeNotes(notes);
@@ -7501,13 +7631,13 @@ async function handleDrainReplenish(data) {
 async function handleDrainGetReplenishCfg() { return { ok: true, repl: await drainGetReplenishCfg() }; }
 async function handleDrainSaveReplenishCfg(data) { const repl = await drainSaveReplenishCfg(data && data.repl); return { ok: true, repl }; }
 
-/* =====================================================================
- * background 侧：真正调 AI 生成某场景评论（onMessage 'drainComment'）
- * ===================================================================== */
-/* AI 找词按玩法出（2026-11-02）：每个玩法一套口径，别拿一套词喂所有玩法。
-   2026-11-04 三层：老板在排班卡里自己写的那句 > 这个号的行业口径包（铺底子时抄进配置）> 下面这套中性内置。 */
+
+
+
+
+
 function drainAiKeywordRule(scenario, city, customRule, cfg) {
-  /* 老板在「玩法排班 → 出词策略」里自己写过一句就用人家那句；没写才看包里有没有本行那句 */
+   
   const own = String(customRule || '').trim();
   if (own) return own;
   const fromPack = drainPbCopy(cfg, scenario, 'wordRule');
@@ -7530,9 +7660,9 @@ function drainAiKeywordRule(scenario, city, customRule, cfg) {
   return '';
 }
 
-/* 提店口径（2026-11-09 并成一份）：每个玩法在玩法配置里选「不提 / 只提身份 / 讲案例 / 可报店名」。
-   报价、联系方式、站外链接四档都不许写；「可报店名」只给咨询帖这种放心写的玩法。
-   铺底子时从行业模板抄进来的那份说法存在 cfg.pbStoreRules，有就用它。 */
+
+
+
 function drainStoreRule(store, cfg, opt) {
   const o = opt || {};
   const priv = !!o.private;
@@ -7552,17 +7682,16 @@ function drainStoreRule(store, cfg, opt) {
     else if (key === 'identity') L.push('这个号这一趟：可以在句尾带一句「我自己开过店／我是做这行的」，让人知道你是同行；不报店名、不说产品、不报价、不留联系方式。');
     else L.push('这个号这一趟：一个字都不提自己做什么、有什么工具、做过什么案例。');
   }
-  /* 🎣 钩子不算「产品／报价」（2026-11-20 定）：这段原本写着「不说产品、不报价」，跟上面【引流钩子怎么用】同屏时 AI 一律按更严的那句执行，体验方案永远递不出去。 */
-  if (!priv && key !== 'none') L.push('这一段禁的是店名、地址、联系方式、具体金额；【引流钩子】里那个体验方案、活动不算被禁的东西——按钩子那段该递就递，照旧不报店名、不写地址、不留联系方式。');
-  /* 同行揽客、避雷吐槽的帖子：只解决问题，不露自己（2026-11-07 定的，四档都保留） */
+   
+  if (!priv && key !== 'none') L.push('这一段禁的是店名、地址、联系方式、具体金额。体验方案、活动默认不提；只有对方主动问了价／地址／怎么报名，才按钩子那段接一句行里的常识（「这种一般都可以约一次，都不贵」），照旧不报店名、不写地址、不留联系方式。'); // 🎣 钩子不算产品／报价（2026-11-20）：不补这句，同屏的「不说产品、不报价」会把体验方案压掉
   if (!priv) L.push('同行在揽客、避雷吐槽的帖子：一句都不提自己，先把他的问题解决。');
-  /* 只有配成「私信我」的玩法才提价格往私信走；不引导的玩法说了这句就自相矛盾 */
-  if (!priv && guide === 'dm') L.push('对方问价格：不报数，先邀请一句（「我们这边有体验课，可以先过来看一下」——按钩子里那条政策自己的叫法说，不提金额）；对方还追问，再用一顿家常饭／一件孩子T恤这种生活对比说，一句说完、40 字以内，紧接一句「价格私信里说」；评论里一个具体金额都不许出现。没配钩子就只说「价格私信说」。');
+   
+  if (!priv && guide === 'dm') L.push('对方主动问价格：不报数，先按行里的常识说一句（「这种一般都可以约一次，都不贵，先试试再定」——按钩子里那条政策自己的叫法说，不提金额，也别说「我们这边有…你过来」）；对方还追问，才拿一顿家常饭／一件衣服这种生活开支做参照，一句说完、40 字以内，紧接一句「价格私信里说」；评论里一个具体金额都不许出现。没配钩子就只说「价格私信说」。');
   return L.join('\n');
 }
 
-/* 私信按玩法开口（2026-11-09）：同一份私信模板，来源玩法不同，开口角度也不同。
-   铺底子时抄进来的那句话存在 cfg.pbDm，没有就用中性内置。 */
+
+
 function drainPlaybookDmRule(id, cfg) {
   const own = String(((cfg || {}).pbDm || {})[drainScenarioId(id)] || '').trim();
   if (own) return own;
@@ -7588,15 +7717,15 @@ function _fillSentiment(pick, data) {
     .replace(/\{author\}/g, (data && data.noteAuthor) || '博主')
     .replace(/\{keyword\}/g, (data && data.keyword) || '示例关键词')
     .replace(/\{city\}/g, (data && data.city) || '')
-    .replace(/\{region\}/g, (data && data.region) || '')   // 区域没填就留空：「我家就住附近」比「我家就住这边附近」自然
+    .replace(/\{region\}/g, (data && data.region) || '')   
     .replace(/\{pain\}/g, (data && data.painText) || (data && data.noteTitle) || '用户正在求助的原文')
     .replace(/\{store_rule\}/g, (data && data.storeRule) || drainStoreRule('none'))
     .replace(/\{persona_block\}/g, (data && data.personaBlock) || '（这个号还没填人设：就按一个懂行的真人说，别装专家、也别说外行话）');
   return cheap(pick);
 }
 
-/* 人设块：关键词任务的热评要「这个号本人在说话」，人设从账号设置里取
-   （persona.text 是那段自我介绍；没写就退回名片上的身份/实证/立场） */
+
+
 function drainPersonaBlock(config) {
   const p = (config && config.persona) || {};
   const text = String(p.text || '').trim();
@@ -7612,14 +7741,14 @@ function drainPersonaBlock(config) {
   return parts.join('\n').slice(0, 1500);
 }
 
-/* 引导承接：唯一真源＝产品配置（获客 → 任务配置 → 🎯 推广目标的「评论区承接」），没有才用默认站内承接 */
+ 
 function drainResolveGuide(config) {
   const p = String(((config && config.product) || {}).guideText || '').trim();
   return p || DRAIN_GUIDE_DEFAULT;
 }
 
-/* 🎣 钩子（2026-11-21）：资料和销售政策都按号存在 config.hooks；老号那一句 product.hook 当成第一条政策，
-   只在内存里认，不写回配置。评论里资料可以点名、政策金额一律说模糊 */
+
+
 function drainHookList(config) {
   const c = config || {};
   if (Array.isArray(c.hooks)) {
@@ -7641,35 +7770,121 @@ function drainHookWord(amount) {
   if (!(amount > 0)) return '几十块钱';
   return amount <= 100 ? '几十块钱' : amount <= 300 ? '一两百块钱' : '几百块钱';
 }
-/* 评论提示词里插的那一块：资料直接点名，政策金额模糊；每条政策按自己的曝光档位抽一次「这一批带不带」 */
+ 
+/* 🤝 本地商家·服务者姿态（2026-11-29 老板定）：评论区不是广告位，是「这一行里干活的人在帮人把问题说明白」。
+   四拍骨架＝认问题 → 讲这行一般怎么处理 → 推向就近 → 收在半句人话；措辞全部行业中立，
+   自指／就近／体验三个说法从人设卡取（persona.card 的 selfRef、nearby、trial），没填就用通用词，
+   换装修、茶叶这类行业同一段话照样成立。所有号默认生效，不设号级开关。 */
+/* 这个人设里认得出的「场所」（2026-11-29）：认的是他自己写下的字——场所后缀＋前面那两个字，
+   体能馆 / 社区泳馆 / 小公司 / 工地都能认；不内置行业词表，换个行业同一套认法。认不出返回空串，由调用方退回通用说法。 */
+function drainVenueWord(config) {
+  const p = ((config || {}).persona || {});
+  const text = String(p.text || '') + ' ' + String(((p.card || {}).identity) || '');
+  const m = text.match(/([一-龥]{1,2})(工作室|俱乐部|琴行|画室|茶室|茶馆|门店|公司|场馆|馆|店|铺)/);
+  if (!m) return null;
+  const noun = m[1].replace(/[的了家间个这那是在我做好开经营]/g, '') + m[2];
+  return { noun: noun, self: '我们' + noun + '里' };
+}
+function drainIndustryWord(config, key, fallback) {
+  const p = ((config || {}).persona || {});
+  const card = p.card || {};
+  const v = String(card[key] || '').trim();
+  if (v) return v;
+  /* 人设卡没填这三样，就从这个人自己写的人设正文里认；再认不出才用通用说法 */
+  if (key === 'selfRef') {
+    const d = (String(p.text || '') + ' ' + String(card.identity || '')).match(/(?:我们|咱)(?:馆|店里|店|铺|工作室|公司|工地|厂|园|行|队|所)里?/);
+    if (d) return d[0];
+    const venue = drainVenueWord(config);
+    return venue ? venue.self : fallback;
+  }
+  if (key === 'nearby') {
+    const venue = drainVenueWord(config);
+    return venue ? '就近找个' + venue.noun : fallback;
+  }
+  if (key === 'trial') {
+    const m = (String(p.text || '') + ' ' + String(card.identity || '')).match(/(体验课|试听课|试听|上门量房|量房|看样|试喝|品鉴|试用)/);
+    if (m) return '约一次' + m[1];
+  }
+  return fallback;
+}
+/* 体验那件事在这个行业怎么叫：人设卡填了就用它，否则从钩子政策名里认（量房／看样／体验课…） */
+/* 人设卡里 trial 常写成名词（体验课 / 试喝 / 量房），直接拼进「都可以X」就不成话；统一补成动词短语 */
+function drainTrialPhrase(w) {
+  const s = String(w || '').trim();
+  if (!s) return '约一次';
+  return /^(约|先|去|试|到|上门|看)/.test(s) ? s : '约一次' + s;
+}
+function drainTrialWord(config) {
+  const own = drainIndustryWord(config, 'trial', '');
+  if (own) return drainTrialPhrase(own);
+  const pol = drainHookList(config).filter(function (h) { return h.on !== false && h.type === 'policy'; })[0];
+  const nm = pol ? String(pol.name || '') : '';
+  if (/量房|上门/.test(nm)) return '约个师傅上门量房';
+  if (/看样|样板|样块|样品/.test(nm)) return '约个时间看样';
+  if (/试听|体验课|试课/.test(nm)) return '约一节体验课';
+  if (/试喝|品鉴|到店|到店尝/.test(nm)) return '约个时间到店试试';
+  if (/体验|团购|预约/.test(nm)) return '约一次体验';
+  return '约一次';
+}
+/* 对方是不是主动问过价／地址／怎么报名／有没有体验——只有问过，评论才允许接那句政策 */
+function drainAskedPolicy(txt) {
+  const s = String(txt || '');
+  if (/多少钱|什么价|多少一|价格|报价|怎么报|报名|怎么买|怎么约|在哪|地址|位置|体验|试听|试课|量房|看样|预约/.test(s)) return true;
+  /* 求助帖也算问过（2026-11-29 老板定「同城本业降姿态、求助帖就带钩子」）：他在挑在比，可以按行里的常识递一句「先去试一次再定」 */
+  return /求推荐|求建议|听劝|怎么办|哪家好|哪家(靠谱|强|好)|避雷|踩坑|有推荐/.test(s);
+}
+/* 人设卡里「在家／自己先试的动作」：拆成短句，评论第③拍照抄，省得模型自己编动作 */
+function drainHomeTryWords(config) {
+  const raw = String((((config || {}).persona || {}).card || {}).homeTry || '').trim();
+  if (!raw) return [];
+  return raw.split(/[、，,；;\/\n]+/).map(function (s) { return s.trim().slice(0, 14); }).filter(Boolean).slice(0, 6);
+}
+function drainServicePostureBlock(config) {
+  const self = drainIndustryWord(config, 'selfRef', '我们这行');
+  const near = drainIndustryWord(config, 'nearby', '就近找一家');
+  const trial = drainTrialWord(config);
+  const home = drainHomeTryWords(config);
+  const L = ['【说话的姿态：一条评论按这四拍走】'];
+  L.push('你是' + self + '干活的人，在评论区是帮人把问题说明白的，不是来揽客的。姿态放平：既专业又亲切，本地做的是长久生意。');
+  L.push('① 认问题：先用对方自己的词把他的情况说一句，让他知道你看懂了，别换成术语、别背书。');
+  L.push('② 讲这一行一般怎么处理：这是个什么问题、行里通常怎么看、一般怎么处理，说实在话；可以讲' + self + '遇到的真事，人设里没写过的一律不编。');
+  L.push('③ 推向就近：先给不花钱的那半——' + (home.length ? '这些在家、自己先试就行：' + home.join('、') + '（照人设这几条说，别自己另编动作）' : '可以说「有些在家先试一下就行，不用着急花钱」') + '；要看出准结果，建议对方' + near + '当面看一下、比一比，顺手给一把他自己能用的尺——去看的时候盯哪两三件事、怎么算靠谱。');
+  L.push('④ 收在半句人话：结尾是一句顺带的提醒或补充。可以自然搭一句（「孩子几岁啦」这种），但别考对方、别布置作业（「你在家试试再告诉我」）、别写「需要的话找我 / 跟我说一声」。');
+  L.push('别把话头引回自己家：' + self + '可以说，店名、地址、联系方式一个字不写。要提「可以' + trial + '」这类话，只在对方主动问过之后说，并且说成行里的常识（「这种一般都可以' + trial + '，都不贵」），不说「我们这边有…你过来」。');
+  return L.join('\n');
+}
+
 function drainHookCommentBlock(config) {
+  const trial = drainTrialWord(config);
   const list = drainHookList(config).filter(function (h) { return h.on !== false; });
   const mats = list.filter(function (h) { return h.type === 'material'; });
   const pols = list.filter(function (h) { return h.type === 'policy'; });
   const cases = list.filter(function (h) { return h.type === 'case'; });
   if (!mats.length && !pols.length && !cases.length) return '';
   const lines = [];
-  lines.push('【钩子怎么带】这条评论必须带、且只带一个（资料 / 案例 / 政策三选一），别一段话里塞两样，也别整段念。'
-    + '① 帖子里或对方的话刚好对得上——孩子怕、不敢、坐不住、学一半不想去 → 挑一个最贴的案例；问方法、要清单、问怎么选 → 挑一份资料；问体验、嫌贵、犹豫、问报名、问地址、同城有话题 → 用政策邀请；对得上就带对上的。'
-    + '② 都对不上：按帖子在讲什么挑最贴近的一类——讲孩子的状态就带案例，讲怎么练、怎么选就带资料，讲上课、报班、价格、体验就带政策；实在都不沾边，就用政策那句「我们这边有体验课，可以先过来看一下」收尾。'
-    + '③ 同一篇笔记下要连评几条：钩子换着用，同一份资料、同一个案例、同一句说法别连着重复。');
+  lines.push('【钩子什么时候才带】评论默认一个钩子都不带——不递资料、不讲自家活动、不邀请对方来店里。'
+    + '只有对方在这条评论或这篇帖子里主动问了「多少钱 / 在哪 / 怎么报名 / 有没有体验」，才接一句政策，而且要按行里的常识说：'
+    + '① 该这么开口：「这种一般都可以' + trial + '，都不贵，先试一次心里有数再定。」'
+    + '② 不该这么开口：「我们这边可以' + trial + '，你过来看一下。」——这是揽客，评论里不许出现。'
+    + '③ 对方没问：这条只把问题说明白，资料、案例留到私信里再说，别在评论里递。'
+    + '④ 同一篇笔记下连评几条：为了带而带不如不带，一条钩子都没有也照常发。');
   if (mats.length) {
-    lines.push('【能递的资料】（可以大大方方说，不算引流；只提资料本身，不贴全文、不报价）');
+    lines.push('【手头的资料】（评论里不主动递；等对方私信开口要了再大大方方给，只提资料本身、不贴全文、不报价）');
     mats.forEach(function (h) {
       const name = String(h.name || '').trim();
       const digest = String(h.digest || '').trim();
       lines.push('· 《' + name + '》' + (digest ? '：' + digest.slice(0, 200) : '') +
-        '\n  用这种口气带一句：「我这边整理了一份《' + name + '》，需要的话跟我说一声，我发你」；只提资料本身，别把整份内容贴进评论，不报价、不说收费。');
+        '\n  私信里、对方开口要了才用这种口气：「我这边整理了一份《' + name + '》，需要的话跟我说一声，我发你」；只提资料本身，别把整份内容贴进评论，不报价、不说收费。');
     });
   }
   if (cases.length) {
-    lines.push('【能说的服务案例】（不带名字、学校、班级、门店和具体数字，也不许拿案例引到课程、价格、报名上）');
+    lines.push('【能讲的真案例】（用来说明你懂这行，不用来勾人：不带名字、学校、班级、门店和具体数字；评论里不主动举例，也不许拿案例引到课程、价格、报名上）');
     cases.forEach(function (h) {
       const sit = String(h.situation || '').trim();
       const act = String(h.action || '').trim();
       const res = String(h.result || '').trim();
       lines.push('· 【' + String(h.name || '案例').trim() + '】情况：' + sit + (act ? '；怎么处理：' + act : '') + (res ? '；后来：' + res : '')
-        + '\n  开口先说「哎，我有一个案例也是这样」，再把情况和结果压到 40 字上下（怎么处理可以带一句，别整段照念），别引到报名和价格上。');
+        + '\n  私信里开口先说「哎，我遇到过一个也这样的」，再把情况和结果压到 40 字上下（怎么处理可以带一句，别整段照念），别引到报名和价格上。');
     });
   }
   if (pols.length) {
@@ -7678,11 +7893,11 @@ function drainHookCommentBlock(config) {
       const body = String(h.body || '').trim();
       const word = drainHookWord(drainHookAmount(body));
       lines.push('· 【' + name + '】政策：' + body +
-        '\n  先邀请、不提金额，说成「我们这边有体验课，可以先过来看一下」——政策里怎么叫就怎么叫（体验课 / 试听 / 量房 / 看样），别硬套「体验课」三个字。' +
+        '\n  只有对方主动问过才接，说成行里的常识、不提金额：「这种一般都可以' + trial + '，都不贵，先试一次再定」——政策里怎么叫就怎么叫（体验课 / 试听 / 量房 / 看样），别硬套「体验课」三个字，也别说「我们这边有…你过来」。' +
         '\n  对方追问价，再用「' + word + '」这类生活对比，一句说完、紧接一句「价格私信里说」；含什么照说；原价现价、团购链接、微信号都不写。');
     });
-    lines.push('【这六类必须接话，不能装没看见】问价 / 问体验 / 嫌贵 / 犹豫 / 问报名 / 问地址——'
-      + '按上面政策的说法回，先邀请、金额一律模糊。');
+    lines.push('【这六类对方主动问了必须接话，不能装没看见】问价 / 问体验 / 嫌贵 / 犹豫 / 问报名 / 问地址——'
+      + '按上面行业常识那种说法接，先给判断、金额一律模糊；对方没问，这六类一个字都不提。');
   }
   return lines.join('\n');
 }
@@ -7715,6 +7930,8 @@ function drainHookPick(config, seed, ctx) {
     kind = ['case', 'material', 'policy'].filter(function (k) { return pools[k] && pools[k].length; })[0] || '';
   }
   if (!kind) return '';
+  /* 2026-11-29 老板定：评论只允许接政策那一句，资料／案例不再自动往句尾塞（留给私信说） */
+  if (kind !== 'policy') return '';
   const arr = pools[kind];
   const v = Math.abs(Number(seed) || 0);
   const _pref = kind === 'material'
@@ -7752,82 +7969,20 @@ function drainHookPick(config, seed, ctx) {
                     : ['我这边带过' + nm + '的孩子，想怎么弄的可以问我。'];
     return says[v % says.length];
   }
-  /* 政策名里可能带金额，只按品类说，绝不把名字整段念出去 */
-  const pname = String(it.name || '').trim();
-  return /量房|上门/.test(pname) ? '我们这边可以先上门量房看一下'
-    : /看样|样板|样块|样品/.test(pname) ? '我们这边可以先来看看样'
-    : '我们这边有体验课，可以先过来看一下';
+  /* 政策名里可能带金额，只按品类说，绝不把名字整段念出去；说成行里的常识，不用「我们这边有…你过来」那种揽客句 */
+  return '这种一般都可以' + drainTrialWord(config) + '，看过再定。';
 }
 function drainEnsureHookLine(config, copy, seed, ctx) {
   const t = String(copy || '').trim();
   if (!t || drainHookHasInText(config, t)) return t;
+  /* 2026-11-29 老板定：对方没主动问过价／地址／怎么报名，一个钩子都不补 */
+  if (!drainAskedPolicy(String(ctx || ''))) return t;
   const add = drainHookPick(config, seed, ctx + ' ' + t);
   if (!add) return t;
   /* 上一句以问号收尾时别再补句号：「你家几岁啦？。哎，我这边…」是这么来的 */
   const base = t.replace(/[。！!，,；;、\s～~]+$/, '');
   return base + (/[？?]$/.test(base) ? '' : '。') + add;
 }
-/* 出口兜底：AI 漏出具体金额，换成这条政策对应档位的模糊说法 */
-function drainFuzzyAmounts(text, config) {
-  const s = String(text || '');
-  if (!/\d+(?:\.\d+)?\s*(元|块)/.test(s)) return s;
-  const pols = drainHookList(config).filter(function (h) { return h.type === 'policy' && h.on !== false; });
-  if (!pols.length) return s;
-  /* 每个金额按它自己的档位换说法（299 说一两百、99 说几十），别一律按第一条政策 */
-  return s.replace(/\d+(?:\.\d+)?\s*(元|块)/g, function (m) { return drainHookWord(parseFloat(m)); });
-}
-
-/* 同城本业合并同行后（2026-11-02）：同行卖课招生的帖子不留言，只收评论区里的人。
-   固定词先挡一道、省一次 AI；没挡住的交给提示词里的 AI 再判——两边都判「能评」才评。 */
-const DRAIN_SOLICIT_WORDS = ['招生', '开班', '名额有限', '课程顾问', '体验课', '预约试听', '报名咨询', '扫码加', '私信咨询'];
-function drainLooksSolicit(data, cfg) {
-  const blob = [data && data.noteTitle, data && data.noteContent, data && data.noteAuthor].join(' ');
-  return drainSolicitWords(cfg).some(w => blob.indexOf(w) >= 0);
-}
-
-/* 2026-11-10：AI 有时把「这篇不值得评／没有评论的必要」这种判断句当成评论吐出来，
-   以前只认整句「跳过」，这类解释句就被当评论发了出去。出口统一过这一道：
-   读起来像在解释这篇笔记的，一律当成「没写」——宁可这篇不评，也不把解释发到别人的评论区。 */
-const DRAIN_META_PHRASE = /(评论(?:的)?必要|值得评论|适合评论|没必要评论|不用评论|无需评论|不需要评论|没有可评论|没什么可评|无可评|不值得评|不适合评|不评了|(这条|这篇|本条|这则)[^。！？!?\n]{0,8}(不评|跳过)|跳过(?:这条|这篇|这则|本条)?)/;
-function drainLooksMetaText(raw) {
-  const s = String(raw || '').trim()
-    .replace(/^(?:```(?:json|text)?|"""|''')/, '').replace(/(?:```|"""|''')$/, '')
-    .replace(/^[\s"'“”「」【】]+|[\s"'“”「」【】]+$/g, '').trim();
-  if (!s) return true;
-  const first = (s.split(/[。！？!?\n]/)[0] || '').trim();
-  if (/^(跳过|skip|不评论|不适合评论|不值得评论|没必要评论|无需评论|不用评论)[。.!！?？\s]*$/i.test(first)) return true;
-  if (/^(分析|结论|判断|说明|复盘)\s*[:：]/.test(first)) return true;
-  if (/^(这篇|本条|这则|这个笔记|本文|该笔记)[^。！？!?\n]{0,12}(笔记|内容|帖子|文章)[^。！？!?\n]{0,24}(没|不|无|评论|必要|值得|适合|跳过)/.test(first)) return true;
-  if (DRAIN_META_PHRASE.test(s)) return true;
-  if (/^(the note|this note|analysis|conclusion|skip)\b/i.test(first)) return true;
-  if (/no need to comment|not (?:worth|suitable for) comment/i.test(s)) return true;
-  return false;
-}
-/* 判/写合一（2026-11-10）：一次 AI 请求同时给出「值不值得评」和「要发的那句」。
-   AI 没按 JSON 回时把原文当评论，仍然过上面那道闸，不因为格式不对就乱发。 */
-function drainParseJudgeJson(raw) {
-  const s = String(raw || '').trim().replace(/^(?:```(?:json)?|""")/, '').replace(/(?:```|""")$/, '').trim();
-  const a = s.indexOf('{'), b = s.lastIndexOf('}');
-  if (a < 0 || b <= a) return null;
-  try { const o = JSON.parse(s.slice(a, b + 1)); return (o && typeof o === 'object') ? o : null; } catch (_) { return null; }
-}
-/* 按帖挑口径（2026-11-10）已并进「笔记类型表」（2026-11-12）：
-   判定与动作都在 handleDrainComment 的判帖段按 DRAIN_NOTE_TYPE_DEF 走，不再让 AI 挑玩法。 */
-/* 评论区里这条像不像同行（店、老师、机构、招生号）：通用机构词先挡一道，
-   挡不住的交给 AI 判；两边都判不准时，求助帖里按同行处理（宁可漏一个，不误回一个同行）。
-   这里只放跟行业无关的词，别把某个行业的名词写死进来。 */
-const DRAIN_PEER_NAME_WORDS = ['培训', '教育', '艺术', '工作室', '机构', '学院', '俱乐部', '老师', '教练', '助教', '顾问', '官方', '客服', '招生', '报名', '体验课', '店', '馆'];
-const DRAIN_PEER_BODY_WORDS = ['免费试', '欢迎来试', '可以来试', '欢迎咨询', '私信咨询', '扫码加', '加微信', '报名咨询', '预约试听', '我们机构', '我们店', '我们馆', '我们工作室', '我们中心'];
-function drainLooksPeerComment(author, text, cfg) {
-  const name = String(author || '');
-  const body = String(text || '');
-  const words = (typeof drainSolicitWords === 'function') ? drainSolicitWords(cfg) : [];
-  if (words.some(w => w && (body.indexOf(w) >= 0 || name.indexOf(w) >= 0))) return true;
-  if (DRAIN_SOLICIT_WORDS.some(w => body.indexOf(w) >= 0)) return true;
-  if (DRAIN_PEER_BODY_WORDS.some(w => body.indexOf(w) >= 0)) return true;
-  return DRAIN_PEER_NAME_WORDS.some(w => name.indexOf(w) >= 0);
-}
-/* 小红书一条评论最多 300 字，超了发不出去：先按句子收，收不住就硬截 */
 function drainClipComment(text, max) {
   const s = String(text || '');
   const n = Math.max(1, Math.floor(Number(max) || 300));
@@ -7840,7 +7995,7 @@ async function handleDrainComment(data) {
   const sc = (SCENARIO_DRAIN || []).find(s => s.scenario === (data && data.scenario));
   if (!sc) throw new Error('未知截流场景: ' + (data && data.scenario));
   const _pvOnly = !!(data && (data.preview || data.previewOnly));
-  const isJudge = !!(data && data.judge);   // 判这篇＋写评论合成一次（2026-11-10）
+  const isJudge = !!(data && data.judge);   
   const _pvMat = drainPromptMaterial('note', data || {});
   const config = await Storage.getConfig();
   let store = (data && data.store) || '';
@@ -7852,17 +8007,17 @@ async function handleDrainComment(data) {
     scanCfg = await drainGetScanCfg();
     plan = drainPbPlan(scanCfg, data.scenario);
     if (!store) store = plan.store;
-    /* 没设城市＝判断不了同城，连“我是做这行的”也不提，避免在外地帖乱认老乡（事实前提） */
+     
     if (!String((scanCfg && scanCfg.city) || '').trim()) store = 'none';
-    // 这个玩法配好的那段话：当参考带进评论，不逐字照抄
+    
     talkBlock = drainTalkBlock(drainPbTalkOf(scanCfg, data.scenario));
-    /* 判这一篇：动作还没判出来，不能先把渠道那行「只回评论区 / 只收人」塞进去，
-       只留「怎么开口 / 引导」那两行；动作等下面类型表一起给 */
+    
+
     stratRule = drainStrategyRule(scanCfg, data.scenario, (data && data.act) || '');
     if (isJudge) stratRule = stratRule.split('\n').slice(1).join('\n');
   } catch (_) {}
-  /* 配成「只回评论区 / 只收人」的渠道不在笔记下面露面（2026-11-04）；
-     判这一篇时照样要判——类型表还没出来，不能在这道闸前收队 */
+  
+
   const _actNow = String((data && data.act) || '') || (plan && plan.mode) || '';
   if (!isJudge && plan && (_actNow === 'reply' || _actNow === 'people')) {
     const reason = '这个渠道配的是「' + DRAIN_PB_MODE[_actNow] + '」：不在笔记下面评';
@@ -7870,39 +8025,45 @@ async function handleDrainComment(data) {
     await drainPromptSave({ act: 'note', scenario: data.scenario, skip: reason, material: _pvMat });
     return { ok: true, skip: true, comment: '', scenario: data.scenario, verdict: isJudge ? 'none' : undefined, reason: reason };
   }
-  /* 同行/揽客帖这道闸挪到读完配置之后：判「像不像揽客」的词表要按这个号的行业口径包补（2026-11-04） */
+   
   if (drainScenarioId(data && data.scenario) === 'local' && drainLooksSolicit(data, scanCfg)) {
     const reason = '同行在揽客的帖子：只收人、不留言';
     if (_pvOnly) return { ok: true, preview: true, skip: reason, prompts: { system: '', user: '' } };
     await drainPromptSave({ act: 'note', scenario: data.scenario, skip: reason, material: _pvMat });
     return { ok: true, skip: true, comment: '', scenario: data.scenario, verdict: isJudge ? 'none' : undefined, reason: reason };
   }
+  /* 2026-11-28 判「作者自营带货」的两个信号，都从页面来：
+     _says＝作者本人在她评论区说过的话（原话摘录），_mch＝这条笔记挂的商品/团购/门店。
+     读不到要当成「读不到」说出来，不能悄悄当成「作者没在卖」——那会把首评放出去。 */
+  const _clean = (v, n, cap) => (Array.isArray(v) ? v : []).map(s => String(s || '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean).slice(0, n).map(s => (cap && s.length > cap) ? s.slice(0, cap) + '…' : s);
+  const _says = _clean(data && data.authorSays, 8, 60);
+  const _mch = _clean(data && data.commerce, 4, 40);
   const aiCfg = Object.assign({}, config.ai || {}, { maxTokens: 900 });
   if (!_pvOnly && !aiCfg.apiKey && !aiCfg.fallbackApiKey) throw new Error('尚未配置 AI（请在设置里填 API Key）');
   const product = (config.product && config.product.name) || '本产品';
-  /* 引导那句：玩法上配了明确档位就用它，配「跟账号资料」才用账号资料那句 */
+   
   const guide = drainGuideByPlan(scanCfg, data.scenario) || drainResolveGuide(config);
   const payload = Object.assign({}, data, {
     product, guide,
-    /* 判这一篇：提店档还没判出来，先不塞渠道那档，等类型表一起给 */
+     
     storeRule: isJudge
       ? '提店到哪一步，按这次判出的笔记类型表里那一档来：不提 / 只提身份 / 讲案例 / 可报店名；报价、联系方式、站外链接一律不写。'
       : drainStoreRule(store, scanCfg, { guide: plan ? plan.guide : '' }),
     personaBlock: drainPersonaBlock(config),
   });
-  /* 城市：这条路以前没把号里的城市带进来，{city} 会退成别人的城市（2026-11-18 修） */
   if (!String(payload.city || '').trim()) payload.city = String((scanCfg && scanCfg.city) || '').trim();
-  /* 提示词本体：铺底子时抄进 cfg.pbPrompt 的那份优先，没有才用内置 */
+   
   const ownPrompt = ((scanCfg || {}).pbPrompt || {})[drainScenarioId(data.scenario)] || {};
   const sysBuiltin = String(ownPrompt.system || '').trim() || sc.system;
   const userBuiltin = String(ownPrompt.user || '').trim() || sc.user;
-  /* 五块，一句只说一次：你是谁 → 这一趟要干什么 → 能提自己到哪一步 → 话术库 → 红线 */
+   
   const personaHead = '【你是谁】\n这个号就是你在打理。下面这段人设就是你的真实身份、经历和立场，不能改、不能演别人：\n'
     + String(payload.personaBlock || '（这个号还没填人设：就按一个懂行的真人说，别装专家、也别说外行话）')
     + '\n人设里写过的经历、数字可以自然用；没写过的一律不许编，别把自己写成顾客、路人或别的职业。';
   const cityLine = (['latest', 'local', 'cross'].indexOf(drainScenarioId(data.scenario)) >= 0 && String(payload.city || '').trim())
     ? '\n你是本地人，就在' + String(payload.city).trim() + '做这一行。' : '';
-  /* 铺过底子的号：模板里自己就带人设 / 提店那两段，外面不再叠一遍 */
+   
   const tplHasPersona = /\{persona_block\}|【这个账号是谁】/.test(sysBuiltin);
   const tplHasStore = /\{store_rule\}|【提店口径】|【能提自己到哪一步】/.test(sysBuiltin);
   let sysPrompt = tplHasPersona ? '' : (personaHead + cityLine);
@@ -7917,6 +8078,7 @@ async function handleDrainComment(data) {
   sysPrompt += '\n' + _fillSentiment(sysBuiltin, payload);
   if (stratLines.length) sysPrompt += '\n' + stratLines.join('\n');
   sysPrompt += '\n语感：像本人随手打字，不用「首先 / 总之 / 建议收藏」这种腔，不堆四字词。';
+  if (!isJudge) sysPrompt += '\n\n' + drainServicePostureBlock(config);
   if (!tplHasStore && !isJudge) sysPrompt += '\n\n' + drainStoreRule(store, scanCfg, { guide: plan ? plan.guide : '' });
   if (talkBlock) sysPrompt += '\n\n' + talkBlock;
   sysPrompt += '\n\n【话术库（每条挑一种说法，整批别一个套路）】\n' + talkStyleCatalog();
@@ -7925,7 +8087,9 @@ async function handleDrainComment(data) {
   if (hookBlock) sysPrompt += '\n\n' + hookBlock;
   if (isJudge) {
     const relText = data.matched === 'highv' ? '大V（「盯的账号」名单里的头部博主）'
-      : data.matched === 'rival' ? '竞对／同行' : '普通作者';
+      : data.matched === 'rival' ? '竞对／同行'
+      : data.matched === 'selfsell' ? '作者自己在卖货（「盯的账号」名单里标了🧾只拦不盯）'
+      : data.matched === 'blocked' ? '她把咱屏蔽了／这篇打不开（名单里标了⛔）' : '普通作者';
     const _hrs = Number(data.publishAt) > 0 ? (Date.now() - Number(data.publishAt)) / 3600000 : null;
     const timeText = (_hrs == null || _hrs < 0) ? '发布时间没读到（不要据此判断新不新）' : ('发布于 ' + _hrs.toFixed(1) + ' 小时前');
     const likes = (data.likes != null && Number.isFinite(Number(data.likes))) ? String(data.likes) : '没读到';
@@ -7935,6 +8099,8 @@ async function handleDrainComment(data) {
       + drainNoteTypeMenuText(scanCfg) + '\n'
       + '多类型同时命中：评论动作跟主类型；提店取最严的一档（不提 < 只提身份 < 讲案例 < 可报店名）；'
       + '只要命中「广告招生帖」（同行/机构发招生广告，但整篇不是纯卖货）就不留言、只收人（comment 留空、verdict="none"）；招聘、纯带货按下面的硬拦走，完全不碰（verdict="blocked"）；只要命中「悲伤纠纷帖」就完全不碰（verdict="blocked"）。\n'
+      + '只要命中「作者自营带货」（博主自己在推她的店：她的评论里反复出现同一家店名/地址，或这条笔记挂了商品、团购、门店）→ 首评不发（comment 留空、verdict="none"），'
+      + '因为整篇评论区是她的获客门面，咱那条一露面就被她当广告删掉；但评论区里问「哪家／多少钱」的人照样回、照样收。\n'
       + '写 comment 时，「提店到哪一步」以这里判出的那一档为准；上面若给了更宽的说法（比如可报店名），一律按这张表收窄。\n'
       + '判类型只看这篇本身是什么帖，不要因为「是哪个词搜到的」就将就。\n'
       + '\n【这篇要不要评：只看有没有话题，不看新不新、赞多不多】\n'
@@ -7956,29 +8122,34 @@ async function handleDrainComment(data) {
       + '热帖（评论已经很多）只要还有话题，照样评、照样往前排靠；不要因为「人多了」「已经很多人评了」就不评，也不要为了避免重复而不评。\n'
       + '作者是' + relText + '：' + (data.matched === 'highv'
         ? '只借势（赞同＋补一句本行视角），不抢话、不教育博主；内容没得接就 none。'
-        : (data.matched === 'rival' ? '一律 none（不评论）。' : '按上面正常判断。')) + '\n'
+        : (data.matched === 'rival' ? '一律 none（不评论）。'
+          : (data.matched === 'selfsell'
+            ? '一律 none、comment 留空（名单里已经记了她自己在卖货，不在她笔记下露面）；但她的评论区里问「哪家／多少钱」的人照样回、照样收——那是她没接住的人。'
+            : '按上面正常判断。'))) + '\n'
       + '发布时间、赞数、评论数只是参考，不设任何门槛：发得早不等于该评，发得晚也不等于不该评。\n'
-      + '作者是' + relText + '：' + (data.matched === 'highv'
-        ? '只借势（赞同＋补一句本行视角），不抢话、不教育博主；内容没得接就 none。'
-        : (data.matched === 'rival' ? '一律 none（不评论）。' : '按上面正常判断。')) + '\n'
       + 'verdict 是 none / ignore / blocked 时，comment 必须是空字符串。\n'
       + 'comment 只能是要发出去的那句话本身：不许写「这篇/本条/分析/结论/跳过/没必要/不值得」这类判断和解释，不许提 AI、不许说明你为什么写或不写。\n'
       + '输出只给一个 JSON（不要 markdown、不要多余文字）：\n'
-      + '{"note_types":["bigv|help|localbiz|localcross|normal|ad|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话说清为什么","block":"招聘|纯广告|纠纷|悲伤|纯带货|","comment":"要发的评论；none/ignore/blocked 留空"}';
+      + '{"note_types":["bigv|help|localbiz|localcross|normal|ad|selfsell|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话说清为什么","block":"招聘|纯广告|纠纷|悲伤|纯带货|","comment":"要发的评论；none/ignore/blocked 留空"}';
     sysPrompt += '\n【笔记信息】\n作者：' + (data.noteAuthor || '未知') + '（' + relText + '）\n' + timeText + '\n赞：' + likes + ' · 评论：' + cmts;
+    sysPrompt += _says.length
+      ? ('\n作者本人在她评论区说过的话（' + _says.length + ' 条，页面原话）：\n' + _says.map(s => '· ' + s).join('\n'))
+      : '\n作者本人在她评论区说过的话：这次没读到——别因为「没读到」就判「作者自营带货」，也不排除它，按笔记本身判。';
+    sysPrompt += _mch.length
+      ? ('\n这条笔记挂着的：' + _mch.join(' / ') + '（挂了商品/团购/门店＝作者自己在卖货的硬证据）')
+      : '\n这条笔记挂着的：没读到商品/团购/门店（页面没认出来，不等于没挂）';
   } else {
     sysPrompt += '\n\n【只输出】\n直接返回评论正文，不要解释、不要标题、不要分点。';
   }
   let userPrompt = _fillSentiment(userBuiltin, payload);
-  /* 没填城市：整行去掉，别让 AI 自己挑一个（2026-11-18） */
   if (!String(payload.city || '').trim()) userPrompt = userPrompt.replace(/^【城市】.*$/gm, '');
-  /* 判帖时玩法模板最后那句「直接返回评论文本」会顶掉 JSON 要求：删掉，把 JSON 压在最末 */
+   
   if (isJudge) {
     userPrompt = userPrompt.replace(/直接返回[^。\n]*。?/g, '').trim();
     userPrompt += '\n\n【最后一步·只约束回什么格式，不改上面怎么写】'
       + '\n只回一个 JSON 对象，不要 markdown、不要代码块、不要在 JSON 前后写任何字：'
-      + '\n{"note_types":["bigv|help|localbiz|localcross|normal|ad|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话原因","block":"招聘|纯广告|纠纷|悲伤|纯带货|","comment":"要发的评论；none/ignore/blocked 留空"}'
-      + '\nverdict=ignore（没话题的日常帖）时 comment 留空。';
+      + '\n{"note_types":["bigv|help|localbiz|localcross|normal|ad|selfsell|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话原因","block":"招聘|纯广告|纠纷|悲伤|纯带货|","comment":"要发的评论；none/ignore/blocked 留空"}'
+      + '\nverdict=ignore（没话题的日常帖）时 comment 留空。'
       + '\n写 comment 时仍按【你是谁】的身份说话；这里只约束回什么形状，不推翻上面任何写法要求。';
   }
   if (_pvOnly) return { ok: true, preview: true, comment: '', scenario: data.scenario, prompts: { system: sysPrompt, user: userPrompt } };
@@ -7988,6 +8159,7 @@ async function handleDrainComment(data) {
   const _usage = (r && r.usage) || {};
   let text = String((r && r.content) || '').trim();
   let verdict = '', block = '', aiReason = '', noteTypes = [], mainType = '', typePlan = null;
+  let autoWatchNote = '';   // 这次自动记进名单的依据（没记就空）——回带给运行时写进日志，别让降级悄悄发生
   if (isJudge) {
     const o = drainParseJudgeJson(text);
     if (o) {
@@ -7998,17 +8170,36 @@ async function handleDrainComment(data) {
       noteTypes = (Array.isArray(o.note_types) ? o.note_types : [o.note_types || o.note_type])
         .map(drainNoteTypeId).filter((id, i, a) => id && a.indexOf(id) === i);
       mainType = drainNoteTypeId(o.main_type) || noteTypes[0] || '';
-      /* 名单认到的作者不让 AI 改类型：大V＝只借势，竞对＝同行招生（只收人） */
+      /* 名单认到的作者不让 AI 改类型：大V＝只借势，竞对＝同行招生（只收人），自营带货＝只回评论区 */
       if (data.matched === 'highv') { noteTypes = ['bigv']; mainType = 'bigv'; }
       else if (data.matched === 'rival') { noteTypes = ['ad']; mainType = 'ad'; }
+      else if (data.matched === 'selfsell') { noteTypes = ['selfsell']; mainType = 'selfsell'; }
+      else if (data.matched === 'blocked') { noteTypes = ['sad']; mainType = 'sad'; }
+      // 页面真读到挂了商品/团购/门店：硬证据，不等 AI 认（补进类型里，由表把动作压成只回评论区）
+      else if (_mch.length && noteTypes.indexOf('selfsell') < 0) { noteTypes = noteTypes.concat(['selfsell']); }
       typePlan = drainNoteTypePlan(scanCfg, noteTypes);
+      // 表判成自营带货时主类型跟着改：日志里那行要说清「为什么这篇没发首评」，不能留着 AI 那句「普通帖」
+      if (typePlan && typePlan.mainType === 'selfsell') mainType = 'selfsell';
+      /* 认出来她自己在卖货 → 记进名单（她的笔记不止一篇，下一篇认上人就自动压住，不用再赌 AI 判得一致）。
+         依据必须是可以引用的原话或挂载：只有挂载、或她自己说过的那句，才够格进；光「像同行」不记。 */
+      if (typePlan && typePlan.mainType === 'selfsell' && data.matched !== 'selfsell' && !_pvOnly) {
+        const _ev = []
+          .concat(_mch.length ? ['挂了' + _mch.join('、')] : [])
+          .concat(_says.length ? ['她自己在评论区说：「' + _says[0].slice(0, 40) + '」'] : [])
+          .concat(aiReason ? ['判词：' + aiReason.slice(0, 40)] : []);
+        try {
+          const aw = await drainAutoWatchAdd('selfsell', { uid: (data && (data.authorUid || data.uid)) || '', name: data.noteAuthor || '', why: _ev.join('；') });
+          if (aw && aw.ok && !aw.dup) autoWatchNote = _ev.join('；') || '作者自营带货';
+          else if (aw && !aw.ok) autoWatchNote = '没记进名单（' + aw.reason + '），这篇按自营带货处理';
+        } catch (_) { autoWatchNote = '名单没写进去（本机写入失败），这篇按自营带货处理'; }
+      }
       /* 2026-11-13：这四档不管类型表怎么算，一律完全不碰（AI 判的拦截档说话） */
       if (['招聘', '纠纷', '悲伤', '纯带货'].indexOf(block) >= 0) {
         typePlan = Object.assign({ ids: noteTypes }, typePlan || {}, { mode: 'block', act: '', store: 'none', collect: false });
       }
       text = String(o.comment || '').trim();
     } else {
-      /* AI 没按 JSON 回：判不出有没有话题 → 这篇不在笔记下评论（评论区的人照收） */
+       
       verdict = 'none';
       aiReason = 'AI 没按格式回，这篇不评（评论区的人照收）';
       text = '';
@@ -8016,8 +8207,8 @@ async function handleDrainComment(data) {
   }
   text = text.replace(/^(```(?:json|text)?|"""|''')/, '').replace(/(```|"""|''')$/, '').trim();
   text = text.replace(/^["']|["']$/g, '').trim();
-  /* 笔记类型表定这篇能做到哪一步（2026-11-12）：悲伤＝完全不碰，广告＝不留言只收人。
-     这两档在 AI 写之前就由表定了，写回来的那句话一律不作数。 */
+  
+
   if (isJudge && typePlan && typePlan.mode === 'block') {
     const _blk = String(block || '').trim();
     const tName = _blk ? (_blk + '帖') : ((DRAIN_NOTE_TYPE_DEF[typePlan.mainType] || {}).name || '这类帖');
@@ -8053,7 +8244,7 @@ async function handleDrainComment(data) {
       typeMode: 'silent', typeAct: 'people', typeStore: 'none', typeCollect: typePlan.collect,
     };
   }
-  /* 没话题的普通笔记：整篇跳过——不评论，也不收评论区的人（2026-11-13） */
+   
   if (isJudge && verdict === 'ignore') {
     const reason = aiReason || '这篇没话题：不评，也不收人';
     await drainPromptSave({
@@ -8070,8 +8261,8 @@ async function handleDrainComment(data) {
       typeMode: 'ignore', typeAct: '', typeStore: 'none', typeCollect: false,
     };
   }
-  // ★ 出口硬闸（2026-11-10）：「不适合就不评」＋「AI 想解释」都按跳过记，绝不把解释当成评论发出去
-  //   （竞对=send:'none' 生成的是私信开场白，同样不许发解释句）
+  
+  
   const looksMeta = drainLooksMetaText(text);
   const verdictAllows = !verdict || verdict === 'grab' || verdict === 'worth';
   if (looksMeta || !verdictAllows) {
@@ -8089,6 +8280,7 @@ async function handleDrainComment(data) {
       noteType: isJudge ? mainType : undefined, noteTypes: noteTypes, mainType: mainType,
       typeMode: typePlan ? typePlan.mode : '', typeAct: typePlan ? typePlan.act : '',
       typeStore: typePlan ? typePlan.store : '', typeCollect: typePlan ? typePlan.collect : null,
+      autoWatch: autoWatchNote,
       ms: _ms, tokensIn: _usage.prompt_tokens || 0, tokensOut: _usage.completion_tokens || 0,
       prompts: { system: sysPrompt, user: userPrompt },
     };
@@ -8109,6 +8301,7 @@ async function handleDrainComment(data) {
     noteType: isJudge ? mainType : undefined, noteTypes: noteTypes, mainType: mainType,
     typeMode: typePlan ? typePlan.mode : '', typeAct: typePlan ? typePlan.act : '',
     typeStore: typePlan ? typePlan.store : '', typeCollect: typePlan ? typePlan.collect : null,
+    autoWatch: autoWatchNote,
     ms: _ms, tokensIn: _usage.prompt_tokens || 0, tokensOut: _usage.completion_tokens || 0,
     prompts: { system: sysPrompt, user: userPrompt },
   };

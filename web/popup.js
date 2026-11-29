@@ -3594,7 +3594,7 @@ function npLongBodyHtml(w) {
         '<span style="flex:1;"></span>' +
         '<button type="button" class="btn btn-sm np-long-gen" style="border:1px solid var(--line);background:#fff;color:#555;border-radius:8px;font-size:11px;cursor:pointer;">🔁 重出一版</button>' +
         '<button type="button" class="btn btn-sm btn-primary np-long-toout" style="font-size:11px;">📝 存好，回我的笔记</button>' +
-      '</div>';
+      '</div>' + npTagBarHtml();
   }
   return head +
     '<div style="font-size:11px;color:#8a929e;margin:0 0 8px;line-height:1.7;">底子在那张折叠卡里（要动它点开就行）。这一屏两种改法：说一句想怎么改 → 直接出一版长文；什么都不说，底子一写好我就自动排一版。</div>' +
@@ -3635,6 +3635,7 @@ function _npLongHeadHtml(w) {
 function npLongPaint(container) {
   const box = container && _npEl(container, 'npLongBody');
   if (box) box.innerHTML = npLongBodyHtml(_npWiz);
+  npTagBarPaint(container, _npWiz, 'npTagBar');
 }
 function npOpenLongformPanel() { npLongPaint(npActiveC()); }
 
@@ -3729,8 +3730,10 @@ async function npGenLongform(container, opts) {
         platform: npPid(w),
         line: isL ? String(w.lTone || 'k') : (npIsD(w) ? 'd' : 'k'),
         title: isL ? String(w.lTopic || '') : (_npNote && _npNote.title ? _npNote.title : (((w.draft && w.draft.titles) || [])[0] || '')),
-        content: copy || String((w && w.lTopic) || ''),
-        prev,
+        /* 🏷 喂给 AI 的底子先把话题那行剥掉（否则它照抄一遍、回来再拼一遍就成了两层）；话题走 tags 单独送 */
+        content: Platforms.stripTagTail(copy || String((w && w.lTopic) || '')),
+        tags: (w.draft && w.draft.tags) || [],
+        prev: Platforms.stripTagTail(prev),
         sellPoint: npSellPointStr(),
         people: (w.chosenPeople || []).map(p => ({ name: (p && p.name) || '' })),
         noteStyle: w.noteStyle || null,
@@ -3946,7 +3949,7 @@ function npLRender(container) {
           '<button type="button" class="btn btn-sm np-l-gen" style="border:1px solid var(--line);background:#fff;color:#555;border-radius:8px;font-size:11px;cursor:pointer;">🔁 再出一版</button>' +
           '<button type="button" class="btn btn-sm np-l-toprev" style="border:1px solid var(--line);background:#fff;color:#555;border-radius:8px;font-size:11px;cursor:pointer;">👀 预览 →</button>' +
           '<button type="button" class="btn btn-sm btn-primary np-l-todone" style="font-size:11px;">✓ 存好，回我的笔记</button>' +
-        '</div>';
+        '</div>' + npTagBarHtml();
     } else {
       body = '<div style="font-size:13px;font-weight:700;color:#333;margin:2px 0 8px;">✨ 出长文</div>' +
         '<div style="font-size:11.5px;color:#8a929e;margin-bottom:14px;">腔：' + esc(npLToneLabel(tone)) + ' · 目标 800~1500 字 · 进去不自动写，下面那颗大钮点了才 AI 排稿（省一次误触）</div>' +
@@ -3973,6 +3976,7 @@ function npLRender(container) {
       '<div style="font-size:12px;color:#4a4f5a;line-height:1.8;">这一篇收好了：形式记成「长文」、状态标「代发」，存的就是这一屏排出来的那一版。回我的笔记，那一行的「下一步」会变成「👀 预览」——点开还是同一屏。发的时候走小红书长文模式，排版平台自己来。</div>';
   }
   npBody(container, body);
+  if (step === 1) npTagBarPaint(container, w, 'npTagBar');
 }
 
 /* ═══════════ 👀 统一宽屏预览（2026-10-20 批 D：五条线收口前同一屏）═══════════
@@ -4334,7 +4338,7 @@ function npDvStepHtml(w) {
       '<div class="card card-pad">' +
       '<b style="font-size:12.5px;">这一篇还没排分镜</b>' +
       '<p class="note-xs" style="margin:6px 0 10px;">' + (_npDvError ? esc(_npDvError) : '点一下：AI 照稿子排「引题一句＋内容段几个分镜」，系统再套上「工作地点（空镜）」和「导流指引（末段）」——整条按 封面 → 工作地点 → 引题 → 内容段 → 导流指引 五段走。') + '</p>' +
-      '<button type="button" class="np-dv-re btn btn-primary btn-sm">🎬 分镜出词</button></div>';
+      '<button type="button" class="np-dv-re btn btn-primary btn-sm">🎬 分镜出词</button>' + npTagBarHtml() + '</div>';
   }
   const segs = g.segs;
   const shots = Array.isArray(g.shots) ? g.shots : [];
@@ -4414,7 +4418,8 @@ function npDvStepHtml(w) {
     '<div style="display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;flex-wrap:wrap;border:1px solid ' + (allDone ? 'var(--c-brand-line,#f0d9d9)' : 'var(--line)') + ';background:' + (allDone ? 'var(--c-brand-soft,#fdf2f2)' : '#fafbfc') + ';">' +
       '<button type="button" class="np-dv-asm np-dv-asm-big btn btn-primary" data-idle="' + escAttr(allDone ? '🎬 拼成最终成片' : '🎬 拼成最终成片（还差 ' + (segs.length - doneN) + ' 条）') + '"' + (allDone ? '' : ' disabled') + ' style="font-size:13px;font-weight:800;padding:9px 18px;' + (allDone ? '' : 'opacity:.5;cursor:not-allowed;') + '">' + (allDone ? '🎬 拼成最终成片' : '🎬 拼成最终成片（还差 ' + (segs.length - doneN) + ' 条）') + '</button>' +
       '<span class="note-xs" style="flex:1;min-width:220px;">' + (allDone ? '点它＝字幕＋' + esc(voiceName) + '配音烧进画面，实时录一条 mp4 存本机——这一步出来才标「代发」' : '每条都「⬆ 传回来」之后这颗才亮；现在这些只是素材，还不是能发的片') + '</span>' +
-    '</div>';
+    '</div>' +
+    npTagBarHtml();
 }
 
 function npDvCopy(i) {
@@ -15308,6 +15313,7 @@ function renderStep(container) {
     //    档案「🎬 录片」把知识线那篇硬推进来的（npIsDvForced）也走这一站，不然条画对了、身子还是发稿那屏。
     if ((npIsD(_npWiz) || npIsDvForced(_npWiz)) && _npWiz.dOut === 'film') {
       npBody(container, npDvStepHtml(_npWiz));
+      npTagBarPaint(container, _npWiz, 'npTagBar');
       const curCopy = String(((_npWiz.draft || {}).content) || '');
       const dg = npDvOf(_npWiz);
       if ((!dg || String(dg.src || '') !== curCopy) && !_npDvBusy && !_npDvError) npDvLoad(container, false);
@@ -15750,10 +15756,10 @@ function ensureNpDelegation() {
     if (t && t.classList && t.classList.contains('npc-se-name')) { npCaseSeName(t); return; }
     const w = npS();
     if (!t || !w) return;
-    if (t.id === 'npResult' && w.draft) { w.draft.content = t.value; npArchiveTouch(w); }
+    if (t.id === 'npResult' && w.draft) { w.draft.content = t.value; npBodyTagWatch(w, t); npArchiveTouch(w); }
     if (t.classList && t.classList.contains('np-long-ta')) {   // 📝 长文稿：手改当场回写台上那份（npArchiveTouch 延迟落档，同正文口径）
       const lw = npS();
-      if (lw) { lw.longform = String(t.value || ''); npArchiveTouch(lw); }
+      if (lw) { lw.longform = String(t.value || ''); npBodyTagWatch(lw, t); npArchiveTouch(lw); }
     }
     if (t.classList && t.classList.contains('np-dsh-cv-prompt')) { npDshCvPromptSet(t.value); return; }
     if (t.classList && t.classList.contains('np-shot-desc')) {
@@ -16877,7 +16883,9 @@ async function npReviseGo(container, ask) {
     w.revisePrev = content;
     w.revSentPend = null;   // 整篇换了：在先的「用这版」对比作废
     let nextContent = String(r.content);
-    if (Array.isArray(r.tags) && r.tags.length) { _npNote.tags = r.tags.slice(); renderNpTags(container); }
+    /* 🏷 改稿带回来的话题（后台已把那一行拼进正文）：三个槽位一起对齐，别只改 _npNote */
+    if (Array.isArray(r.tags) && r.tags.length) { npTagsSet(w, r.tags, { intoBody: false }); renderNpTags(container); }
+    if (r.tagFitWarn && typeof toast === 'function') toast('⚠ ' + r.tagFitWarn, 'error');
     if (Array.isArray(r.titles) && r.titles.length && w.draft) { w.draft.titles = r.titles.slice(); npFillTitles(container); }
     if (isLong) {
       w.longform = nextContent;
@@ -16915,15 +16923,157 @@ function npReviseUndo(container) {
   const msg = _npEl(container, 'npReviseMsg'); if (msg) { msg.textContent = '已改回上一版'; msg.style.color = '#9aa0ac'; }
 }
 
+/* ═════ 🏷 话题（#）：tags 是账，正文末尾那一行是它的落地 ═════
+ * 2026-11-28 老板定：长文／图文／视频三类笔记发出去的正文都得带 `#词 #词` 那一行——
+ * 芯片一改（删、加、手改正文），正文与长文稿末尾那行立刻跟着重写，存档、发布台、复制文案全同一份。 */
+function npTagsBound(w) { return (_npNote && w && _npNote.draft === w.draft) ? _npNote : null; }
+function npTagsOfW(w) {
+  const note = npTagsBound(w);
+  if (note && Array.isArray(note.tags) && note.tags.length) return note.tags;
+  if (w && w.draft && Array.isArray(w.draft.tags) && w.draft.tags.length) return w.draft.tags;
+  return ((w && w.tags) || []);
+}
+/** 写话题：洗词 → 同步 _npNote.tags / w.draft.tags / w.tags → 重写正文（＋长文稿）末尾那一行 */
+function npTagsSet(w, list, opts) {
+  if (!w) return [];
+  const pid = npPid(w);
+  const tags = Platforms.tagNorm(pid, list);
+  const o = opts || {};
+  const note = npTagsBound(w);
+  if (note) note.tags = tags.slice();
+  if (w.draft) w.draft.tags = tags.slice();
+  w.tags = tags.slice();
+  if (o.intoBody !== false) {
+    if (w.draft && String(w.draft.content || '').trim()) {
+      const fitted = Platforms.fitTagTail(pid, w.draft.content, tags);
+      w.draft.content = fitted.content;
+      w.draft.tagFitWarn = fitted.dropped.length ? ('正文装不下，末尾只带了 ' + fitted.tags.length + ' 个话题') : '';
+    }
+    if (String(w.longform || '').trim()) w.longform = Platforms.withTagTail(pid, w.longform, tags);
+  }
+  npArchiveTouch(w);
+  return tags;
+}
+/** 手改正文时反过来认：末尾那行 # 被人改了／删了，话题跟着走（只认整行都是 #词 的那种） */
+function npBodyTagSync(w, text) {
+  if (!w) return false;
+  const lines = String(text || '').split('\n');
+  let last = '';
+  for (let i = lines.length - 1; i >= 0; i--) { if (String(lines[i]).trim()) { last = lines[i]; break; } }
+  const parsed = Platforms.tagLineOf(last);
+  const cur = npTagsOfW(w).map(t => String(t).replace(/^#/, '').trim()).filter(Boolean);
+  if (!parsed) return false;
+  if (parsed.join(',') === cur.join(',')) return false;
+  npTagsSet(w, parsed, { intoBody: false });
+  return true;
+}
+let _npTagHealTimer = null;
+/** 正文框打字的两向同步：末尾那行改了 → 芯片跟着改；整行删了 → 手停 0.7 秒自动补回来 */
+function npBodyTagWatch(w, el) {
+  if (!w || !el) return;
+  if (npBodyTagSync(w, el.value)) { npTagRepaint(w); return; }
+  clearTimeout(_npTagHealTimer);
+  _npTagHealTimer = setTimeout(function () {
+    const tags = npTagsOfW(w);
+    if (!tags.length) return;
+    const next = Platforms.withTagTail(npPid(w), String(el.value || ''), tags);
+    if (next === el.value) return;
+    el.value = next;
+    if (el.id === 'npResult' && w.draft) w.draft.content = next; else w.longform = next;
+    npArchiveTouch(w);
+    npTagRepaint(w);
+  }, 700);
+}
+function npTagBarHtml() { return '<div id="npTagBar" style="margin:8px 0;"></div>'; }
+/** 芯片动完，把这一栏 + 两个正文框（图文／长文）一起对齐 */
+function npTagViewsSync(container, w, boxId) {
+  npTagBarPaint(container, w, boxId);
+  const ta = _npEl(container, 'npResult');
+  if (ta && w.draft) ta.value = String(w.draft.content || '');
+  const lt = _npEl(container, 'npLongTa');
+  if (lt && w.longform) lt.value = String(w.longform);
+}
+/** 全局委托（正文框手打）用的：不知道 container，就从 document 找那一栏 */
+function npTagRepaint(w) {
+  ['npTagBar', 'npTags'].forEach(id => {
+    if (document.querySelector('#' + id)) npTagBarPaint(document, w, id);
+  });
+}
+/** 三站共用的那一栏（④改稿／⑤长文／⑥片台）：芯片能删、能手加，还报「离目标差几个」 */
+function npTagBarPaint(container, w, boxId) {
+  const box = _npEl(container, boxId || 'npTagBar');
+  if (!box || !w) return;
+  const pid = npPid(w);
+  const isMkt = Platforms.baseOf(pid) === 'market';
+  const tags = npTagsOfW(w);
+  const cap = Platforms.tagCapOf(pid);
+  const target = Platforms.tagTargetOf(pid);
+  const chip = (t, ti) => '<span style="display:inline-flex;align-items:center;gap:4px;margin:3px 4px 0 0;background:#fff;border:1px solid #f3c2cd;border-radius:10px;padding:1px 8px;font-size:11px;color:#c02;">'
+    + (isMkt ? '' : '#') + esc(String(t).replace(/^#/, ''))
+    + '<button type="button" data-ti="' + ti + '" style="border:none;background:none;color:#c02;cursor:pointer;font-size:12px;">×</button></span>';
+  const countHint = !tags.length ? ''
+    : (isMkt || tags.length >= target)
+      ? '<span style="font-size:10.5px;color:#8a929e;margin-left:6px;">' + tags.length + ' 个 · 已写进正文末尾那一行</span>'
+      : '<span style="font-size:10.5px;color:#b45309;margin-left:6px;">' + tags.length + ' 个 · 目标 ' + target + '~' + cap + '（还差 ' + (target - tags.length) + '，点「＋」补）</span>';
+  box.innerHTML = '<div style="font-size:11px;font-weight:700;color:#333;margin-bottom:4px;">'
+      + Platforms.tagLabel(pid) + '（点 × 删；直接在正文末尾那行改也行）</div>'
+    + (tags.length ? tags.map((t, ti) => chip(t, ti)).join('') : '<span style="font-size:11px;color:#999;">（' + (isMkt ? '未填关键词' : '还没定话题——回上一步 AI 出稿时会按选题配好') + '）</span>')
+    + countHint
+    + '<div style="margin-top:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">'
+    + '<input id="npTagAdd" type="text" placeholder="＋ 补一个' + (isMkt ? '关键词' : '话题') + '，回车加上" style="font-size:11px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;width:190px;">'
+    + (tags.length >= target ? '' : (w.tagBusy
+        ? '<span style="font-size:11px;color:#6b5bd3;">⏳ AI 正照这篇的选题定' + (isMkt ? '关键词' : '话题') + '……</span>'
+        : '<button type="button" class="np-tag-ai btn btn-sm" style="border:1px solid #d9c9ff;background:#f8f5ff;color:#6b5bd3;border-radius:8px;font-size:11px;padding:3px 10px;cursor:pointer;">✨ AI 照选题配</button>'))
+    + (isMkt ? '' : '<span style="font-size:10.5px;color:#9aa0ac;line-height:1.6;">顺序就是砍的顺序：靠前的先保，正文超 1000 字从队尾丢</span>') + '</div>';
+  box.querySelectorAll('[data-ti]').forEach(b => b.addEventListener('click', function () {
+    const list = npTagsOfW(w).slice();
+    list.splice(parseInt(this.getAttribute('data-ti'), 10), 1);
+    npTagsSet(w, list);
+    npTagViewsSync(container, w, boxId);
+  }));
+  const add = _npEl(container, 'npTagAdd');
+  if (add) add.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const v = String(this.value || '').trim();
+    if (!v) return;
+    const list = npTagsOfW(w).slice();
+    v.split(/[\s,，、#＃]+/).filter(Boolean).forEach(t => { if (list.indexOf(t) < 0) list.push(t); });
+    npTagsSet(w, list);
+    npTagViewsSync(container, w, boxId);
+    const again = _npEl(container, 'npTagAdd'); if (again) again.focus();
+  });
+  const ai = box.querySelector('.np-tag-ai');
+  if (ai) ai.addEventListener('click', function () { npTagAskAi(container, w, boxId); });
+}
+/** 话题还不够 → 让 AI 照这一篇的选题补一批（手加过的排前面，AI 的新词往后接） */
+async function npTagAskAi(container, w, boxId) {
+  if (!w || w.tagBusy) return;
+  const pid = npPid(w);
+  const title = String((_npNote && _npNote.title) || ((w.draft || {}).titles || [])[0] || w.lTopic || w.topic || '').trim();
+  const content = String((w.draft && w.draft.content) || w.longform || w.lSeed || w.voice || '').trim();
+  if (!title && !content) { if (typeof toast === 'function') toast('这篇还空着——先把正文整出来我再照题定话题', 'error'); return; }
+  w.tagBusy = true;
+  npTagBarPaint(container, w, boxId);
+  try {
+    const r = await chrome.runtime.sendMessage({ action: 'genNoteTags', data: { platform: pid, title: title, content: content } });
+    if (!r || r.ok === false || !Array.isArray(r.tags) || !r.tags.length) throw new Error((r && r.error) || 'AI 没给出话题');
+    const mine = npTagsOfW(w).slice();
+    r.tags.forEach(t => { if (mine.indexOf(String(t)) < 0) mine.push(String(t)); });
+    npTagsSet(w, mine);
+    npTagViewsSync(container, w, boxId);
+    if (typeof toast === 'function') toast('AI 照选题定了 ' + r.tags.length + ' 个' + Platforms.tagNoun(pid) + '——已经写进正文末尾那一行');
+  } catch (e) {
+    if (typeof toast === 'function') toast('这发没配上：' + String((e && e.message) || e) + '——点「＋」自己补几个也行', 'error');
+  } finally {
+    w.tagBusy = false;
+    npTagBarPaint(container, w, boxId);
+  }
+}
+
 function renderNpTags(container, d) {
-  const box = _npEl(container, 'npTags');
-  if (!box) return;
-  const isMkt = (typeof Platforms !== 'undefined') && Platforms.baseOf(npPid(_npWiz)) === 'market';
-  const label = (typeof Platforms !== 'undefined') ? Platforms.tagLabel(npPid(_npWiz)) : '# 话题标签';
-  box.innerHTML = '<div style="font-size:11px;font-weight:700;color:#333;margin-bottom:4px;">' + label + '（点 × 删）</div>' + (_npNote.tags.length ? _npNote.tags.map((t, ti) =>
-    '<span style="display:inline-flex;align-items:center;gap:4px;margin:3px 4px 0 0;background:#fff;border:1px solid #f3c2cd;border-radius:10px;padding:1px 8px;font-size:11px;color:#c02;">' + (isMkt ? '' : '#') + esc(String(t).replace(/^#/, '')) +
-    '<button type="button" data-ti="' + ti + '" style="border:none;background:none;color:#c02;cursor:pointer;font-size:12px;">×</button></span>').join('') : '<span style="font-size:11px;color:#999;">（' + (isMkt ? '未填关键词' : '未添加标签') + '）</span>');
-  box.querySelectorAll('[data-ti]').forEach(b => b.addEventListener('click', function () { _npNote.tags.splice(parseInt(this.getAttribute('data-ti'), 10), 1); renderNpTags(container); npArchiveTouch(_npWiz); }));
+  if (!_npNote) return;
+  npTagBarPaint(container, _npWiz, 'npTags');
 }
 
 /* ═══════════ ⑤ 出图：图文＝画面表（按号出图）/ 视频＝口播稿→字效编辑器 ═══════════ */
@@ -21343,18 +21493,18 @@ async function npCopyAll(container) {
   const body = String((ta && ta.value) || w.draft.content || '').trim();
   if (!body) { if (typeof toast === 'function') toast('正文是空的，等成稿写完再复制', 'error'); return; }
   const title = _npNote.title || ((w.draft.titles || [])[0] || '');
-  const isMkt = (typeof Platforms !== 'undefined') && Platforms.baseOf(npPid(w)) === 'market';
-  const tagLine = (_npNote.tags || []).map(t => (isMkt ? '' : '#') + String(t).replace(/^#/, '').trim()).join(isMkt ? '、' : ' ');
+  /* 🏷 话题那行统一用 withTagTail 拼：正文末尾已经有了就不再叠一层 */
+  const full = Platforms.withTagTail(npPid(w), body, npTagsOfW(w));
   const parts = [];
   if (title) parts.push(title);
-  parts.push(body);
-  if (tagLine) parts.push(tagLine);
+  parts.push(full);
   try {
-    await copyToClipboard(parts.join('\n'));
+    await copyToClipboard(parts.join('\n\n'));
     await npAddUsed(title || body.slice(0, 20), npPid(w)); // 记入"已发过池"，下次不再推荐同题
     npArchiveSave(w);   // 复制这一刻正文/标题/标签已是最终稿，存档一份
     const P = (typeof Platforms !== 'undefined') ? Platforms.get(npPid(w)) : null;
-    if (typeof toast === 'function') toast('已复制：标题 + 正文 + ' + (P && Platforms.baseOf(P.id) === 'market' ? '关键词' : '标签') + '，去' + (P ? P.name : '小红书') + (P ? P.pasteWord : '粘贴发布'));
+    const tn = npTagsOfW(w).length;
+    if (typeof toast === 'function') toast('已复制：标题 + 正文' + (tn ? '（末尾带 ' + tn + ' 个' + (P && Platforms.baseOf(P.id) === 'market' ? '关键词' : '话题') + '）' : '') + '，去' + (P ? P.name : '小红书') + (P ? P.pasteWord : '粘贴发布'));
   } catch (_) { if (typeof toast === 'function') toast('复制失败', 'error'); }
 }
 
@@ -22314,7 +22464,7 @@ function npArchiveData(w) {
     filmKind: String(w.filmKind || ''),   // 这一档的成片形式（字效编辑器第一步那三选一；视频才有）
     draft: String(d.content || ''),
     titles: (d.titles || []).map(String),
-    tags: (note.tags || []).map(String),
+    tags: ((note.tags && note.tags.length) ? note.tags : (w.tags || d.tags || [])).map(String),
     timeTip: String(d.timeTip || ''),
     location: String(d.location || ''),   // 📍 发布定位（行业选题表那几篇按账号资料里的城市 · 区 · 门店给）
     visual: img ? img.visual : (w.visual ? { cover: String(w.visual.cover || ''), images: String(w.visual.images || '') } : null),
@@ -26136,18 +26286,34 @@ async function npPubLogPerm(id, p) {
 }
 
 /** 回执一行：时间 · 篇名 · 各家各自成没成（含「补发成功」「没登录 · 去扫码」） */
+/** 🏷 回执上的话题小章：这一发正文底下到底带了几个、有几个只落下纯文字（发出去照样是话题，只是没那个蓝芯片）。
+ *    tags＝background 里 _npPubTagStat 算的 {n, chip, plain, words, fit}；fit＝稿子带话题超了字数线、发前就丢掉的那几个。 */
+function npPubTagCellHtml(tags) {
+  const n = Number(tags && tags.n) || 0;
+  if (!n) return '';
+  const plain = Number(tags.plain) || 0;
+  const chip = Number(tags.chip) || 0;
+  const fit = String((tags && tags.fit) || '');
+  const soft = plain || fit;
+  const tip = '正文末尾带了 ' + n + ' 个话题：'
+    + (plain ? (chip + ' 个点成芯片、' + plain + ' 个只落下纯文字（' + ((tags.words || []).join('、')) + '）——发出去照样是话题，样式上少了那个蓝底') : '全部点成芯片')
+    + (fit ? '\n⚠ ' + fit : '');
+  return ' <span class="note-xs" style="flex:none;color:' + (soft ? '#b45309' : '#6b7280') + ';" title="' + npArAttr(tip) + '">'
+    + (soft ? '⚠' : '') + '🏷' + n + (plain ? '（芯片' + chip + '·文字' + plain + '）' : '') + '</span>';
+}
 function npPubLogRowHtml(e, byId) {
   const at = new Date(e.at || 0);
   const when = (at.getMonth() + 1) + '月' + at.getDate() + '日 ' + String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0');
   const cell = (p) => {
     const st = e[p]; if (!st) return '';
     const meta = (typeof Platforms !== 'undefined' && Platforms.pubChannel(p)) || { ico: '', nm: p };
+    const tagCell = npPubTagCellHtml(st.tags);
     /* 📸 长文这一发是机器自己点的发布——点之前抓的那张屏就是底片，回执上给个钮看它（2026-11-27 老板定） */
     const shotBtn = st.snap ? ' <button type="button" class="btn btn-sm" data-np="npq-shot" data-id="' + npArAttr(e.id) + '" style="padding:1px 7px;font-size:10px;" title="机器点「发布」之前抓的那一张屏——看一眼当时贴进长文模式的样子">📸 留底</button>' : '';
     if (st.ok) return '<span class="note-xs" style="flex:none;">' + meta.ico + ' ✅ ' + (st.retry ? '补发成功' : (st.hand ? '手发成功' : '已发')) +
-      (st.url ? ' <a href="javascript:void(0)" data-np="npq-link" data-url="' + npArAttr(st.url) + '" style="color:#1d4ed8;text-decoration:none;font-weight:700;" title="打开这家已发的这篇">🔗</a>' : '') + shotBtn + '</span>';
+      (st.url ? ' <a href="javascript:void(0)" data-np="npq-link" data-url="' + npArAttr(st.url) + '" style="color:#1d4ed8;text-decoration:none;font-weight:700;" title="打开这家已发的这篇">🔗</a>' : '') + shotBtn + tagCell + '</span>';
     if (st.prep) return '<span class="note-xs" style="flex:none;color:#4b5563;" title="这行现在是「📦 只备料」——适配稿备好了、没开平台页面；想发就把行尾那颗档位钮换成「✋ 备好等您点」或「🚀 全自动」，再点「🚀 发布」">' + meta.ico + ' 📦 已备好·待发布</span>';
-    if (st.pending) return '<span class="note-xs" style="flex:none;color:#1d4ed8;" title="填好一切、停在发布按钮前了——去那个已打开的标签页点一下发布（点完这边自动记「已发」）">' + meta.ico + ' ✋ 已填好·等你点发布' + shotBtn + '</span>';
+    if (st.pending) return '<span class="note-xs" style="flex:none;color:#1d4ed8;" title="填好一切、停在发布按钮前了——去那个已打开的标签页点一下发布（点完这边自动记「已发」）">' + meta.ico + ' ✋ 已填好·等你点发布' + shotBtn + tagCell + '</span>';
     if (st.needLogin) return '<span class="note-xs" style="flex:none;color:#c0392b;">' + meta.ico + ' 没登录 <button type="button" class="btn btn-sm" data-np="npq-scan" data-id="' + npArAttr(e.id) + '" data-p="' + npArAttr(p) + '" style="padding:1px 7px;font-size:10px;" title="' + npArAttr(meta.nm + '的登录会过期——点开创作者后台扫一下码，再补这条') + '">去扫码</button></span>';
     if (st.needPerm) return '<span class="note-xs" style="flex:none;color:#c0392b;">' + meta.ico + ' 差一次授权 <button type="button" class="btn btn-sm" data-np="npq-perm" data-id="' + npArAttr(e.id) + '" data-p="' + npArAttr(p) + '" style="padding:1px 7px;font-size:10px;" title="点一下、在弹框里点「允许」——之后就都能帮你在' + npArAttr(meta.nm) + '后台把稿子发出去">去授权</button></span>';
     if (st.skip) return '<span class="note-xs" style="flex:none;color:#8a929e;" title="' + npArAttr(st.msg || meta.nm + '这头没认上号，这次先跳过') + '">' + meta.ico + ' ⏭ 跳过'

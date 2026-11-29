@@ -6,6 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '../..');
+const constDropped = new Set();   // 带不进桩的顶层常量表（依赖真浏览器环境的那些），收尾如实报一笔
 const source = name => fs.readFileSync(path.join(root, 'extension', name), 'utf8');
 const background = source('background.js');
 const drainSource = source('lib/scenario-drain.js');
@@ -20,23 +21,89 @@ const card = (n, extra = {}) => ({ noteId: id(n), title: `note-${n}`, url: url(n
 
 // Extract actual top-level declarations, including the real JSON parser and AI adapter.
 // Do not execute background startup (listeners, timers, importScripts, etc.).
+/* 顶层声明抽取：正则只用来找起点，终点交给 V8 判——在「到下一个顶层声明为止」这段窗口里，
+   逐行试能编译过去的截法。原来那套靠「某一整行就一个 }」/「某一整行以分号收尾」收尾，
+   提示词里的模板字符串一断行就提前截断，整份拼出来括号不闭合，69 条用例全挂在 SyntaxError 上（10-03 起崩了两个月，11-29 修）。 */
+const bgLines = background.split('\n');
+const bgLineAt = (() => { const a = []; let acc = 0; for (const l of bgLines) { a.push(acc); acc += l.length + 1; } return a; })();
+const BG_DECL = /^(?:async\s+)?(?:function|const|let|var|class)\s/;
+function compiles(code) {
+  try { new vm.Script(code, { filename: 'extract-check' }); return true; } catch (e) {
+    return !/Unexpected end of input/i.test(String(e && e.message));
+  }
+}
+function extractFrom(startIdx) {
+  const from = bgLineAt.findIndex(o => o > startIdx);
+  for (let round = 0; round < 3; round++) {
+    let bound = from + round * 400;
+    if (round === 0) { bound = from; while (bound < bgLines.length && !BG_DECL.test(bgLines[bound])) bound++; }
+    else bound = Math.min(bgLines.length, from + round * 400);
+    for (let i = from; i < bound; i++) {
+      const line = bgLines[i];
+      if (!/^\}/.test(line) && !/;\s*$/.test(line)) continue;
+      const candidate = background.slice(startIdx, bgLineAt[i] + line.length);
+      if (compiles(candidate)) return candidate;
+    }
+    if (bound >= bgLines.length) break;
+  }
+  assert.fail(`Cannot close the background declaration starting at offset ${startIdx}`);
+}
 function backgroundFunction(name) {
-  const match = new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm').exec(background);
-  assert.ok(match, `Cannot locate background function: ${name}`);
-  return match[0];
+  const start = new RegExp(`^(?:async )?function ${name}\\(`, 'm').exec(background);
+  assert.ok(start, `Cannot locate background function: ${name}`);
+  return extractFrom(start.index);
 }
-/** 顶层常量表（字量档 / 图描述写法 / 口播风格）：单行先认，跨行取到「某一整行以分号收尾」为止 */
+/** 顶层常量表（图描述摆法 / 图描述写法 / 口播风格） */
 function backgroundConst(name) {
-  const single = new RegExp(`^(?:const|let|var) ${name} =[^\\n]*$`, 'm').exec(background);
-  if (single && /;$/.test(single[0])) return single[0];
-  const match = new RegExp(`^(?:const|let|var) ${name} =[^]*?^.*;$`, 'm').exec(background);
-  assert.ok(match, `Cannot locate background const: ${name}`);
-  return match[0];
+  const start = new RegExp(`^(?:const|let|var) ${name} =`, 'm').exec(background);
+  assert.ok(start, `Cannot locate background const: ${name}`);
+  return extractFrom(start.index);
 }
-const aiSource = ['getPersonaText', 'prodNamesOf', 'prodLabelOf', 'parseJsonObject', '_chatAi', '_chatAiRetry', '_npProductContext', '_npKbByQuery', '_npStreamProgress', '_npPlatformOf', 'parseNoteJson',
-  'aiGeneratePeopleBg', 'aiGenerateTopicsBg', 'aiRewriteNoteBg', 'reviseNoteBg', 'suggestNoteCutsBg', 'regenNoteDescsBg', '_npShotMotifRule', 'genNoteVoiceScriptBg', 'voiceRewriteBg']
-  .map(backgroundFunction).join('\n\n');
-const aiConstSource = ['NP_SHOT_INK_RULES', 'NP_DESC_SHAPE', 'NP_VOICE_STYLES'].map(backgroundConst).join('\n\n');
+const aiFnNames = ['getPersonaText', 'prodNamesOf', 'prodLabelOf', 'parseJsonObject', '_chatAi', '_chatAiRetry', '_npProductContext', '_npKbByQuery', '_npStreamProgress', '_npPlatformOf', 'parseNoteJson',
+  'aiGeneratePeopleBg', 'aiGenerateTopicsBg', 'aiRewriteNoteBg', 'reviseNoteBg', 'suggestNoteCutsBg', 'regenNoteDescsBg', '_npShotMotifRule', 'genNoteVoiceScriptBg', 'voiceRewriteBg'];
+/* 名单里这些函数彼此还要互相调用（10-02 之后陆续拆出 _npJsonSlice / _hookForNote / _wizTalkOf 这类小助手）。
+   手写名单一定漏，漏一个就是一条 ReferenceError 把整批发挂——所以顺着调用关系把闭包补齐，名单外的自动带上。 */
+function hasFn(name) { return new RegExp(`^(?:async )?function ${name}\\(`, 'm').test(background); }
+function closureOfFns(seed) {
+  seed.forEach(n => assert.ok(hasFn(n), `Cannot locate background function: ${n}`));
+  const picked = [], seen = new Set(), queue = seed.slice();
+  while (queue.length) {
+    const n = queue.shift();
+    if (seen.has(n)) continue;
+    seen.add(n);
+    const code = backgroundFunction(n);
+    picked.push(code);
+    /* 扫之前把展开写法 `...fn(` 的省略号抹掉——否则那三个点会被当成成员访问（obj.fn(）而漏掉，
+       实测漏掉 _npHotTitlesBg 后 aiRewriteNoteBg 整发挂 ReferenceError */
+    for (const m of code.replace(/\.\.\./g, ' ').matchAll(/(?<![.$\w])([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g)) {
+      if (!seen.has(m[1]) && hasFn(m[1])) queue.push(m[1]);
+    }
+  }
+  return { code: picked.join('\n\n'), extra: seen.size - seed.length };
+}
+const aiFns = closureOfFns(aiFnNames);
+const aiSource = aiFns.code;
+// NP_SHOT_INK_RULES（字量档三档）2026-10-03 六十二改已挪进 lib/visual-motif.js 的「配文方式」四档，这儿跟着一换
+const aiConstNames = ['NP_DESC_ANGLES', 'NP_DESC_SHAPE', 'NP_VOICE_STYLES'];
+/* 函数体里还会引用顶层常量表（HOOK_TIERS 这类），同样顺着引用把闭包补齐；
+   带初始化的常量可能依赖界面环境，逐条塞进沙箱、塞不进去的丢掉并数一笔，别让它把整份注入带崩。 */
+function hasConst(name) { return new RegExp(`^(?:const|let|var) ${name} =`, 'm').test(background); }
+function closureOfConsts(seed, scanCode) {
+  const seen = new Set(), picked = [];
+  const queue = seed.slice();
+  const scan = (text) => { for (const m of text.replace(/\.\.\./g, ' ').matchAll(/(?<![.\w$])([A-Z][A-Z0-9_]{3,})\b/g)) if (!seen.has(m[1]) && hasConst(m[1])) queue.push(m[1]); };
+  scan(scanCode);
+  while (queue.length) {
+    const n = queue.shift();
+    if (seen.has(n)) continue;
+    seen.add(n);
+    const code = backgroundConst(n);
+    picked.push({ n, code });
+    scan(code);
+  }
+  return picked;
+}
+const aiConsts = closureOfConsts(aiConstNames, aiSource);
 
 function createMemoryStorage(seed) {
   const state = clone(seed);
@@ -154,7 +221,11 @@ function harness(seed = {}) {
   vm.runInContext(source('lib/note-plan.js') + '\n;globalThis.NotePlan = NotePlan;', context, { filename: path.join(root, 'extension/lib/note-plan.js'), timeout: 2000 });
   // 画面流派（造图片 ① 那一轴）是断句／图描述那两发的取材真源：数据层也要进这个 VM
   vm.runInContext(source('lib/visual-motif.js') + '\n;globalThis.VisualMotif = VisualMotif;', context, { filename: 'extension/lib/visual-motif.js', timeout: 2000 });
-  vm.runInContext(aiConstSource + '\n\n' + aiSource, context, { filename: 'background.js (actual selected declarations)', timeout: 2000 });
+  for (const c of aiConsts) {
+    try { vm.runInContext(c.code, context, { filename: 'background.js const ' + c.n, timeout: 2000 }); }
+    catch (_) { constDropped.add(c.n); }   // 依赖真浏览器环境的表，桩里给不了：丢掉，别让整份注入崩掉
+  }
+  vm.runInContext(aiSource, context, { filename: 'background.js (actual selected declarations)', timeout: 2000 });
   const api = vm.runInContext('({ aiGeneratePeopleBg, aiGenerateTopicsBg, aiRewriteNoteBg, reviseNoteBg, suggestNoteCutsBg, regenNoteDescsBg, genNoteVoiceScriptBg, voiceRewriteBg, drainLoad, drainUpdateNotes, drainMergeNotes, drainGetScanCfg, drainSaveScanCfg, drainBuildSources, drainJudge, drainMergeMyComment, drainScenarioId, drainDecideOpen, drainGetReplenishCfg, drainSaveReplenishCfg, handleDrainTrackNotes, handleDrainTrackNote, _mergeAutoWaterFound, AutoWater })', context);
   return {
     ...api, memory, local, clock, ai, browser, Storage,
@@ -173,7 +244,9 @@ function harness(seed = {}) {
 function mockWaterBrowser(h, respond) {
   h.AutoWater._getXhsTab = async () => ({ id: 7, windowId: 8, url: 'https://www.xiaohongshu.com/search_result?keyword=mock' });
   h.AutoWater._waitForTabLoad = async () => {};
-  h.AutoWater._sleep = async () => {};
+  /* ★ 等待必须推进假时钟：沙箱里 Date.now() 是冻住的（clock.now），代码里 `while (Date.now() < 截止)`
+     这种轮询若配上空 _sleep，就是永不退出的忙等——连 5 秒超时都被饿死，整份自测卡在这不动。 */
+  h.AutoWater._sleep = async (ms) => { h.clock.now += Number(ms) || 0; };
   h.AutoWater._waitNoteReady = async () => true;
   h.AutoWater._send = async (tabId, message) => {
     assert.equal(tabId, 7);
@@ -935,6 +1008,7 @@ test('AutoWater.openNote registers full metrics and later opens do not erase the
 async function main() {
   let failures = 0;
   for (const { name, run } of tests) {
+    if (process.env.NF_TRACE) console.log(`#start ${name}`);
     let timer;
     try {
       await Promise.race([
@@ -950,6 +1024,7 @@ async function main() {
     }
   }
   console.log(`\n${tests.length - failures}/${tests.length} passed; ${failures} failed. All browser/AI/storage operations were local mocks.`);
+  console.log(`（后台助手函数按调用关系自动补带 ${aiFns.extra} 个${constDropped.size ? `；常量表有 ${constDropped.size} 张带不进桩：${[...constDropped].join('、')}` : '；常量表全部带进来了'}）`);
   process.exitCode = failures ? 1 : 0;
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

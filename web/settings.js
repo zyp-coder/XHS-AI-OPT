@@ -412,7 +412,7 @@ document.getElementById('clearLogsBtn')?.addEventListener('click', async () => {
 // 上限存 note_trend_config（与 popup 侧 lib/note-trend.js 共用同一 key 与默认值）；排序/类型归「任务配置·关键词池」，
 // 搜索页不再勾「未看过」筛选（去重靠笔记池的冷却/复核）
 // ══════════════════════════════════════════════════════════════
-const NT_DEFAULT_CONFIG = { maxPerRound: 0, maxPerNote: 2, maxPerDay: 0, cooldownHours: 24, checkedHours: 2, scanIntervalMin: 10 };
+const NT_DEFAULT_CONFIG = { maxPerRound: 0, maxPerNote: 1, maxPerDay: 0, cooldownHours: 24, checkedHours: 2, scanIntervalMin: 10 };
 const NT_EL_IDS = { maxPerRound: 'ntMaxPerRound', maxPerNote: 'ntMaxPerNote', maxPerDay: 'ntMaxPerDay', cooldownHours: 'ntCooldownHours', checkedHours: 'ntCheckedHours', scanIntervalMin: 'ntScanIntervalMin' };
 // 「每轮最多处理」现在住在「⚙️ 高级配置」弹窗里：主页面那行「每轮处理」在弹窗关着时读这份缓存
 let _ntRoundCache = NT_DEFAULT_CONFIG.maxPerRound;

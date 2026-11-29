@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>材料包撤除 · 新老取段对照 demo</title>
+<style>
+  :root{--line:#e6e8ec;--ink:#2f3540;--mut:#8a929e;--brand:#E8413C;--ok:#15803d;--warn:#b45309;--soft:#fdf2f2;}
+  *{box-sizing:border-box;}
+  body{margin:0;padding:20px;font:13px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:#f7f8fa;}
+  h1{font-size:17px;margin:0 0 4px;}
+  .sub{color:var(--mut);font-size:12px;margin-bottom:16px;}
+  .wrap{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.15fr);gap:16px;max-width:1180px;}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+  .card h2{font-size:13px;margin:0 0 10px;display:flex;align-items:center;gap:8px;}
+  .card h2 small{font-weight:400;color:var(--mut);font-size:11px;}
+  .row{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;background:#fff;}
+  .row.on{border-color:var(--brand);background:var(--soft);}
+  .row input{width:15px;height:15px;accent-color:var(--brand);}
+  .tag{font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid;white-space:nowrap;}
+  .t-place{color:#3B62A8;border-color:#c9d8f0;background:#f2f6fd;}
+  .t-me{color:#E8413C;border-color:#f6cdcb;background:#fef4f4;}
+  .t-work{color:#2F7A45;border-color:#c6e5d1;background:#f1f9f4;}
+  .t-door{color:#B4611F;border-color:#f2d9c2;background:#fdf5ee;}
+  .t-promo{color:#8A4FBF;border-color:#ddc9f0;background:#f8f3fd;}
+  .nm{flex:1;min-width:0;}
+  .nm b{font-weight:600;}
+  .nm i{display:block;font-style:normal;color:var(--mut);font-size:11px;}
+  .uses{font-size:11px;color:var(--mut);white-space:nowrap;}
+  .uses.hot{color:var(--warn);}
+  .lane{border:1px dashed var(--line);border-radius:10px;padding:9px 11px;margin-bottom:9px;}
+  .lane.t{border-style:solid;border-color:#f0d9d9;background:#fffbfb;}
+  .lane .lt{font-size:11px;color:var(--mut);margin-bottom:6px;letter-spacing:.3px;}
+  .seg{display:flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;margin-bottom:5px;background:#fff;font-size:12px;}
+  .seg.auto{border-color:#c6e5d1;background:#f4fbf7;}
+  .seg.rep{border-color:#f2d9c2;background:#fdf7f1;}
+  .seg em{font-style:normal;font-size:10.5px;padding:1px 6px;border-radius:999px;background:#eef4ff;color:#3b5ba9;}
+  .seg.auto em{background:#e3f4e9;color:var(--ok);}
+  .seg.rep em{background:#fbeadb;color:var(--warn);}
+  .seg .flex{flex:1;}
+  .note{font-size:11.5px;color:var(--mut);border-left:3px solid var(--line);padding-left:9px;margin-top:10px;}
+  .ctrl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+  .btn{font:inherit;font-size:11.5px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer;}
+  .btn.on{border-color:var(--brand);background:var(--brand);color:#fff;}
+  .vs{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .vs h3{font-size:12px;margin:0 0 8px;color:var(--mut);font-weight:600;}
+  .diff{margin-top:10px;font-size:11.5px;padding:8px 10px;border-radius:9px;background:#fff8e6;border:1px solid #f2e0b0;}
+  .same{background:#f1f9f4;border-color:#c6e5d1;color:#2F7A45;}
+  .empty{font-size:11.5px;color:#c0392b;padding:6px 8px;border:1px dashed #f3c3c3;border-radius:8px;background:#fef6f6;}
+  .toggle{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--mut);margin-top:10px;}
+</style>
+</head>
+<body>
+<h1>材料包撤除 · 片头／片尾取段新老对照</h1>
+<div class="sub">左栏＝素材库里已切好的段（勾＝这篇案例你要用的）· 右栏＝两种口径各配出来的成片段序 · 2026-11-27 配套 <code>资料/材料包撤除-确认单-20261127.md</code></div>
+
+<div class="wrap">
+  <div class="card">
+    <h2>📚 素材库里的段 <small>点勾选＝这篇案例要用的段</small></h2>
+    <div class="ctrl">
+      <button class="btn on" data-pool="all">库里啥都有</button>
+      <button class="btn" data-pool="nodoor">没有「到店指引」</button>
+      <button class="btn" data-pool="nome">没有「我本人」</button>
+      <button class="btn" data-pool="bare">只有现场干活段</button>
+    </div>
+    <div id="pool"></div>
+    <div class="toggle"><input type="checkbox" id="onlypicked" checked><label for="onlypicked">本篇只勾了干活段（模拟最常见的偷懒挑法）</label></div>
+    <div class="note">段上的「用过 N 次」就是自动补时的排序依据：同类里<b>用得最少</b>的先补，一样少取拍得最近的。</div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>🎬 配出来的成片段序 <small>上＝老（认材料包格子）· 下＝新（认大类，缺的拿现场顶）</small></h2>
+      <div class="vs">
+        <div><h3>老口径 · 材料包槽位</h3><div id="old"></div></div>
+        <div><h3>新口径 · 按大类</h3><div id="new"></div></div>
+      </div>
+      <div id="verdict"></div>
+      <div class="note">成片实际段序仍走既有的大类排序 <b>场馆 → 本人 → 现场 → 到店</b>；新口径补进来的现场段会落在中段，不会硬顶在末尾。要它真在末尾，得单独说。</div>
+    </div>
+    <div class="card" style="margin-top:14px;">
+      <h2>💰 与拦截</h2>
+      <div class="note" style="border-left-color:#c6e5d1;margin-top:0;">
+        自动补的段是<b>已切好的存量段</b>，不重切、不看画面 → <b>不花钱</b>。<br>
+        上限：<b>四个位置各最多补 1 段、整篇最多 4 段</b>（＝原材料包能塞的量：片头 2 ＋ 片尾 2）；同一段不会被补两遍。<br>
+        材料包撤掉后，原材料包里那几段没有「先去换否则不能删」的拦截了，跟普通段一样能删、能重切。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── 模拟库 ── */
+var CAT = { place:'场馆', me:'我本人', work:'现场', door:'到店指引', promo:'优惠政策' };
+var BASE = [
+  { id:'p1', name:'教室全景一圈', cat:'place', day:'11-20', uses:0 },
+  { id:'p2', name:'门面＋招牌',   cat:'place', day:'11-18', uses:4 },
+  { id:'m1', name:'正脸自我介绍', cat:'me',    day:'11-20', uses:0 },
+  { id:'m2', name:'背影进教室',   cat:'me',    day:'11-16', uses:6 },
+  { id:'w1', name:'带练平衡木',   cat:'work',  day:'11-20', uses:1 },
+  { id:'w2', name:'孩子上单杠',   cat:'work',  day:'11-20', uses:0 },
+  { id:'w3', name:'纠正握杠姿势', cat:'work',  day:'11-18', uses:5 },
+  { id:'d1', name:'门口指路＋停车', cat:'door', day:'11-20', uses:0 },
+  { id:'d2', name:'地铁出口走到馆', cat:'door', day:'11-14', uses:7 },
+  { id:'o1', name:'价目牌特写',    cat:'promo', day:'11-18', uses:2 }
+];
+/* 老口径：材料包格子锁死的段（场馆 p2 用了几遍、本人 m2、到店 d2、优惠没放） */
+var PACK_SLOT = { place:'p2', me:'m2', scene:'w3', door:'d2', promo:'' };
+
+var POOLS = {
+  all:      null,
+  nodoor:   function(c){ return c.cat !== 'door'; },
+  nome:     function(c){ return c.cat !== 'me'; },
+  bare:     function(c){ return c.cat === 'work'; }
+};
+var poolKey = 'all';
+var pickedIds = ['w1','w2'];
+
+/* ── 新规则：认大类，缺的拿现场顶 ── */
+function pickNew(pool, picked){
+  var used = {}, head = [], tail = [], autos = [];
+  function take(cat, substitute){
+    var inPicked = picked.map(function(id){ return byId(pool,id); }).filter(function(c){ return c && c.cat===cat && !used[c.id]; });
+    if (inPicked.length){ var a=inPicked[0]; used[a.id]=1; return { c:a, from:'picked' }; }
+    var cand = pool.filter(function(c){ return c.cat===cat && !used[c.id]; })
+                   .sort(function(x,y){ return (x.uses-y.uses) || (x.day<y.day?1:-1); });
+    if (cand.length){ var b=cand[0]; used[b.id]=1; autos.push(b); return { c:b, from:'auto' }; }
+    if (substitute){
+      var sub = pool.filter(function(c){ return c.cat==='work' && !used[c.id]; })
+                    .sort(function(x,y){ return (x.uses-y.uses) || (x.day<y.day?1:-1); });
+      if (sub.length){ var s=sub[0]; used[s.id]=1; autos.push(s); return { c:s, from:'rep' }; }
+    }
+    return null;
+  }
+  var place = take('place', false);      // 片头①：场馆没料不顶（宁缺）
+  var me    = take('me', true);          // 片头②：本人没料 → 现场顶
+  var door  = take('door', true);        // 片尾①：到店没料 → 现场顶
+  var promo = take('promo', false);      // 片尾②：优惠没料就不带
+  if (place) head.push(place); if (me) head.push(me);
+  if (door) tail.push(door); if (promo) tail.push(promo);
+  var mid = picked.map(function(id){ return byId(pool,id); }).filter(function(c){ return c && !used[c.id]; });
+  mid.sort(function(a,b){ var o=['place','me','work','door','promo']; return o.indexOf(a.cat)-o.indexOf(b.cat); });
+  return { head:head, mid:mid, tail:tail, autos:autos,
+           missing:{ door: !door && !pool.some(function(c){return c.cat==='door';}), me: !me && !pool.some(function(c){return c.cat==='me';}) } };
+}
+/* ── 老规则：只认格子里锁死那段 ── */
+function pickOld(pool, picked){
+  var used = {}, head = [], tail = [];
+  picked.forEach(function(id){ used[id]=1; });
+  ['place','me'].forEach(function(k){
+    var c = byId(pool, PACK_SLOT[k]);
+    if (c){ used[c.id]=1; head.push({ c:c, from:'slot' }); }
+  });
+  ['door','promo'].forEach(function(k){
+    var c = byId(pool, PACK_SLOT[k]);
+    if (c){ used[c.id]=1; tail.push({ c:c, from:'slot' }); }
+  });
+  var mid = picked.map(function(id){ return byId(pool,id); }).filter(Boolean);
+  return { head:head, mid:mid, tail:tail, autos:[] };
+}
+
+function byId(pool,id){ for(var i=0;i<pool.length;i++) if(pool[i].id===id) return pool[i]; return null; }
+function curPool(){ var f=POOLS[poolKey]; return f ? BASE.filter(function(c){ return !f(c); }) : BASE.slice(); }
+
+function segHtml(r, i){
+  if (!r) return '';
+  var lab = r.from==='picked' ? '本篇勾的' : (r.from==='auto' ? '自动补' : (r.from==='rep' ? '现场顶替' : '材料包格子'));
+  var cls = r.from==='picked' ? '' : (r.from==='auto' ? ' auto' : (r.from==='rep' ? ' rep' : ''));
+  return '<div class="seg'+cls+'"><span class="tag t-'+r.c.cat+'">'+CAT[r.c.cat]+'</span>'
+    + '<span class="flex">'+r.c.name+'</span><span style="font-size:11px;color:#9aa1ab;">'+r.c.day+'</span><em>'+lab+'</em></div>';
+}
+function laneHtml(title, list, kind){
+  var body = list.length ? list.map(function(r,i){ return segHtml(r,i); }).join('')
+    : '<div class="empty">'+(kind==='tail'?'这一段没有——稿子会缺片尾，AI 直接用干活段收口':'没配上')+'</div>';
+  return '<div class="lane'+(kind==='head'?' t':'')+'"><div class="lt">'+title+'</div>'+body+'</div>';
+}
+function render(){
+  var pool = curPool();
+  var picked = pool.filter(function(c){ return pickedIds.indexOf(c.id)>=0; }).map(function(c){ return c.id; });
+  document.getElementById('pool').innerHTML = pool.map(function(c){
+    var on = picked.indexOf(c.id)>=0;
+    return '<label class="row'+(on?' on':'')+'"><input type="checkbox" data-id="'+c.id+'"'+(on?' checked':'')+'>'
+      + '<span class="tag t-'+c.cat+'">'+CAT[c.cat]+'</span>'
+      + '<span class="nm"><b>'+c.name+'</b><i>'+c.day+' 拍</i></span>'
+      + '<span class="uses'+(c.uses>=3?' hot':'')+'">用过 '+c.uses+' 次</span></label>';
+  }).join('');
+  document.querySelectorAll('#pool input').forEach(function(el){
+    el.addEventListener('change', function(){
+      var id = el.getAttribute('data-id');
+      var i = pickedIds.indexOf(id);
+      if (el.checked && i<0) pickedIds.push(id);
+      if (!el.checked && i>=0) pickedIds.splice(i,1);
+      document.getElementById('onlypicked').checked = false;
+      render();
+    });
+  });
+  var o = pickOld(pool, picked), n = pickNew(pool, picked);
+  document.getElementById('old').innerHTML =
+    laneHtml('片头', o.head, 'head') + laneHtml('中段（本篇勾的）', o.mid.map(function(c){return {c:c,from:'picked'};}), 'mid') + laneHtml('片尾', o.tail, 'tail');
+  document.getElementById('new').innerHTML =
+    laneHtml('片头', n.head, 'head') + laneHtml('中段（本篇勾的）', n.mid.map(function(c){return {c:c,from:'picked'};}), 'mid') + laneHtml('片尾', n.tail, 'tail');
+  var v = [];
+  if (n.autos.length) v.push('新口径自动补了 <b>' + n.autos.length + '</b> 段：' + n.autos.map(function(c){ return c.name+'（'+CAT[c.cat]+'）'; }).join('、') + ' —— 都是没重切的存量段，不花钱。');
+  if (n.missing.door) v.push('库里没有「到店指引」，拿现场段顶上了——合成时这段按大类排序会落在中段。');
+  if (n.missing.me) v.push('库里没有「我本人」，同理拿现场段顶上，片头没有露脸段。');
+  if (!v.length) v.push('这一组数据下两种口径配出来的段差不多（因为你勾的段本来就把各类占齐了）。');
+  var same = !n.autos.length && o.head.length===n.head.length && o.tail.length===n.tail.length;
+  document.getElementById('verdict').innerHTML = '<div class="diff'+(same?' same':'')+'">' + v.join('<br>') + '</div>';
+}
+document.querySelectorAll('.ctrl .btn').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.querySelectorAll('.ctrl .btn').forEach(function(x){ x.classList.remove('on'); });
+    b.classList.add('on'); poolKey = b.getAttribute('data-pool'); render();
+  });
+});
+document.getElementById('onlypicked').addEventListener('change', function(e){
+  pickedIds = e.target.checked
+    ? curPool().filter(function(c){ return c.cat==='work'; }).map(function(c){ return c.id; }).slice(0,2)
+    : curPool().map(function(c){ return c.id; }).slice(0,5);
+  render();
+});
+pickedIds = BASE.filter(function(c){ return c.cat==='work'; }).map(function(c){ return c.id; });
+render();
+</script>
+</body>
+</html>

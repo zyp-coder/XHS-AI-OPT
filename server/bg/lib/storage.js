@@ -128,7 +128,7 @@ const DEFAULT_CONFIG = {
   // ★ AI客服：触达场景(A) + 客户问答话术库(B) —— 小红书获客/销售统一话术体系
   aiCustomerService: {
     scenes: {
-      comment_first: { name: '评论首评', enabled: true, purpose: 'sell', mode: 'draft', minChars: 20, maxChars: 80, toneMannerisms: '', guidance: '主页', useKb: true, template: '这条说得太实在了，我也曾是这么过来的。关键别闷头试，{卖点1}。想少走弯路的可以看看{购买入口}，我把它整理成能直接用的了。', promptScene: 'scen_comment_first', schedule: { gapMin: 45, gapMax: 180, dailyMax: 15 } },
+      comment_first: { name: '评论首评', enabled: true, purpose: 'sell', mode: 'draft', minChars: 20, maxChars: 80, toneMannerisms: '', guidance: '主页', useKb: true, template: '这块一般是方法问题，不是做得不够。行里常见做法是{卖点1}，有些在家自己先试就行；要看准得当面看一眼，本地的店、馆一般都不贵，先{试用方式}再定。', promptScene: 'scen_comment_first', schedule: { gapMin: 45, gapMax: 180, dailyMax: 15 } },
       comment_reply: { name: '评论回应', enabled: true, purpose: 'sell', mode: 'draft', minChars: 20, maxChars: 90, toneMannerisms: '', guidance: '主页', useKb: true, template: '', promptScene: 'scen_comment_reply', schedule: { gapMin: 45, gapMax: 180, dailyMax: 15 } },
       dm_first: { name: '私信首触', enabled: true, purpose: 'sell', mode: 'draft', minChars: 60, maxChars: 150, toneMannerisms: '', guidance: '私信', useKb: true, template: '', promptScene: 'scen_dm_first', schedule: { gapMin: 30, gapMax: 90, dailyMax: 20 } },
       chat_follow: { name: '消息跟单', enabled: true, purpose: 'sell', mode: 'draft', minChars: 40, maxChars: 120, toneMannerisms: '', guidance: '主页', useKb: true, template: '', promptScene: 'scen_chat_follow', schedule: { gapMin: 30, gapMax: 90, dailyMax: 20 } },

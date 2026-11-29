@@ -652,6 +652,15 @@ const AutoWater = {
           this._pubLog('🏙 「' + wantKw + '」：正在点「筛选 → 同城」…');
           const rr = await this._applyRegionWithRetry(tab.id, wantKw, false, gen);
           if (rr && rr.stale) return;
+          if (rr && rr.geoBlocked) {
+            /* 这一整趟就地停：每个词都卡同一道权限，接着跑只是把队列白烧一遍（欠账还在，放开权限后从这一行接着跑） */
+            const bad = '🛑 「' + wantKw + '」× ' + (drainPassLabel(pass) || '同城') + '：' + (rr.reason || '浏览器没给小红书定位权限');
+            console.warn('[一键灌水] ' + bad);
+            this._pubLog(bad);
+            this._pubLog('🛑 本地玩法这一趟停下来：定位权限没放开，后面的词也会卡在同一道闸上');
+            pageErr++;
+            break;
+          }
           if (!rr || !rr.ok) {
             const bad = '🔴 「' + wantKw + '」× ' + (drainPassLabel(pass) || '同城') + '：同城筛选没点上（' + ((rr && rr.reason) || '页面没回话') + '），这一行先不算跑过，下一轮再试';
             console.warn('[一键灌水] ' + bad);
@@ -1028,6 +1037,7 @@ const AutoWater = {
     };
     let rr = await once();
     if (stale()) return { ok: false, stale: true, reason: '这一趟已被新任务取代' };
+    if (rr && rr.geoBlocked) return rr;   // 没给定位权限：再重试也是白烧，交回上层当场说清楚
     if (!fast && !rr.ok) {
       this._pubLog('🔁 「' + (wantKw || '') + '」：同城筛选第 2 次重试（上次：' + String(rr.reason || '页面没回话').slice(0, 40) + '）');
       await this._sleep(1000);

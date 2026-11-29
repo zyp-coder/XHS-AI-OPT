@@ -60,6 +60,7 @@ import { bootBackground, DEMO_KEY_MARKER } from './bg-env.mjs';
 import { createExecChannel } from './exec-channel.mjs';
 import { createExecSched } from './exec-sched.mjs';
 import { createMpApi } from './mp-api.mjs';
+import { is88Lane } from './mp88.mjs';
 import { ensureSeatPackage } from './seat-pack.mjs';
 import { createFilmJobs } from './film/jobs.mjs';
 import { createLipJobs } from './lip/jobs.mjs';
@@ -147,7 +148,9 @@ const META_KEYS = new Set(['accounts', 'sessions', 'books', 'signup_ips', 'demo_
   /* 2026-11-16 店铺：管理员把两个号关联成「同一家店」，看板按店合数（只影响看板） */
   'shops',
   /* 2026-11-26 小程序：一次性绑定码 / 绑定试错账（挂在根上，别搬进账号模板） */
-  'mp_bind_codes', 'mp_bind_fails']);
+  'mp_bind_codes', 'mp_bind_fails',
+  /* 2026-11-29 88 版：通道每天认段那本流水＋上限（server/mp88.mjs 读写，全站一本，不挂某个号） */
+  'mp88_vision']);
 const BOOK_TEMPLATE = '__template__';
 const SESSION_DAYS = 30;
 const deepClone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -1648,8 +1651,8 @@ async function visionLabels(env, data) {
   if (!okN) { const e = items.find(x => x.error); throw new Error((e && e.error) || '这次没认出来'); }
   return { ok: true, model: env.visionModel, items, failed: items.length - okN };
 }
-async function runVisionAction(name, body, req) {
-  const acc = resolveAccount(req);
+async function runVisionAction(name, body, req, accIn) {
+  const acc = accIn || resolveAccount(req);
   if (!acc) return { ok: false, error: '先领个号（或登录）就能用了', demo: 'need-account' };
   const data = (body && body.data) || {};
   if (name === 'npVisionStatus') {
@@ -1908,7 +1911,9 @@ async function runCaseScriptAction(body, req) {
     .slice(0, 30);
   if (!segs.length) return { ok: false, error: '还没挑段——先勾几段素材' };
   if (budgetUsed() >= dailyCap()) return { ok: false, code: 'budget', error: '今天的服务器 AI 总预算用完了（每天上限 ' + dailyCap() + ' 次）——明天再试' };
-  const info = acc.kind === 'demo' ? null : textQuotaInfo(store, acc, quotaUsed(acc.id));
+  /* 88 通道那条号只受「每月 8 篇」那本账管，个人文本额度既不查也不扣（判据在 mp88.mjs 那一处） */
+  const lane88 = is88Lane(acc, store.tier_table);
+  const info = (acc.kind === 'demo' || lane88) ? null : textQuotaInfo(store, acc, quotaUsed(acc.id));
   if (info && info.left <= 0) return { ok: false, code: 'quota', error: textQuotaBlockedText(acc, info) };
   const colName = String(data.colName || '').trim().slice(0, 40) || '今天干的活';
   const instruct = String(data.instruct || '').trim().slice(0, 200);
@@ -2665,7 +2670,7 @@ async function runCaseScriptAction(body, req) {
     const maxBy = segs.map(() => 0);
     groups.forEach(g => g.segIdx.forEach(i => { lines[i] = g.text; maxBy[i] = g.max; }));
 
-    try { await bumpQuota(acc.id, 'genCaseScript', true, true); } catch (_) {}
+    try { await bumpQuota(acc.id, 'genCaseScript', !lane88, true); } catch (_) {}
     const knows = parsed.knows.length ? caseKnowsNorm(parsed.knows, content, kb.titles) : [];
     return {
       ok: true, blocks: true, title: title, intro: intro, content: content, door: door, doorSay: doorSay, body: body,
@@ -2691,7 +2696,8 @@ async function runCasePubInfoAction(body, req) {
   const text = String(data.body || '').trim().slice(0, 2000);
   if (!text) return { ok: false, error: '正文还是空的——先写正文再来定标题' };
   if (budgetUsed() >= dailyCap()) return { ok: false, code: 'budget', error: '今天的服务器 AI 总预算用完了（每天上限 ' + dailyCap() + ' 次）——明天再试' };
-  const info = acc.kind === 'demo' ? null : textQuotaInfo(store, acc, quotaUsed(acc.id));
+  const lane88 = is88Lane(acc, store.tier_table);
+  const info = (acc.kind === 'demo' || lane88) ? null : textQuotaInfo(store, acc, quotaUsed(acc.id));
   if (info && info.left <= 0) return { ok: false, code: 'quota', error: textQuotaBlockedText(acc, info) };
   let cfg = {};
   try {
@@ -2748,7 +2754,7 @@ async function runCasePubInfoAction(body, req) {
       .filter(t => t.length >= 2 && t.length <= 8)
       .slice(0, 6);
     if (!titles.length && !tags.length) throw new Error('没给出能用的标题或话题');
-    try { await bumpQuota(acc.id, 'genCasePubInfo', true, true); } catch (_) {}
+    try { await bumpQuota(acc.id, 'genCasePubInfo', !lane88, true); } catch (_) {}
     return { ok: true, titles: titles, tags: tags };
   } catch (e) {
     return { ok: false, code: 'gen-failed', error: '标题话题没想出来：' + String((e && e.message) || e) };
@@ -2918,7 +2924,9 @@ const execCh = createExecChannel({
  *    只是把现有 placeOrder 和账本包一层，不另起一套执行逻辑。 ── */
 const mpApi = createMpApi({
   store, persist, json, resolveAccount, startSession, webEdition, quotaOf,
-  bookBagFor, adminGate, adminAccountOf, clientIp, execCh,
+  bookBagFor, adminGate, adminAccountOf, clientIp, execCh, runAction,
+  visionAs: (acc, name, data) => runVisionAction(name, { data }, null, acc),
+  visionCats: () => VISION_CATS.map((c) => c.n),
 });
 
 /* ── 排期到点自动下单（v10 · §8.2 #6 收尾）：网页手点单与它共用 placeOrder 一条链。

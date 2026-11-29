@@ -421,7 +421,7 @@ const DRAIN_PB_STORE = { none: '不提', identity: '只提身份', case: '讲案
    打开帖子先判类型（可多个，标一个主类型），再按类型决定「评不评 / 评论动作 / 提店到哪一步 / 收不收人」。
    一项配置只留一个家：这四件事只在类型表里说，渠道（玩法）那边不再各存一份。
    mode 三档：rate＝评（动作按 act 走）；silent＝不评·只收人；block＝完全不碰（不评也不收）。 */
-const DRAIN_NOTE_TYPE_ORDER = ['bigv', 'help', 'localbiz', 'localcross', 'normal', 'ad', 'sad'];
+const DRAIN_NOTE_TYPE_ORDER = ['bigv', 'help', 'localbiz', 'localcross', 'normal', 'ad', 'selfsell', 'sad'];
 const DRAIN_NOTE_TYPE_DEF = {
   bigv:       { icon: '👑', name: '大V帖',       mode: 'rate',   act: 'both', store: 'case',     collect: true,
                 judge: '盯的账号名单里的头部博主；笔记本身有热度和评论量', why: '可说自己干这行、讲做过的案例；不报店名、不提产品' },
@@ -435,6 +435,8 @@ const DRAIN_NOTE_TYPE_DEF = {
                 judge: '热帖 / 日常 / 闲聊，没有明确求助，也没在挑', why: '只给一句内行判断；不报店名、不提产品' },
   ad:         { icon: '🚫', name: '广告招生帖',   mode: 'silent', act: 'people', store: 'none',   collect: true, veto: true,
                 judge: '同行招生、卖课、招生简章、优惠团购；纯广告带货也算', why: '一条评论都不发；评论区里露出真实需求的人还是收进清单' },
+  selfsell:   { icon: '🧾', name: '作者自营带货', mode: 'rate',   act: 'reply',  store: 'none',   collect: true, veto: true,
+                judge: '笔记本身不像广告（晒娃、分享日常），但作者自己在往一家店引：她本人在评论区反复提同一个店名／地址，或这条笔记挂了商品／团购／门店', why: '不在笔记下面发首评（她自己就在推，最反感别人占她评论区）；评论区里问「哪家／多少钱」的人照样回、照样收' },
   sad:        { icon: '🕯', name: '悲伤纠纷帖',   mode: 'block',  act: '',       store: 'none',   collect: false, veto: true,
                 judge: '生病、事故、纠纷、投诉、维权、招聘求助', why: '一条都不碰' },
 };
@@ -496,6 +498,12 @@ function drainNoteTypePlan(cfg, ids) {
   if (silent) {
     const st = evals.find(t => t.mode === 'silent');
     return { ids: list, mode: 'silent', act: 'people', store: 'none', collect: st ? st.collect !== false : true, mainType: st ? st.id : '' };
+  }
+  /* 作者自己就在卖货（selfsell）：这条笔记的评论区是她的门面，首屏那条一露脸就被她当广告删／举报。
+     多类型时（如 ['normal','selfsell']）主类型的「评笔记」会漏出去，这里压死成只回评论区。 */
+  const ss = evals.find(t => t.id === 'selfsell');
+  if (ss) {
+    return { ids: list, mode: 'rate', act: 'reply', store: store, collect: ss.collect !== false, mainType: 'selfsell' };
   }
   return { ids: list, mode: 'rate', act: (primary && primary.act) || 'note', store: store, collect: primary ? primary.collect !== false : true, mainType: primary ? primary.id : '' };
 }
@@ -1095,15 +1103,30 @@ function drainBatchesOf(pool, cfg) {
   return out;
 }
 
-/* ── 盯的账号（👤）：{ k:主页链接, name:昵称, on:启用, scenario:'highv'|'rival' } ──
-   盯人走主页：进他的个人主页扒最近的笔记，不是拿名字去搜（搜名字会漏会串）。 */
+/* ── 盯的账号（👤）：{ k:主页链接, name:昵称, on:启用, scenario:'highv'|'rival'|'selfsell', auto:'manual'|'ai', why:依据 } ──
+   盯人走主页：进他的个人主页扒最近的笔记，不是拿名字去搜（搜名字会漏会串）。
+   2026-11-28 加第三档 selfsell：作者自己就在卖货的人——名单只用来「拦住不评她」，
+   不排进队列、不进她主页（她已把咱屏蔽了，进一次白烧一步），所以叫「只拦不盯」。 */
+const DRAIN_WATCH_SCENARIOS = {
+  highv: { icon: '👑', name: '借势', tip: '在他笔记下发一条露脸热评借流量，顺带扫评论区' },
+  rival: { icon: '🕵️', name: '蹲人', tip: '只扫评论区把有商机的人收进获客清单去私信，绝不评论' },
+  selfsell: { icon: '🧾', name: '只拦不盯', tip: '她自己就在推东西：不在她笔记下露面，只回评论区里问「哪家／多少钱」的人；也不再进她主页' },
+  blocked: { icon: '⛔', name: '屏蔽咱了', tip: '这篇打不开（她把咱屏蔽了／笔记删了）：不再进她主页、她的笔记一概不碰' },
+};
+function _drainWatchScenario(raw) {
+  const s = String(raw || '').trim();
+  return (s === 'rival' || s === 'selfsell' || s === 'blocked') ? s : 'highv';
+}
 function _drainAcctEntry(a) {
   if (!a) return null;
-  if (typeof a === 'string') { const k = a.trim(); return k ? { k, name: '', on: true, scenario: 'highv' } : null; }
+  if (typeof a === 'string') { const k = a.trim(); return k ? { k, name: '', on: true, scenario: 'highv', auto: 'manual' } : null; }
   const k = String(a.k || a.url || a.term || '').trim();
   if (!k) return null;
-  const sc = drainScenarioId(a.scenario || 'highv');
-  const e = { k, name: String(a.name || '').trim(), on: a.on !== false, scenario: sc === 'rival' ? 'rival' : 'highv' };
+  const e = { k, name: String(a.name || '').trim(), on: a.on !== false, scenario: _drainWatchScenario(a.scenario) };
+  // 来路：ai＝系统认出来的（必须带原话依据），manual＝老板自己加的。两种都能一键删
+  e.auto = String(a.auto || '').trim() === 'ai' ? 'ai' : 'manual';
+  const why = String(a.why || '').replace(/\s+/g, ' ').trim();
+  if (why) e.why = why.slice(0, 200);
   // 这个号单独设的节奏（小时）：不写＝跟随整列 acctRun
   const h = Number(a.hours) || 0;
   if (h > 0) e.hours = h;
@@ -1112,6 +1135,42 @@ function _drainAcctEntry(a) {
 function drainAccountLabel(ac) {
   if (!ac) return '';
   return ac.name || _drainProfileId(ac.k) || ac.k;
+}
+/* 名单里这一档是不是「只拦不盯」：不进她主页、不排队列，只在认上人的那一次改口径 */
+function drainWatchNoVisit(scenario) {
+  const s = _drainWatchScenario(scenario);
+  return s === 'selfsell' || s === 'blocked';
+}
+/* 🤖 系统认出来的「别再碰她」作者，自动进名单（2026-11-28 老板定：AI 可以自动加，但只认硬依据）。
+   两道硬杠：① 必须有可引用的依据（她自己的原话／这条挂的商品团购门店），光「看着像同行」不进这里；
+   ② 只允许进「只拦不盯」那两档，不会替老板去盯一个新号。
+   本机这份先顶住（同作者下面还有笔记时不用再判一次），同时递公网——公网那本才是真源，
+   老板在他看的那页能看见「拦了谁、凭什么」，一行就能删。 */
+async function drainAutoWatchAdd(scenario, o) {
+  o = o || {};
+  const sc = _drainWatchScenario(scenario);
+  if (!drainWatchNoVisit(sc)) return { ok: false, reason: '只允许自动记「只拦不盯」这类' };
+  const uid = String(o.uid || '').trim();
+  const name = String(o.name || '').trim();
+  const why = String(o.why || '').replace(/\s+/g, ' ').trim();
+  if (!uid && !name) return { ok: false, reason: '没读到作者身份，先不记' };
+  if (!why) return { ok: false, reason: '没有可引用的原话/挂载依据，不自动进名单' };
+  const k = uid ? ('https://www.xiaohongshu.com/user/profile/' + uid) : ('name:' + name);
+  let cfg = null;
+  try { cfg = await drainGetScanCfg(); } catch (_) { return { ok: false, reason: '读不到获客配置' }; }
+  const list = Array.isArray((cfg || {}).accounts) ? cfg.accounts.slice() : [];
+  const pid = _drainProfileId(k);
+  const dup = list.some(a => a && ((pid && _drainProfileId(a.k) === pid) || (!pid && name && String(a.name || '') === name)));
+  if (dup) return { ok: true, dup: true };
+  const entry = _drainAcctEntry({ k, name, on: true, scenario: sc, auto: 'ai', why });
+  if (!entry) return { ok: false, reason: '名单条目没建起来' };
+  try { await drainSaveScanCfg(Object.assign({}, cfg, { accounts: list.concat([entry]) })); } catch (_) {}
+  try {
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+      Promise.resolve(chrome.runtime.sendMessage({ type: 'ex.watchadd', entry })).catch(() => {});
+    }
+  } catch (_) {}
+  return { ok: true, entry };
 }
 /* 主页链接的稳定指纹：/user/profile/<id>。同一博主的 xsec_token 会变，
    身份/去重都认这个 id，别拿整条 URL 当身份（URL 本身要留着，带 token 才打得开） */
@@ -1129,13 +1188,13 @@ function drainMatchWatchAccount(cfg, authorUid, authorName) {
   if (uid) {
     for (const a of list) {
       const id = _drainProfileId(a.k);
-      if (id && id === uid) return { scenario: a.scenario === 'rival' ? 'rival' : 'highv', label: drainAccountLabel(a), account: a, by: 'id' };
+      if (id && id === uid) return { scenario: _drainWatchScenario(a.scenario), label: drainAccountLabel(a), account: a, by: 'id' };
     }
     return null;
   }
   if (!name) return null;
   for (const a of list) {
-    if (a.name && norm(a.name) === name) return { scenario: a.scenario === 'rival' ? 'rival' : 'highv', label: drainAccountLabel(a), account: a, by: 'name' };
+    if (a.name && norm(a.name) === name) return { scenario: _drainWatchScenario(a.scenario), label: drainAccountLabel(a), account: a, by: 'name' };
   }
   return null;
 }
@@ -1197,6 +1256,7 @@ function drainAccountState(ac, cfg, now) {
   now = now || Date.now();
   const off = { mode: 'off', due: false, lastAt: 0, nextAt: 0, hours: 0 };
   if (!ac || !ac.k || ac.on === false) return off;
+  if (drainWatchNoVisit(ac.scenario)) return Object.assign({}, off, { noVisit: true });
   const g = (((cfg || {}).acctRun) || {})[ac.scenario] || DRAIN_ACCT_RUN_DEFAULT[ac.scenario];
   let m = _drainRunNorm(g);
   // 这个号自己设了小时数 → 以它为准（弹窗里「跟随整列 / 每 N 小时」那一项）
@@ -1959,6 +2019,8 @@ function drainQueuePlan(cfgIn, qIn, now, dbIn) {
   // 👤 盯的账号：和「词 × 玩法」一样是一格（k=主页链接），只是它不走搜索、走主页
   //    这一轮只认小红书主页（抖音那头的账号动作下一轮再开）
   for (const ac of (cfg.accounts || [])) {
+    // 🧾 只拦不盯：这位作者不进队列（drainAccountState 已回 off，这里再挡一道，别绕过来）
+    if (drainWatchNoVisit(ac.scenario)) continue;
     const st = drainAccountState(ac, cfg, now);
     if (st.mode === 'off') continue;
     const key = _drainQKey(ac.k, ac.scenario, 'xhs');
@@ -2294,7 +2356,9 @@ function drainBuildSources(cfg, now) {
     for (const p of drainKeywordPasses(e, c, now)) out.push(Object.assign({ kind: 'search', auto: true }, p));
   }
   // 👤 盯的账号：kind=profile → 进他的个人主页扒（不走搜索词），也跟着大V / 同城本业那一行的周几
+  // 「🧾 只拦不盯」（作者自己在卖货）不进这里：名单只用来拦，别再往她主页烧步数
   for (const ac of (c.accounts || [])) {
+    if (drainWatchNoVisit(ac.scenario)) continue;
     const apb = (drainScenarioId(ac.scenario) === 'rival') ? 'local' : 'highv';
     if (!drainPbOnDay(c, apb, now)) continue;
     const st = drainAccountState(ac, c, now);
@@ -2557,7 +2621,7 @@ async function drainPaintStrategy(el) {
       'AI 按这一类的口吻写 15~30 字短句（接梗 / 抖机灵 / 捧场），像真人随手留的；不提产品、品牌、链接、主页、私信。严肃、悲伤、纠纷这类内容自动「跳过」不评；刚发出去的那条也不会被当成商机回头再回一遍。</div>' +
       '<div class="strat-sec"><span class="strat-sec-h">④ 评多少</span><br>' +
       presetTxt + '每次搜索最多打开 <b>' + (perRound > 0 ? perRound + ' 篇' : '不限篇数') + '</b>' +
-      ' · 同一篇 <b>' + (Number(trend.cooldownHours) || 24) + ' 小时</b>内不重评（每篇总次数 ≤ ' + (Number(trend.maxPerNote) || 2) + '）' +
+      ' · 同一篇 <b>' + (Number(trend.cooldownHours) || 24) + ' 小时</b>内不重评（每篇总次数 ≤ ' + (Number(trend.maxPerNote) || 1) + '）' +
       ' · 今天已发 <b>' + sentToday + ' 条</b>' + (dailyMax > 0 ? '（每天最多 ' + dailyMax + ' 条）' : '（没设每日上限）') +
       '。跑满这个数就换下一行（下一次搜索），不在一行上耗到底。</div>';
     if (_stratBound && !_stratBound.has(el)) {
@@ -3053,17 +3117,23 @@ async function renderAcctPanel(root) {
   const rows = accts.map((a, i) => {
     const st = drainAccountState(a, cfg, now);
     const pid = _drainProfileId(a.k) || a.k;
-    const sub = (a.name ? '主页 ID · ' + pid : String(a.k)) + ' · ' + (st.lastAt ? '上次 ' + ago(st.lastAt) : '还没盯过') +
-      (st.mode === 'off' ? ' · 这一列不跑' : '');
+    const onlyBlock = drainWatchNoVisit(a.scenario);
+    const wName = (DRAIN_WATCH_SCENARIOS[_drainWatchScenario(a.scenario)] || DRAIN_WATCH_SCENARIOS.highv).name;
+    const sub = (a.name ? '主页 ID · ' + pid : String(a.k)) + ' · ' + (onlyBlock ? (wName + ' · 不再进她主页')
+      : (st.lastAt ? '上次 ' + ago(st.lastAt) : '还没盯过')) +
+      (st.mode === 'off' && !onlyBlock ? ' · 这一列不跑' : '');
     return '<div class="acc-row">' +
       '<input type="checkbox" data-qacc-on="' + i + '"' + (a.on !== false ? ' checked' : '') + ' style="width:14px;height:14px;margin:3px 0 0;accent-color:var(--c-brand);cursor:pointer;" title="' + escAttr(a.on !== false ? '停用：暂时不盯这个号（还留着）' : '启用') + '">' +
-      '<div class="acc-main"><div class="acc-name">' + escHtml(drainAccountLabel(a)) + '</div><div class="acc-sub">' + escHtml(sub) + '</div></div>' +
-      '<div class="acc-op">' +
-        '<select class="ie-sel" data-qacc-sc="' + i + '" title="借势＝在他笔记下发一条露脸热评借流量，顺带扫评论区；蹲人＝只扫评论区把有商机的人收进获客清单去私信">' +
-          '<option value="highv"' + (a.scenario !== 'rival' ? ' selected' : '') + '>👑 借势</option>' +
-          '<option value="rival"' + (a.scenario === 'rival' ? ' selected' : '') + '>🕵️ 蹲人</option>' +
+      '<div class="acc-main"><div class="acc-name">' + escHtml(drainAccountLabel(a)) + '</div><div class="acc-sub">' + escHtml(sub) + '</div>' +
+      // 为什么进的名单（老板 11-28 定：拦了谁、凭什么拦的，得在这页当场看得见，一行可删）
+      (a.why ? '<div class="acc-sub" style="color:#b45309;" title="' + escAttr(a.why) + '">' + (a.auto === 'ai' ? '🤖 ' : '✍️ ') + escHtml(String(a.why).slice(0, 46)) + '</div>' : '') +
+      '</div><div class="acc-op">' +
+        '<select class="ie-sel" data-qacc-sc="' + i + '" title="' + escAttr(Object.keys(DRAIN_WATCH_SCENARIOS).map(k => DRAIN_WATCH_SCENARIOS[k].icon + ' ' + DRAIN_WATCH_SCENARIOS[k].name + '＝' + DRAIN_WATCH_SCENARIOS[k].tip).join('；')) + '">' +
+          Object.keys(DRAIN_WATCH_SCENARIOS).map(k => '<option value="' + k + '"' + (_drainWatchScenario(a.scenario) === k ? ' selected' : '') + '>' + DRAIN_WATCH_SCENARIOS[k].icon + ' ' + DRAIN_WATCH_SCENARIOS[k].name + '</option>').join('') +
         '</select>' +
-        '<select class="ie-sel" data-qacc-h="' + i + '" title="多久进他主页看一次新笔记（单独设了就以这里为准）">' + hoursOpts(a) + '</select>' +
+        (onlyBlock
+          ? '<span class="ie-sel" style="opacity:.45;cursor:default;" title="只拦不盯的号不进她主页，没有节奏可设">—</span>'
+          : '<select class="ie-sel" data-qacc-h="' + i + '" title="多久进他主页看一次新笔记（单独设了就以这里为准）">' + hoursOpts(a) + '</select>') +
         '<button type="button" class="del" data-qacc-del="' + i + '" title="取消盯这个账号">✕</button>' +
       '</div></div>';
   }).join('');
@@ -3086,8 +3156,9 @@ async function renderAcctPanel(root) {
   root.querySelectorAll('[data-qacc-sc]').forEach(s => s.onchange = async () => {
     const i = parseInt(s.getAttribute('data-qacc-sc'), 10);
     const next = accts.map(a => Object.assign({}, a));
-    next[i].scenario = s.value === 'rival' ? 'rival' : 'highv';
-    await save({ accounts: next }, '已改成 ' + (next[i].scenario === 'rival' ? '🕵️ 蹲人（只扫商机私信）' : '👑 借势（发露脸热评）'));
+    next[i].scenario = _drainWatchScenario(s.value);
+    const w = DRAIN_WATCH_SCENARIOS[next[i].scenario] || DRAIN_WATCH_SCENARIOS.highv;
+    await save({ accounts: next }, '已改成 ' + w.icon + ' ' + w.name + '：' + w.tip);
   });
   root.querySelectorAll('[data-qacc-h]').forEach(s => s.onchange = async () => {
     const i = parseInt(s.getAttribute('data-qacc-h'), 10);
@@ -5917,11 +5988,11 @@ function drainStoreRule(store, cfg, opt) {
     else L.push('这个号这一趟：一个字都不提自己做什么、有什么工具、做过什么案例。');
   }
   /* 🎣 钩子不算「产品／报价」（2026-11-20 定，2026-11-22 补齐这份副本）：上面禁的是店名、地址、联系方式、具体金额；钩子里的体验方案按钩子那段该递就递。 */
-  if (!priv && key !== 'none') L.push('这一段禁的是店名、地址、联系方式、具体金额；【引流钩子】里那个体验方案、活动不算被禁的东西——按钩子那段该递就递，照旧不报店名、不写地址、不留联系方式。');
+  if (!priv && key !== 'none') L.push('这一段禁的是店名、地址、联系方式、具体金额。体验方案、活动默认不提；只有对方主动问了价／地址／怎么报名，才按钩子那段接一句行里的常识（「这种一般都可以约一次，都不贵」），照旧不报店名、不写地址、不留联系方式。');
   /* 同行揽客、避雷吐槽的帖子：只解决问题，不露自己（2026-11-07 定的，四档都保留） */
   if (!priv) L.push('同行在揽客、避雷吐槽的帖子：一句都不提自己，先把他的问题解决。');
   /* 只有配成「私信我」的玩法才提价格往私信走；不引导的玩法说了这句就自相矛盾 */
-  if (!priv && guide === 'dm') L.push('对方问价格：不报数，先邀请一句（「我们这边有体验课，可以先过来看一下」——按钩子里那条政策自己的叫法说，不提金额）；对方还追问，再用一顿家常饭／一件孩子T恤这种生活对比说，一句说完、40 字以内，紧接一句「价格私信里说」；评论里一个具体金额都不许出现。没配钩子就只说「价格私信说」。');
+  if (!priv && guide === 'dm') L.push('对方主动问价格：不报数，先按行里的常识说一句（「这种一般都可以约一次，都不贵，先试试再定」——按钩子里那条政策自己的叫法说，不提金额，也别说「我们这边有…你过来」）；对方还追问，才拿一顿家常饭／一件衣服这种生活开支做参照，一句说完、40 字以内，紧接一句「价格私信里说」；评论里一个具体金额都不许出现。没配钩子就只说「价格私信说」。');
   return L.join('\n');
 }
 
@@ -6006,34 +6077,120 @@ function drainHookWord(amount) {
   return amount <= 100 ? '几十块钱' : amount <= 300 ? '一两百块钱' : '几百块钱';
 }
 /* 评论提示词里插的那一块：资料直接点名，政策金额模糊；每条政策按自己的曝光档位抽一次「这一批带不带」 */
+/* 🤝 本地商家·服务者姿态（2026-11-29 老板定）：评论区不是广告位，是「这一行里干活的人在帮人把问题说明白」。
+   四拍骨架＝认问题 → 讲这行一般怎么处理 → 推向就近 → 收在半句人话；措辞全部行业中立，
+   自指／就近／体验三个说法从人设卡取（persona.card 的 selfRef、nearby、trial），没填就用通用词，
+   换装修、茶叶这类行业同一段话照样成立。所有号默认生效，不设号级开关。 */
+/* 这个人设里认得出的「场所」（2026-11-29）：认的是他自己写下的字——场所后缀＋前面那两个字，
+   体能馆 / 社区泳馆 / 小公司 / 工地都能认；不内置行业词表，换个行业同一套认法。认不出返回空串，由调用方退回通用说法。 */
+function drainVenueWord(config) {
+  const p = ((config || {}).persona || {});
+  const text = String(p.text || '') + ' ' + String(((p.card || {}).identity) || '');
+  const m = text.match(/([一-龥]{1,2})(工作室|俱乐部|琴行|画室|茶室|茶馆|门店|公司|场馆|馆|店|铺)/);
+  if (!m) return null;
+  const noun = m[1].replace(/[的了家间个这那是在我做好开经营]/g, '') + m[2];
+  return { noun: noun, self: '我们' + noun + '里' };
+}
+function drainIndustryWord(config, key, fallback) {
+  const p = ((config || {}).persona || {});
+  const card = p.card || {};
+  const v = String(card[key] || '').trim();
+  if (v) return v;
+  /* 人设卡没填这三样，就从这个人自己写的人设正文里认；再认不出才用通用说法 */
+  if (key === 'selfRef') {
+    const d = (String(p.text || '') + ' ' + String(card.identity || '')).match(/(?:我们|咱)(?:馆|店里|店|铺|工作室|公司|工地|厂|园|行|队|所)里?/);
+    if (d) return d[0];
+    const venue = drainVenueWord(config);
+    return venue ? venue.self : fallback;
+  }
+  if (key === 'nearby') {
+    const venue = drainVenueWord(config);
+    return venue ? '就近找个' + venue.noun : fallback;
+  }
+  if (key === 'trial') {
+    const m = (String(p.text || '') + ' ' + String(card.identity || '')).match(/(体验课|试听课|试听|上门量房|量房|看样|试喝|品鉴|试用)/);
+    if (m) return '约一次' + m[1];
+  }
+  return fallback;
+}
+/* 体验那件事在这个行业怎么叫：人设卡填了就用它，否则从钩子政策名里认（量房／看样／体验课…） */
+/* 人设卡里 trial 常写成名词（体验课 / 试喝 / 量房），直接拼进「都可以X」就不成话；统一补成动词短语 */
+function drainTrialPhrase(w) {
+  const s = String(w || '').trim();
+  if (!s) return '约一次';
+  return /^(约|先|去|试|到|上门|看)/.test(s) ? s : '约一次' + s;
+}
+function drainTrialWord(config) {
+  const own = drainIndustryWord(config, 'trial', '');
+  if (own) return drainTrialPhrase(own);
+  const pol = drainHookList(config).filter(function (h) { return h.on !== false && h.type === 'policy'; })[0];
+  const nm = pol ? String(pol.name || '') : '';
+  if (/量房|上门/.test(nm)) return '约个师傅上门量房';
+  if (/看样|样板|样块|样品/.test(nm)) return '约个时间看样';
+  if (/试听|体验课|试课/.test(nm)) return '约一节体验课';
+  if (/试喝|品鉴|到店|到店尝/.test(nm)) return '约个时间到店试试';
+  if (/体验|团购|预约/.test(nm)) return '约一次体验';
+  return '约一次';
+}
+/* 对方是不是主动问过价／地址／怎么报名／有没有体验——只有问过，评论才允许接那句政策 */
+function drainAskedPolicy(txt) {
+  const s = String(txt || '');
+  if (/多少钱|什么价|多少一|价格|报价|怎么报|报名|怎么买|怎么约|在哪|地址|位置|体验|试听|试课|量房|看样|预约/.test(s)) return true;
+  /* 求助帖也算问过（2026-11-29 老板定「同城本业降姿态、求助帖就带钩子」）：他在挑在比，可以按行里的常识递一句「先去试一次再定」 */
+  return /求推荐|求建议|听劝|怎么办|哪家好|哪家(靠谱|强|好)|避雷|踩坑|有推荐/.test(s);
+}
+/* 人设卡里「在家／自己先试的动作」：拆成短句，评论第③拍照抄，省得模型自己编动作 */
+function drainHomeTryWords(config) {
+  const raw = String((((config || {}).persona || {}).card || {}).homeTry || '').trim();
+  if (!raw) return [];
+  return raw.split(/[、，,；;\/\n]+/).map(function (s) { return s.trim().slice(0, 14); }).filter(Boolean).slice(0, 6);
+}
+function drainServicePostureBlock(config) {
+  const self = drainIndustryWord(config, 'selfRef', '我们这行');
+  const near = drainIndustryWord(config, 'nearby', '就近找一家');
+  const trial = drainTrialWord(config);
+  const home = drainHomeTryWords(config);
+  const L = ['【说话的姿态：一条评论按这四拍走】'];
+  L.push('你是' + self + '干活的人，在评论区是帮人把问题说明白的，不是来揽客的。姿态放平：既专业又亲切，本地做的是长久生意。');
+  L.push('① 认问题：先用对方自己的词把他的情况说一句，让他知道你看懂了，别换成术语、别背书。');
+  L.push('② 讲这一行一般怎么处理：这是个什么问题、行里通常怎么看、一般怎么处理，说实在话；可以讲' + self + '遇到的真事，人设里没写过的一律不编。');
+  L.push('③ 推向就近：先给不花钱的那半——' + (home.length ? '这些在家、自己先试就行：' + home.join('、') + '（照人设这几条说，别自己另编动作）' : '可以说「有些在家先试一下就行，不用着急花钱」') + '；要看出准结果，建议对方' + near + '当面看一下、比一比，顺手给一把他自己能用的尺——去看的时候盯哪两三件事、怎么算靠谱。');
+  L.push('④ 收在半句人话：结尾是一句顺带的提醒或补充。可以自然搭一句（「孩子几岁啦」这种），但别考对方、别布置作业（「你在家试试再告诉我」）、别写「需要的话找我 / 跟我说一声」。');
+  L.push('别把话头引回自己家：' + self + '可以说，店名、地址、联系方式一个字不写。要提「可以' + trial + '」这类话，只在对方主动问过之后说，并且说成行里的常识（「这种一般都可以' + trial + '，都不贵」），不说「我们这边有…你过来」。');
+  return L.join('\n');
+}
+
 function drainHookCommentBlock(config) {
+  const trial = drainTrialWord(config);
   const list = drainHookList(config).filter(function (h) { return h.on !== false; });
   const mats = list.filter(function (h) { return h.type === 'material'; });
   const pols = list.filter(function (h) { return h.type === 'policy'; });
   const cases = list.filter(function (h) { return h.type === 'case'; });
   if (!mats.length && !pols.length && !cases.length) return '';
   const lines = [];
-  lines.push('【钩子怎么带】这条评论必须带、且只带一个（资料 / 案例 / 政策三选一），别一段话里塞两样，也别整段念。'
-    + '① 帖子里或对方的话刚好对得上——孩子怕、不敢、坐不住、学一半不想去 → 挑一个最贴的案例；问方法、要清单、问怎么选 → 挑一份资料；问体验、嫌贵、犹豫、问报名、问地址、同城有话题 → 用政策邀请；对得上就带对上的。'
-    + '② 都对不上：按帖子在讲什么挑最贴近的一类——讲孩子的状态就带案例，讲怎么练、怎么选就带资料，讲上课、报班、价格、体验就带政策；实在都不沾边，就用政策那句「我们这边有体验课，可以先过来看一下」收尾。'
-    + '③ 同一篇笔记下要连评几条：钩子换着用，同一份资料、同一个案例、同一句说法别连着重复。');
+  lines.push('【钩子什么时候才带】评论默认一个钩子都不带——不递资料、不讲自家活动、不邀请对方来店里。'
+    + '只有对方在这条评论或这篇帖子里主动问了「多少钱 / 在哪 / 怎么报名 / 有没有体验」，才接一句政策，而且要按行里的常识说：'
+    + '① 该这么开口：「这种一般都可以' + trial + '，都不贵，先试一次心里有数再定。」'
+    + '② 不该这么开口：「我们这边可以' + trial + '，你过来看一下。」——这是揽客，评论里不许出现。'
+    + '③ 对方没问：这条只把问题说明白，资料、案例留到私信里再说，别在评论里递。'
+    + '④ 同一篇笔记下连评几条：为了带而带不如不带，一条钩子都没有也照常发。');
   if (mats.length) {
-    lines.push('【能递的资料】（可以大大方方说，不算引流；只提资料本身，不贴全文、不报价）');
+    lines.push('【手头的资料】（评论里不主动递；等对方私信开口要了再大大方方给，只提资料本身、不贴全文、不报价）');
     mats.forEach(function (h) {
       const name = String(h.name || '').trim();
       const digest = String(h.digest || '').trim();
       lines.push('· 《' + name + '》' + (digest ? '：' + digest.slice(0, 200) : '') +
-        '\n  用这种口气带一句：「我这边整理了一份《' + name + '》，需要的话跟我说一声，我发你」；只提资料本身，别把整份内容贴进评论，不报价、不说收费。');
+        '\n  私信里、对方开口要了才用这种口气：「我这边整理了一份《' + name + '》，需要的话跟我说一声，我发你」；只提资料本身，别把整份内容贴进评论，不报价、不说收费。');
     });
   }
   if (cases.length) {
-    lines.push('【能说的服务案例】（不带名字、学校、班级、门店和具体数字，也不许拿案例引到课程、价格、报名上）');
+    lines.push('【能讲的真案例】（用来说明你懂这行，不用来勾人：不带名字、学校、班级、门店和具体数字；评论里不主动举例，也不许拿案例引到课程、价格、报名上）');
     cases.forEach(function (h) {
       const sit = String(h.situation || '').trim();
       const act = String(h.action || '').trim();
       const res = String(h.result || '').trim();
       lines.push('· 【' + String(h.name || '案例').trim() + '】情况：' + sit + (act ? '；怎么处理：' + act : '') + (res ? '；后来：' + res : '')
-        + '\n  开口先说「哎，我有一个案例也是这样」，再把情况和结果压到 40 字上下（怎么处理可以带一句，别整段照念），别引到报名和价格上。');
+        + '\n  私信里开口先说「哎，我遇到过一个也这样的」，再把情况和结果压到 40 字上下（怎么处理可以带一句，别整段照念），别引到报名和价格上。');
     });
   }
   if (pols.length) {
@@ -6042,11 +6199,11 @@ function drainHookCommentBlock(config) {
       const body = String(h.body || '').trim();
       const word = drainHookWord(drainHookAmount(body));
       lines.push('· 【' + name + '】政策：' + body +
-        '\n  先邀请、不提金额，说成「我们这边有体验课，可以先过来看一下」——政策里怎么叫就怎么叫（体验课 / 试听 / 量房 / 看样），别硬套「体验课」三个字。' +
+        '\n  只有对方主动问过才接，说成行里的常识、不提金额：「这种一般都可以' + trial + '，都不贵，先试一次再定」——政策里怎么叫就怎么叫（体验课 / 试听 / 量房 / 看样），别硬套「体验课」三个字，也别说「我们这边有…你过来」。' +
         '\n  对方追问价，再用「' + word + '」这类生活对比，一句说完、紧接一句「价格私信里说」；含什么照说；原价现价、团购链接、微信号都不写。');
     });
-    lines.push('【这六类必须接话，不能装没看见】问价 / 问体验 / 嫌贵 / 犹豫 / 问报名 / 问地址——'
-      + '按上面政策的说法回，先邀请、金额一律模糊。');
+    lines.push('【这六类对方主动问了必须接话，不能装没看见】问价 / 问体验 / 嫌贵 / 犹豫 / 问报名 / 问地址——'
+      + '按上面行业常识那种说法接，先给判断、金额一律模糊；对方没问，这六类一个字都不提。');
   }
   return lines.join('\n');
 }
@@ -6079,6 +6236,8 @@ function drainHookPick(config, seed, ctx) {
     kind = ['case', 'material', 'policy'].filter(function (k) { return pools[k] && pools[k].length; })[0] || '';
   }
   if (!kind) return '';
+  /* 2026-11-29 老板定：评论只允许接政策那一句，资料／案例不再自动往句尾塞（留给私信说） */
+  if (kind !== 'policy') return '';
   const arr = pools[kind];
   const v = Math.abs(Number(seed) || 0);
   const _pref = kind === 'material'
@@ -6116,15 +6275,14 @@ function drainHookPick(config, seed, ctx) {
                     : ['我这边带过' + nm + '的孩子，想怎么弄的可以问我。'];
     return says[v % says.length];
   }
-  /* 政策名里可能带金额，只按品类说，绝不把名字整段念出去 */
-  const pname = String(it.name || '').trim();
-  return /量房|上门/.test(pname) ? '我们这边可以先上门量房看一下'
-    : /看样|样板|样块|样品/.test(pname) ? '我们这边可以先来看看样'
-    : '我们这边有体验课，可以先过来看一下';
+  /* 政策名里可能带金额，只按品类说，绝不把名字整段念出去；说成行里的常识，不用「我们这边有…你过来」那种揽客句 */
+  return '这种一般都可以' + drainTrialWord(config) + '，看过再定。';
 }
 function drainEnsureHookLine(config, copy, seed, ctx) {
   const t = String(copy || '').trim();
   if (!t || drainHookHasInText(config, t)) return t;
+  /* 2026-11-29 老板定：对方没主动问过价／地址／怎么报名，一个钩子都不补 */
+  if (!drainAskedPolicy(String(ctx || ''))) return t;
   const add = drainHookPick(config, seed, ctx + ' ' + t);
   if (!add) return t;
   /* 上一句以问号收尾时别再补句号：问号后面跟句号是这么来的 */
@@ -6158,6 +6316,7 @@ function drainLooksMetaText(raw) {
     .replace(/^(?:```(?:json|text)?|"""|''')/, '').replace(/(?:```|"""|''')$/, '')
     .replace(/^[\s"'“”「」【】]+|[\s"'“”「」【】]+$/g, '').trim();
   if (!s) return true;
+  if (/^[[{]/.test(s) || /"(?:note_types|main_type|verdict|reason|comment|text)"\s*:/.test(s)) return true;   // 11-26 真事：整包判型 JSON 被当评论存进 7 天史，害下一篇判「太像」白丢位置
   const first = (s.split(/[。！？!?\n]/)[0] || '').trim();
   if (/^(跳过|skip|不评论|不适合评论|不值得评论|没必要评论|无需评论|不用评论)[。.!！?？\s]*$/i.test(first)) return true;
   if (/^(分析|结论|判断|说明|复盘)\s*[:：]/.test(first)) return true;
@@ -6248,6 +6407,13 @@ async function handleDrainComment(data) {
     await drainPromptSave({ act: 'note', scenario: data.scenario, skip: reason, material: _pvMat });
     return { ok: true, skip: true, comment: '', scenario: data.scenario, verdict: isJudge ? 'none' : undefined, reason: reason };
   }
+  /* 2026-11-28 判「作者自营带货」的两个信号，都从页面来：
+     _says＝作者本人在她评论区说过的话（原话摘录），_mch＝这条笔记挂的商品/团购/门店。
+     读不到要当成「读不到」说出来，不能悄悄当成「作者没在卖」——那会把首评放出去。 */
+  const _clean = (v, n, cap) => (Array.isArray(v) ? v : []).map(s => String(s || '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean).slice(0, n).map(s => (cap && s.length > cap) ? s.slice(0, cap) + '…' : s);
+  const _says = _clean(data && data.authorSays, 8, 60);
+  const _mch = _clean(data && data.commerce, 4, 40);
   const aiCfg = Object.assign({}, config.ai || {}, { maxTokens: 900 });
   if (!_pvOnly && !aiCfg.apiKey && !aiCfg.fallbackApiKey) throw new Error('尚未配置 AI（请在设置里填 API Key）');
   const product = (config.product && config.product.name) || '本产品';
@@ -6288,6 +6454,7 @@ async function handleDrainComment(data) {
   sysPrompt += '\n' + _fillSentiment(sysBuiltin, payload);
   if (stratLines.length) sysPrompt += '\n' + stratLines.join('\n');
   sysPrompt += '\n语感：像本人随手打字，不用「首先 / 总之 / 建议收藏」这种腔，不堆四字词。';
+  if (!isJudge) sysPrompt += '\n\n' + drainServicePostureBlock(config);
   if (!tplHasStore && !isJudge) sysPrompt += '\n\n' + drainStoreRule(store, scanCfg, { guide: plan ? plan.guide : '' });
   if (talkBlock) sysPrompt += '\n\n' + talkBlock;
   sysPrompt += '\n\n【话术库（每条挑一种说法，整批别一个套路）】\n' + talkStyleCatalog();
@@ -6296,7 +6463,9 @@ async function handleDrainComment(data) {
   if (hookBlock) sysPrompt += '\n\n' + hookBlock;
   if (isJudge) {
     const relText = data.matched === 'highv' ? '大V（「盯的账号」名单里的头部博主）'
-      : data.matched === 'rival' ? '竞对／同行' : '普通作者';
+      : data.matched === 'rival' ? '竞对／同行'
+      : data.matched === 'selfsell' ? '作者自己在卖货（「盯的账号」名单里标了🧾只拦不盯）'
+      : data.matched === 'blocked' ? '她把咱屏蔽了／这篇打不开（名单里标了⛔）' : '普通作者';
     const _hrs = Number(data.publishAt) > 0 ? (Date.now() - Number(data.publishAt)) / 3600000 : null;
     const timeText = (_hrs == null || _hrs < 0) ? '发布时间没读到（不要据此判断新不新）' : ('发布于 ' + _hrs.toFixed(1) + ' 小时前');
     const likes = (data.likes != null && Number.isFinite(Number(data.likes))) ? String(data.likes) : '没读到';
@@ -6306,6 +6475,8 @@ async function handleDrainComment(data) {
       + drainNoteTypeMenuText(scanCfg) + '\n'
       + '多类型同时命中：评论动作跟主类型；提店取最严的一档（不提 < 只提身份 < 讲案例 < 可报店名）；'
       + '只要命中「广告招生帖」（同行/机构发招生广告，但整篇不是纯卖货）就不留言、只收人（candidates 和 comment 留空、verdict="none"）；招聘、纯带货按下面的硬拦走，完全不碰（verdict="blocked"）；只要命中「悲伤纠纷帖」就完全不碰（verdict="blocked"）。\n'
+      + '只要命中「作者自营带货」（博主自己在推她的店：她的评论里反复出现同一家店名/地址，或这条笔记挂了商品、团购、门店）→ 首评不发（candidates 和 comment 留空、verdict="none"），'
+      + '因为整篇评论区是她的获客门面，咱那条一露面就被她当广告删掉；但评论区里问「哪家／多少钱」的人照样回、照样收。\n'
       + '判类型只看这篇本身是什么帖，不要因为「是哪个词搜到的」就将就。\n'
       + '\n【这篇要不要评：只看有没有话题，不看新不新、赞多不多】\n'
       + '第一步，硬拦：命中任意一条 → verdict="blocked"，整篇完全不碰（不评、也不收人）：招聘/招人/招商加盟；吵架/维权/纠纷/挂人；悲伤/病痛/事故/悼念；纯带货（通篇卖货、带货链接、没有可聊的内容）。\n'
@@ -6326,11 +6497,11 @@ async function handleDrainComment(data) {
       + '热帖（评论已经很多）只要还有话题，照样评、照样往前排靠；不要因为「人多了」「已经很多人评了」就不评，也不要为了避免重复而不评。\n'
       + '作者是' + relText + '：' + (data.matched === 'highv'
         ? '只借势（赞同＋补一句本行视角），不抢话、不教育博主；内容没得接就 none。'
-        : (data.matched === 'rival' ? '一律 none（不评论）。' : '按上面正常判断。')) + '\n'
+        : (data.matched === 'rival' ? '一律 none（不评论）。'
+          : (data.matched === 'selfsell'
+            ? '一律 none、candidates 和 comment 留空（名单里已经记了她自己在卖货，不在她笔记下露面）；但她的评论区里问「哪家／多少钱」的人照样回、照样收——那是她没接住的人。'
+            : '按上面正常判断。'))) + '\n'
       + '发布时间、赞数、评论数只是参考，不设任何门槛：发得早不等于该评，发得晚也不等于不该评。\n'
-      + '作者是' + relText + '：' + (data.matched === 'highv'
-        ? '只借势（赞同＋补一句本行视角），不抢话、不教育博主；内容没得接就 none。'
-        : (data.matched === 'rival' ? '一律 none（不评论）。' : '按上面正常判断。')) + '\n'
       + 'verdict 是 none / ignore / blocked 时，candidates 和 comment 都留空。\n'
       + '写 candidates 时，「提店到哪一步」以这次判出的类型表那一档为准；上面若给了更宽的说法（比如可报店名），一律按类型表收窄。\n'
       + '这是笔记下面的一条公开评论（不是回某个评论人）：博主正文就在讲某个具体场景时，用对应的普通场景卡；正文是在讲一类现象、没有具体场景时，用 #first_ 开头的「首评」卡。\n'
@@ -6338,8 +6509,14 @@ async function handleDrainComment(data) {
       + 'candidates / comment 只能是要发出去的话本身：不许写「这篇/本条/分析/结论/跳过/没必要/不值得」这类判断和解释，不许提 AI、不许说明你为什么写或不写。\n'
       + (isJudge && _ccMenu ? ('\n' + _ccMenu + '\n') : '')
       + '输出只给一个 JSON（不要 markdown、不要多余文字）：\n'
-      + '{"note_types":["bigv|help|localbiz|localcross|normal|ad|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话说清为什么","block":"招聘|纯广告|纠纷|悲伤|纯带货|","scene":"场景 id 或 none","branch":2,"candidates":[{"angle":"共情接住","text":"候选1"},{"angle":"方法拆解","text":"候选2"}],"comment":"（可留空；程序从 candidates 随机选一句）"}';
+      + '{"note_types":["bigv|help|localbiz|localcross|normal|ad|selfsell|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话说清为什么","block":"招聘|纯广告|纠纷|悲伤|纯带货|","scene":"场景 id 或 none","branch":2,"candidates":[{"angle":"共情接住","text":"候选1"},{"angle":"方法拆解","text":"候选2"}],"comment":"（可留空；程序从 candidates 随机选一句）"}';
     sysPrompt += '\n【笔记信息】\n作者：' + (data.noteAuthor || '未知') + '（' + relText + '）\n' + timeText + '\n赞：' + likes + ' · 评论：' + cmts;
+    sysPrompt += _says.length
+      ? ('\n作者本人在她评论区说过的话（' + _says.length + ' 条，页面原话）：\n' + _says.map(s => '· ' + s).join('\n'))
+      : '\n作者本人在她评论区说过的话：这次没读到——别因为「没读到」就判「作者自营带货」，也不排除它，按笔记本身判。';
+    sysPrompt += _mch.length
+      ? ('\n这条笔记挂着的：' + _mch.join(' / ') + '（挂了商品/团购/门店＝作者自己在卖货的硬证据）')
+      : '\n这条笔记挂着的：没读到商品/团购/门店（页面没认出来，不等于没挂）';
   } else {
     sysPrompt += '\n\n【只输出】\n直接返回评论正文，不要解释、不要标题、不要分点。';
   }
@@ -6352,9 +6529,9 @@ async function handleDrainComment(data) {
     userPrompt = userPrompt.replace(/直接返回[^。\n]*。?/g, '').trim();
     userPrompt += '\n\n【最后一步·只约束回什么格式，不改上面怎么写】'
       + '\n只回一个 JSON 对象，不要 markdown、不要代码块、不要在 JSON 前后写任何字：'
-      + '\n{"note_types":["bigv|help|localbiz|localcross|normal|ad|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话原因","block":"招聘|纯广告|纠纷|悲伤|纯带货|","scene":"场景 id 或 none","branch":1,"candidates":[{"angle":"八类之一","text":"候选句"},{"angle":"八类之一","text":"候选句"}],"comment":""}'
+      + '\n{"note_types":["bigv|help|localbiz|localcross|normal|ad|selfsell|sad"],"main_type":"上面第一个","verdict":"grab|worth|none|ignore|blocked","reason":"一句话原因","block":"招聘|纯广告|纠纷|悲伤|纯带货|","scene":"场景 id 或 none","branch":1,"candidates":[{"angle":"八类之一","text":"候选句"},{"angle":"八类之一","text":"候选句"}],"comment":""}'
       + '\nverdict=grab/worth 也要给 scene、branch、2～3 句 candidates；comment 留空，程序从 candidates 里随机挑一句。'
-      + '\nverdict=ignore（没话题的日常帖）时 JSON 照样回，candidates 和 comment 都留空。';
+      + '\nverdict=ignore（没话题的日常帖）时 JSON 照样回，candidates 和 comment 都留空。'
       + '\n写 comment 时仍按【你是谁】的身份说话；这里只约束回什么形状，不推翻上面任何写法要求。';
   }
 
@@ -6367,6 +6544,7 @@ async function handleDrainComment(data) {
   let verdict = '', block = '', aiReason = '', noteTypes = [], mainType = '', typePlan = null;
   /* 🧩 场景 / 情况 / 候选（2026-11-11）：AI 只认和写，选哪一句由程序随机 */
   let cardScene = '', cardBranch = 0, cardCands = [], cardBlocked = [], cardPick = null, cardAngle = '';
+  let autoWatchNote = '';   // 这次自动记进名单的依据（没记就空）——回带给运行时写进日志，别让降级悄悄发生
   if (isJudge) {
     const o = drainParseJudgeJson(text);
     if (o) {
@@ -6377,10 +6555,29 @@ async function handleDrainComment(data) {
       noteTypes = (Array.isArray(o.note_types) ? o.note_types : [o.note_types || o.note_type])
         .map(drainNoteTypeId).filter((id, i, a) => id && a.indexOf(id) === i);
       mainType = drainNoteTypeId(o.main_type) || noteTypes[0] || '';
-      /* 名单认到的作者不让 AI 改类型：大V＝只借势，竞对＝同行招生（只收人） */
+      /* 名单认到的作者不让 AI 改类型：大V＝只借势，竞对＝同行招生（只收人），自营带货＝只回评论区 */
       if (data.matched === 'highv') { noteTypes = ['bigv']; mainType = 'bigv'; }
       else if (data.matched === 'rival') { noteTypes = ['ad']; mainType = 'ad'; }
+      else if (data.matched === 'selfsell') { noteTypes = ['selfsell']; mainType = 'selfsell'; }
+      else if (data.matched === 'blocked') { noteTypes = ['sad']; mainType = 'sad'; }
+      // 页面真读到挂了商品/团购/门店：硬证据，不等 AI 认（补进类型里，由表把动作压成只回评论区）
+      else if (_mch.length && noteTypes.indexOf('selfsell') < 0) { noteTypes = noteTypes.concat(['selfsell']); }
       typePlan = drainNoteTypePlan(scanCfg, noteTypes);
+      // 表判成自营带货时主类型跟着改：日志里那行要说清「为什么这篇没发首评」，不能留着 AI 那句「普通帖」
+      if (typePlan && typePlan.mainType === 'selfsell') mainType = 'selfsell';
+      /* 认出来她自己在卖货 → 记进名单（她的笔记不止一篇，下一篇认上人就自动压住，不用再赌 AI 判得一致）。
+         依据必须是可以引用的原话或挂载：只有挂载、或她自己说过的那句，才够格进；光「像同行」不记。 */
+      if (typePlan && typePlan.mainType === 'selfsell' && data.matched !== 'selfsell' && !_pvOnly) {
+        const _ev = []
+          .concat(_mch.length ? ['挂了' + _mch.join('、')] : [])
+          .concat(_says.length ? ['她自己在评论区说：「' + _says[0].slice(0, 40) + '」'] : [])
+          .concat(aiReason ? ['判词：' + aiReason.slice(0, 40)] : []);
+        try {
+          const aw = await drainAutoWatchAdd('selfsell', { uid: (data && (data.authorUid || data.uid)) || '', name: data.noteAuthor || '', why: _ev.join('；') });
+          if (aw && aw.ok && !aw.dup) autoWatchNote = _ev.join('；') || '作者自营带货';
+          else if (aw && !aw.ok) autoWatchNote = '没记进名单（' + aw.reason + '），这篇按自营带货处理';
+        } catch (_) { autoWatchNote = '名单没写进去（本机写入失败），这篇按自营带货处理'; }
+      }
       /* 2026-11-13：这四档不管类型表怎么算，一律完全不碰（AI 判的拦截档说话） */
       if (['招聘', '纠纷', '悲伤', '纯带货'].indexOf(block) >= 0) {
         typePlan = Object.assign({ ids: noteTypes }, typePlan || {}, { mode: 'block', act: '', store: 'none', collect: false });
@@ -6507,6 +6704,7 @@ async function handleDrainComment(data) {
       sceneCard: cardScene || undefined, branch: cardBranch || undefined, angle: cardAngle || '',
       candidates: cardCands.length ? cardCands : undefined, blocked: cardBlocked.length ? cardBlocked : undefined,
       pickReason: cardPick ? cardPick.reason : '',
+      autoWatch: autoWatchNote,
       ms: _ms, tokensIn: _usage.prompt_tokens || 0, tokensOut: _usage.completion_tokens || 0,
       prompts: { system: sysPrompt, user: userPrompt },
     };
@@ -6546,6 +6744,7 @@ async function handleDrainComment(data) {
     sceneBranchLabel: (() => { try { const c = _ccCards && DrainCards.findCard(_ccCards, cardScene); return c ? DrainCards.branchLabel(c, cardBranch) : ''; } catch (_) { return ''; } })(),
     angle: cardAngle || '', candidates: cardCands.length ? cardCands : undefined,
     blocked: cardBlocked.length ? cardBlocked : undefined, pickReason: cardPick ? cardPick.reason : '',
+    autoWatch: autoWatchNote,
     ms: _ms, tokensIn: _usage.prompt_tokens || 0, tokensOut: _usage.completion_tokens || 0,
     prompts: { system: sysPrompt, user: userPrompt },
   };

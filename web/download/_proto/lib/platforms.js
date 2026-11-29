@@ -141,6 +141,23 @@
   /* ─────────── 提示词规则段 ───────────
      每块 = { role, lines }：role 是这一发的身份句，lines 是按平台分叉的规则行。
      通用规则（人设 / 知识库 / JSON 结构 / 产品名）由 background.js 拼，不在这里。 */
+  /* ════════ 🏷 话题（#）口径：数量的唯一真源 ════════
+   * 老板定（2026-11-28）：话题不是侧栏里的一串词，是**写在正文末尾那一行**的 `#词 #词`——
+   * 三类笔记（长文／图文／视频）都得带，发出去的稿面上肉眼看得见。
+   * 数量往上调（原来满世界 slice(0,8) 把 AI 给的剪没了）：小红书 10~12，抖音/快手 6~8，闲鱼是检索词不带 #。
+   * 五类配比固定：垂类 / 场景人群 / 本地 / 产品 / 泛流量——不够就先砍泛流量、再砍产品，垂类与本地保前。 */
+  const TAG_BY_BASE = {
+    note: { target: 10, max: 12 },
+    short: { target: 6, max: 8 },
+    market: { target: 5, max: 6 },
+  };
+  const TAG_MIX = [['垂类词', 'k'], ['场景人群词', 'p'], ['本地词', 'g'], ['产品词', 'n'], ['泛流量词', 'c']];
+  /** 每家的配比（总数不同，砍的顺序一样：先砍泛流量、再砍产品，垂类与本地保前） */
+  const TAG_MIX_BY_BASE = {
+    note: { k: 3, p: 3, g: 2, n: 1, c: 1 },
+    short: { k: 2, p: 2, g: 2, n: 1, c: 1 },
+  };
+
   const RULES = {
     note: {
       sell: {
@@ -166,16 +183,16 @@
         lines: [
           '3) 标题给 3 个候选：A=强钩子型、B=悬念型、C=干货型，都要吸引点击。',
           '4) 正文按“钩子开场→共情/转折→干货分点→收在内容本身”组织，口语化、分段清晰；只讲内容本身，不介绍产品、不带卖点、不写承接或引导；语气要完全贴合所选人群的口吻和痛点，让这群人有共鸣。',
-          '5) 话题标签给 5~8 个精准词（流量词+产品词+场景词），不带#号。',
+          '5) ' + tagRuleOfBase('note') + '话题只交在 tags 数组里，正文末尾那行 # 由系统拼，你别在正文里写 #。',
           '6) 给建议发布时间段 timeTip（如 12:00-13:00）。',
         ],
       },
       revise: {
         role: '你是小红书爆款图文笔记写手。用户手里有一篇【现有正文】，提了一句修改要求，你按这个要求改一版。',
         lines: [
-          '结构仍是小红书图文：钩子开场→干货分点→收在内容本身；不写产品软广与承接引导；标题给 3 个候选、话题标签 5~8 个。',
+          '结构仍是小红书图文：钩子开场→干货分点→收在内容本身；不写产品软广与承接引导；标题给 3 个候选、' + tagShortOfBase('note') + '。',
         ],
-        tagHint: '5~8 个不带#',
+        tagHint: tagShortOfBase('note'),
         titleHint: 'A强钩子/B悬念/C干货',
       },
       visual: {
@@ -215,7 +232,7 @@
           '不设字数限制：把改的这块讲透为止——原理、判断标准、常见误区，原稿一句话带过的就展开。',
           '原有的事实、人设口吻、已经写对的地方一个字不许丢；新加的只有解释和依据，不许编数字、案例、效果、承诺。',
         ],
-        tagHint: '5~8 个不带#',
+        tagHint: tagShortOfBase('note'),
         titleHint: 'A强钩子/B悬念/C干货',
       },
       /* 📝 引流线的长文（2026-10-19 老板定稿：调性跟知识那条分开）——这行本人说话，不是科普条目 */
@@ -261,16 +278,16 @@
         lines: [
           '3) 标题给 3 个候选（都控制在 30 字内、都要带钩子）：A=痛点直击型（前半句戳痛、后半句给解法）、B=反常识型（“别再 XX 了”这类）、C=数字结果型。',
           '4) 正文＝这条视频的台词：前 3 秒必须一句话抓住人（说清“这条讲什么、为什么值得看完”）；中间每句一个信息点、口语短句（一句别超 20 字）、按意思分段讲；结尾把这条讲完就收住，不写看主页 / 私信我 / 评论区聊。总长 200~400 字（约 60~90 秒）。',
-          '5) 话题给 5~8 个：1~2 个泛流量大话题 + 垂类话题 + 场景词；带不带 # 都行（发布时填进话题栏）。',
+          '5) ' + tagRuleOfBase('short') + '话题只交在 tags 数组里，发布时拼在文案末尾那一行，你别在正文里写 #。',
           '6) 给建议发布时间段 timeTip（如 12:00-13:00、19:00-21:00）。',
         ],
       },
       revise: {
         role: '你是短视频（抖音 / 快手）操盘手。用户手里有一条【现有文案】，提了一句修改要求，你按这个要求改一版。',
         lines: [
-          '结构仍是短视频台词：前三秒钩子→每句一个信息点、短句→结尾收在内容本身；标题给 3 个候选、话题 5~8 个，总长 200~400 字。',
+          '结构仍是短视频台词：前三秒钩子→每句一个信息点、短句→结尾收在内容本身；标题给 3 个候选、' + tagShortOfBase('short') + '，总长 200~400 字。',
         ],
-        tagHint: '5~8 个话题',
+        tagHint: tagShortOfBase('short'),
         titleHint: 'A痛点直击/B反常识/C数字结果',
       },
       visual: {
@@ -354,9 +371,9 @@
       revise: {
         role: '你是闲鱼卖家。用户手里有一条【现有宝贝描述】，提了一句修改要求，你按这个要求改一版。',
         lines: [
-          '结构仍是闲鱼宝贝描述：提供什么→适合谁→怎么交付→常见问答→站内私信；标题给 3 个堆关键词的候选、tags 给 3~5 个搜索关键词，总长 300~600 字。',
+          '结构仍是闲鱼宝贝描述：提供什么→适合谁→怎么交付→常见问答→站内私信；标题给 3 个堆关键词的候选、tags 给 ' + TAG_BY_BASE.market.target + '~' + TAG_BY_BASE.market.max + ' 个搜索关键词，总长 300~600 字。',
         ],
-        tagHint: '3~5 个买家会搜的关键词',
+        tagHint: tagShortOfBase('market'),
         titleHint: '3 个都堆买家会搜的关键词，不玩悬念',
       },
       visual: {
@@ -487,12 +504,105 @@
     return '聊什么';
   }
 
+  /* ════════ 🏷 话题工具（口径那两份常量在 RULES 上面）════════ */
+  /** 这一家每类给几个（AI 按这个配词，界面按这个分色） */
+  function tagMixOf(id) { return Object.assign({}, TAG_MIX_BY_BASE[baseOf(id)] || TAG_MIX_BY_BASE.note); }
+  /** 类名（界面图例／回执文案用） */
+  function tagCatName(k) { const hit = TAG_MIX.filter(m => m[1] === k)[0]; return hit ? hit[0] : k; }
+  /** 按基座取（RULES 那张表里直接用——那时 BY_ID 还没建好，不能走 baseOf） */
+  function tagRuleOfBase(base) {
+    if (base === 'market') {
+      return '搜索关键词给 ' + TAG_BY_BASE.market.target + '~' + TAG_BY_BASE.market.max + ' 个真实检索词（这是交易帖的关键词，不带 # 号）。';
+    }
+    const c = TAG_BY_BASE[base] || TAG_BY_BASE.note;
+    const mix = TAG_MIX_BY_BASE[base] || TAG_MIX_BY_BASE.note;
+    return '话题给 ' + c.target + '~' + c.max + ' 个，按这五类配：' + TAG_MIX.map(m => m[0] + ' ' + mix[m[1]] + ' 个').join(' ＋ ')
+      + '——垂类词、本地词排前面，凑不够就少给泛流量；词要能在平台上真搜到，不造词、不带 # 号（发布时自动拼在正文末尾另起一行）。';
+  }
+  function tagShortOfBase(base) {
+    if (base === 'market') return TAG_BY_BASE.market.target + '~' + TAG_BY_BASE.market.max + ' 个买家会搜的关键词、不带 #';
+    const c = TAG_BY_BASE[base] || TAG_BY_BASE.note;
+    return c.target + '~' + c.max + ' 个（垂类/场景人群/本地/产品/泛流量），不带 # 号——发布时拼在正文末尾另起一行';
+  }
+  /** 短版口径（填在 tagHint 那种句子里，别把整段规矩塞进去） */
+  function tagShortOf(id) { return tagShortOfBase(baseOf(id)); }
+  function tagCapOf(id) { return (TAG_BY_BASE[baseOf(id)] || TAG_BY_BASE.note).max; }
+  /** 目标个数（低于它就该提醒补话题） */
+  function tagTargetOf(id) { return (TAG_BY_BASE[baseOf(id)] || TAG_BY_BASE.note).target; }
+  /** 喂各发提示词的那一段规矩（别再每发各写一句「3~6 个」） */
+  function tagRuleOf(id) { return tagRuleOfBase(baseOf(id)); }
+  function tagNoun(id) { return baseOf(id) === 'market' ? '关键词' : '话题'; }
+  /** 洗一批词：去空、去 #、去重、按平台上限截 */
+  function tagNorm(id, tags) {
+    const out = [];
+    (Array.isArray(tags) ? tags : []).forEach(t => {
+      const s = String(t == null ? '' : t).trim().replace(/^[#＃]+/, '').replace(/\s+/g, '').slice(0, 24);
+      if (s && out.indexOf(s) === -1) out.push(s);
+    });
+    return out.slice(0, tagCapOf(id));
+  }
+  /** 话题尾行文本：'#a #b #c'（闲鱼＝顿号列检索词）；没词给空串 */
+  function tagTail(id, tags) {
+    const list = tagNorm(id, tags);
+    if (!list.length) return '';
+    return baseOf(id) === 'market' ? list.join('、') : list.map(t => '#' + t).join(' ');
+  }
+  /** 认一行是不是话题尾行：≥2 个「#词」才算（单个 # 词可能是正文里的强调，不当尾行） */
+  function tagLineOf(line) {
+    const s = String(line == null ? '' : line).trim();
+    if (!s || !/^[#＃]/.test(s)) return null;
+    const parts = s.split(/[\s、,，;；]+/).filter(Boolean);
+    if (parts.length < 2 || !parts.every(p => /^[#＃]/.test(p))) return null;
+    const out = parts.map(p => p.replace(/^[#＃]+/, '').trim()).filter(Boolean);
+    if (out.length < 2 || out.length !== parts.length) return null;   // 手打到一半（「#词 #」）不算改完
+    return out;
+  }
+  /** 剥掉正文末尾已有的话题行（连着空行），幂等靠它 */
+  function stripTagTail(body) {
+    const lines = String(body == null ? '' : body).split('\n');
+    while (lines.length) {
+      const last = lines[lines.length - 1];
+      if (!String(last || '').trim()) { lines.pop(); continue; }
+      if (tagLineOf(last)) { lines.pop(); continue; }
+      break;
+    }
+    return lines.join('\n').replace(/\s+$/, '');
+  }
+  /** 正文＋话题 → 带尾行的成稿（空两行接上，肉眼看得见、手能改）；重复调用不会叠两层 */
+  function withTagTail(id, body, tags) {
+    const head = stripTagTail(body);
+    const tail = tagTail(id, tags);
+    if (!tail) return head;
+    return head ? head + '\n\n' + tail : tail;
+  }
+
+  /** 正文框实测字数上限（超了平台自己截，话题那行会被截没）：只填实测过的，没实测的给 0＝不硬剪 */
+  function bodyCapOf(id) { return String(id || '') === 'xhs' ? 1000 : 0; }
+  /** 正文＋话题一起塞进上限：装不下就从队尾（泛流量→产品）丢词，还不够就按整行收正文——丢了什么一律报出来 */
+  function fitTagTail(id, body, tags, capChars) {
+    const cap = Number(capChars === undefined ? bodyCapOf(id) : capChars) || 0;
+    const all = tagNorm(id, tags);
+    const head = stripTagTail(body);
+    const lines = head.split('\n');
+    let list = all.slice(), bodyText = head, clipped = 0;
+    for (;;) {
+      const tail = tagTail(id, list);
+      const full = tail ? (bodyText ? bodyText + '\n\n' + tail : tail) : bodyText;
+      if (!cap || full.length <= cap) return { content: full, tags: list, dropped: all.slice(list.length), clippedLines: clipped };
+      if (list.length > 4) { list = list.slice(0, list.length - 1); continue; }
+      if (lines.length > 1 && bodyText.length > cap * 0.5) { lines.pop(); bodyText = lines.join('\n').replace(/\s+$/, ''); clipped++; continue; }
+      return { content: full, tags: list, dropped: all.slice(list.length), clippedLines: clipped, overflow: true };
+    }
+  }
+
   const api = {
     LIST, DEFAULT_ID, COMPLIANCE, PUB_CHANNELS,
     get, ids, baseOf, pathsOf, pathLabel, pathCard,
     stylesOf, styleKeys, defaultStyleOf,
     rulesOf, complianceOf, tagLabel, tagField, tipOf, topicStepHint, topicWord, topicNoun,
     pubChannelsFor,
+    TAG_BY_BASE, TAG_MIX, TAG_MIX_BY_BASE, tagMixOf, tagCatName,
+    tagCapOf, tagTargetOf, tagRuleOf, tagRuleOfBase, tagShortOf, tagShortOfBase, tagNoun, tagNorm, tagTail, tagLineOf, stripTagTail, withTagTail, bodyCapOf, fitTagTail,
     /** 发布通道的元信息（ico / nm / base / videoOnly）；未知 id 回落 null */
     pubChannel: (id) => PUB_CHANNELS[String(id || '')] || null,
     /** 发布通道的红线（适配改稿 / 扫词用）：base 对到 COMPLIANCE 那一套 */

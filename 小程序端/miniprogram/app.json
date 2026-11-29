@@ -2,6 +2,7 @@
   "pages": [
     "pages/home/home",
     "pages/notes/notes",
+    "pages/material/material",
     "pages/me/me",
     "pages/bind/bind"
   ],

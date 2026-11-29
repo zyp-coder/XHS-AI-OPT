@@ -728,6 +728,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     voiceRewrite: (data) => requireVideoFilm(() => voiceRewriteBg(data || {})),
     genNoteVoiceScript: (data) => requireVideoFilm(() => genNoteVoiceScriptBg(data || {})),
     genNoteLongform: (data) => requireNotePublish(() => genNoteLongformBg(data || {})),
+    // 🏷 话题补配（2026-11-28 老板定）：没有④改稿站的那条流（直接出长文／档案）专门按选题定一批话题
+    genNoteTags: (data) => requireNotePublish(() => genNoteTagsBg(data || {})),
     // 🪟 门面笔记（2026-10-19）：整篇照钉死提纲逐段填 / 只改那一句（发笔记闸门＝基础档就含）
     genFacadeNote: (data) => requireNotePublish(() => genFacadeNoteBg(data || {})),
     genFacadeSentence: (data) => requireNotePublish(() => genFacadeSentenceBg(data || {})),
@@ -918,7 +920,7 @@ const PERSONA_QUESTIONS = [
   '用一句话介绍你自己：你是谁、在干嘛、擅长什么、能帮顾客什么？',
 ];
 // 人设卡字段白名单（AI 多回字段就丢，缺字段给空串）
-const PERSONA_CARD_FIELDS = ['identity', 'proof', 'story', 'stance', 'catchphrase', 'taboo', 'address'];
+const PERSONA_CARD_FIELDS = ['identity', 'proof', 'story', 'stance', 'catchphrase', 'taboo', 'address', 'selfRef', 'nearby', 'trial', 'homeTry'];
 function _normPersonaCard(raw) {
   const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
   const out = {};
@@ -1069,10 +1071,14 @@ async function handleAiPersonaBuild(data) {
    - catchphrase：常说的口头禅或标志句式（可从他的语气里提炼一句自然的话；实在没有就留空）
    - taboo：雷区——不能说、不接的活（按行业合规常识至少给一条，如"不承诺具体效果""不贬同行"）
    - address：怎么称呼读者（你 / 姐妹们 / 宝子们 / 茶友…）
+   - selfRef：提起自己这边时怎么说（我们馆里 / 我们店里 / 我们工地上 / 我们公司…），照他自己说话的习惯填
+   - nearby：让别人「就近去看」时怎么说（就近找个体能馆 / 就近找个做得久的工长 / 到店尝尝…）；没有固定场所就留空
+   - trial：这一行「先试一次」的叫法（体验课 / 试听 / 上门量房 / 看样 / 试喝），只给名词短语，别写整句
+   - homeTry：不花钱、自己在家就能先试的两三个动作（用顿号隔开，如「单脚站刷牙、上楼一层一步」；装修就写「关闸一夜看渗水、敲一敲空鼓」），只写这行确实成立的，别编
 3. text：把 card 整合成 2~3 段人设正文（信息密度高、语言自然、口语化），供 AI 直接引用。
 4. coverHook：≤20 字的一句"封面人设短语"，表现我是谁/什么调性（如"帮 300+ 家庭买房的中介"）。
 只输出严格 JSON，不要代码块、不要前后缀：
-{"card":{"identity":"","proof":"","story":"","stance":"","catchphrase":"","taboo":"","address":""},"text":"人设正文","coverHook":"封面人设短语"}`;
+{"card":{"identity":"","proof":"","story":"","stance":"","catchphrase":"","taboo":"","address":"","selfRef":"","nearby":"","trial":"","homeTry":""},"text":"人设正文","coverHook":"封面人设短语"}`;
   const user = `【我的账号简介】
 ${bio || '（未提供）'}
 
@@ -2307,12 +2313,15 @@ async function _packCardsGen(config) {
   const existBrief = exist.map(c => '#' + c.id + '｜' + c.name).join('\n');
 
   const system = [
-    '你是小红书「评论区获客」的顾问。根据这个账号的人设、产品卖点、知识库，想出 6~8 个「顾客最可能在别人笔记的评论区里问、或博主正文里会聊到」的场景；每个场景给几种情况和现成说法。',
+    '你是小红书「评论区获客」的顾问。根据这个账号的人设、产品卖点、知识库，想出 10~14 个「顾客最可能在别人笔记的评论区里问、或博主正文里会聊到」的场景；每个场景给几种情况和现成说法。',
     '★ 这张表是给 AI 写评论当参考的：说法要像真人说话，能直接发在公开评论区。',
     '【硬规矩】',
     '1) 场景从顾客的疑问 / 顾虑来，不要行业黑话；name 用顾客会说的一句原话（≤24 字）。',
     '2) 不编案例、不编数字、不编别人说的话；没有真材料就只讲判断，ex 一律给空数组。',
     '3) 说法里不报价、不留微信 / 链接 / 电话 / 二维码，不承诺效果，不贬低同行，不做医疗或法律判断。',
+    '3b) ★ 每条 say 按这四拍走，占两三拍就够，写完就停（2026-11-29 老板定，换行业同样成立）：① 用对方自己的词把问题认准 → ② 讲这一行一般怎么处理、行里通常怎么看（可以讲人设里那个身份遇到的实情） → ③ 推向就近：建议对方就近找一家当面看一下，顺手给一把他自己能用的尺（去看盯哪两三件事、怎么算靠谱） → ④ 收在半句人话。自称照人设里的说法（我们馆里 / 我们店里 / 我们工地上），不许用顾客口吻写「我家孩子…」这种。',
+    '3c) 默认不带钩子：say 里不写「来我馆 / 我们这边有体验课 / 需要的话找我 / 我发你资料」。只有顾客主动问价、问地址、问怎么报名、问有没有体验这类场景，才允许一句行业常识形的说法（「这种一般都可以约一次，都不贵，先试过再定」），并且不许说成「我们这边有…你过来」。',
+    '3d) 这几类场景各至少一张：① 被同行坑过 / 练了没效果；② 焦虑比较、怕落后；③ 在家自己先试一下、不用先花钱；④ 怎么辨别哪家靠谱（给标准不给答案）；⑤ 顾客主动问价或问地址；⑥ 晒娃、报喜这类没提问的。',
     '4) 讲到「发布」这一步，一律写成「你自己发、你自己点发布」；不许写「自动发」「帮你发」。',
     '5) branches 写 1~3 种情况：cond＝什么情况；goal＝往哪带；say＝2~3 句，每句 6~80 字，带一个 angle，只能从这些里挑：' + DrainCards.ANGLES.join(' / ') + '。who 只写「不限」（拿不准都写不限）。',
     '6) mat 只能填【知识库标题】里有的那一条，一字不改；没有就写「无（不需要素材）」，不许自己编标题。',
@@ -2823,6 +2832,10 @@ async function handleReviewNote(data) {
     noteContent: String(data.body || '').slice(0, 1800),
     noteAuthor: String(data.author || '').trim(),
     matched: String(data.matched || '').trim(),
+    authorUid: String(data.authorUid || '').trim(),
+    /* 🧾 判「作者自营带货」的两个页面信号（2026-11-28）：作者自己的原话＋这条笔记挂的商品/团购/门店 */
+    authorSays: Array.isArray(data.authorSays) ? data.authorSays.slice(0, 8) : [],
+    commerce: Array.isArray(data.commerce) ? data.commerce.slice(0, 4) : [],
     publishAt: publishAt,
     likes: (data.likes != null ? data.likes : null),
     commentsCount: (data.commentsCount != null ? data.commentsCount : null),
@@ -2855,6 +2868,7 @@ async function handleReviewNote(data) {
     typeAct: String((r && r.typeAct) || ''),
     typeStore: String((r && r.typeStore) || ''),
     typeCollect: (r && r.typeCollect === false) ? false : ((r && r.typeCollect === true) ? true : null),
+    autoWatch: String((r && r.autoWatch) || ''),   // 🧾 这次自动记进名单的依据（空＝没记）
     ms: (r && r.ms) || 0,
   };
 }
@@ -4980,7 +4994,7 @@ function _fillCsVars(text, config, incoming) {
     '卖点2': spText(sp[1]),
     '卖点3': spText(sp[2]),
     '一句话定位': desc ? desc.split('\n')[0].slice(0, 40) : '',
-    '试用方式': '',
+    '试用方式': (typeof drainTrialWord === 'function' ? drainTrialWord(config) : '') || '约一次',
     '活动': '活动',
     '优惠': '优惠',
     '用户原话': String(incoming || '').slice(0, 60),
@@ -5013,8 +5027,8 @@ async function handleImportAiCsConfig(data) {
 // ★ AI 生成默认话术：按 人设 + 产品卖点/描述 + 知识库 起草 A场景固定模板 和 B问答答案
 //   （只返回到 UI 供预览，不自动落库；用户浏览满意后再点"保存"）
 const AICS_SCENE_ROLE = {
-  comment_first: '评论首评（在对方笔记/评论下首发一条评论，先给价值再轻带入产品）',
-  comment_reply: '评论回应（回应一条评论，先接话接情绪再自然给干货/卖点）',
+  comment_first: '评论首评（在对方笔记/评论下首发一条评论：本地商家·服务者姿态，讲清问题+建议去本地看，默认不带钩子、不推自己的店）',
+  comment_reply: '评论回应（回应一条评论，先把这句问话答明白给判断方法；对方主动问了价格/地址/怎么报名才按行业常识接一句可以先约一次体验）',
   dm_first: '私信首触（给新用户发第一条私信，先破冰呼应对方原话，再邀对方来承接方式继续聊）',
   chat_follow: '消息跟单（跟进已私信过的潜在顾客，推进转化；对方若在要试用/索取就直接引导走站内承接）',
   after_sale: '成交维护（对已成交顾客做回访/售后关怀，维护关系不推销）',
@@ -5035,8 +5049,9 @@ async function handleGenDefaultAiCS(data) {
     '你是小红书博主的"话术库文案"生成器。你要按我的【账号人设】【产品卖点/描述】【知识库】写一套能直接用的默认话术（用于 AI客服 触达通信与问答），语气贴合人设、内容落到产品卖点。',
     persona ? '说话语气、用词、称呼、叙事都要贴合【人设】，杜绝客服腔/广告腔：' + persona : '',
     '模板/话术里可用 {产品} {价格} {购买入口} {卖点1} {卖点2} {卖点3} {试用方式} {适用人群} 等占位符（运行时会自动替换成真实值），但不要一整句全是变量。',
-    '承接/交付一律用「' + guide + '/私信我」，绝不写微信/小程序/公众号/加V/链接/二维码。',
-    '每个场景/分类的话术都要：先接住对方（用短语点一下对方处境/情绪），再给出一个真实可用的价值点（引用卖点/知识库），最后自然指向承接/下一步。',
+    '私信、跟单、促成这类站内场景，承接一律用「' + guide + '」，绝不写微信/小程序/公众号/加V/链接/二维码。',
+    '评论类场景（comment_first / comment_reply）例外：姿态是本地商家真心帮人解决问题——先接住对方，再讲清这是什么问题、这行一般怎么处理，建议对方去本地的店/馆/工作室看一眼（说成行业常识，不点名自己家）；默认一个钩子都不带、不写「私信我」、不递资料，只有对方主动问了价格/地址/怎么报名才按行业常识接一句「一般都能先约一次不贵的体验」。',
+    '其它场景的话术都要：先接住对方（用短语点一下对方处境/情绪），再给出一个真实可用的价值点（引用卖点/知识库），最后自然指向承接/下一步。',
     '只输出严格 JSON，不要任何其它文字。',
   ].filter(Boolean).join('\n');
   const user = [
@@ -5351,6 +5366,10 @@ async function handleAiCsTouch(data) {
     deliver: _deliver,
     source_type,
     contact_state,
+    persona_intro: getPersonaText(c2),
+    account_nickname: (Array.isArray(c2.myAccountNames) && String(c2.myAccountNames[0] || '').trim()) || '（未填昵称）',
+    trial_word: (typeof drainTrialWord === 'function' && drainTrialWord(c2)) || '约一次体验',
+    home_try: String(((c2.persona || {}).card || {}).homeTry || '').trim() || '（人设没填——只说「在家先试一下不花钱」即可，别编具体动作）',
   };
   const { systemPrompt, userPrompt } = PromptRenderer.renderPrompt(tpl, ctxt, kb);
   let reply = await _chatAi(config, systemPrompt, userPrompt, Math.max(_scMax, 200) + 200);
@@ -6614,7 +6633,7 @@ async function _npPlanPieceBg(o, existing) {
       title: title0,
       draft: String(made.content || '').trim(),
       titles: [title0].filter(Boolean),
-      tags: (Array.isArray(made.tags) ? made.tags : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 8),
+      tags: Platforms.tagNorm(pid0, Array.isArray(made.tags) ? made.tags : []),
       form: o.form,
       // 🧩 行业选题表那篇没有五条线：方向留空、出口也不分流（这一轮只到「出一篇稿」）
       dir: o.industryKey ? '' : o.line,
@@ -7351,7 +7370,14 @@ async function _npPubBgReceipt(id, entry, patchMode) {
   if (patchMode) {
     const i = arr.findIndex(e2 => e2 && String(e2.id) === String(id));
     if (i >= 0) {
-      Object.keys(entry).forEach(k => { if (k !== 'at' && k !== 'id' && k !== 'key') arr[i][k] = entry[k]; });
+      Object.keys(entry).forEach(k => {
+        if (k === 'at' || k === 'id' || k === 'key') return;
+        const oc = entry[k];
+        /* 🏷 话题落点是机器填字那一趟报的：手发核收/单家补发把整段换掉时别丢了它 */
+        const old = arr[i][k];
+        if (oc && typeof oc === 'object' && !oc.tags && old && old.tags) oc.tags = old.tags;
+        arr[i][k] = oc;
+      });
       await _npPubBgSet(NP_PUB_BG_KEYS.LOG, arr.slice(0, NP_PUB_BG_LOG_MAX));
       return;
     }
@@ -7563,15 +7589,20 @@ function _npPubBgVerFor(pid, ver) {
 /** AI 适配改稿：按这家平台的口径出一版「发出去就是它」的稿；版式与 popup「👁 适配稿」契约一致
  *  {title, body, tags:[], marks:[{before,after}], at}——marks 只装真改过的句子（蓝底对照用） */
 async function _npPubBgAdapt(note, pid, force, regenNote) {
-  /* 稿上自己定了话题（案例线在③那一栏填的）：发布就用这份，一个不加一个不减 */
-  const keepTags = (Array.isArray(note.tags) ? note.tags : [])
-    .map(t => String(t || '').replace(/^#+/, '').replace(/[\s#]/g, '').trim())
-    .filter(Boolean).slice(0, 8);
+  /* 🏷 稿上自己定了话题（案例线在③那一栏填的）：发布就用这份，一个不加一个不减——
+     数量跟着这家平台的上限走（原来在这儿硬剪 8 个，老板要 10~12 就会被剪掉） */
+  const keepTags = Platforms.tagNorm(pid, note.tags);
+  const isLongForm = note.form === '长文';
   const tagOut = () => keepTags.map(t => '#' + t);
+  /* 话题进正文末尾那一行（幂等：老版缓存里没这行的，复用时补上） */
+  const withTags = (body, tags) => isLongForm
+    ? Platforms.withTagTail(pid, body, tags)
+    : Platforms.fitTagTail(pid, body, tags).content;
   const cur = (note.pub && note.pub.adapted) || {};
   if (!force && cur[pid] && String(cur[pid].body || '').trim()) {
     const v = _npPubBgVerFor(pid, cur[pid]);
-    return keepTags.length ? Object.assign({}, v, { tags: tagOut() }) : v;
+    const reuse = keepTags.length ? Object.assign({}, v, { tags: tagOut() }) : v;
+    return Object.assign({}, reuse, { body: withTags(reuse.body, (reuse.tags || []).map(t => String(t).replace(/^#+/, ''))) });
   }
   const config = await Storage.getConfig();
   if (!config.ai.apiKey && !config.ai.fallbackApiKey) throw new Error('未配置 API Key，请先到设置页填写');
@@ -7584,7 +7615,9 @@ async function _npPubBgAdapt(note, pid, force, regenNote) {
     '2) ' + lines,
     '3) 承接话术保持原样，不新增任何联系方式、链接、二维码类内容；',
     '4) 标题也按这家口径过一遍' + (pid === 'xhs' ? '（小红书标题最多 20 字、含标点：超了由你自己压短，保住钩子，别把句子截成半截）' : '') +
-      (keepTags.length ? '；话题就用【原稿话题】这几个，原样照抄、以 # 开头，别加也别减；' : '；话题标签给 3~6 个、以 # 开头；'),
+      (keepTags.length
+        ? '；话题就用【原稿话题】这几个，原样照抄、别加也别减；'
+        : '；' + Platforms.tagRuleOf(pid) + '话题只交在 tags 数组里（不带 # 号），正文 body 末尾不要自己写 #；'),
     /* 📝 长文按图文发：整段正文进图文正文框，超了平台上限整篇发不上去 */
     (note.form === '长文' && String(note.longPub || '') === 'img'
       ? '4b) 这一篇是按图文发（第一张封面、后面是整段正文）：正文最多 900 字——超了就把小标题压成一句、并掉重复的解释，每条信息都留着；'
@@ -7593,9 +7626,10 @@ async function _npPubBgAdapt(note, pid, force, regenNote) {
     '{"title":"改好的标题","body":"改好的正文","tags":["#话题1","#话题2"],"marks":[{"before":"原稿里那一句原话","after":"你改成的那句"}]}',
     '   marks 只列你真改过的句子：before＝原稿那一句（照抄），after＝改后那句（必须和 body 里的那几句一字不差）；没改过就给空数组。',
   ].join('\n');
-  const src = note.form === '长文'
+  /* 🏷 喂 AI 的底子先剥掉话题那行（话题走【原稿话题】单独送），否则它照抄一遍、回来再拼就成了两层 */
+  const src = Platforms.stripTagTail(note.form === '长文'
     ? (String(note.longform || '').trim() || String(note.draft || '').trim())
-    : String(note.draft || '').trim();
+    : String(note.draft || '').trim());
   const user = [
     '【原稿标题】' + String(note.title || '').trim(),
     '【原稿正文】\n' + src,
@@ -7605,10 +7639,16 @@ async function _npPubBgAdapt(note, pid, force, regenNote) {
   const raw = await _chatAiRetry(config, system, user, 4096);
   const v = _npPubBgJson(raw);
   if (!v || !String(v.body || '').trim()) throw new Error('AI 没给出能用的适配稿');
+  const outTags = keepTags.length ? keepTags : Platforms.tagNorm(pid, v.tags);
+  const fitted = isLongForm ? null : Platforms.fitTagTail(pid, String(v.body || '').trim(), outTags);
+  const finalTags = fitted ? fitted.tags : outTags;
   return _npPubBgVerFor(pid, {
     title: String(v.title || note.title || '').trim(),
-    body: String(v.body || '').trim(),
-    tags: keepTags.length ? tagOut() : (Array.isArray(v.tags) ? v.tags : []).map(t => String(t).trim()).filter(Boolean).slice(0, 8),
+    /* 🏷 话题这一行进正文（长文不设 1000 字闸，图文超了就从队尾丢词并记进 tagFitWarn） */
+    body: fitted ? fitted.content : Platforms.withTagTail(pid, String(v.body || '').trim(), finalTags),
+    tags: finalTags.map(t => '#' + t),
+    tagFitWarn: fitted && fitted.dropped.length
+      ? ('适配稿正文装不下，丢了 ' + fitted.dropped.length + ' 个话题：' + fitted.dropped.join('、')) : '',
     marks: (Array.isArray(v.marks) ? v.marks : [])
       .filter(mk => mk && String(mk.before || '').trim() && String(mk.after || '').trim())
       .map(mk => ({ before: String(mk.before).trim(), after: String(mk.after).trim() }))
@@ -7825,6 +7865,32 @@ async function _npPubBgWaitTab(tabId, ms) {
   return false;
 }
 
+/** 🏷 注入用的那一份参数：正文末尾那行话题先剥掉——话题由注入器自己打在正文底下
+ *  （能点成芯片就点，点不上就留纯文字），稿面上带着它再打一遍就重复了。 */
+function _npPubFillArgs(ver) {
+  return {
+    title: String((ver && ver.title) || ''),
+    body: Platforms.stripTagTail(String((ver && ver.body) || '')),
+    tags: ((ver && ver.tags) || []).map(t => String(t).trim()).filter(Boolean),
+  };
+}
+/** 🏷 话题落点：注入器报的「几个成芯片、几个只有纯文字」＋稿子上算不下的那几个，收成一份能落账的。
+ *  四家注入器统一返回 {tagsOk, tagFail, tagsN}；ver.tagFitWarn 是出稿时正文加话题超了字数线、
+ *  从队尾丢掉的那几个——发布前就少带了，属于降级，得进回执在人眼前出声。 */
+function _npPubTagStat(r, ver) {
+  const n = Number((r && r.tagsN) || 0);
+  if (!n) return null;
+  const plain = ((r && (r.tagFail || r.tagsFail)) || []).map(String);
+  const fit = String((ver && ver.tagFitWarn) || '');
+  return { n: n, chip: Math.max(0, n - plain.length), plain: plain.length, words: plain, fit: fit };
+}
+/** 回执上给人看的那一句（顶条/接管文案用）：全成芯片就报个数，有落差就把差在哪说出来 */
+function _npPubTagLine(t) {
+  if (!t || !t.n) return '';
+  const head = '话题 ' + t.n + ' 个';
+  if (!t.plain) return head + '全成芯片';
+  return head + '：芯片 ' + t.chip + ' 个、纯文字 ' + t.plain + ' 个' + (t.words && t.words.length ? '（' + t.words.join('、') + '）' : '');
+}
 /** 📝 长文一趟（2026-11-27 老板改版：长文模式本来就是直接贴长文发的，不要封面）：
  *  打开发布页 → 点「写长文」把标题/正文/话题填进去 → 填实了就自己点发布，跟图文那条一样回读链接。
  *  不盲点三道判据：mode（真进过长文编辑页）＋ filled（标题正文都落上）＋ dry 探到「发布」可点；
@@ -7835,34 +7901,35 @@ async function _npPubBgRunLong(tab, ver, pid, o) {
   const step = g.onStep || null;
   if (step) await step('fill');
   const fn = pid === 'douyin' ? NPA_DY_LONG : NPA_XHS_LONG;
-  const r = await _npPubBgExec(tab.id, fn, { title: ver.title || '', body: ver.body || '', tags: ver.tags || [] }, { world: 'MAIN', timeout: 90000 }).catch(() => null);
+  const r = await _npPubBgExec(tab.id, fn, _npPubFillArgs(ver), { world: 'MAIN', timeout: 90000 }).catch(() => null);
   const warn = (r && r.warn) || [];
   const copied = !!(r && r.copied);
+  const tagStat = _npPubTagStat(r, ver);   // 🏷 这一发话题落得怎么样，回执那一格要说
   if (pid === 'douyin') {
-    return { pending: true, long: true, filled: !!(r && r.filled), copied: copied, msg: copied
+    return { pending: true, long: true, filled: !!(r && r.filled), copied: copied, tags: tagStat, msg: copied
       ? '抖音文字模式：正文已复制好，请在打开的页面点发布' : '抖音文字模式：请手动复制正文发布' };
   }
   if (!r || !r.filled || !r.mode) {
-    return { pending: true, long: true, filled: !!(r && r.filled), copied: copied,
+    return { pending: true, long: true, filled: !!(r && r.filled), copied: copied, tags: tagStat,
       msg: '长文入口没填实' + (warn[0] ? '（' + warn[0] + '）' : '') + '——整篇已复制，请在打开的页面手动发' };
   }
   const snap = await _npPubBgShot(tab, g.noteId, '长文·点发布前');
   if (step) await step('send');
   const dry = await _npPubBgExec(tab.id, NPA_XHS_SEND, { dry: true }, { world: 'MAIN', timeout: 30000 }).catch(() => null);
   if (!dry || !dry.ok) {
-    return { pending: true, long: true, filled: true, copied: copied, snap: snap, warn: warn,
+    return { pending: true, long: true, filled: true, copied: copied, snap: snap, warn: warn, tags: tagStat,
       msg: '长文已经填好，但发布按钮没探到（' + ((dry && dry.msg) || '未知') + '）——请在打开的页面点发布' };
   }
-  if (g.watch) return { pending: true, long: true, filled: true, copied: copied, snap: snap, warn: warn, msg: '长文填好了，按您设的「过目再发」停在发布页' };
+  if (g.watch) return { pending: true, long: true, filled: true, copied: copied, snap: snap, warn: warn, tags: tagStat, msg: '长文填好了（' + (_npPubTagLine(tagStat) || '话题没带') + '），按您设的「过目再发」停在发布页' };
   /* 超时放宽到 420s：与图文那条同一颗钮、同一套节拍（整页下限＋等按钮亮＋观察） */
   const sent = await _npPubBgExec(tab.id, NPA_XHS_SEND, { dry: false }, { world: 'MAIN', timeout: 420000 }).catch(() => null);
-  if (sent && sent.ok) return { ok: true, url: sent.url || '', long: true, filled: true, snap: snap, warn: warn };
-  if (sent && sent.needVerify) return { ok: false, needVerify: true, long: true, filled: true, snap: snap, msg: sent.msg || '' };
+  if (sent && sent.ok) return { ok: true, url: sent.url || '', long: true, filled: true, snap: snap, warn: warn, tags: tagStat };
+  if (sent && sent.needVerify) return { ok: false, needVerify: true, long: true, filled: true, snap: snap, tags: tagStat, msg: sent.msg || '' };
   const st = (sent && sent.state) || null;
   const extra = [];
   if (st && st.hint) extra.push('页面提示：' + String(st.hint).slice(0, 160));
   if (st && st.url) extra.push('页面 ' + String(st.url).slice(0, 120));
-  return { ok: false, long: true, filled: true, snap: snap, msg: '长文发布没成：' + ((sent && sent.msg) || '未知') + (extra.length ? '（' + extra.join('；') + '）' : '') };
+  return { ok: false, long: true, filled: true, snap: snap, tags: tagStat, msg: '长文发布没成：' + ((sent && sent.msg) || '未知') + (extra.length ? '（' + extra.join('；') + '）' : '') };
 }
 
 /** 传素材那一步的长等待：页面函数最多等 8 分钟，这里每 3 秒报一次「已等几分几秒」＋页面实况
@@ -7919,17 +7986,18 @@ async function _npPubBgRunXhs(tab, adapted, packed, isVideo, watch, o) {
     return { ok: false, msg: '传素材没成：' + ((up && up.msg) || '未知') + (extra.length ? '（' + extra.join('；') + '）' : '') };
   }
   if (step) await step('fill');
-  const fl = await _npPubBgExec(tab.id, NPA_XHS_FILL, { title: adapted.title || '', body: adapted.body || '', tags: adapted.tags || [] }, { world: 'MAIN', timeout: 60000 });
+  const fl = await _npPubBgExec(tab.id, NPA_XHS_FILL, _npPubFillArgs(adapted), { world: 'MAIN', timeout: 60000 });
   if (!fl || !fl.ok) return { ok: false, msg: '填字没成：' + ((fl && fl.msg) || '未知') };
+  const tagStat = _npPubTagStat(fl, adapted);   // 🏷 这一发话题落得怎么样，回执那一格要说
   await _npPubBgSleep(400);
   if (step) await step('send');
   const dry = await _npPubBgExec(tab.id, NPA_XHS_SEND, { dry: true }, { world: 'MAIN', timeout: 30000 });
   if (!dry || !dry.ok) return { ok: false, msg: '发布按钮：' + ((dry && dry.msg) || '未知') };
-  if (watch) return { pending: true };
+  if (watch) return { pending: true, tags: tagStat };
   /* 超时放宽到 200s（四十三改）：全自动档发布前有「整页下限 60~90s＋等亮＋观察」的节拍 */
   const sent = await _npPubBgExec(tab.id, NPA_XHS_SEND, { dry: false }, { world: 'MAIN', timeout: 200000 });
-  if (sent && sent.ok) return { ok: true, url: sent.url || '' };
-  if (sent && sent.needVerify) return { ok: false, needVerify: true, msg: sent.msg || '' };   // 别吞：留页、回执、入口全靠这个旗
+  if (sent && sent.ok) return { ok: true, url: sent.url || '', tags: tagStat };
+  if (sent && sent.needVerify) return { ok: false, needVerify: true, tags: tagStat, msg: sent.msg || '' };   // 别吞：留页、回执、入口全靠这个旗
   return { ok: false, msg: (sent && sent.msg) || '发布没成' };
 }
 /** 🎵 抖音一趟：装钩子（MAIN）→ 点上传区塞文件 → 填字 → 停/发 */
@@ -7950,17 +8018,18 @@ async function _npPubBgRunDouyin(tab, adapted, packed, isVideo, watch, o) {
     return { ok: false, msg: '传素材没成：' + ((up && up.msg) || '未知') + (extra.length ? '（' + extra.join('；') + '）' : '') };
   }
   if (step) await step('fill');
-  const fl = await _npPubBgExec(tab.id, NPA_DY_FILL, { title: adapted.title || '', body: adapted.body || '', tags: adapted.tags || [] }, { world: 'MAIN', timeout: 120000 });
+  const fl = await _npPubBgExec(tab.id, NPA_DY_FILL, _npPubFillArgs(adapted), { world: 'MAIN', timeout: 120000 });
   if (!fl || !fl.ok) return { ok: false, msg: '填字没成：' + ((fl && fl.msg) || '未知') };
+  const tagStat = _npPubTagStat(fl, adapted);   // 🏷 这一发话题落得怎么样，回执那一格要说
   await _npPubBgSleep(400);
   if (step) await step('send');
   const dry = await _npPubBgExec(tab.id, NPA_DY_SEND, { dry: true }, { world: 'MAIN', timeout: 30000 });
   if (!dry || !dry.ok) return { ok: false, msg: '发布按钮：' + ((dry && dry.msg) || '未知') };
-  if (watch) return { pending: true };
+  if (watch) return { pending: true, tags: tagStat };
   /* 超时放宽到 220s（四十三改）：全自动档发布前有「整页下限 60~90s＋观察」的节拍 */
   const sent = await _npPubBgExec(tab.id, NPA_DY_SEND, { dry: false }, { world: 'MAIN', timeout: 220000 });
-  if (sent && sent.ok) return { ok: true, url: sent.url || '' };
-  if (sent && sent.needVerify) return { ok: false, needVerify: true, msg: sent.msg || '' };   // 平台弹手机验证码：留页等人输码
+  if (sent && sent.ok) return { ok: true, url: sent.url || '', tags: tagStat };
+  if (sent && sent.needVerify) return { ok: false, needVerify: true, tags: tagStat, msg: sent.msg || '' };   // 平台弹手机验证码：留页等人输码
   return { ok: false, msg: (sent && sent.msg) || '发布没成' };
 }
 /** 🎥 视频号一趟：等主文档里同源 iframe 的表单长出来 → 传视频 → 填描述话题 → 停/发
@@ -7981,17 +8050,18 @@ async function _npPubBgRunChannels(tab, adapted, packed, watch, o) {
   if (!up || !up.ok) return { ok: false, msg: '传视频没成：' + ((up && up.msg) || '未知') };
   await _npPubBgSleep(1200);
   if (step) await step('fill');
-  const fl = await _npPubBgExec(tab.id, NPA_CH_FILL, { title: adapted.title || '', body: adapted.body || '', tags: adapted.tags || [] }, { world: 'MAIN', timeout: 60000 });
+  const fl = await _npPubBgExec(tab.id, NPA_CH_FILL, _npPubFillArgs(adapted), { world: 'MAIN', timeout: 60000 });
   if (!fl || !fl.ok) return { ok: false, msg: '填字没成：' + ((fl && fl.msg) || '未知') };
+  const tagStat = _npPubTagStat(fl, adapted);   // 🏷 这一发话题落得怎么样，回执那一格要说
   await _npPubBgSleep(400);
   if (step) await step('send');
   const dry = await _npPubBgExec(tab.id, NPA_CH_SEND, { dry: true }, { world: 'MAIN', timeout: 30000 });
   if (!dry || !dry.ok) return { ok: false, msg: '发表按钮：' + ((dry && dry.msg) || '未知') };
-  if (watch) return { pending: true };
+  if (watch) return { pending: true, tags: tagStat };
   /* 超时放宽到 320s（四十三改）：全自动档发布前有「整页下限 60~90s＋等亮（≤120s）＋观察」的节拍 */
   const sent = await _npPubBgExec(tab.id, NPA_CH_SEND, { dry: false }, { world: 'MAIN', timeout: 320000 });
-  if (sent && sent.ok) return { ok: true, url: sent.url || '' };
-  if (sent && sent.needVerify) return { ok: false, needVerify: true, msg: sent.msg || '' };
+  if (sent && sent.ok) return { ok: true, url: sent.url || '', warn: (fl && fl.warn) || [], tags: tagStat };
+  if (sent && sent.needVerify) return { ok: false, needVerify: true, tags: tagStat, msg: sent.msg || '' };
   return { ok: false, msg: (sent && sent.msg) || '发表没成' };
 }
 
@@ -8213,6 +8283,7 @@ async function _npPubRunOne(note, slotKey, opts) {
       else if (oc.skip) entry[pid] = { skip: true, msg: oc.msg || '' };
       else entry[pid] = { ok: false, scan: oc.scan || null, audit: (oc.audit && oc.audit.length) ? oc.audit : null, msg: oc.msg || '' };
       if (oc.snap && entry[pid]) entry[pid].snap = oc.snap;   // 📸 长文点发布前那张留底的 key：回执带上，工作台才调得出来
+      if (oc.tags && entry[pid]) entry[pid].tags = oc.tags;   // 🏷 话题落点：几个成芯片、几个只剩纯文字、稿子上丢掉谁
       if (!oc.ok) allOk = false;
     });
     await _npPubBgReceipt(id, entry, !!o.patchReceipt);
@@ -9289,6 +9360,9 @@ async function aiRewriteNoteBg(data) {
     '8g) 正文至少写一处“跟常见做法不一样的具体做法”，用【知识库参考】里有的（例如先看清对象再定方案、不承诺具体效果），不编、不点名同行。',
     '8h) 标题里出现“被你……的”，正文板块三要有一句对应的、对方真在做的动作，不能只在标题里骂、正文不认。',
     ...Platforms.complianceOf(pid),
+    /* 🏷 话题这一发单独定过口径（2026-11-28 老板）：数量按五类配比给足，词只在 tags 数组里交——
+       正文末尾那一行 `#词` 由系统拼，别让模型把 # 写进 content 里（否则改一次标签就叠一层） */
+    Platforms.tagRuleOf(pid) + '话题只放在 tags 数组里（不带 # 号），正文 content 末尾不要自己写 #。',
     (useFormRules && formSpec.cardMode ? '7c) ' + formSpec.cardSpec : ''),
     useFormRules ? formSpec.outputJson : '只输出一个严格 JSON（不要任何解释/代码块/前后缀）：',
     useFormRules ? '' : '{"titles":["标题A","标题B","标题C","标题D","标题E","标题F"],"content":"正文，可用\\n分段","tags":["标签1","标签2",...],"timeTip":"建议时段"}'
@@ -9366,9 +9440,16 @@ async function aiRewriteNoteBg(data) {
     if (indItem) result.location = TopicTable.locationFor(indItem, config.myCity);
     else result.location = [locCfg.city, locCfg.district].concat(isCaseNote && locCfg.poi ? [locCfg.poi] : []).filter(Boolean).join(' · ');
     const title = result.titles && result.titles[0] || '';
-    const tagLine = (result.tags || []).map(t => '#' + String(t).replace(/^#/, '').trim()).join(' ');
+    const fitted = Platforms.fitTagTail(pid, result.content, result.tags);
+    result.tags = fitted.tags;
+    result.content = fitted.content;
+    if (fitted.dropped.length || fitted.clippedLines || fitted.overflow) {
+      result.tagFitWarn = (fitted.dropped.length ? ('正文装不下，丢了 ' + fitted.dropped.length + ' 个话题：' + fitted.dropped.join('、')) : '')
+        + (fitted.clippedLines ? (fitted.dropped.length ? '；' : '') + '正文超 ' + Platforms.bodyCapOf(pid) + ' 字，收了末尾 ' + fitted.clippedLines + ' 行' : '')
+        + (fitted.overflow ? '（收完还是超，发出去可能被截）' : '');
+    }
     return {
-      copy: [title, result.content || ''].filter(Boolean).join('\n') + (tagLine ? '\n' + tagLine : ''),
+      copy: [title, result.content || ''].filter(Boolean).join('\n') + (fitted.tags.length ? '\n\n' + Platforms.tagTail(pid, fitted.tags) : ''),
       data: result,
     };
   }
@@ -9811,6 +9892,9 @@ async function reviseNoteBg(data) {
     .map(p => String((p && (p.name || p.who)) || '').trim()).filter(Boolean);
   const tags = (Array.isArray(data && data.tags) ? data.tags : []).map(t => String(t).trim()).filter(Boolean);
   const pid = await _npPlatformOf(config, data);
+  /* 🏷 改稿这一发（2026-11-28 补）：喂给 AI 的正文先剥掉末尾话题那行——它照抄一遍、回来再拼一遍就成了两层；
+     改完由系统重新拼，话题原样保住（AI 想换也行，走 tags 数组）。 */
+  const contentClean = Platforms.stripTagTail(content);
   const pr = (isLongRv && Platforms.rulesOf(pid, 'reviseLong')) || Platforms.rulesOf(pid, 'revise') || {};
   // ★ 改稿也要守住这一篇：不带节拍，AI 一改就退回通用结构
   const planItemRv = (data && data.planItem && typeof data.planItem === 'object') ? data.planItem : null;
@@ -9888,7 +9972,7 @@ async function reviseNoteBg(data) {
     people.length ? '【面向人群】' + people.join('、') : '',
     persona ? '【账号人设】' + persona : '',
     tags.length ? '【现有标签】' + tags.join('、') : '',
-    ((onlySent || onlyTitle) ? '【整篇正文（只当上下文，别重写）】\n' + content : '【现有正文】\n' + content),
+    ((onlySent || onlyTitle) ? '【整篇正文（只当上下文，别重写）】\n' + contentClean : '【现有正文】\n' + contentClean),
     onlySent ? '【要点的那一句】' + onlySent : '',
     onlyTitle ? '【要换掉的那一条标题】' + onlyTitle + '\n【现有的全部标题（新的不能与其中任何一条重复或近似）】' + existTitles.join('\n') : '',
     '【这次要怎么改】' + ask,
@@ -9907,10 +9991,17 @@ async function reviseNoteBg(data) {
   }
   const out = String(d.content || '').trim();
   if (!out) throw new Error('AI 没给出改后的正文，换个说法再试');
-  const res = { content: out };
-  if (Array.isArray(d.tags)) {
-    const ts = d.tags.map(t => String(t).trim()).filter(Boolean);
-    if (ts.length) res.tags = ts.slice(0, 8);
+  /* 🏷 改稿后的话题：AI 给了就用它的（与原有一批合并，AI 排前），没给就原样保住；末尾那一行由系统拼 */
+  const keepTags = Platforms.tagNorm(pid, tags);
+  const nextTags = (Array.isArray(d.tags) ? d.tags.map(t => String(t).trim()).filter(Boolean) : []).length
+    ? Platforms.tagNorm(pid, d.tags.concat(keepTags))
+    : keepTags;
+  const fitted = Platforms.fitTagTail(pid, out, nextTags);
+  const res = { content: fitted.content };
+  res.tags = fitted.tags;
+  if (fitted.dropped.length || fitted.clippedLines || fitted.overflow) {
+    res.tagFitWarn = '末尾话题只带上 ' + fitted.tags.length + ' 个（正文加话题超了平台的字数线'
+      + (fitted.dropped.length ? '，丢掉：' + fitted.dropped.map(x => '#' + x).join(' ') : '') + '）';
   }
   if (Array.isArray(d.titles)) {
     const ttl = d.titles.map(t => String(t).replace(/^[A-C][.、:：\s]*/, '').trim()).filter(Boolean);
@@ -10378,7 +10469,37 @@ async function genNoteLongformBg(data) {
     .replace(/^\s*(改好的?)?(长文|长文稿|正文)\s*[：:]\s*/, '')
     .trim();
   if (!out) throw new Error('AI 没给出长文，点「✨ 出长文」再试');
-  return { ok: true, script: out };
+  /* 🏷 话题进长文稿尾（长文编辑器没有 1000 字这道硬闸，词照常全带上） */
+  const longTags = Platforms.tagNorm(pid, (data && (data.tags || (data.draft && data.draft.tags))) || []);
+  return { ok: true, script: Platforms.withTagTail(pid, out, longTags), tags: longTags };
+}
+
+/* 🏷 2026-11-28 老板定：话题一律 AI 按选题定，且写进正文末尾那一行。
+   档案里「直接出长文」那条流没有④改稿站（没人给它配过话题），这一发专门补配：照主题＋底子定一批话题。 */
+async function genNoteTagsBg(data) {
+  const config = await Storage.getConfig();
+  if (!config.ai.apiKey && !config.ai.fallbackApiKey) throw new Error('未配置 API Key，请先到设置页填写');
+  const pid = await _npPlatformOf(config, data);
+  const noun = Platforms.tagNoun(pid);
+  const title = String((data && (data.title || data.topic)) || '').trim();
+  const body = Platforms.stripTagTail(String((data && data.content) || '')).slice(0, 1500);
+  const system = [
+    '你是小红书运营，这一发只干一件事：给下面这一篇定' + noun + '——按题面钉死，不许贴不相干的热门词蹭流量。',
+    '硬要求：',
+    Platforms.tagRuleOf(pid),
+    '只输出一个 JSON 对象，不要解释、不要 markdown 代码块：{"tags":["…","…"]}，词里不要带 # 号。',
+    (Platforms.complianceOf(pid) || []).join('\n'),
+  ].filter(Boolean).join('\n');
+  const user = [
+    title ? '【这一篇的题目／主题】' + title : '',
+    body ? '【这一篇的正文】\n' + body : '',
+    '【账号是干什么的】' + (getPersonaText(config) || '（没填人设，按正文自己判断）'),
+  ].filter(Boolean).join('\n\n');
+  const raw = await _chatAiRetry(config, system, user, 900);
+  const obj = parseJsonObject(raw) || {};
+  const tags = Platforms.tagNorm(pid, obj.tags);
+  if (!tags.length) throw new Error('AI 没给出' + noun + '——点「＋」自己补几个');
+  return { ok: true, tags: tags, tail: Platforms.tagTail(pid, tags) };
 }
 
 /* 🪟 门面笔记（2026-10-19 老板定稿）的两支出稿：整篇照钉死的提纲逐段填 / 只改那一句。
@@ -12219,6 +12340,8 @@ async function aiGenerateWriteVariantsBg(data) {
     (type.key === 'howto' ? '★ 上面这套只管干货够不够，不许把几篇写成同一个骨架：对比那篇先问后答，问答那篇一问一答，清单那篇分点。' : ''),
     ..._npHotTitlesBg('2b', true),
     ...Platforms.complianceOf(pid),
+    Platforms.tagRuleOf(pid) + '话题只放在 tags 数组里（不带 # 号），正文 content 末尾不要自己写 #。',
+    '★ 这几篇是同一个选题，话题用同一批（词一模一样最好，最多各篇差一两个更贴那种写法的词）——别一篇一个话题池。',
     '★ 每篇字数控制在 ' + _words.range + '（这批全部同一个档，别一篇长一篇短没法比）；**按这档的中值收口**，宁可短而完整，不许每篇都顶着上限写——一批好几篇全顶上限会写不动、还会被截掉。',
     '只输出一个严格 JSON（不要解释/代码块/前后缀），variants 的顺序与篇数必须与上面写法清单一致：',
     '{"variants":[{"kind":"写法key（英文，照清单里的 key）","title":"这篇的标题","content":"正文，可用\\n分段","tags":["标签"]}]}',
@@ -12254,15 +12377,18 @@ async function aiGenerateWriteVariantsBg(data) {
     .map((v, i) => {
       const key = _kindKeyOf(v, i);
       const meta = key ? NotePlan.kindOf(key) : null;
-      const content = _npFitBody(String(v.content || '').trim(), 980);
+      const rawBody = _npFitBody(String(v.content || '').trim(), 980);
+      /* 🏷 话题进正文：正文末尾空一行接 `#词 #词`（超过平台上限就少带几个，丢的记进 tagFitWarn 报出来） */
+      const fitted = Platforms.fitTagTail(pid, rawBody, v.tags);
       return {
         kind: want.indexOf(key) >= 0 ? key : '',
         kindName: (meta && meta.name) || '',
         title: String(v.title || '').trim(),
-        content,
+        content: fitted.content,
         // 缺料没写的那种（四十六改）：有正文时不认 skipped，两个都没有＝这条作废
-        skipped: content ? '' : String(v.skipped || '').trim(),
-        tags: (Array.isArray(v.tags) ? v.tags : []).map(x => String(x).trim()).filter(Boolean).slice(0, 8),
+        skipped: rawBody ? '' : String(v.skipped || '').trim(),
+        tags: fitted.tags,
+        tagFitWarn: fitted.dropped.length ? ('正文装不下，丢了 ' + fitted.dropped.length + ' 个话题：' + fitted.dropped.join('、')) : '',
       };
     })
     .filter(v => v.kind && (v.content || v.skipped) && !seen[v.kind] && (seen[v.kind] = true))

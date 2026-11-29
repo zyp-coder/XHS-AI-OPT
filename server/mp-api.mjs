@@ -5,12 +5,24 @@
  * 登录：老板在网页面板生成 6 位一次性绑定码（10 分钟有效、只用一次）→ 小程序里输码 →
  * 服务器把微信 openid 绑到客户号，发一张 180 天的 Bearer 令牌。之后小程序每次带
  * Authorization: Bearer <token>，服务器只认令牌，不认 cookie。
+ *
+ * 88 版那条通道：客户面前没有「带颜色 / 不带颜色」的开关，走哪套口径由账号定，
+ *   判据、限量、开通/关停全在 mp88.mjs 那一处，这里只负责把它读给小程序看。
+ * 「带颜色」出稿走 /api/mp/draft：这里只记 88 那本账，稿子本身仍然叫 dev-server 的
+ *   genCaseScript + genCasePubInfo 去写（写稿口径全系统一处，小程序不另起一套）。
+ * 认段走 /api/mp/frames + /api/mp/job：手机端把视频抽成几十张画面分几批递上来，
+ *   服务器在后台叫 visionSegments 认（看图 Key 只在这台机器上），小程序每两三秒问一次好了没。
+ *   帧只活在内存里，半小时没动就丢——这东西不进账本，重启丢了让客户重导一遍就行。
  */
+import { toneOf, describe88, grant88, revoke88, takeDraft, giveDraftBack, quota88, is88Lane, visionState, visionTake, visionDayText, MP88 } from './mp88.mjs';
 const MP_SESSION_DAYS = 180;
 const MP_CODE_TTL_MS = 10 * 60 * 1000;
 const MP_FAIL_MAX = 30;
 const MP_FAIL_WIN_MS = 10 * 60 * 1000;
 const PUB_ROUND = ['xhs', 'douyin', 'channels'];
+const MP_JOB_TTL_MS = 30 * 60 * 1000;
+export const MP_JOB_MAX_FRAMES = 48;
+const MP_JOB_MAX_IMG = 400 * 1024;
 const PLAT_LABEL = { xhs: '小红书', douyin: '抖音', channels: '视频号' };
 const KIND_LABEL = {
   note_publish: '发笔记', acquire: '获客', daily_browse: '日常浏览', self_test: '自检',
@@ -51,11 +63,27 @@ function noteStatus(note) {
   return ['草稿', '代发', '待发', '已发', '已归档'].indexOf(s) >= 0 ? s : '草稿';
 }
 
+/* 小程序递上来的切段：字段和形状跟 dev-server 的 genCaseScript 对齐，这里只做尺寸收口 */
+function normSegs(v) {
+  return (Array.isArray(v) ? v : []).map((s) => ({
+    cat: String((s && s.cat) || '').slice(0, 12),
+    catName: String((s && s.catName) || '').slice(0, 16),
+    name: String((s && s.name) || '').slice(0, 40),
+    desc: String((s && s.desc) || '').slice(0, 160),
+    tags: (Array.isArray(s && s.tags) ? s.tags : []).map((x) => String(x || '').trim()).filter(Boolean).slice(0, 4),
+    secs: Math.max(1, Math.min(60, Number(s && s.secs) || 0)),
+  })).filter((s) => s.name || s.desc).slice(0, 30);
+}
+
 export function createMpApi(ctx) {
   const {
     store, persist, json, resolveAccount, startSession, webEdition, quotaOf,
-    bookBagFor, adminGate, adminAccountOf, clientIp, execCh,
+    bookBagFor, adminGate, adminAccountOf, clientIp, execCh, runAction,
+    visionAs, visionCats,
   } = ctx;
+
+  /* 认段这一趟：帧只在内存里攒，不进账本（几十张 base64 写进 data.json 会把账本撑爆） */
+  const jobs = new Map();
 
   /* ── 绑定码 ── */
   function sweepCodes(now) {
@@ -100,12 +128,16 @@ export function createMpApi(ctx) {
   function accountOut(acc) {
     const ed = webEdition(acc);
     const f = (ed && ed.features) || {};
+    const tone = toneOf(acc, store.tier_table);
     return {
       id: acc.id,
       name: acc.name || '',
       phoneTail: String(acc.phone || '').slice(-4),
       tier: ed.label || ed.tier || '',
       tierLabel: ed.tierLabel || '',
+      tone: tone.tone,
+      toneSrc: tone.src,
+      mp88: describe88(acc, store.tier_table),
       features: {
         multiPlatform: !!f.multiPlatform,
         notePublish: !!f.notePublish,
@@ -332,6 +364,145 @@ export function createMpApi(ctx) {
     return json(res, 200, { ok: true, cmdId: r.cmdId, delivered: !!r.delivered, ahead: r.ahead || 0, plats: want });
   }
 
+  function jobOut(j) {
+    return {
+      ok: true, job: j.id, state: j.state, got: j.frames.length,
+      segs: j.state === 'ready' ? j.segs : [],
+      error: j.state === 'fail' ? j.error : '', partial: !!j.partial,
+    };
+  }
+
+  /* 后台认段：这一趟不占出稿额度（额度只在出稿那一步记），但要看两本账——
+       ① 88 通道自己那本每日看图流水（store.mp88_vision，上限在 mp88.mjs，后台可改）：到顶就拦在这，一次模型都不打；
+       ② 全站每天那道 AI 总预算：还是由 visionSegments 那边判，回什么话就原样带给客户，不闷着。
+     主系统号不吃①这本账，跟以前一样只受总预算管。 */
+  function jobTag(acc, j) {
+    j.state = 'tag';
+    j.at = Date.now();
+    if (is88Lane(acc, store.tier_table)) {
+      const v = visionTake(store);
+      if (!v.ok) {
+        j.state = 'fail';
+        j.error = visionDayText(v);
+        j.at = Date.now();
+        console.log(`[mp88] 认段挡下：今天 ${v.used}/${v.cap} 条已到上限（账号 ${acc.id}）`);
+        return;
+      }
+      persist();
+    }
+    Promise.resolve().then(async () => {
+      let cats = [];
+      try { cats = (visionCats && visionCats()) || []; } catch (_) { cats = []; }
+      const r = await visionAs(acc, 'npVisionSegments', { frames: j.frames, dur: j.dur, tagPool: cats });
+      j.at = Date.now();
+      if (!r || !r.ok) { j.state = 'fail'; j.error = (r && r.error) || '这一条没认出段来'; return; }
+      j.state = 'ready';
+      j.partial = !!r.partial;
+      j.segs = (Array.isArray(r.segments) ? r.segments : []).slice(0, 40).map((s, i) => {
+        const a = Math.round(Number(s && s.a) * 10) / 10;
+        const b = Math.round(Number(s && s.b) * 10) / 10;
+        return {
+          a, b,
+          secs: Math.max(1, Math.round(b - a)),
+          cat: String((s && s.mcat) || ''),
+          catName: String(((s && s.tags) || [])[0] || ''),
+          name: String((s && s.name) || ('第 ' + (i + 1) + ' 段')).slice(0, 24),
+          desc: String((s && s.desc) || '').slice(0, 80),
+          tags: (Array.isArray(s && s.btags) ? s.btags : []).slice(0, 4).map(String),
+        };
+      });
+    }).catch((e) => { j.state = 'fail'; j.error = String((e && e.message) || e); j.at = Date.now(); });
+  }
+
+  function framesUp(acc, body, res) {
+    const t = toneOf(acc, store.tier_table);
+    if (t.tone !== 'hot') {
+      return json(res, 200, {
+        ok: false, code: 'no-tone', lane: 'plain',
+        error: '认段这条得先开通（88 元）才给用——没开通就自己挑几段，按通用写法出稿',
+      });
+    }
+    const now = Date.now();
+    for (const [id, old] of jobs) { if (now - (old.at || 0) > MP_JOB_TTL_MS) jobs.delete(id); }
+    const id = String((body && body.job) || '').replace(/[^\w-]/g, '').slice(0, 40);
+    if (!id) return json(res, 200, { ok: false, error: '没给这一趟的号' });
+    let j = jobs.get(id);
+    if (j && j.accountId !== acc.id) return json(res, 200, { ok: false, error: '这一趟不是你的' });
+    if (!j) {
+      j = { id, accountId: acc.id, frames: [], dur: 0, state: 'upload', segs: [], error: '', partial: false, at: now };
+      jobs.set(id, j);
+    }
+    if (j.state !== 'upload') { j.at = now; return json(res, 200, jobOut(j)); }
+    const incoming = Array.isArray(body && body.frames) ? body.frames : [];
+    for (const f of incoming) {
+      const img = String((f && f.img) || '');
+      const ts = Number(f && f.t);
+      if (!/^data:image\//.test(img) || img.length > MP_JOB_MAX_IMG || !isFinite(ts) || ts < 0) continue;
+      if (j.frames.some((x) => Math.abs(x.t - ts) < 0.05)) continue;
+      j.frames.push({ t: Math.round(ts * 100) / 100, img });
+      if (j.frames.length >= MP_JOB_MAX_FRAMES) break;
+    }
+    j.frames.sort((a, b) => a.t - b.t);
+    if (body && body.dur) j.dur = Math.max(0, Math.min(600, Number(body.dur) || 0));
+    j.at = now;
+    if (!body || !body.final) return json(res, 200, jobOut(j));
+    if (!(j.dur > 0.5)) { j.state = 'fail'; j.error = '读不出这条视频有多长——重导一次试试'; return json(res, 200, jobOut(j)); }
+    if (j.frames.length < 2) {
+      j.state = 'fail';
+      j.error = '只抽到 ' + j.frames.length + ' 张画面，认不了段——这台手机可能解不动这个格式';
+      return json(res, 200, jobOut(j));
+    }
+    jobTag(acc, j);
+    return json(res, 200, jobOut(j));
+  }
+
+  function jobPoll(acc, body, res) {
+    const now = Date.now();
+    for (const [id, old] of jobs) { if (now - (old.at || 0) > MP_JOB_TTL_MS) jobs.delete(id); }
+    const id = String((body && body.job) || '').replace(/[^\w-]/g, '').slice(0, 40);
+    const j = id ? jobs.get(id) : null;
+    if (!j || j.accountId !== acc.id) return json(res, 200, { ok: false, code: 'gone', error: '这一趟没了——重新导一次视频' });
+    j.at = now;
+    return json(res, 200, jobOut(j));
+  }
+
+  /* 「带颜色」出稿：88 版和主系统号都进这一条。稿子本身仍由 dev-server 那两处现成的写手出
+     （genCaseScript 出正文三块＋口播，genCasePubInfo 出标题＋话题），这里只记账、拼文案，不再写一套口径。
+     账在出稿前记，写砸了退回去——客户不该为一次失败白吃一篇额度。 */
+  async function draft(acc, body, req, res) {
+    const segs = normSegs(body && body.segs);
+    if (!segs.length) return json(res, 200, { ok: false, error: '一段素材都没有——先把视频导进来切几段' });
+    const t = takeDraft(acc, store.tier_table);
+    if (!t.ok) {
+      return json(res, 200, {
+        ok: false, code: t.code, lane: t.code === 'no-tone' ? 'plain' : 'server',
+        error: t.error, quota: t.code === 'quota' ? t.quota : quota88(acc),
+      });
+    }
+    const colName = String((body && body.colName) || '').trim().slice(0, 40) || '这次的素材';
+    const r = await runAction('genCaseScript', {
+      data: {
+        segments: segs, colName, mode: String((body && body.mode) || ''),
+        recentTexts: (Array.isArray(body && body.recentTexts) ? body.recentTexts : []).slice(0, 3),
+      },
+    }, req);
+    if (!r || !r.ok) {
+      giveDraftBack(acc);
+      return json(res, 200, Object.assign({}, r, { quota: quota88(acc) }));
+    }
+    const text = String(r.body || [r.intro, r.content, r.door].filter(Boolean).join('\n\n')).trim();
+    const p = await runAction('genCasePubInfo', { data: { body: text, segs } }, req);
+    const tags = (p && p.ok && Array.isArray(p.tags) ? p.tags : []).map((x) => String(x).replace(/^#+/, '').trim()).filter(Boolean);
+    const titles = (p && p.ok && Array.isArray(p.titles) ? p.titles : []).filter(Boolean);
+    return json(res, 200, {
+      ok: true, lane: 'server', src: t.src, quota: t.unlimited ? { unlimited: true } : quota88(acc),
+      title: titles[0] || String(r.title || ''), titles, tags,
+      intro: String(r.intro || ''), content: String(r.content || ''), door: String(r.door || ''), doorSay: String(r.doorSay || ''),
+      text: text + (tags.length ? '\n\n' + tags.map((x) => '#' + x).join(' ') : ''),
+      script: Array.isArray(r.lines) ? r.lines : [],
+    });
+  }
+
   async function handle(path, body, req, res) {
     /* 老板侧：给某只客户号发一次性绑定码 */
     if (path === '/api/mp/admin/code') {
@@ -354,6 +525,36 @@ export function createMpApi(ctx) {
         account: { id: acc.id, name: acc.name || '', phoneTail: String(acc.phone || '').slice(-4) },
         mpBound: !!(acc.mp && acc.mp.openid),
         mpBoundAt: (acc.mp && acc.mp.boundAt) || 0,
+      });
+    }
+
+    /* 老板侧：给某只号开 / 关 88 通道（88 不进价目表，所以只能从这台机器上开关）；
+       act:'vision-cap' 改的是 88 通道每天认段的上限——那是全通道一本账，不挂在某只号上。 */
+    if (path === '/api/mp/admin/mp88') {
+      if (!adminGate(req, res)) return true;
+      const wantAct = String((body && body.act) || 'show');
+      if (wantAct === 'vision-cap') {
+        const n = Math.floor(Number(body && body.n) || 0);
+        if (!(n >= 1 && n <= 100000)) return json(res, 200, { ok: false, error: '上限要给一个 1~100000 的数' });
+        visionState(store);
+        store.mp88_vision.cap = n;
+        await persist();
+        return json(res, 200, { ok: true, act: 'vision-cap', vision: visionState(store) });
+      }
+      const acc = adminAccountOf(body || {});
+      if (!acc) return json(res, 404, { ok: false, error: '没找到这只客户号（传 accountId 或手机号）' });
+      const act = wantAct;
+      if (act === 'grant') grant88(acc, (body && body.days) || MP88.days);
+      else if (act === 'revoke') revoke88(acc);
+      else if (act !== 'show') return json(res, 200, { ok: false, error: 'act 只认 show / grant / revoke / vision-cap' });
+      if (act !== 'show') await persist();
+      return json(res, 200, {
+        ok: true, act,
+        account: { id: acc.id, name: acc.name || '', phoneTail: String(acc.phone || '').slice(-4) },
+        tone: toneOf(acc, store.tier_table),
+        mp88: describe88(acc, store.tier_table),
+        until: Number(acc.mp88 && acc.mp88.until) || 0,
+        vision: visionState(store),
       });
     }
 
@@ -419,6 +620,18 @@ export function createMpApi(ctx) {
     if (path === '/api/mp/acquire') {
       if (req.method !== 'POST') return json(res, 405, { ok: false, error: '只收 POST' });
       return acquire(acc, body || {}, res);
+    }
+    if (path === '/api/mp/draft') {
+      if (req.method !== 'POST') return json(res, 405, { ok: false, error: '只收 POST' });
+      return draft(acc, body || {}, req, res);
+    }
+    if (path === '/api/mp/frames') {
+      if (req.method !== 'POST') return json(res, 405, { ok: false, error: '只收 POST' });
+      return framesUp(acc, body || {}, res);
+    }
+    if (path === '/api/mp/job') {
+      if (req.method !== 'POST') return json(res, 405, { ok: false, error: '只收 POST' });
+      return jobPoll(acc, body || {}, res);
     }
     if (path === '/api/mp/stop') {
       if (req.method !== 'POST') return json(res, 405, { ok: false, error: '只收 POST' });

@@ -1565,6 +1565,46 @@ export function createExecChannel(ctx) {
       return done(res, 200, { ok: true });
     }
 
+    /* 🧾 执行器认出来的「别再碰她」作者递上来（2026-11-28，判「作者自营带货」/「这篇打不开」时自动记）。
+       为什么写在这本账而不是本机：配置真源是公网这一份，客户机每次动作前都会被它盖掉——
+       记在这儿，老板在客户配置页一眼看得见拦了谁、凭什么，一行删得掉，version 一变所有机器下一趟自动跟上。
+       只收「只拦不盯」这两档（系统不许自己新开一个要盯的人），且必须带可引用的依据。 */
+    if (path === '/api/exec/watchadd') {
+      const c = checkCred(body);
+      if (!c.ok) return done(res, 200, { ok: false, error: c.reason });
+      const e = (body.entry && typeof body.entry === 'object') ? body.entry : null;
+      if (!e) return done(res, 200, { ok: false, error: '缺条目' });
+      const sc = String(e.scenario || '').trim();
+      if (sc !== 'selfsell' && sc !== 'blocked') return done(res, 200, { ok: false, error: '只接受「只拦不盯」这两档，要盯人请老板自己在名单里加' });
+      const url = String(e.k || '').trim();
+      if (!/^https?:\/\/[^/]*xiaohongshu\.com\/user\/profile\/[^/?#]+/.test(url) && !/^name:.+/.test(url)) {
+        return done(res, 200, { ok: false, error: '要博主主页链接（或 name:昵称）' });
+      }
+      const why = String(e.why || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      if (!why) return done(res, 200, { ok: false, error: '没有依据（原话／挂载），不自动记' });
+      const bag = bookBagFor(c.acc.id);
+      const cfg = (bag.drain_scan_cfg && typeof bag.drain_scan_cfg === 'object') ? bag.drain_scan_cfg : {};
+      const list = Array.isArray(cfg.accounts) ? cfg.accounts : [];
+      const pidOf = (u) => { const m = String(u || '').match(/\/user\/profile\/([^/?#]+)/); return m ? m[1] : ''; };
+      const pid = pidOf(url);
+      const nm = String(e.name || '').trim().slice(0, 40);
+      const hit = list.find((a) => a && ((pid && pidOf(a.k) === pid) || (!pid && nm && String(a.name || '') === nm)));
+      if (hit) {
+        // 已经在名单里：只补依据，不改老板挑的那一档（他改成「蹲人」自有他的道理）
+        if (!hit.why) hit.why = why;
+        if (hit.auto === undefined) hit.auto = 'ai';
+        await persist();
+        return done(res, 200, { ok: true, dup: true });
+      }
+      if (list.length >= 40) return done(res, 200, { ok: false, error: '名单已到 40 条，先让老板清一清再自动记' });
+      list.push({ k: url, name: nm, on: true, scenario: sc, auto: 'ai', why });
+      cfg.accounts = list;
+      bag.drain_scan_cfg = cfg;
+      log('EXT', `${c.acc.name}：🧾 自动记进「盯的账号」（${sc === 'blocked' ? '⛔ 屏蔽咱了' : '🧾 只拦不盯'}）${nm || pid || url}——${why.slice(0, 60)}`);
+      await persist();
+      return done(res, 200, { ok: true, count: list.length });
+    }
+
     /* 发布进度（2026-10-24 并行批）：执行器每走一步 POST 一次，服务器直接写进这只账号的小账本——
      * 网页工作台读的是同一本（np_pub_live / np_pub_runs / np_pub_stuck），不用另开一套通道。
      * body：{ live?:{...}|null, run?:{...}, stuckOps?:[{op:'add'|'clear', id, p, it?}],

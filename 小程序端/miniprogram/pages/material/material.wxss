@@ -1,0 +1,74 @@
+.pv {
+  width: 100%;
+  height: 340rpx;
+  margin-top: 16rpx;
+  border-radius: 14rpx;
+  background: #0d0f13;
+}
+
+.seg {
+  border: 2rpx solid #eef0f3;
+  border-radius: 16rpx;
+  padding: 18rpx 20rpx;
+  opacity: 0.55;
+}
+
+.seg.on {
+  border-color: #111318;
+  opacity: 1;
+}
+
+.seg-name {
+  font-size: 29rpx;
+  font-weight: 600;
+}
+
+.ipt {
+  margin-top: 14rpx;
+  height: 78rpx;
+  border: 2rpx solid #eef0f3;
+  border-radius: 14rpx;
+  padding: 0 20rpx;
+  font-size: 28rpx;
+}
+
+.title-box {
+  margin-top: 16rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+/* 标题候选：扁平连排一行一个，选中只换字重和颜色，不做胶囊 */
+.title-line {
+  padding: 16rpx 0;
+  font-size: 29rpx;
+  color: #5d646f;
+  border-bottom: 1rpx solid #eff0f3;
+}
+
+.title-line:last-child {
+  border-bottom: 0;
+}
+
+.title-line.on {
+  color: #16181d;
+  font-weight: 700;
+}
+
+.body-box {
+  margin-top: 8rpx;
+  font-size: 28rpx;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 抽帧用的画布：不给人看，挪出屏幕外但留着尺寸，VideoDecoder 的画面往这儿画 */
+.fx {
+  position: fixed;
+  left: -400rpx;
+  top: -400rpx;
+  width: 360rpx;
+  height: 202rpx;
+}

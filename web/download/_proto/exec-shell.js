@@ -393,6 +393,27 @@ async function report(text) {
   } catch { /* 服务器不在/不回话就算了，别把整趟活挂死 */ }
 }
 
+/* 🧾 系统认出来的「别再碰她」作者递回公网（2026-11-28）：本机那份只是先顶住，公网那本才是真源——
+   老板在他看的那页要能看见拦了谁、凭什么拦的，一行就能删。公网没收下就在日志里吭一声，别悄悄失忆。 */
+async function watchAdd(entry) {
+  const e = entry && typeof entry === 'object' ? entry : null;
+  if (!e || !e.k) return { ok: false, reason: '没给到条目' };
+  const cred = await getCred();
+  if (!cred || !cred.server) return { ok: false, reason: '还没挂线' };
+  let j;
+  try {
+    const r = await fetchT(cred.server + '/api/exec/watchadd', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handId: cred.handId, token: cred.token, entry: e }),
+    }, 10000);
+    j = await r.json();
+  } catch (err) {
+    return { ok: false, reason: '连不上服务器：' + ((err && err.message) || err) };
+  }
+  if (!j || !j.ok) return { ok: false, reason: (j && j.error) || '公网没收下' };
+  return j;
+}
+
 /* 🖊 每一篇的「正文＋读到的评论＋为什么这么决定」回传公网（2026-11-05）：
    网页「运行日志」里可以逐篇展开看。日志行只放摘要，这里放完整快照。 */
 async function reportSnap(snap) {
@@ -2484,6 +2505,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg && msg.type === 'ex.notesnap') {
     reportSnap(msg.snap)
+      .catch(() => {})
+      .then(() => { try { sendResponse({ ok: true }); } catch (_) {} });
+    return true;
+  }
+  /* 🧾 自动记一个「别再碰她」的作者：本机这份先顶着，同时递公网——收不下要在日志里吭一声，
+     不然老板以为记上了，下次刷配置那份就悄悄没了（2026-11-28） */
+  if (msg && msg.type === 'ex.watchadd') {
+    watchAdd(msg.entry)
+      .then((r) => {
+        if (r && r.ok) return null;
+        return report('🧾 系统想记一个「别再碰她」的作者（' + ((msg.entry && msg.entry.name) || '未署名') + '），公网没收下：'
+          + ((r && r.reason) || '未知') + '——本机先顶着，下次刷配置会掉，需要长期拦住她请在公网名单里加一条');
+      })
       .catch(() => {})
       .then(() => { try { sendResponse({ ok: true }); } catch (_) {} });
     return true;

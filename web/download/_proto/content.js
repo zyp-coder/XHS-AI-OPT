@@ -1088,6 +1088,79 @@
     return { success: true, commentCount: countComments() };
   }
 
+  /* 🧾 这条笔记自己带的商业痕迹（2026-11-28，判「作者自营带货」的硬证据）：商品卡 / 团购 / 门店 POI。
+     只在本篇正文那一块找——侧栏推荐、下面「相关推荐」里别人的商品卡不算她挂了东西。 */
+  function pickNoteCommerce() {
+    const out = [];
+    const seen = new Set();
+    const push = (label) => {
+      label = String(label || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!label || seen.has(label)) return;
+      seen.add(label);
+      if (out.length < 4) out.push(label);
+    };
+    const root = document.querySelector('#noteContainer, .note-container') || document;
+    const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+    try {
+      for (const a of root.querySelectorAll('a[href]')) {
+        const h = clean(a.getAttribute('href') || '');
+        if (!h) continue;
+        const t = clean(a.textContent || '');
+        if (/\/(goods|product)(\/|_)/i.test(h) || /\/goods\b/i.test(h)) push('商品：' + (t || '挂载商品'));
+        else if (/\/(poi|place|shop|store)(\/|_)/i.test(h)) push('门店：' + (t || '关联门店'));
+        else if (/group[_-]?buy|\/deal(\/|_)|coupon/i.test(h)) push('团购：' + (t || '团购券'));
+      }
+    } catch (_) {}
+    try {
+      const chips = root.querySelectorAll('[class*="goods"], [class*="poi"], [class*="groupbuy"], [class*="commerce"], [class*="shop"]');
+      for (const el of chips) {
+        const t = clean(el.textContent || '');
+        if (!t || t.length > 60) continue;
+        if (/¥|￥|\d+\s*元|折|券|起|已售/.test(t)) push('挂载：' + t);
+      }
+    } catch (_) {}
+    try {
+      // 最后兜一层固定入口文案（class 是哈希的，只有文字稳定）：只在正文容器里的短元素找
+      const words = /^(团购|到店|代金券|优惠券|门店|商品|立即购买|去小程序|查看全部商品)$/;
+      const nodes = root.querySelectorAll('span, div, button');
+      for (let i = 0; i < nodes.length && out.length < 4; i++) {
+        const t = clean(nodes[i].textContent || '');
+        if (t && t.length <= 10 && words.test(t) && nodes[i].children.length === 0) push('挂载：' + t);
+      }
+    } catch (_) {}
+    return out;
+  }
+  /* 本篇作者的主页 id：名单认人靠它（昵称一堆重名，id 才是身份）。优先吃页面自带的数据，读不到再摸 DOM。 */
+  function pickNoteAuthorUid() {
+    try {
+      const st = window.__INITIAL_STATE__;
+      const map = st && st.note && st.note.noteDetailMap;
+      if (map && typeof map === 'object') {
+        const keys = Object.keys(map);
+        for (const k of keys) {
+          const u = map[k] && map[k].note && map[k].note.user;
+          const id = u && (u.userId || u.userid || u.id);
+          if (id) return String(id);
+        }
+      }
+    } catch (_) {}
+    try {
+      const box = document.querySelector('#noteContainer .author-wrapper, #noteContainer a[href*="/user/profile/"], .author-container a[href*="/user/profile/"]');
+      const href = (box && (box.getAttribute ? box.getAttribute('href') : '')) || (box && box.href) || '';
+      const m = String(href).match(/\/user\/profile\/([^/?#]+)/);
+      if (m) return m[1];
+    } catch (_) {}
+    return '';
+  }
+  /* 这篇打不开（她把咱屏蔽了／笔记删了／仅自己可见）：认得出来就不再往下耗，顺手把作者 id 带回去记档。 */
+  function pickNoteBlocked() {
+    try {
+      const t = String(document.title || '') + ' ' + String((document.querySelector('#noteContainer, .note-container, .main-content') || document.body).textContent || '').slice(0, 800);
+      if (/不存在|无法查看|无法浏览|已删除|已被删除|没有权限|仅自己可见|作者设置了|你访问的页面不见了|内容不存在/.test(t)) return t.replace(/\s+/g, ' ').trim().slice(0, 60);
+    } catch (_) {}
+    return '';
+  }
+
   function extractPageData() {
     const ogTitle = document.querySelector('meta[property="og:title"]');
     const ogDesc = document.querySelector('meta[property="og:description"]');
@@ -1123,6 +1196,10 @@
       tags,
       comments: best.comments || [],
       threads,
+      // 🧾 判「作者自营带货」用的三样：作者主页 id、这条挂的商品/团购/门店、这篇是不是根本打不开
+      authorUid: pickNoteAuthorUid(),
+      commerce: pickNoteCommerce(),
+      blockedNote: pickNoteBlocked(),
       _candidates: allCandidates,
       _notNotePage: notNotePage,
       _cardLinkCount: cardLinkCount,
@@ -5091,10 +5168,10 @@ async function sendDmOnProfile(userLink, text) {
   const _XHS_SORT_LABEL = { latest: '最新', likes: '点赞最多', collects: '收藏最多', comments: '评论最多' };
 
   // 收集文本恰好等于 q 的“叶子元素”（无子元素的最终文本节点宿主）
-  function _xfsExactEls(q) {
+  function _xfsExactEls(q, root) {
     const out = [];
     try {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
+      const walker = document.createTreeWalker(root || document.body, NodeFilter.SHOW_ELEMENT, {
         acceptNode(n) {
           if (out.length >= 300) return NodeFilter.FILTER_REJECT;
           if (n.childElementCount === 0 && String(n.textContent || '').trim() === q) out.push(n);
@@ -5128,6 +5205,31 @@ async function sendDmOnProfile(userLink, text) {
       });
     } catch (_) {}
     return out;
+  }
+  /* 「位置距离→同城」在浏览器没给定位权限时点了平台不认（2026-11-30 实测：同一个面板里
+     「最新」「图文」一点就上 active、「同城」纹丝不动、也不弹提示）。开点之前先问一句，
+     被拒就当场说实话，别再把一整轮 240 秒烧在重试上。 */
+  function _xfsGeoPerm() {
+    return new Promise(function (res) {
+      let d = false;
+      const fin = (v) => { if (!d) { d = true; res(v); } };
+      try { setTimeout(() => fin('unknown'), 1500); } catch (_) { fin('unknown'); }
+      try {
+        if (navigator.permissions && navigator.permissions.query) {
+          navigator.permissions.query({ name: 'geolocation' })
+            .then((p) => fin((p && p.state) || 'unknown'))
+            .catch(() => fin('unknown'));
+        } else fin('unknown');
+      } catch (_) { fin('unknown'); }
+    });
+  }
+  // 面板里「不限」有四组（笔记类型/发布时间/搜索范围/位置距离）：只认「同城」所在的这一组
+  function _xfsRegionGroup() {
+    try {
+      const gs = Array.from(document.querySelectorAll('.filters'));
+      return gs.find((g) => Array.from(g.querySelectorAll('.tags'))
+        .some((d) => String(d.textContent || '').trim() === '同城')) || null;
+    } catch (_) { return null; }
   }
   function _xhsNodeVisible(n) {
     try {
@@ -5172,16 +5274,17 @@ async function sendDmOnProfile(userLink, text) {
     return await _xfsWaitFor(() => _xhsRegionOptions().length > 0, 1500);
   }
   async function _xfsClickRegion(label, tries) {
+    const scope = _xfsRegionGroup();
     for (let i = 0; i < (tries || 8); i++) {
-      const els = _xfsExactEls(label).filter(_xhsNodeVisible);
+      const els = _xfsExactEls(label, scope).filter(_xhsNodeVisible);
       if (els.length) {
-        let el = els[els.length - 1];
-        for (let up = 0; up < 3 && el; up++) {
-          try { el.click(); } catch (_) {}
-          await new Promise(r => setTimeout(r, 250));
-          if (!_xfsExactEls(label).some(_xhsNodeVisible)) return true;
-          el = el.parentElement;
-        }
+        const span = els[els.length - 1];
+        const tag = span.parentElement;
+        try { if (tag) tag.click(); else span.click(); } catch (_) {}
+        await new Promise(r => setTimeout(r, 250));
+        if (/active/i.test(String((tag && tag.className) || ''))) return true;
+        try { span.click(); } catch (_) {}
+        await new Promise(r => setTimeout(r, 250));
         return true;
       }
       await new Promise(r => setTimeout(r, 300));
@@ -5265,6 +5368,14 @@ async function sendDmOnProfile(userLink, text) {
     try {
       const label = _XHS_REGION_LABEL[region];
       if (!label) { out.reason = '未知同城档：' + region; return out; }
+      const geo = await _xfsGeoPerm();
+      out.geo = geo;
+      if (geo === 'denied') {
+        out.geoBlocked = true;
+        out.reason = '浏览器没给小红书定位权限，「' + label + '」点了平台不认（地址栏右侧 🔒 → 网站设置 → 位置 → 允许，放开后重新点开始）';
+        out.ms = Date.now() - _t0;
+        return out;
+      }
       const beforeUrl = String(location.href);
       let before = _xhsSig();
       if (!(await _xfsOpenPanel())) { out.reason = '没找到「筛选」按钮或面板没打开（' + (Date.now() - _t0) + 'ms）'; return out; }
@@ -5311,7 +5422,7 @@ async function sendDmOnProfile(userLink, text) {
       if (!out.changed && _xhsRegionMarked(label)) { out.changed = true; out.already = true; }
       out.ok = out.changed;
       out.ms = Date.now() - _t0;
-      if (!out.ok) out.reason = '点了「' + label + '」但列表没变（筛选可能没生效，这趟花了 ' + out.ms + 'ms）';
+      if (!out.ok) out.reason = '点了「' + label + '」但列表没变（筛选没生效，定位权限：' + (out.geo || 'unknown') + '，这趟花了 ' + out.ms + 'ms）';
     } catch (e) {
       out.reason = (e && e.message) || String(e);
     }
@@ -5325,7 +5436,12 @@ async function sendDmOnProfile(userLink, text) {
     try {
       if (region) {
         const rr = await applySearchRegion(region);
-        if (!rr || !rr.ok) { out.reason = rr && rr.reason; return out; }
+        if (!rr || !rr.ok) {
+          out.reason = rr && rr.reason;
+          out.geoBlocked = !!(rr && rr.geoBlocked);
+          out.geo = rr && rr.geo;
+          return out;
+        }
         applied.push('region:' + region);
         out.changed = !!rr.changed;
         out.unseen = rr.unseen;

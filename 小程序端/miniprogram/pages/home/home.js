@@ -168,4 +168,8 @@ Page({
   goNotes() {
     wx.switchTab({ url: '/pages/notes/notes' });
   },
+
+  goMaterial() {
+    wx.navigateTo({ url: '/pages/material/material' });
+  },
 });

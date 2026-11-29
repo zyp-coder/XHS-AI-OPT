@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>话题进正文 · 三类笔记改后长什么样（1128 demo）</title>
+<style>
+:root{
+  --brand:#d6336c; --brand-deep:#a61e4d; --brand-soft:#fff0f5;
+  --ink:#22252b; --ink2:#5b6270; --line:#ece5ea;
+  --t-long:#eef4ff; --t-img:#f0fbf4; --t-vid:#fff6ec; --t-back:#f4f1ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#faf8f9;color:var(--ink);font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+header{background:linear-gradient(120deg,var(--brand),var(--brand-deep));color:#fff;padding:22px 26px}
+header h1{margin:0 0 6px;font-size:21px}
+header p{margin:0;font-size:13.5px;opacity:.93}
+main{max-width:1080px;margin:0 auto;padding:20px 22px 60px}
+h2{font-size:17px;margin:34px 0 4px;padding-left:10px;border-left:4px solid var(--brand)}
+h2 .sub{font-weight:400;font-size:12.5px;color:var(--ink2);margin-left:8px}
+.note{font-size:12.5px;color:var(--ink2);margin:2px 0 12px;padding-left:14px}
+.knob{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.knob .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff}
+.seg button{border:none;background:#fff;padding:5px 14px;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--brand);color:#fff;font-weight:700}
+.mix{display:flex;flex-wrap:wrap;gap:6px}
+.mix span{font-size:12px;border:1px solid var(--line);border-radius:5px;padding:2px 8px;background:#fbfbfd;color:var(--ink2)}
+.mix i{font-style:normal;color:var(--brand);font-weight:700;margin-left:4px}
+.cfg{width:100%;font:12.5px/1.6 ui-monospace,Consolas,monospace;background:#fbfbfd;border:1px dashed var(--line);border-radius:6px;padding:8px 10px;color:var(--ink2);white-space:pre-wrap}
+.card{border-radius:12px;padding:14px 16px 16px;margin:12px 0;border:1px solid rgba(0,0,0,.05)}
+.card.long{background:var(--t-long)} .card.img{background:var(--t-img)} .card.vid{background:var(--t-vid)} .card.rec{background:var(--t-back)}
+.card h3{margin:0 0 2px;font-size:15px}
+.card h3 em{font-style:normal;color:var(--brand)}
+.card .topic{font-size:12.5px;color:var(--ink2);margin-bottom:10px}
+.win{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.wintop{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#9aa0ac;margin-bottom:8px;border-bottom:1px solid #f4f4f6;padding-bottom:6px}
+.body{font-size:13.5px;white-space:pre-wrap;color:#2c3038;max-height:none}
+.body .tail{margin-top:14px;padding-top:10px;border-top:1px dashed #eee}
+.tagline .tg{display:inline-block;margin:0 7px 5px 0;font-size:13.5px;color:#0b57d0;cursor:default;border-radius:3px;padding:0 2px}
+.tagline .tg:hover{background:#e8f0fe}
+.tagline .tg.raw{color:#0b57d0;background:#eef4ff}
+.legend{font-size:11.5px;color:var(--ink2);margin-top:8px}
+.legend b{font-weight:700}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px;vertical-align:1px}
+.bar{display:flex;align-items:center;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid #f2f2f5;flex-wrap:wrap}
+.bar .lab{font-size:12px;font-weight:700;color:#333}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#c02;background:#fff;border:1px solid #f3c2cd;border-radius:10px;padding:1px 8px}
+.chip .x{color:#c02;opacity:.6;font-size:11px}
+.addbtn{font-size:12px;color:#c02;border:1px dashed #f3c2cd;background:#fff;border-radius:10px;padding:1px 9px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border-radius:10px;overflow:hidden}
+th,td{border-bottom:1px solid #f2f2f5;padding:9px 10px;text-align:left;vertical-align:top}
+th{background:#faf6f8;font-size:12px;color:var(--ink2);font-weight:700}
+td.bad{color:#b42318} td.good{color:#137a4a}
+.receipt{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13px;margin-top:10px}
+.receipt .line{padding:6px 0;border-bottom:1px dashed #f0f0f3}
+.receipt .line:last-child{border-bottom:none}
+.old{color:#b42318} .new{color:#137a4a;font-weight:700}
+.foot{margin-top:36px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;padding:14px 18px;font-size:14px}
+.foot ol{margin:6px 0 0;padding-left:22px}
+.tag{font-size:11px;padding:1px 7px;border-radius:4px;margin-right:6px;font-weight:700}
+.tag.k{background:#e8f0fe;color:#0b57d0}.tag.p{background:#e6f7ee;color:#137a4a}.tag.g{background:#fff2e0;color:#b45309}.tag.c{background:#f3e8ff;color:#7e22ce}.tag.n{background:#eef2f7;color:#475569}
+.warn{font-size:12.5px;color:#8a5a00;background:#fff8e6;border:1px solid #f0dcb0;border-radius:8px;padding:8px 11px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>话题进正文：三类笔记发出去都带 # 号</h1>
+  <p>下面每一屏都是照现在产品的真实界面复刻的（⑤长文站 / ④改稿站 / ⑥发布台），不是流程图。正文尾段是我按选题表里的真事写的示例稿，你重点看<strong>话题这一行长在哪、几个、怎么配</strong>。</p>
+</header>
+<main>
+
+<h2>先拨这一颗：每篇配几个<span class="sub">拨完下面三屏的话题行、发布回执、选题表全部跟着变</span></h2>
+<div class="knob">
+  <div class="row"><strong>每篇话题数</strong>
+    <span class="seg" id="segN">
+      <button data-n="8">8 个（稳）</button>
+      <button data-n="10" class="on">10 个（推荐）</button>
+      <button data-n="12">12 个（多一点）</button>
+    </span>
+    <span style="font-size:12.5px;color:#5b6270">超出的按顺序丢：先丢泛流量，再丢产品词，垂类和本地永远保前</span>
+  </div>
+  <div class="row"><strong>配比（固定这五类，数量跟着上面的数走）</strong></div>
+  <div class="mix" id="mix"></div>
+  <div class="row" style="margin-top:12px"><strong>配置回传</strong><span style="font-size:12px;color:#9aa0ac">拨满意了把这行复制发我，就按它落地</span></div>
+  <div class="cfg" id="cfg"></div>
+</div>
+
+<h2>① 长文笔记<span class="sub">选题表真题：「感统失调的 5 个信号，别等到上小学才发现」（清单写法 → 长文出口）</span></h2>
+<div class="note"><b>改前</b>：长文那一发提示词写着「不许出现 # 号」，稿面上一个话题都看不见；只有点「复制发布文案」才会拼上去。<span class="new">→ 现已收窄成只禁 markdown 标记，稿面上看得见那一行</span></div>
+<div class="card long">
+  <h3>📕 小红书 · 长文 ｜ <em>第⑤站 · 排长文</em></h3>
+  <div class="topic">题面：感统失调的 5 个信号，别等到上小学才发现 · 底子已写好 · 排长文 1,240 字</div>
+  <div class="win">
+    <div class="wintop"><span>长文稿（可直接编辑）</span><span>1,240 字 · 6 段</span></div>
+    <div class="body">一、为什么小学老师一眼就能看出来
+· 上课坐不住、屁股离开椅子、手一直在动——不是态度问题，是他维持不住自己
+……
+五、在家先做这三件事，两周再回看
+· 每天赤脚在不同地面上走两分钟，让他自己说脚底下什么感觉
+· 抛接球从近到远，接不住别纠正，换成大一号的球先接住
+
+你家孩子是坐着不动，还是动个不停？评论区说一句，我按情况给你分法。<em>（钩子那句原话）</em><span class="tail">
+<span class="tagline" id="tl-long"></span></span></div>
+    <div class="legend"><b>话题这一行：</b>正文最后一句下面空两行接上，肉眼看得见、手能改；发出去小红书自己把它认成话题（点不成芯片也不丢，照样带在文字里）</div>
+  </div>
+  <div class="bar"><span class="lab">🏷 话题标签（点 × 删，可直接加）</span><span id="bar-long"></span><span class="addbtn">＋ 自己加</span></div>
+</div>
+
+<h2>② 图文笔记<span class="sub">选题表真题：「3–6 岁该会哪些动作，对照这张表看看」（表格写法 → 图文多页卡）</span></h2>
+<div class="card img">
+  <h3>📕 小红书 · 图文（多图卡）｜ <em>第④站 · 改稿</em></h3>
+  <div class="topic">题面：3–6 岁该会哪些动作，对照这张表看看 · 4 张卡（封面 + 3 页对照 + 怎么选）</div>
+  <div class="win">
+    <div class="wintop"><span>正文（图卡文案走卡片，正文这段是发出去那篇的文字）</span><span>861 字 · 1000 字内</span></div>
+    <div class="body">一、先把结论说了：慢半拍多半不是发育慢，是练得少
+· ……
+四、掏钱前别踩的 4 个坑
+· 一上来就测「智能发育」的，先看他们测的是不是动作
+……
+他平时在家里跳得多吗？说说你家客厅多大，我告诉你怎么腾。<em>（钩子那句原话）</em><span class="tail">
+<span class="tagline" id="tl-img"></span></span></div>
+    <div class="legend"><b>改前这屏有话题栏，但被剪到 8 个封顶：</b>代码里七处 <code>slice(0, 8)</code> 把 AI 给多的剪掉了 <span class="new">→ 已全部放开，数量只由 platforms.js 一处说了算</span></div>
+  </div>
+  <div class="bar"><span class="lab">🏷 话题标签</span><span id="bar-img"></span><span class="addbtn">＋ 自己加</span></div>
+</div>
+
+<h2>③ 视频笔记<span class="sub">选题表真题：「孩子不爱运动，可能是之前被泼过冷水」（故事写法 → 素材成片）</span></h2>
+<div class="card vid">
+  <h3>🎬 小红书 · 视频（成片）｜ <em>第⑤站 · 出片</em></h3>
+  <div class="topic">口播稿 5 幕已切 · 封面 1 张 · 画面 7 段素材</div>
+  <div class="win">
+    <div class="wintop"><span>发布用文字（标题＋文案＋话题）</span><span>文案 132 字</span></div>
+    <div class="body">孩子一听"跑一下"就往家长身后躲，先别给他贴"懒"。
+大班那次跳绳比赛，她一个没跳过去，全班看着。从那以后"比赛"两个字她就不动了。
+三次课我们没跳过绳，只玩"你追我"。第四节课她自己把绳子拿起来了。<span class="tail">
+<span class="tagline" id="tl-vid"></span></span></div>
+    <div class="legend"><b>改前这屏根本没有话题栏</b>——<code>#话题</code> 那一栏只画在第④站，走到视频、长文这两站就找不着了，看不见也改不了 <span class="new">→ ⑤长文站、⑥片台都补上了同款栏</span></div>
+  </div>
+  <div class="bar"><span class="lab">🏷 话题标签（补上）</span><span id="bar-vid"></span><span class="addbtn">＋ 自己加</span></div>
+</div>
+
+<h2>④ 话题是谁定的：钉在选题上，不再每篇现编</h2>
+<div class="note">你说「这个选题对应的话题是什么，你要去定好它」——做法就是选题表这条题上多一列：AI 按题面＋底下的真事定一次，写过的题记下来，以后这篇换写法、换平台、重发，都沿用同一批词（换平台只换本地词和数量）。</div>
+<table>
+  <tr><th style="width:26%">选题（表里的题面）</th><th style="width:12%">出口</th><th>AI 定好的话题（五类各标色，钉在这条题上）</th></tr>
+  <tr><td>感统失调的 5 个信号，别等到上小学才发现</td><td>长文</td><td id="tb-1"></td></tr>
+  <tr><td>3–6 岁该会哪些动作，对照这张表看看</td><td>图文</td><td id="tb-2"></td></tr>
+  <tr><td>孩子不爱运动，可能是之前被泼过冷水</td><td>视频</td><td id="tb-3"></td></tr>
+  <tr><td style="color:#9aa0ac">（换到抖音那版）同一道题</td><td>视频</td><td style="font-size:12.5px;color:#5b6270">词同一批，数量收成 6~8：本地词换成「成都」「成都亲子」，「泛流量」那条丢掉</td></tr>
+</table>
+<div class="warn">🔎 一个我不装确定的点：正文里纯文本 <code>#词</code>（不点下拉选芯片）发出去之后，小红书会不会把它认成话题，得真发一趟才算数。注入那一层我会照旧<strong>先试着点成芯片，点不上就留纯文字</strong>，两种都带得上词——发完那一趟的回执会告诉你实际落上几个。</div>
+
+<h2>⑤ 发布那一头：话题落没落上，得在回执上看见</h2>
+<div class="card rec">
+  <div class="receipt">
+    <div class="line"><span class="old">现在（图文那趟）</span>：✅ 这一趟干完了 —— 发出去了，话题一个没落上你不知道（代码里注入返回的是 <code>tagsFail</code>，没人读它；回执只认长文那条的 <code>tagFail/tagsOk</code>）</div>
+    <div class="line"><span class="new">改后（已落地）</span>：✅ 发出去了 · 13:42 —— 正文 861 字 · <b id="r-cell" style="color:#b45309" title="正文末尾带了 10 个话题：芯片 8 个，另有 2 个只以纯文字带上：成都高新区亲子、育儿经验分享">⚠🏷10（芯片8·文字2）</b> · 定位已选「成都 · 高新区」<span style="font-size:12px;color:#9aa0ac">（鼠标停在那格上就写明哪几个没点成）</span></div>
+    <div class="line"><span class="new">全点成时</span>：✅ 发出去了 · 13:42 —— <b style="color:#6b7280">🏷10</b>（不标 ⚠、不啰嗦）</div>
+    <div class="line"><span class="new">卡住时</span>：⏸ 停在发布页 · <b>话题一个没落上</b>：感统训练、体适能试课 —— 下拉没出来，稿子已复制，你手动贴一下就行</div>
+    <div class="line" style="color:#5b6270;font-size:12.5px">同一行账还会进：📒 笔记档案这篇的发布记录、🛠 发布动态、微信那侧的通知（有配就发）</div>
+  </div>
+</div>
+
+<div class="foot">
+  <strong>这一屏我替你拍了六件事（要改就点名哪条）：</strong>
+  <ol>
+    <li>话题<strong>写进正文末尾</strong>那一行（空两行接 <code>#词 #词</code>），三类笔记都带；「复制发布文案」照旧也带。</li>
+    <li>每篇 <strong>10 个</strong>起，配比＝垂类 3 ＋ 场景人群 3 ＋ 本地 2 ＋ 产品 1 ＋ 泛流量 1；最多 12，砍的时候先砍泛流量、再砍产品词。</li>
+    <li>话题<strong>由 AI 按选题定好、钉在选题表那条题上</strong>，换写法/换平台/重发沿用同一批，不再每篇现编。</li>
+    <li>⑤长文站、⑤视频站<strong>补上话题栏</strong>（跟④站同款：能看能删能手加），改完立刻回写档案并盖掉发布台那一版。</li>
+    <li>发布注入不再依赖点下拉：能点成芯片就点，点不上纯文字也带着；<strong>回执明写"落上几个／哪几个没落上"</strong>。</li>
+    <li>放开七处把话题剪到 8 个的上限（统一改到 12），长文提示词那句「不许出现 # 号」收窄成只禁 markdown 标记。</li>
+  </ol>
+  <p style="margin:12px 0 0;padding:10px 12px;background:#f0fbf4;border:1px solid #cdeeda;border-radius:8px;font-size:13.5px">
+    <b class="new">✅ 11-28 已照这六条落地</b>：四份界面副本（本机 / 在线台 / 客户执行器 / 客户包母版）＋两份内核（本机 <code>extension/background.js</code>、云端 <code>server/bg/background.js</code>）都补齐；<code>exec-core.js</code> 与主本逐字节对齐，母版已重铺过包闸；自检脚本 6 组逻辑真跑＋口径扫描全绿。<br>
+    <b style="color:#b45309">还差两趟实测</b>：① 真发一篇，看纯文本 <code>#词</code> 在小红书端认不认成话题（回执那格会报实际落上几个）；② 云端那侧还没推公网（<code>server/</code> 改动躺在本机，推之前先过对码闸）。
+  </p>
+  <p style="margin:10px 0 0;color:#5b6270">口径细则与四份副本落点：<code>资料/话题进正文-确认单-20261128.md</code>。自检：<code>node scripts/dev/check_tags_inline.mjs</code>。</p>
+</div>
+</main>
+<script>
+const BANK={
+ long:[["儿童感统","k"],["感统失调自查","k"],["少儿体适能","k"],["孩子坐不住","p"],["上幼儿园不适应","p"],["家长自查对照","p"],["成都儿童体适能","g"],["成都高新区遛娃","g"],["体适能试课","n"],["儿童感统测评","n"],["育儿经验分享","c"],["家庭感统训练","c"]],
+ img:[["儿童动作发展","k"],["幼儿体适能","k"],["平衡感训练","k"],["3到6岁发育对照","p"],["幼儿园体检","p"],["孩子慢半拍","p"],["成都幼儿体适能","g"],["成都高新区亲子","g"],["儿童体适能测评","n"],["体适能试课","n"],["新手妈妈避坑","c"],["育儿干货分享","c"]],
+ vid:[["少儿体适能","k"],["感统训练","k"],["运动兴趣培养","k"],["孩子不爱运动","p"],["被同学笑话","p"],["幼儿园跳绳","p"],["成都儿童运动","g"],["成都高新区带娃","g"],["少儿体适能馆","n"],["体适能试课","n"],["育儿干货","c"],["正面管教","c"]]
+};
+const CATS={k:"垂类词",p:"场景人群词",g:"本地词",n:"产品词",c:"泛流量词"};
+const MIX={8:{k:3,p:3,g:2,n:0,c:0},10:{k:3,p:3,g:2,n:1,c:1},12:{k:3,p:3,g:2,n:2,c:2}};
+let N=10;
+function tagsOf(list){
+  const want=MIX[N], used={k:0,p:0,g:0,n:0,c:0}, out=[];
+  list.forEach(t=>{ if(used[t[1]]<want[t[1]]){ used[t[1]]++; out.push(t); } });
+  return out;
+}
+function paint(){
+  const want=MIX[N];
+  document.getElementById('mix').innerHTML=['k','p','g','n','c'].map(k=>
+    `<span style="${want[k]?'':'opacity:.45;text-decoration:line-through'}"><i class="dot" style="background:${col(k)}"></i>${CATS[k]}<i>×${want[k]}</i></span>`
+  ).join('')+`<span style="border-style:dashed">合计 <i>×${N}</i></span>`;
+  document.getElementById('cfg').textContent=
+`每篇话题数＝${N}
+配比＝垂类 ${want.k} / 场景人群 ${want.p} / 本地 ${want.g} / 产品 ${want.n} / 泛流量 ${want.c}
+钉在选题上（AI 定一次，换写法换平台沿用）｜写进正文末尾一行｜发布回执报「落上几个、哪几个没落上」`;
+  ['long','img','vid'].forEach(key=>{
+    const tg=tagsOf(BANK[key]);
+    document.getElementById('tl-'+key).innerHTML='<span style="color:#9aa0ac;font-size:12.5px">（空两行）</span>\n'+
+      tg.map(t=>`<span class="tg raw" title="${CATS[t[1]]}">#${t[0]}</span>`).join(' ');
+    document.getElementById('bar-'+key).innerHTML=tg.map(t=>
+      `<span class="chip"><i class="dot" style="background:${col(t[1])}"></i>#${t[0]}<span class="x">×</span></span>`).join('');
+  });
+  document.getElementById('tb-1').innerHTML=row('long');
+  document.getElementById('tb-2').innerHTML=row('img');
+  document.getElementById('tb-3').innerHTML=row('vid');
+  const cell=document.getElementById('r-cell');
+  if(cell){ const plain=2, chip=N-plain;
+    cell.textContent='⚠🏷'+N+'（芯片'+chip+'·文字'+plain+'）';
+    cell.title='正文末尾带了 '+N+' 个话题：芯片 '+chip+' 个，另有 '+plain+' 个只以纯文字带上：成都高新区亲子、育儿经验分享'; }
+}
+function row(k){return tagsOf(BANK[k]).map(t=>`<span class="tag ${t[1]}">${CATS[t[1]]}</span>#${t[0]}`).join(' ');}
+function col(k){return {k:'#0b57d0',p:'#137a4a',g:'#b45309',n:'#475569',c:'#7e22ce'}[k];}
+document.querySelectorAll('#segN button').forEach(b=>b.addEventListener('click',()=>{
+  N=+b.getAttribute('data-n');
+  document.querySelectorAll('#segN button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');paint();
+}));
+paint();
+</script>
+</body>
+</html>

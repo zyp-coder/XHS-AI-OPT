@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "客满来 · 开发版",
-  "version": "3.15.7",
+  "version": "3.15.8",
   "description": "在小红书，用AI来挖掘潜在客户，自动生成回复，运营评论互动，还带后台分析。",
   "permissions": [
     "activeTab",

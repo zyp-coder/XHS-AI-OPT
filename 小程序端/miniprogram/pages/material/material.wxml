@@ -1,0 +1,93 @@
+<view class="wrap">
+  <view wx:if="{{loading}}" class="empty">正在读这个号的状态…</view>
+
+  <view wx:if="{{err}}" class="err">{{err}}</view>
+
+  <view wx:if="{{!loading && laneText}}" class="card">
+    <view class="muted small">{{laneText}}</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">① 从相册挑一条视频</view>
+    <view class="muted small">一条 15~60 秒最好切。画面只在你手机上拆成小图，不整条传上去。</view>
+    <video wx:if="{{src}}" src="{{src}}" class="pv" object-fit="contain" show-mute-btn></video>
+    <view wx:if="{{durText}}" class="muted small" style="margin-top:12rpx;">这条 {{durText}}</view>
+    <view class="btn-row">
+      <button class="btn" bindtap="chooseVideo" disabled="{{busy}}">{{src ? '换一条' : '选视频'}}</button>
+      <button class="btn primary" bindtap="cut" disabled="{{busy || !src}}">{{segs.length ? '重新认段' : '开始认段'}}</button>
+    </view>
+    <view wx:if="{{stepText}}" class="muted small" style="margin-top:14rpx;">{{stepText}}</view>
+  </view>
+
+  <view wx:if="{{segs.length}}" class="card">
+    <view class="card-title">② 切出来的段（点一下选或不选）{{manual ? '· 这条是按时间切的' : ''}}</view>
+    <view class="muted small" style="margin-bottom:8rpx;">已选 {{picked}} / {{segs.length}} 段</view>
+    <view class="list">
+      <view
+        wx:for="{{segs}}"
+        wx:key="i"
+        class="seg {{item.on ? 'on' : ''}}"
+        bindtap="toggleSeg"
+        data-i="{{item.i}}"
+      >
+        <view class="row">
+          <view class="seg-name">{{item.name}}</view>
+          <view class="small muted">{{item.range}}</view>
+        </view>
+        <view class="note-meta">
+          <text wx:if="{{item.catName}}">{{item.catName}}</text>
+          <text wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" class="muted">#{{tg}}</text>
+        </view>
+        <view wx:if="{{item.desc}}" class="muted small">{{item.desc}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{segs.length}}" class="card">
+    <view class="card-title">③ 写这一条</view>
+    <view class="muted small">说一下这组素材拍的是什么，写出来更贴。</view>
+    <input class="ipt" placeholder="比如：戏水馆 · 工作日下午场" value="{{colName}}" bindinput="onColName" maxlength="40" />
+    <view class="btn-row">
+      <button class="btn primary" bindtap="genDraft" disabled="{{busy || !picked}}">写这一条</button>
+    </view>
+  </view>
+
+  <view wx:if="{{out}}" class="card">
+    <view class="row">
+      <view class="card-title" style="margin-bottom:0;">④ 稿子好了</view>
+      <view class="small muted">{{out.src}}｜{{quotaText}}</view>
+    </view>
+
+    <view class="card-title" style="margin-top:20rpx;">标题（点一个用）</view>
+    <view wx:if="{{out.titles.length}}" class="list">
+      <view
+        wx:for="{{out.titles}}"
+        wx:key="*this"
+        class="title-line {{item == out.title ? 'on' : ''}}"
+        bindtap="useTitle"
+        data-i="{{index}}"
+      >{{item}}</view>
+    </view>
+    <view wx:else class="title-box">{{out.title}}</view>
+
+    <view class="card-title" style="margin-top:26rpx;">正文（话题在最后一行）</view>
+    <view class="body-box">{{out.text}}</view>
+
+    <block wx:if="{{out.script.length}}">
+      <view class="card-title" style="margin-top:26rpx;">口播稿（一段一句，拍的时候照着念）</view>
+      <view class="list">
+        <view wx:for="{{out.script}}" wx:key="index" class="list-item small">{{item}}</view>
+      </view>
+    </block>
+
+    <view class="btn-row">
+      <button class="btn" bindtap="copyText" data-v="{{out.title}}">复制标题</button>
+      <button class="btn primary" bindtap="copyText" data-v="{{out.text}}">复制正文</button>
+      <button wx:if="{{out.script.length}}" class="btn ghost" bindtap="copyText" data-v="{{out.sayText}}">复制口播</button>
+    </view>
+
+    <view class="muted small" style="margin-top:22rpx;">拼成片在你手机上做，不占服务器出片队；发的时候正文直接粘到小红书，素材按段的先后传上去。</view>
+  </view>
+
+  <canvas type="2d" id="fx" class="fx"></canvas>
+</view>

@@ -10,6 +10,7 @@ function buildView(h) {
   return {
     name: (h.account && h.account.name) || '',
     tier: (h.account && (h.account.tierLabel || h.account.tier)) || '',
+    laneText: (h.account && h.account.mp88 && h.account.mp88.text) || '',
     handText: !hand.paired ? '没挂执行器' : (hand.online ? '执行器在线' : '执行器离线'),
     handOnline: !!hand.online,
     handSeen: hand.lastSeen ? fmt.fmtAgo(hand.lastSeen) : '',

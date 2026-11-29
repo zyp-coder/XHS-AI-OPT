@@ -21,6 +21,9 @@ const ALLOW = new Set([
   '/api/mp/publish',
   '/api/mp/acquire',
   '/api/mp/stop',
+  '/api/mp/frames',
+  '/api/mp/job',
+  '/api/mp/draft',
 ]);
 
 function postJson(target, method, headers, raw) {

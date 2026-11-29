@@ -1276,9 +1276,10 @@
             try { await self._openDayMark(nid || ('t:' + (_tk || self._noteTitleKey(noteTitle)))); } catch (_) {}
           }
 
-          /* 💧 TOP 活水：打开后先看我那条评论还在不在前排（位置 + 点赞）。
-             前 3 位＝黄金位；4~10 位但有人赞（≥3）＝还在榜——都不用动；
-             掉出前排 / 这条搜索里没占位 → 补一条。查不到（页面没回话 / 没配昵称）这次不补。 */
+          /* 💧 TOP 活水：打开后先看评论区里还有没有咱那条。
+             2026-11-29 老板定：同一篇下不叠两条——查得到咱那条（不论第几位、几赞）这篇就不动；
+             只有这条搜索里查不到（还没占位 / 被作者删了）才补一条。查不到结果（页面没回话 / 没配昵称）这次不补。
+             11-07 那条掉到第 5 位、0 赞，11-26 按老口径补了第二条，同篇两条都带「我这边」，作者一句「你这是广告吧」把号屏蔽了。 */
           if (isTop) {
             var mc = null;
             try { mc = (typeof drainReadMyCommentFromTab === 'function') ? await drainReadMyCommentFromTab(self.waterTabId, topNames) : null; } catch (_) { mc = null; }
@@ -1290,14 +1291,14 @@
               continue;
             }
             var _mcLikes = Number(mc.likes) || 0;
-            var _alive = !!(mc.found && ((mc.rank > 0 && mc.rank <= 3) || (mc.rank <= 10 && _mcLikes >= 3)));
+            var _inFront = (mc.rank > 0 && mc.rank <= 3) || (mc.rank > 0 && mc.rank <= 10 && _mcLikes >= 3);
             var _where = mc.found
               ? ('我的评论在第 ' + mc.rank + ' 位' + (mc.likes != null ? ' · 👍' + mc.likes : ''))
               : '这条搜索里还没我的评论';
-            botLog('  💧 活水：' + _where + ' → ' + (_alive ? '还在前排，这篇不补' : (mc.found ? '掉出前排，补一条' : '还没占位，补一条')), _alive ? 'info' : 'warn');
-            if (_alive) {
+            botLog('  💧 活水：' + _where + ' → ' + (!mc.found ? '没占位，补一条' : (_inFront ? '还在前排，这篇不补' : '同篇已有咱的一条，掉出前排也不叠第二条')), mc.found ? 'info' : 'warn');
+            if (mc.found) {
               _skipNotes++;
-              _planNote(nid, noteTitle, { st: 'done', dec: '不评：我的评论还在前排', why: '还在前排', tm: _planTm() });
+              _planNote(nid, noteTitle, { st: 'done', dec: _inFront ? '不评：我的评论还在前排' : '不评：这篇已有咱的一条（同篇不叠第二条）', why: _inFront ? '还在前排' : '同篇已有一条', tm: _planTm() });
               await self._goBackToList();
               continue;
             }

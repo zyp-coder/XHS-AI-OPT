@@ -14,6 +14,9 @@
         <view class="small">平台号：{{view.bindingText}}</view>
         <view class="small">稿子：{{view.countsText}}</view>
       </view>
+      <view wx:if="{{view.laneText}}" class="list-item">
+        <view class="muted small">{{view.laneText}}</view>
+      </view>
       <view class="list-item">
         <view class="small">文本额度：{{view.textQuota}}</view>
         <view class="small">出图额度：{{view.imageQuota}}</view>
