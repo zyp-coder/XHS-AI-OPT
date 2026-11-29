@@ -4669,6 +4669,29 @@ async function handleApi(path, body, req, res) {
     if (!pk.ok) console.log(`[seat] 换码后没重出包（${pk.reason || pk.error}）：${acc.name}`);
     return json(res, 200, { ok: true, accountId: acc.id, old, pairCode: acc.pairCode, kicked });
   }
+  /* 老板侧取专属包（2026-11-30）：包从静态口挪走了，发放页要包只能过口令。
+     package-check 只回「有没有、多大」（装机消息那句提示要用）；package-get 把 zip 交下来方便转发。 */
+  if (path === '/api/admin/package-check' || path === '/api/admin/package-get') {
+    if (!adminGate(req, res)) return;
+    const acc = adminAccountOf(body);
+    if (!acc) return json(res, 200, { ok: false, error: '没这个号' });
+    const pk = await ensureSeatPackage(acc);
+    if (path === '/api/admin/package-check') {
+      return json(res, 200, { ok: !!pk.ok, cached: !!pk.cached, size: pk.size || 0, reason: pk.reason || '', accountId: acc.id });
+    }
+    if (!pk.ok || !pk.zip) return json(res, 200, { ok: false, error: '包打不出来（' + (pk.reason || pk.error || '未知') + '）' });
+    try {
+      const buf = await readFile(pk.zip);
+      res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Length': buf.length,
+        'Content-Disposition': `attachment; filename="${acc.id}.zip"`,
+        'Cache-Control': 'no-store',
+      });
+      res.end(buf);
+    } catch (e) { return json(res, 200, { ok: false, error: '包读不出来：' + e.message }); }
+    return;
+  }
   /* 老板换绑（2026-10-23）：按平台清一格——只清这个平台的号、只踢这台机器；
      另外两家一点不动。客户下次挂线只会把清掉的那一格重新认上。 */
   if (path === '/api/admin/rebind') {
@@ -4996,6 +5019,32 @@ createServer(async (req, res) => {
     }
     if (path.startsWith('/api/lip/out/')) return void lipJobs.api.handleOut(req, res, url);
     if (path.startsWith('/api/lip/file/')) return void lipJobs.api.handleFile(req, res, url);
+    /* 专属包口（2026-11-30）：GET/HEAD /api/pkg —— 只认当前会话自己那个号，URL 里不带账号 id。
+       以前是静态直链 /download/customers/<账号id>.zip：知道 id 就能不登录把别人的包下走，
+       而包里的 prefill.json 带着那个号的配对号（拿到就能冒充它的执行器接单）。
+       包会随换码/母版更新而变，所以一口 no-store，别让浏览器留一份旧码的包。 */
+    if (path === '/api/pkg') {
+      const acc = resolveAccount(req);
+      if (!acc) { res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('401 先登录你的号'); return; }
+      const pk = await ensureSeatPackage(acc);
+      if (!pk.ok || !pk.zip) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('这个号的专属包还没打出来（配对号没发或母版不在），跟运营说一声'); return;
+      }
+      try {
+        const buf = await readFile(pk.zip);
+        res.writeHead(200, {
+          'Content-Type': 'application/zip',
+          'Content-Length': buf.length,
+          'Content-Disposition': `attachment; filename="${acc.id}.zip"`,
+          'Cache-Control': 'no-store',
+        });
+        if (req.method !== 'HEAD') res.end(buf); else res.end();
+      } catch (e) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('包读不出来：' + e.message);
+      }
+      return;
+    }
     /* v7 大图口：GET /api/blob/<24位id>——账本里的大图原样取回（同源带 cookie，<img src> 直接用）。
        强缓存：同一 id 内容永不变，浏览器一周内不再问。
        注：/api/blob/put 也以 /api/blob/ 开头——必须放行到下面的托管口，别被这条 24 位 id 分支吞掉。 */
@@ -5203,9 +5252,8 @@ createServer(async (req, res) => {
     /* 口播工单两页（2026-10-19）：/lip-read 客户一段段念（手机也开这个）；/lip-jobs 老板工单台 */
     if (p === '/lip-read' || p === '/lip-read/') p = '/lip-record.html';
     if (p === '/lip-jobs' || p === '/lip-jobs/') p = '/lip-admin.html';
-    /* 专属包：一账号一包，永远有。文件不在就现打（开档早就打了，这里兜住老账号和手滑删掉的） */
-    const seatM = /^\/download\/customers\/([A-Za-z0-9_-]{1,64})\.zip$/.exec(p);
-    if (seatM) await ensureSeatPackage(store.accounts && store.accounts[seatM[1]]);
+    /* 专属包不再挂静态口（2026-11-30）：老地址 /download/customers/<id>.zip 已随落盘挪走，
+       取包一律走上面的 /api/pkg（认会话）或 /api/admin/package-get（认口令）。 */
     const fp = normalize(join(ROOT, p));
     if (!fp.startsWith(normalize(ROOT))) { res.writeHead(403); res.end('403'); return; }
     const st = await stat(fp);

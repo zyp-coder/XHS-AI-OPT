@@ -3,7 +3,11 @@
  *
  * 公网上只发专属包（一账号一包、配对号已预填）。母版由 executor/pack.js 铺在
  * web/download/_proto/（装机说明留 {{NAME}}/{{SLUG}}/{{CODE}} 占位，装机不再带 .bat）；
- * 这里按账号把占位替成真值、补一份 prefill.json、压成 zip 落到 web/download/customers/<id>.zip。
+ * 这里按账号把占位替成真值、补一份 prefill.json、压成 zip。
+ *
+ * 落盘在 server/data/packages/（2026-11-30 从 web/download/customers/ 挪出来的）：
+ * 包里的 prefill.json 带着这个号的配对号，放在 web 根下就等于——谁知道账号 id，
+ * 不登录也能把别人的包下走。现在只有 /api/pkg（认会话）和 /api/admin/package-get（认口令）能取。
  *
  * 为什么在服务器上打：以前要人跑一条命令再把 zip 传上来，忘了就没有包。
  * 现在开档那一刻自己打；已开档的老号第一次下载时也现补一份。
@@ -18,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 const WEB = fileURLToPath(new URL('../web/', import.meta.url));
 const PROTO_DIR = path.join(WEB, 'download', '_proto');
 const PROTO_META = path.join(WEB, 'download', '_proto.json');
-const OUT_DIR = path.join(WEB, 'download', 'customers');
+const OUT_DIR = fileURLToPath(new URL('./data/packages/', import.meta.url));
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SERVER_BASE = String(process.env.PUBLIC_BASE || 'http://8.138.233.252/').replace(/\/+$/, '') + '/';
 

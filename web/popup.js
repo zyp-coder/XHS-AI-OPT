@@ -923,7 +923,8 @@ async function initHeaderAccount() {
       });
     }
     /* ⬇️ 立刻下载执行器包：演示号和没开通的档都没有专属包，只有付费号摆这一行。
-       路径就是装机页那条，那边缺包会自己现打，所以点一下拿到的就是最新一份。 */
+       包走 /api/pkg（2026-11-30）：服务器认你登录态里那个号，链接里不带账号 id，
+       别人即使知道你的 id 也下不走你这份（包里的配对号等于这只手的钥匙）；缺包会自己现打。 */
     const dlRow = document.getElementById('hdrAcctDlRow');
     if (dlRow) {
       /* 有码就有包（2026-11-24）：注册即发码，免费号也下得到——能不能装得上、跑不跑得动由服务器按档位拦。演示号没码也不给挂线，照样不摆按钮。 */
@@ -931,7 +932,7 @@ async function initHeaderAccount() {
         dlRow.innerHTML = '<a class="hdr-acct-go" id="hdrExecDlGo" title="这一份只给你这台电脑用，配对号已经填好">⬇️ 立刻下载最新执行器包（zip）</a>';
         dlRow.style.display = '';
         const dl = document.getElementById('hdrExecDlGo');
-        dl.href = 'download/customers/' + encodeURIComponent(m.id) + '.zip';
+        dl.href = 'api/pkg';
         dl.setAttribute('download', m.id + '.zip');
       } else {
         dlRow.style.display = 'none';

@@ -16,7 +16,7 @@
           分「在文件夹里」「在浏览器里」两段写。
   怎么跑：读 /api/auth/me（账号自带 hasExec / exec / id）；每 15 秒自己刷新一次。
           登录/领号走 /api/auth/login、/api/auth/signup，成了在本页原地刷新。
-          专属包走 /download/customers/<账号 id>.zip（一账号一包，配对号已预填）；
+          专属包走 /api/pkg（一账号一包，配对号已预填；服务器认登录态，链接里不带账号 id）；
           服务器缺包会自己现打（server/seat-pack.mjs 拿 web/download/_proto 母版出包）。
           挂线凭据＝配对号（一个号一个码，一号一台）。
   颜色：跟起始页 / 引导页 / 执行器介绍页同一套蓝调（主色 #E8413C、版心 1040）。
@@ -454,13 +454,13 @@
     note.textContent = '这个包只给你这台电脑用（约 1.4 MB），配对号已经填好。';
   }
 
-  /* 专属包＝/download/customers/<账号 id>.zip（一账号一包，配对号已预填）。
-     服务器缺包会现打（开档那一刻就打过一份），所以这里只管把链接指过去；
+  /* 专属包＝/api/pkg（2026-11-30 改的，一账号一包、配对号已预填）：服务器按你的登录态认号，
+     链接里没有账号 id，别人拿到地址也下不走你这份。缺包会现打（开档那一刻就打过一份），
      万一还是拿不到，就说明白等人，不再拿通用包凑合。 */
   let pkgKey = '';
   function paintPkg() {
     if (!pkgKey) return;
-    $('downloadBtn').href = 'download/customers/' + encodeURIComponent(pkgKey) + '.zip';
+    $('downloadBtn').href = 'api/pkg';
     const note = $('pkgNote');
     note.className = 'state-note';
     note.textContent = '这个包只给你这台电脑用：配对号已经填好，打开面板点「挂上」就行。';
@@ -472,7 +472,7 @@
     paintPkg();
     let ready = false;
     try {
-      const r = await fetch('download/customers/' + encodeURIComponent(key) + '.zip', { method: 'HEAD' });
+      const r = await fetch('api/pkg', { method: 'HEAD' });
       ready = r.ok;
     } catch (_) {}
     if (!me || me.id !== key || ready) return;
