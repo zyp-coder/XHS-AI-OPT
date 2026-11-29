@@ -407,7 +407,7 @@ const DEFAULT_AUTO_WATER_CONFIG = {
   schedule: {
     minInterval: 180,
     maxInterval: 600,
-    dailyMax: 20,
+    dailyMax: 0,           // 每日评论封顶：0＝不限（真源＝note_trend_config.maxPerDay，设置页「灌水频率与去重」保存时同步过来）
     perRound: 10,          // 每轮灌水处理笔记篇数：真源＝note_trend_config.maxPerRound（设置页「灌水频率与去重」保存时同步过来），0=不限
     kwIdx: 0,              // 当前要搜索的关键词下标（逐词推进：灌完一个点下一个，不批量刷新）
     activeHoursStart: 9,
