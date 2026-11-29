@@ -2504,6 +2504,7 @@ async function drainPaintStrategy(el) {
     const cfg = await drainGetScanCfg();
     const r = await chrome.storage.local.get(STRAT_WATCH_KEYS.slice(1));
     const trend = r['note_trend_config'] || {};
+    const dailyMax = Number((((r['auto_water_config'] || {}).schedule) || {}).dailyMax) || 0;
     const day = new Date().toISOString().slice(0, 10);
     const sentToday = Number((r['auto_water_daily'] || {})[day]) || 0;
     let growth = 50;
@@ -2527,7 +2528,7 @@ async function drainPaintStrategy(el) {
       if (p) presetTxt = '挡位 ' + p.level + '（' + p.short + '） · ';
     }
     // 每日额度 2026-11-09 全删：这里只报今天实际发了多少，不报上限
-    const capTxt = '不设每天上限';
+    const capTxt = dailyMax > 0 ? ('每天最多 <b class="strat-n">' + dailyMax + '</b> 条') : '不设每天上限';
     sum.innerHTML = '📖 评论节奏：AI 造梗露脸短句 · 现在开着 <b class="strat-n">' + live + '</b> 类 · ' + capTxt + ' · 不该评的自动跳过';
     body.innerHTML =
       '<div class="strat-sec"><span class="strat-sec-h">① 队列怎么跑</span><br>' +
@@ -2541,7 +2542,7 @@ async function drainPaintStrategy(el) {
       'AI 按这一类的口吻写 15~30 字短句（接梗 / 抖机灵 / 捧场），像真人随手留的；不提产品、品牌、链接、主页、私信。严肃、悲伤、纠纷这类内容自动「跳过」不评；刚发出去的那条也不会被当成商机回头再回一遍。</div>' +
       '<div class="strat-sec"><span class="strat-sec-h">④ 评多少</span><br>' +
       presetTxt + '同一篇 <b>' + (Number(trend.cooldownHours) || 24) + ' 小时</b>内不重评（每篇总次数 ≤ ' + (Number(trend.maxPerNote) || 2) + '）' +
-      ' · 今天已发 <b>' + sentToday + ' 条</b>（只记账，不设每天上限）' +
+      ' · 今天已发 <b>' + sentToday + ' 条</b>' + (dailyMax > 0 ? '（每天最多 ' + dailyMax + ' 条，到点就收队）' : '（只记账，没设每天上限）') +
       '。跑完一行就换下一行，不在一行上耗到底。</div>';
     if (_stratBound && !_stratBound.has(el)) {
       _stratBound.add(el);
@@ -2832,11 +2833,12 @@ async function renderBenchQueueBar() {
 
   /* ── 底下那行：今日评论条数 / 待跑数 / ⏰ 每周自动跑 ── */
   if (capsEl) {
-    let used = 0;
+    let used = 0, dMax = 0;
     try {
-      const d = await chrome.storage.local.get('auto_water_daily');
+      const d = await chrome.storage.local.get(['auto_water_daily', 'auto_water_config']);
       const day = new Date().toISOString().slice(0, 10);
       used = Number((d['auto_water_daily'] || {})[day]) || 0;
+      dMax = Number((((d['auto_water_config'] || {}).schedule) || {}).dailyMax) || 0;
     } catch (_) {}
     const qa = cfg.queueAuto || { enabled: false, days: [], from: '09:00', to: '18:00' };
     const qaDayList = (qa.days || []).slice().sort((x, y) => x - y);
@@ -2844,7 +2846,7 @@ async function renderBenchQueueBar() {
       ? ((qaDayList.length ? qaDayList.map(d => WK_LABELS[d]).join('、') : '还没选星期') + ' ' + (qa.from === qa.to ? '全天' : qa.from + '–' + qa.to))
       : '关';
     capsEl.innerHTML = '<div style="font-size:11.5px;color:#6b7280;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-      '<span>今日评论 <b>' + used + '</b> 条（只记账，不设上限）' +
+      '<span>今日评论 <b>' + used + '</b>' + (dMax > 0 ? ' / ' + dMax + ' 条（到点就收队）' : ' 条（只记账，不设上限）') +
       ' · 待跑 <b>' + p.todo.length + '</b> 次搜索' + (p.waiting.length ? ' · 计划 ' + p.waiting.length + ' 次' : '') +
       (p.noCity.length ? ' · <span style="color:#d97706;">⚠️ 本地没填属地，' + p.noCity.length + ' 次不参与</span>' : '') +
       (p.stopped.length ? ' · <span style="color:#d97706;">⏸ ' + p.stopped.length + ' 个词已停用</span>' : '') + '</span>' +

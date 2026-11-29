@@ -19,6 +19,7 @@ const NoteTrend = (function () {
     cooldownHours: 24,   // 真正灌水过的同一篇笔记冷却时间（小时）
     checkedHours: 2,     // 只"扫过、没东西可发"的笔记冷却时间（小时）——更短，给它更多被再次评估的机会
     scanIntervalMin: 10, // 定时轮扫描间隔（分钟）：一项跑完歇约 10 分钟再跑下一项
+    maxPerDay: 0,        // 一天最多真发出去几条评论（一级＋回评都算）；0＝不限
   };
 
   function get(key, def) {
@@ -91,10 +92,10 @@ const NoteTrend = (function () {
   }
   async function setConfig(cfg) {
     var clean = {};
-    ['maxPerRound', 'maxPerNote', 'cooldownHours', 'checkedHours', 'scanIntervalMin'].forEach(function (k) {
+    ['maxPerRound', 'maxPerNote', 'maxPerDay', 'cooldownHours', 'checkedHours', 'scanIntervalMin'].forEach(function (k) {
       var v = parseInt(cfg && cfg[k], 10);
       if (isNaN(v)) return;
-      if (k === 'maxPerRound') { if (v >= 0) clean[k] = v; }   // 0=不限，要显式存下来
+      if (k === 'maxPerRound' || k === 'maxPerDay') { if (v >= 0) clean[k] = v; }   // 0=不限，要显式存下来
       else if (v > 0) clean[k] = v;
     });
     await set(CONFIG_KEY, clean);

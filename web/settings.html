@@ -112,6 +112,10 @@
                 <input type="number" id="ntMaxPerRound" min="0" max="100" title="搜一个词之后，最多打开几篇来做定位：打开就算（没发出评论也算），已灌过的直接跳过、不占名额；满这个数就换队列里的下一个词；0=不限" style="width:100%;padding:6px 8px;font-size:13px;border:1px solid #ddd;border-radius:4px;margin-top:4px;">
               </div>
               <div>
+                <label style="font-size:12px;color:#555;">每天最多发评论（条）<span style="font-size:11px;color:#999;"> · 0=不限</span></label>
+                <input type="number" id="ntMaxPerDay" min="0" max="500" title="当天真发出去的评论到数就收队（给笔记评的＋回别人的都算，点赞/收人/私信不算）；日志会写「已达每日评论上限」，第二天自动恢复。填 0＝不限" style="width:100%;padding:6px 8px;font-size:13px;border:1px solid #ddd;border-radius:4px;margin-top:4px;">
+              </div>
+              <div>
                 <label style="font-size:12px;color:#555;">每篇笔记最多总评论（次）</label>
                 <input type="number" id="ntMaxPerNote" min="1" max="10" style="width:100%;padding:6px 8px;font-size:13px;border:1px solid #ddd;border-radius:4px;margin-top:4px;">
               </div>

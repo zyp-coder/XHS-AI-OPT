@@ -266,8 +266,8 @@
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
   }
 
-  /* ─── 每日评论计数（队列页底部「今日评论 N」显示用）───
-     2026-11-09 老板定：它只记账，不再当上限拦人。 */
+  /* ─── 每日评论计数（队列页底部「今日评论 N」＋每日封顶门禁）───
+     2026-11-09 老板定「只记账不拦人」；2026-11-29 把封顶做成设置页里的一个数：填了才拦，0＝不限。 */
   function _awTodayKey() { return new Date().toISOString().slice(0, 10); }
   async function _awDailyBump(n) {
     try {
@@ -276,6 +276,22 @@
       d[_awTodayKey()] = (Number(d[_awTodayKey()]) || 0) + (Number(n) || 0);
       await new Promise(function (res) { chrome.storage.local.set({ auto_water_daily: d }, res); });
       return d[_awTodayKey()];
+    } catch (_) { return 0; }
+  }
+
+  async function _awDailyUsed() {
+    try {
+      const r = await new Promise(function (res) { chrome.storage.local.get('auto_water_daily', res); });
+      const d = (r && r['auto_water_daily']) || {};
+      return Number(d[_awTodayKey()]) || 0;
+    } catch (_) { return 0; }
+  }
+  /* 每日评论封顶：真源＝设置页「💧 灌水频率与去重 → 每天最多发评论」，保存时同步进 auto_water_config.schedule.dailyMax */
+  async function _awDailyMax() {
+    try {
+      const r = await new Promise(function (res) { chrome.storage.local.get('auto_water_config', res); });
+      const sc = ((r && r['auto_water_config']) || {}).schedule || {};
+      return Math.max(0, Number(sc.dailyMax) || 0);
     } catch (_) { return 0; }
   }
 
@@ -1124,6 +1140,7 @@
       /* 2026-11-09 老板定：这一行不再设「每轮最多处理 N 篇 / 每天最多 N 条」——
          搜到的笔记逐篇过完，把这一细项一次刷完。只保留页面卡住的 2 分钟看门狗（那不是限流）。 */
       var _triesThisRun = 0;   // 这一行实际点开的篇数（只用于日志）
+      var _dMax = await _awDailyMax();   // 每日评论封顶（0＝不限）
       self._allSkipped = false;
       self._skipOpenedToday = 0;   // 这一行里因为「今天已经开过」被跳过的篇数（只用于收尾那句话）
       var _seenNotes = 0, _skipNotes = 0;
@@ -1165,6 +1182,16 @@
         }
         handledNotes[nid] = true; // 先登记，逐屏推进时据此跳过已处理的，防重复
         _seenNotes++;
+
+        // ★ 每日封顶：填了数就到点收队（0＝不限）
+        if (_dMax > 0) {
+          var _usedNow = await _awDailyUsed();
+          if (_usedNow >= _dMax) {
+            self._capHit = true; self._capKind = 'daily';
+            botLog('⏹ 已达每日评论上限 ' + _dMax + ' 条（今天已发 ' + _usedNow + '），今天不跑了', 'warn');
+            break;
+          }
+        }
 
         // ★ 单篇出错只跳过本篇，绝不拖垮整轮（否则一异常整轮"断"）
         var noteTitle = '';
@@ -1322,6 +1349,7 @@
       var config = await self._trendConfig();
       /* 2026-11-09 老板定：这一行不设「每轮最多处理」——挑到多少篇就跑多少篇 */
       config.maxPerRound = 0;
+      var _dMax = await _awDailyMax();   // 每日评论封顶（0＝不限）
       // 等点赞采样落库 → 挑"增长中"的笔记
       try { if (window.NoteTrend) await window.NoteTrend.flushSamples(); } catch (_) {}
       // ★ 只从"当前这轮搜索结果"里挑：用本轮 DOM 笔记的 noteId 作为候选池，
@@ -1365,6 +1393,15 @@
       for (var pi = 0; pi < picked.length; pi++) {
         await self._checkStop();
         if (self._guardStop) break;   // 🛡 总账拦下 → 整轮收队，上层记欠账（额度已删，只留兜底）
+        // ★ 每日封顶：填了数就到点收队（0＝不限）
+        if (_dMax > 0) {
+          var _usedG = await _awDailyUsed();
+          if (_usedG >= _dMax) {
+            self._capHit = true; self._capKind = 'daily';
+            botLog('⏹ 已达每日评论上限 ' + _dMax + ' 条（今天已发 ' + _usedG + '），今天不跑了', 'warn');
+            break;
+          }
+        }
         var note = picked[pi];
         var nid = note.noteId || '';
         // ★ 用当前搜索结果里的实时标题/链接/索引定位（趋势库里的历史标题可能与卡片文字有细微差异）

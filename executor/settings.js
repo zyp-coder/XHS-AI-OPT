@@ -349,8 +349,8 @@ document.getElementById('clearLogsBtn')?.addEventListener('click', async () => {
 // 上限存 note_trend_config（与 popup 侧 lib/note-trend.js 共用同一 key 与默认值）；排序/类型归「任务配置·关键词池」，
 // 搜索页不再勾「未看过」筛选（去重靠笔记池的冷却/复核）
 // ══════════════════════════════════════════════════════════════
-const NT_DEFAULT_CONFIG = { maxPerRound: 20, maxPerNote: 2, cooldownHours: 24, checkedHours: 2, scanIntervalMin: 10 };
-const NT_EL_IDS = { maxPerRound: 'ntMaxPerRound', maxPerNote: 'ntMaxPerNote', cooldownHours: 'ntCooldownHours', checkedHours: 'ntCheckedHours', scanIntervalMin: 'ntScanIntervalMin' };
+const NT_DEFAULT_CONFIG = { maxPerRound: 20, maxPerNote: 2, maxPerDay: 0, cooldownHours: 24, checkedHours: 2, scanIntervalMin: 10 };
+const NT_EL_IDS = { maxPerRound: 'ntMaxPerRound', maxPerNote: 'ntMaxPerNote', maxPerDay: 'ntMaxPerDay', cooldownHours: 'ntCooldownHours', checkedHours: 'ntCheckedHours', scanIntervalMin: 'ntScanIntervalMin' };
 // 「每轮最多处理」住在「⚙️ 高级配置 → 灌水频率与去重」：弹窗关着时读不到输入框，用 loadWaterFreq 缓存的那份
 let _ntRoundCache = NT_DEFAULT_CONFIG.maxPerRound;
 
@@ -365,9 +365,11 @@ async function loadWaterFreq() {
     const aw = (await getStorage('auto_water_config')) || {};
     // 每轮篇数只有一份真源（note_trend_config.maxPerRound）：顺手把运行时的 schedule.perRound 对齐，
     // 免得 UI 显示的篇数与 auto-bot 实际每轮上限是两套老值
-    if (Number(aw.schedule && aw.schedule.perRound) !== Number(cfg.maxPerRound)) {
+    const _dm = Number(cfg.maxPerDay) || 0;
+    if (Number(aw.schedule && aw.schedule.perRound) !== Number(cfg.maxPerRound) || Number(aw.schedule && aw.schedule.dailyMax) !== _dm) {
       aw.schedule = aw.schedule || {};
       aw.schedule.perRound = Number(cfg.maxPerRound) || 0;
+      aw.schedule.dailyMax = _dm;   // 每日评论封顶：auto-bot 的每日门禁读这个
       await setStorage('auto_water_config', aw);
     }
   } catch (_) {}
@@ -465,7 +467,7 @@ document.getElementById('delayAdvSave')?.addEventListener('click', async () => {
     if (!el) return;
     const v = parseInt(el.value, 10);
     if (isNaN(v)) return;
-    if (k === 'maxPerRound') nt[k] = Math.max(0, v);      // 0=不限：要显式存下来
+    if (k === 'maxPerRound' || k === 'maxPerDay') nt[k] = Math.max(0, v);      // 0=不限：要显式存下来
     else if (v > 0) nt[k] = v;
   });
   if (Object.keys(nt).length) {
@@ -473,6 +475,7 @@ document.getElementById('delayAdvSave')?.addEventListener('click', async () => {
     const aw = (await getStorage('auto_water_config')) || {};
     aw.schedule = aw.schedule || {};
     aw.schedule.perRound = Number(nt.maxPerRound) || 0;   // 灌水与循环计划共用这一个每轮篇数
+    aw.schedule.dailyMax = Number(nt.maxPerDay) || 0;         // 每日评论封顶（0＝不限）
     delete aw.filter; delete aw.coldFilter; delete aw.cycleFilter;   // 老的范围筛选开关已下线（搜索页不再勾「未看过」）
     await setStorage('auto_water_config', aw);
     if (nt.maxPerRound != null) _ntRoundCache = nt.maxPerRound;
